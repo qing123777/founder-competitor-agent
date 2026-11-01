@@ -1,0 +1,61 @@
+# Competitor Snapshot
+
+Language for an agent that helps early-stage AI agent founders compare competitors' positioning and pricing.
+
+## People and decisions
+
+**Founder**:
+An early-stage founder who sells an AI agent product to other companies.
+_Avoid_: User, small business owner
+
+**Decision**:
+The founder's choice of how to position and price their own product. Only the founder makes it.
+_Avoid_: Recommendation
+
+## Evidence
+
+**Claim**:
+One statement about a competitor's positioning or pricing, such as "Team plan costs $49.99 per seat per month".
+_Avoid_: Fact, insight
+
+**Source**:
+The page or document a claim comes from, with the date it was read.
+_Avoid_: Citation, when it means the page itself
+
+## Claim labels
+
+**Verified**:
+The claim matches a source that can settle that kind of fact. A company's own pricing page can settle its list price, but not whether it is the market leader.
+_Avoid_: True, confirmed
+
+**Company-claimed**:
+The company says it, and no independent source settles it, such as "#1 leader".
+_Avoid_: Marketing claim
+
+**Outdated**:
+The claim was true at an earlier date and a newer source replaces it.
+_Avoid_: Stale, old
+
+**Conflicting**:
+Two usable sources disagree and neither clearly replaces the other.
+_Avoid_: Contradiction
+
+**Unknown**:
+The information could not be found in public sources. It is a valid answer, not a failure.
+_Avoid_: Missing, N/A
+
+## Pricing
+
+**Pricing unit**:
+What a price is charged per, such as seat, minute or credit.
+_Avoid_: Pricing model, when only the unit is meant
+
+**Market price range**:
+The lowest and highest public prices among competitors that use the same pricing unit. It describes the market and does not suggest a price.
+_Avoid_: Recommended range
+
+## Testing
+
+**Golden set**:
+Test questions with answers confirmed by people, used only to score the system.
+_Avoid_: Ground truth, benchmark, when the team's own test set is meant
