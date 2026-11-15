@@ -42,7 +42,7 @@ Help the founder decide launch pricing faster than checking by hand, while the f
 |---|---|
 | **Trustworthy**: every claim has a source, or a recorded reason when none could be read, and one label (verified, company-claimed, outdated, conflicting or unknown). When a value cannot be found, label it unknown and say why | 2, 4 |
 | **Comparable**: turn each competitor's prices into a comparable bill for the founder's typical customer | 3 |
-| **Fast, founder decides**: take less time than doing it by hand, review included. The founder writes the decision and judges the debate. The agent sets no price | 1 |
+| **Fast, founder decides**: take less time than doing it by hand, review included. The founder writes the decision and judges the debate, or records that they reviewed without deciding. The agent sets no price | 1 |
 
 Bills use only prices in the evidence matrix. Competitors whose bill is unknown stay listed, with the reason. `[to be tested]`
 

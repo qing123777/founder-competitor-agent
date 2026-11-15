@@ -2,7 +2,7 @@
 
 Candidate features unless marked as chosen. None is proven until tested.
 
-## Evidence matrix and review cards (chosen)
+## Evidence matrix and review cards (chosen, to be tested)
 
 The founder sees claims in an evidence matrix, reviews conflicting claims on review cards, and gets a decision record. See `docs/adr/0001-evidence-matrix-and-review-cards.md`.
 
@@ -23,7 +23,7 @@ The founder enters a typical customer's monthly usage. For each competitor, code
 
 Why it may stand out: AI agent pricing mixes seats, credits and usage, so list prices cannot be compared directly. Evidence is in `docs/problem-statement.md`.
 
-## Debate (chosen)
+## Debate (chosen, to be tested)
 
 After the founder writes a decision, one AI argues for it and one against, and the founder judges. See `docs/adr/0003-debate-with-founder-as-judge.md`.
 
@@ -44,7 +44,7 @@ When the official page cannot be read, the agent says so and shows where each va
 |---|---|
 | Official page blocks agents or needs a login | Do not bypass it (decided). Label the official value unknown and record the reason |
 | Official page and a third-party figure differ on list price | The official page wins: label it verified, with no review card. Keep the third-party figure as a note with its source and date |
-| Only a third-party figure is available | Keep the label unknown. Show the figure as a note with its source and date |
-| Only an old snapshot of the official page is available | Show it with its date. Label it outdated unless a newer source confirms it |
+| Only a third-party figure is available | Label it unknown, with the reason and the figure next to the label, such as "unknown · third-party only: $39 (G2, 2026-03)". The bill is unknown |
+| Only an old snapshot of the official page is available | Label it unknown, with the reason and the old value next to the label, such as "unknown · only an old copy: $29 (2025-05)". The bill is unknown |
 
 Why it may stand out: in a [vendor benchmark](https://siteline.ai/blog/ai-agent-software-benchmark/), runs with access errors took 58% of content from third parties, against 12% for runs without errors. Whether other tools disclose this is untested.

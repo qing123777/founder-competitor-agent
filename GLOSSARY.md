@@ -57,7 +57,7 @@ Two usable sources disagree and neither clearly replaces the other.
 _Avoid_: Contradiction
 
 **Unknown**:
-The information could not be found or read in public sources. It is a valid answer, not a failure.
+No source that can settle the claim could be read. The reason is shown next to the label, with any third-party figure or old value found. It is a valid answer, not a failure.
 _Avoid_: Missing, N/A
 
 ## Pricing
@@ -101,7 +101,7 @@ Two AI agents argue for and against the founder's decision, citing only claims a
 _Avoid_: Mock court, buyer simulation
 
 **Decision record**:
-The founder's decision and reason, what they decided on each review card and in the debate, and the evidence behind each.
+The founder's decision and reason, or a note that they reviewed without deciding; what they decided on each review card and in the debate; and the evidence behind each.
 _Avoid_: Recommendation, report
 
 ## Testing
