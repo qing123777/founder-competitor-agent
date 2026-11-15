@@ -1,6 +1,6 @@
 # Research Summary
 
-Read on 2026-11-01. Most sources were read as abstracts or web page summaries, not in full. Vendor claims are unverified. A feature missing from a marketing page may still exist.
+The first sections were read on 2026-11-01; later sections give their own dates. Most sources were read as abstracts or web page summaries, not in full. Vendor claims are unverified. A feature missing from a marketing page may still exist.
 
 ## Similar products
 
@@ -28,7 +28,7 @@ Read on 2026-11-02. [Cursor vs Windsurf](https://competely.ai/app/project/c93734
 | Failure | Result in Cursor vs Windsurf |
 |---|---|
 | Treats marketing as fact | Partly. Many cells say "positions itself as", but Copilot's reads "The world's most widely adopted AI developer tool" with no attribution |
-| Uses old information | Partly. History compares dated runs (May 1 and Jun 3, no year shown), but the default table has no status on cells. It shows Cursor Pro at $20, while cursor.com/pricing now lists different plans |
+| Uses outdated information | Partly. History compares dated runs (May 1 and Jun 3, no year shown), but the default table has no status on cells. It shows Cursor Pro at $20, while cursor.com/pricing now lists different plans |
 | Hides a conflict | Yes. Windsurf and Codeium appear as two competitors although the report says Windsurf was formerly Codeium. Reading the row by column order, their valuations are about $50M and $1.25B, with no flag |
 | Pretends to know | No guess seen. "Contact sales" was kept, but empty cells show "—" with no reason |
 
@@ -158,8 +158,8 @@ Read on 2026-11-15 by research subagents from arXiv PDFs. Key quotes for Si, Spa
 Time saved = 1 - (agent run time + review time + redo time) / manual time, following GDPval.
 
 - Task: 4 competitors, 5 claims each, so 20 claims.
-- By hand: finding about 40 min plus checking 78-176 min, so roughly 1.5-3.5 hours.
-- With the agent: review 20-50 min with page links (Si), or 8-20 min with exact-passage links (Slobodkin), plus run time.
+- By hand: finding about 40 min (12 lookups at 3.4 min, Spatharioti) plus checking 78-176 min (20 claims at 3.9-8.8 min, Xu and Fan), so roughly 2-3.5 hours. About 70 min at the low end if finding and checking happen in one pass.
+- With the agent: review 20-50 min with page links (Si), or about half that, 10-25 min, with exact-passage links (Slobodkin), plus run time.
 - Count the review time the founder should spend, not what people actually spend.
 - Report a range, never one number above 80%. Add a line for when the agent is often wrong.
 

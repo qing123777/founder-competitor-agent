@@ -21,12 +21,17 @@ Let the agent search again when results are incomplete, up to 2-3 rounds per cla
 
 ## Conversation
 
-Support only four kinds of messages:
+Support only five kinds of messages:
 
 - Asking about the founder's product and customers before the run, with no search.
 - Asking about direction during the search, only when the answer changes what gets searched. At most 3 questions per run. The limit is a starting value, to be tested.
+- Asking the founder for a usage number a comparable bill needs. These do not count toward the 3 direction questions.
 - Follow-up questions on results, using collected evidence first.
 - Off-topic messages, with a short reply that returns to the task.
+
+## Saved pages
+
+Applies to every page the agent or the team saves, at runtime and in the golden set. Save only pricing pages and About pages. Remove people's names and email addresses before saving, because the rules forbid third-party personal data without a legal basis.
 
 ## Later, if time allows
 
@@ -34,9 +39,10 @@ Support only four kinds of messages:
 
 ## Golden set
 
-- Save only pricing pages and About pages. Remove people's names and email addresses before saving, because the rules forbid third-party personal data without a legal basis.
 
 - Include all four failures from `docs/problem-statement.md`, plus normal correct cases.
+- Include comparable bill cases with hand-worked answers: mixed pricing units, a conflicting price, and an unknown price.
+- Include decisions with planted flaws for the debate test, and one case where most claims are company-claimed or unknown.
 - Use saved copies of pages, because live prices change.
 - Keep it small. AI can draft questions and find material. A team member must confirm the answers.
 - Planted traps in saved pages give answers we control.

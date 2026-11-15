@@ -40,7 +40,7 @@ Help the founder decide launch pricing faster than checking by hand, while the f
 
 | Objective | Answers problem |
 |---|---|
-| **Trustworthy**: every claim has a source and one label (verified, company-claimed, outdated, conflicting or unknown). When a value cannot be found, label it unknown and say why | 2, 4 |
+| **Trustworthy**: every claim has a source, or a recorded reason when none could be read, and one label (verified, company-claimed, outdated, conflicting or unknown). When a value cannot be found, label it unknown and say why | 2, 4 |
 | **Comparable**: turn each competitor's prices into a comparable bill for the founder's typical customer | 3 |
 | **Fast, founder decides**: take less time than doing it by hand, review included. The founder writes the decision and judges the debate. The agent sets no price | 1 |
 
@@ -57,6 +57,9 @@ Targets stay open until we have baseline results from manual work and existing A
 | Outdated | Share of outdated claims caught |
 | Conflicts | Share of real conflicts found, and share of reported conflicts that are real |
 | Unknown | Share of unavailable prices labelled unknown, number of made-up prices, and number of claims wrongly labelled unknown |
+| Comparable bills | Share of bills that match a hand-worked answer, kept apart from wrong prices read from pages. Unknown and range bills handled as the rules in `docs/features.md` say |
+| Grounding | Number of runs where the agent or a debate side names a price, or cites anything outside the evidence matrix. Target: none |
+| Debate | Planted flaws in a decision that the opposing side finds, compared with a single AI critic on the same cases |
 | Time saved | Manual time against agent time, including human review, on the same task |
 
 Time saved is estimated from published per-step times (decided 2026-11-15). The method and sources are in `docs/research-summary.md` under "Time saved estimates". A timed run by a team member is the fallback, and can calibrate the estimate later. Review time always counts as agent time.

@@ -1,5 +1,7 @@
 # Handoff: Founder Competitor Agent, part 3
 
+> Superseded on 2026-11-15. Most open items below were settled in part 3; the current state is in `GLOSSARY.md`, `docs/features.md`, `docs/problem-statement.md` and `docs/adr/`. Do not re-ask its questions.
+
 ## Your first job
 
 Read `CLAUDE.md`. Then ask the user one question: does the flow in `prototypes/founder-flow-prototype.html` look right? It has not been confirmed. Do not recap the project first.

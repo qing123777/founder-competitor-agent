@@ -4,7 +4,7 @@ Candidate features unless marked as chosen. None is proven until tested.
 
 ## Evidence matrix and review cards (chosen)
 
-The founder sees claims in an evidence matrix, reviews flagged claims on review cards, and gets a decision record. See `docs/adr/0001-evidence-matrix-and-review-cards.md`.
+The founder sees claims in an evidence matrix, reviews conflicting claims on review cards, and gets a decision record. See `docs/adr/0001-evidence-matrix-and-review-cards.md`.
 
 After the comparison, the founder either presses a review button or types a decision in a text box. The founder chooses which.
 
@@ -21,7 +21,7 @@ The founder enters a typical customer's monthly usage. For each competitor, code
 - Compare at most 5 competitors per run.
 - The bill describes the market. It never suggests the founder's price (`docs/adr/0002-no-price-recommendation.md`).
 
-Why it may stand out: AI agent pricing mixes seats, credits, usage and outcomes, so list prices cannot be compared directly. Evidence is in `docs/problem-statement.md`.
+Why it may stand out: AI agent pricing mixes seats, credits and usage, so list prices cannot be compared directly. Evidence is in `docs/problem-statement.md`.
 
 ## Debate (chosen)
 

@@ -11,6 +11,8 @@ Do these later, while building or after results exist. Re-check the official rul
 - [ ] Public repo or workflow export, with install instructions
 - [ ] Free way for judges to test it
 - [ ] Declare libraries, templates and open-source components
+- [ ] Declare the docs and prototype made before 2026-11-16
+- [ ] Keep API keys and credentials out of the repo, demo video and workflow export
 
 ## After results exist
 
