@@ -26,6 +26,18 @@ _Avoid_: Citation, when it means the page itself
 The marker shown inline next to a claim, with its label, that opens the source and the exact quote supporting the claim.
 _Avoid_: Reference, footnote
 
+**Official page**:
+A page on the competitor's own website, such as its pricing or About page.
+_Avoid_: First-party source
+
+**Third-party source**:
+Any source not published by the competitor, such as a review site or news article.
+_Avoid_: External source
+
+**Access state**:
+Whether a source could be read: readable, JavaScript only, blocked, or contact sales.
+_Avoid_: Status, when access is meant
+
 ## Claim labels
 
 **Verified**:
@@ -72,6 +84,14 @@ _Avoid_: Normalized price, estimate, recommended price
 A table with one row per kind of information and one column per competitor, where each cell shows a claim's label and links to its sources.
 _Avoid_: Dashboard, knowledge graph
 
+**Direction question**:
+A question the agent asks the founder during the search, only when the answer changes what gets searched. At most 3 per run.
+_Avoid_: Clarifying question
+
+**Human checkpoint**:
+A point where the founder reviews, challenges or validates the agent's output before any decision. Review cards and the debate are checkpoints.
+_Avoid_: Approval step
+
 **Review card**:
 A prompt that shows the founder one claim needing judgment, with its sources side by side, and asks which source they trust or whether to leave it in doubt.
 _Avoid_: Alert, notification
@@ -85,6 +105,14 @@ The founder's decision and reason, what they decided on each review card and in 
 _Avoid_: Recommendation, report
 
 ## Testing
+
+**Planted trap**:
+A deliberate error placed in a saved page or a test decision, whose right answer the team knows in advance.
+_Avoid_: Fake data, when a trap is meant
+
+**Checker**:
+An extra step that looks for another source to settle a claim, run only under fixed rules.
+_Avoid_: Judge, verifier
 
 **Golden set**:
 Test questions with answers confirmed by a team member, used only to score the system.

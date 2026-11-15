@@ -10,13 +10,13 @@ After the comparison, the founder either presses a review button or types a deci
 
 Each claim shows its label and an inline citation. The citation opens the exact quote on the source page, not just the page, because exact passages roughly halve checking time (see "Time saved estimates" in `docs/research-summary.md`).
 
-A review card asks: "Which source do you trust, or do you leave it in doubt?" The answer changes the result (decided 2026-11-15). Picking one source makes the comparable bill use that value. Leaving it in doubt makes the bill a range. The decision record keeps the answer. Only conflicting claims get a card (decided 2026-11-15). An outdated claim needs no judgment: the newer value is used, and the older one stays as a note with its source and date.
+A review card asks: "Which source do you trust, or do you leave it in doubt?" The answer changes the result (decided 2026-11-15). Picking one source makes the comparable bill use that value. Leaving it in doubt gives that competitor a low and a high bill. The decision record keeps the answer. Only conflicting claims get a card (decided 2026-11-15). An outdated claim needs no judgment: the newer value is used, and the older one stays as a note with its source and date.
 
 ## Comparable bill (chosen)
 
 The founder enters a typical customer's monthly usage. For each competitor, code works out what that customer would pay per month from the competitor's public prices.
 
-- Use only prices from claims in the evidence matrix. A conflicting price gives a range. An unknown price gives an unknown bill, with the reason.
+- Use only prices from claims in the evidence matrix. A conflicting price gives a low and a high bill. An unknown price gives an unknown bill, with the reason.
 - Show how each bill was worked out. When a bill needs a usage number the founder has not given, such as minutes per call, the agent asks the founder before working it out and never guesses. These questions do not count toward the limit of 3 direction questions.
 - Compare at most 5 competitors per run.
 - The bill describes the market. It never suggests the founder's price (`docs/adr/0002-no-price-recommendation.md`).
