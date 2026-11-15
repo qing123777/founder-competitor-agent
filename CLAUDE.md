@@ -13,7 +13,7 @@
 - Declare AI build tools, libraries, templates and open-source components.
 - Never commit API keys or credentials. Keep them out of the demo video and workflow exports too.
 - The agent needs at least one human checkpoint, and the demo video must show it.
-- Rules say projects must be created during the submission period (2026-11-16 09:00 to 2026-12-18 17:00, Paris). The team reads this as the Devpost project entry, so code can start now. The rules do not spell this out. Create the entry and invite teammates once the period opens.
+- Projects must be created during the submission period, 2026-11-16 09:00 to 2026-12-18 17:00 Paris. Use 17:00 even though the Devpost banner shows a later time. The organizer's 2026-11-04 update says development starts on 2026-11-16, so write product code only from then, and declare the docs and prototype made before it. Create the Devpost entry and invite teammates once the period opens.
 
 # Workflow
 Current stage: 1. Use the skills in this order:

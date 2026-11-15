@@ -1,6 +1,6 @@
 # Competitor Snapshot
 
-Language for an agent that helps early-stage AI agent founders compare competitors' positioning and pricing.
+Language for an agent that helps early-stage AI agent founders compare competitors, mainly on pricing, with every claim sourced and labelled.
 
 ## People and decisions
 
@@ -15,7 +15,7 @@ _Avoid_: Recommendation
 ## Evidence
 
 **Claim**:
-One statement about a competitor's positioning or pricing, such as "Team plan costs $49.99 per seat per month".
+One statement about a competitor's pricing, positioning, product status or company size, such as "Team plan costs $49.99 per seat per month".
 _Avoid_: Fact, insight
 
 **Source**:
@@ -54,6 +54,14 @@ _Avoid_: Pricing model, when only the unit is meant
 The lowest and highest public prices among competitors that use the same pricing unit. It describes the market and does not suggest a price.
 _Avoid_: Recommended range
 
+**Typical customer**:
+The founder's description of one usual buyer's monthly usage, such as 5,000 support tickets a month. Only the founder sets it.
+_Avoid_: Persona, simulated buyer
+
+**Comparable bill**:
+What the typical customer would pay one competitor per month, worked out from that competitor's public prices. It describes the market and does not suggest a price.
+_Avoid_: Normalized price, estimate, recommended price
+
 ## Review
 
 **Evidence matrix**:
@@ -64,8 +72,12 @@ _Avoid_: Dashboard, knowledge graph
 A prompt that shows the founder one claim needing judgment, with its sources side by side.
 _Avoid_: Alert, notification
 
+**Debate**:
+Two AI agents argue for and against the founder's decision, citing only claims and comparable bills already in the evidence matrix. The founder judges.
+_Avoid_: Mock court, buyer simulation
+
 **Decision record**:
-The list of what the founder decided on each review card, and on what evidence.
+The founder's decision and reason, what they decided on each review card and in the debate, and the evidence behind each.
 _Avoid_: Recommendation, report
 
 ## Testing

@@ -10,7 +10,7 @@ Early-stage founders who sell AI agent products to other companies.
 
 The founder is setting or changing their positioning and price. They need to see how competitors position and price their products first.
 
-The agent gives evidence. The founder decides. The agent does not recommend a price, because it does not know the founder's costs or customers.
+The agent gives evidence. The founder decides. The agent does not recommend a price, because the competition wants the founder to keep the decision.
 
 ## Problem
 

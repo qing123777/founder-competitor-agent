@@ -8,6 +8,26 @@ The founder sees claims in an evidence matrix, reviews flagged claims on review 
 
 After the comparison, the founder either presses a review button or types a decision in a text box. The founder chooses which.
 
+## Comparable bill (chosen)
+
+The founder enters a typical customer's monthly usage. For each competitor, code works out what that customer would pay per month from the competitor's public prices.
+
+- Use only prices from claims in the evidence matrix. A conflicting price gives a range. An unknown price gives an unknown bill, with the reason.
+- Show how each bill was worked out, and any usage assumption the founder must set, such as minutes per call.
+- The bill describes the market. It never suggests the founder's price (`docs/adr/0002-no-price-recommendation.md`).
+
+Why it may stand out: AI agent pricing mixes seats, credits, usage and outcomes, so list prices cannot be compared directly. Evidence is in `docs/problem-statement.md`.
+
+## Debate (chosen)
+
+After the founder writes a decision, one AI argues for it and one against, and the founder judges. See `docs/adr/0003-debate-with-founder-as-judge.md`.
+
+- Each side cites only claims and comparable bills in the evidence matrix, by ID, checked in code.
+- Each side makes at most 3 points, short enough to read in about a minute.
+- Neither side names a price.
+
+Proposed, not confirmed: one round only, and pressing "I've reviewed this" instead of typing a decision skips the debate.
+
 ## Honest source fallback
 
 When the official page cannot be read, the agent says so and shows where each value came from. It never fills the gap silently from another source.
