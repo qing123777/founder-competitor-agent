@@ -1,4 +1,4 @@
-# Competitor Snapshot
+# Founder Competitor Agent
 
 Language for an agent that helps early-stage AI agent founders compare competitors, mainly on pricing, with every claim sourced and labelled.
 
