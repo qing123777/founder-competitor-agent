@@ -1,26 +1,62 @@
 # Handoff: Founder Competitor Agent, part 4
 
-Written 2026-11-15. Part 3 is superseded. Decisions settled in part 3 are in `GLOSSARY.md`, `docs/features.md`, `docs/problem-statement.md`, `docs/research-summary.md` and `docs/adr/`. Do not re-ask them.
+Written 2026-11-15 at the end of part 3. Part 3's handoff (`docs/handoffs/part-3.md`) is superseded.
 
-## First
+## Your first job
 
-- The branch `claude/eloquent-thompson-wohfup` holds all part 3 work. The user said to merge it into `main`, but pushing to `main` from the cloud session was blocked by the permission check. Confirm with the user that `main` now has it.
-- Submission period opens 2026-11-16 09:00 Paris. The user creates the Devpost entry and invites teammates. Product code starts only from then.
+Read `CLAUDE.md`. Then check with the user whether `main` now holds the part 3 work (see "Git state"). Then fix the doc-check items below, asking the team decisions as one batch.
 
-## Still open
+## Where things stand
 
-Deferred by the user: the details of agentic search and RAG.
+Stage 1 (grilling) is nearly done. Every decision from part 3 is already in the docs. Do not re-ask them:
 
-From the second `doc-check` run on 2026-11-15. Team decisions:
+- `docs/problem-statement.md`: 4 problems with checked sources, 3 objectives, measures, known limits.
+- `GLOSSARY.md`: includes Typical customer, Comparable bill, Debate, Citation, Market price range (now the lowest to highest comparable bill).
+- `docs/features.md`: comparable bill, debate rules, review card question, card only for conflicting claims, unknown shown with its reason.
+- `docs/research-summary.md`: "Time saved estimates" (paper-based method, user's choice; a timed run is the fallback).
+- `docs/adr/`: 0001 and 0003 are proposed, 0002 is accepted.
 
-- **H1 Human checkpoint coverage.** The glossary says review cards and the debate are checkpoints. A run with no conflicting claims where the founder presses "I've reviewed this" has neither. The official rule: the user "reviews, challenges or validates the agent's output before any decision or external action". Likely fix: reviewing the evidence matrix and comparable bills is itself the checkpoint.
+The decision is launch pricing only. Deferred by the user: the details of agentic search and RAG.
+
+## Git state
+
+All work is on branch `claude/eloquent-thompson-wohfup`, pushed. The user chose to merge it into `main`, but the permission check blocked the push to `main` from the cloud session. Either the user allows it, or merges it on GitHub. Until then `main` lacks part 3.
+
+## Open items from the second doc-check run (2026-11-15)
+
+Team decisions:
+
+- **H1 Human checkpoint coverage.** A run with no conflicting claims where the founder presses "I've reviewed this" has no card and no debate. Official wording: the user "reviews, challenges or validates the agent's output before any decision or external action". Likely fix: reviewing the evidence matrix and comparable bills counts as the checkpoint.
 - **M1 Outdated cells.** When a newer source replaces an older one, does the cell show the outdated label, or the newer value with a note? It decides what the golden set scores.
-- **M4 Prototype is out of date.** It gives outdated claims a card, its cards say only "I've seen it", and it has no comparable bill. Update it or mark it out of date.
+- **M4 Prototype.** `prototypes/founder-flow-prototype.html` predates part 3: it gives outdated claims a card, its cards only say "I've seen it", and it has no comparable bill. Update it or mark it out of date. The user wants real clicks with a screenshot after each.
 - **M6 Tuned values.** The direction-question limit (3) and search rounds (2-3) have no measure.
-- **L6 Access state.** Does it belong to the source or the claim, and which state does a login wall get?
+- **L6 Access state.** Source or claim, and which state a login wall gets.
 
-Fixes that need no decision: M2 (research-summary still says to spot-check), M3 (bill rule ignores the founder's pick), M5 (mark "Honest source fallback" chosen), L1, L2, L3, L4 ("planted flaw" vs "planted trap"), L5 ("range bills"), L8.
+No decision needed, just fix: M2 (research summary still says to spot-check; the user chose no spot-check step), M3 (the bill rule should use the founder's pick on a review card), M5 (mark "Honest source fallback" chosen), L1 (debate measure omits "labels misused"), L2 (Grounding's "Target: none" is the deliberate exception), L3 (saved-pages rule is decided), L4 (use "planted trap"), L5 ("range bills" → "a low and a high bill"), L8 (research summary still says "price ranges by pricing unit").
+
+Then run `doc-check` again.
+
+## Environment gotchas
+
+- This repo's cloud environment is a personal one named `founder-competitor-agent`. It allows the Devpost hackathon host and a few source sites (arXiv, Growth Unhinged, Orb, Schematic, The Decoder, Nieman Lab, Indie Hackers). Adding `web.archive.org` and `hn.algolia.com` was rejected by the environments service twice.
+- Read the Devpost rules with `curl`; it works here. The `doc-check` fork uses WebFetch and reports the rules as unreadable, so check rule claims yourself.
+- Indie Hackers and Nieman Lab sit behind Cloudflare. Do not bypass it. Ask the user to open the page on their phone and send a screenshot; that worked in part 3.
+- Research subagents could only read arXiv in full; other sources were search snippets. Mark those unverified.
 
 ## Then
 
-Define the claim table and a small golden set, including comparable bill cases and planted traps for the debate test. Then the user types `/setup-matt-pocock-skills`, then `/to-spec`.
+Define the claim table and a small golden set: the four failures, comparable bill cases (mixed units, conflicting, unknown), and planted traps in decisions for the debate against a single AI critic. Then the user types `/setup-matt-pocock-skills`, then `/to-spec`.
+
+From 2026-11-16 09:00 Paris the user creates the Devpost entry and invites teammates, and product code may start.
+
+## How to talk to the user
+
+Follow `.claude/personal/preferences.md` and the ELI5 output style in `.claude/output-styles/eli5.md`. Reply in Chinese, keep names and paths in English. The user is fine with batched questions in grilling format, each with a recommendation, answered as "all agree" plus exceptions.
+
+## Suggested skills
+
+- `doc-check`: after the fixes above, and before leaving stage 1.
+- `anthropic-skills:grill-with-docs` with `anthropic-skills:domain-modeling`: for the team decisions above and the golden-set design.
+- `prototype`: if the user wants the prototype updated.
+- `writing-for-agents`: before editing `CLAUDE.md` or a skill.
+- The user must type `/setup-matt-pocock-skills`, `/to-spec`, `/to-tickets`, `/implement`.
