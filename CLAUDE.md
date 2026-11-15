@@ -27,3 +27,4 @@ Only the user can start the skills written with a leading `/`, so ask them to ty
 
 # Other rules
 - Rules that are not commands, conventions, gotchas or workflow live in @RULES.md. Add new ones there.
+- The repo owner's personal working preferences are in @.claude/personal/preferences.md.
