@@ -14,11 +14,12 @@ The agent gives evidence. The founder decides. The agent does not recommend a pr
 
 ## Problem
 
-AI has made finding competitor information much faster. The hard part now is checking whether that information is true, current and backed by a source, or whether the AI made it up. `[to be tested]`
+Sources were opened and checked on 2026-11-15 unless marked otherwise. Vendor studies come from companies that sell pricing or billing software.
 
-Many tools now attach sources, but checking those sources is still left to the founder. This check takes time, so a fast AI answer may not save as much time as it appears to. `[to be measured]`
-
-AI agent pricing makes this harder. Some companies charge [per seat plus credits](https://www.lindy.ai/pricing), others [per minute](https://www.retellai.com/pricing), and some [publish no price](https://relevanceai.com/pricing).
+1. **Founders check competitor pricing late, and often copy it.** The most common answer in one founder's informal survey of 30+ SaaS founders was "We check when we're about to change our own pricing." A commenter adds: "Price gets set once, usually by copying whoever looks successful". A solo founder spends "2-3 hours" every Monday checking competitor sites and found Crayon and Klue too expensive at "$2,500+/month". All three are self-reports from people building their own tools ([post 1](https://www.indiehackers.com/post/i-talked-to-30-saas-founders-about-competitor-pricing-built-an-mvp-still-at-0-users-heres-what-i-learned-7c77edc074), [post 2](https://www.indiehackers.com/post/does-anyone-else-waste-hours-every-monday-checking-competitor-websites-842cacf3b5), read by a team member in a phone browser because the site blocks automated access).
+2. **AI research tools often cite sources that do not support their claims.** Deep research agents reached 40-80% citation accuracy ([DeepTRACE](https://arxiv.org/abs/2509.04499)), and 3-13% of citation URLs likely never existed ([Rao, Wong and Callison-Burch](https://arxiv.org/abs/2604.03173)). Both are preprints. So the founder still has to check each source by hand. `[to be measured]`
+3. **AI agent prices are hard to compare and change often.** 95% of 80 AI agent companies combine several pricing mechanisms ([Orb](https://www.withorb.com/blog/2026-state-of-ai-agent-pricing-models-trends-and-whats-working), vendor). The top 500 SaaS and AI companies made more than 1,800 pricing changes in 2025, 3.6 each ([Growth Unhinged with PricingSaaS](https://www.growthunhinged.com/p/2025-state-of-saas-pricing-changes), vendor data). For example, some charge [per seat plus credits](https://www.lindy.ai/pricing), others [per minute](https://www.retellai.com/pricing), and some [publish no price](https://relevanceai.com/pricing) (examples not rechecked).
+4. **Many prices are not public, and AI tools fill the gap with made-up numbers.** 58% of 1,466 early-stage AI startups have no pricing page ([Schematic](https://schematichq.com/blog/ai-pricing-statistics), vendor). Nearly 20% of AI research agent errors were invented content ([The Decoder on an Oppo study](https://the-decoder.com/ai-research-agents-would-rather-make-up-facts-than-say-i-dont-know/)).
 
 ## Failures to prevent
 
@@ -35,9 +36,15 @@ These failures decide what the golden set tests. Revisit them after the first te
 
 ## Objective
 
-Give founders a sourced comparison of competitors' positioning and pricing. It labels each claim as verified, company-claimed, outdated, conflicting or unknown, so the founder can review it faster than checking by hand and catch more of the failures above than with existing AI tools. `[to be tested]`
+Help the founder decide launch pricing faster than checking by hand, while the founder keeps the decision.
 
-Price ranges show only what the market publishes. They are grouped by pricing unit and list the companies with no public price.
+| Objective | Answers problem |
+|---|---|
+| **Trustworthy**: every claim has a source and one label (verified, company-claimed, outdated, conflicting or unknown). When a value cannot be found, label it unknown and say why | 2, 4 |
+| **Comparable**: turn each competitor's prices into a comparable bill for the founder's typical customer | 3 |
+| **Fast, founder decides**: take less time than doing it by hand, review included. The founder writes the decision and judges the debate. The agent sets no price | 1 |
+
+Bills use only prices in the evidence matrix. Competitors whose bill is unknown stay listed, with the reason. `[to be tested]`
 
 ## What we will measure
 
@@ -56,6 +63,6 @@ Manual time will use published estimates as a reference, plus a timed run by a t
 
 ## Evidence still needed
 
-- No independent founder survey found. The team has no founder access for now, so founder demand stays unproven.
+- Founder pain rests on self-reports in two forum posts. No independent founder survey found, and the team has no founder access, so founder demand stays unproven.
 - Run existing AI tools on the golden set and score all four failures, using the same questions as our agent.
 - Check that the output is still useful when many claims are company-claimed or unknown.
