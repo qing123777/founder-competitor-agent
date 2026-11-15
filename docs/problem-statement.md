@@ -8,7 +8,7 @@ Early-stage founders who sell AI agent products to other companies.
 
 ## Decision
 
-The founder is setting or changing their positioning and price. They need to see how competitors position and price their products first.
+The founder is setting launch pricing: the pricing unit and the price. They need to see how competitors price their products first. Competitors' positioning is shown as context only.
 
 The agent gives evidence. The founder decides. The agent does not recommend a price, because the competition wants the founder to keep the decision.
 

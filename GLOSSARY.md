@@ -9,7 +9,7 @@ An early-stage founder who sells an AI agent product to other companies.
 _Avoid_: User, small business owner
 
 **Decision**:
-The founder's choice of how to position and price their own product. Only the founder makes it.
+The founder's launch pricing for their own product: the pricing unit and the price. Only the founder makes it. Positioning appears in the evidence matrix as context, not as part of the decision.
 _Avoid_: Recommendation
 
 ## Evidence
