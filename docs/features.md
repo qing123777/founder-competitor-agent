@@ -34,7 +34,7 @@ After the founder writes a decision, one AI argues for it and one against, and t
 - One round: one argument for, one against (decided 2026-11-15).
 - When the evidence is one-sided, the opposing side says plainly that it has no strong case. It then lists the unknown and conflicting claims the founder may want to check. It never invents an attack.
 
-Still open: whether pressing "I've reviewed this" instead of typing a decision skips the debate.
+- Pressing "I've reviewed this" instead of typing a decision skips the debate, because there is no reason to argue about. The decision record says "not debated" (decided 2026-11-15).
 
 ## Honest source fallback
 
