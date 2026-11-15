@@ -8,6 +8,10 @@ The founder sees claims in an evidence matrix, reviews flagged claims on review 
 
 After the comparison, the founder either presses a review button or types a decision in a text box. The founder chooses which.
 
+Each claim shows its label and an inline citation. The citation opens the exact quote on the source page, not just the page, because exact passages roughly halve checking time (see "Time saved estimates" in `docs/research-summary.md`).
+
+A review card asks: "Which source do you trust, or do you leave it in doubt?" The answer changes the result (decided 2026-11-15). Picking one source makes the comparable bill use that value. Leaving it in doubt makes the bill a range. The decision record keeps the answer. Which claims get a card is still open.
+
 ## Comparable bill (chosen)
 
 The founder enters a typical customer's monthly usage. For each competitor, code works out what that customer would pay per month from the competitor's public prices.

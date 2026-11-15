@@ -22,6 +22,10 @@ _Avoid_: Fact, insight
 The page or document a claim comes from, with the date it was read.
 _Avoid_: Citation, when it means the page itself
 
+**Citation**:
+The marker shown inline next to a claim, with its label, that opens the source and the exact quote supporting the claim.
+_Avoid_: Reference, footnote
+
 ## Claim labels
 
 **Verified**:
@@ -69,7 +73,7 @@ A table with one row per kind of information and one column per competitor, wher
 _Avoid_: Dashboard, knowledge graph
 
 **Review card**:
-A prompt that shows the founder one claim needing judgment, with its sources side by side.
+A prompt that shows the founder one claim needing judgment, with its sources side by side, and asks which source they trust or whether to leave it in doubt.
 _Avoid_: Alert, notification
 
 **Debate**:
