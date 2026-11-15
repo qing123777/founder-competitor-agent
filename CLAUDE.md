@@ -13,5 +13,17 @@
 - Declare AI build tools, libraries, templates and open-source components.
 - Never commit API keys or credentials. Keep them out of the demo video and workflow exports too.
 - The agent needs at least one human checkpoint, and the demo video must show it.
-- Rules say projects must be created during the submission period (2026-11-16 09:00 to 2026-12-18 17:00, Paris). The scope of "created" is unclear, so add no product code before it starts.
-- Team size conflicts: rules say 2-4, homepage says 2-5. Plan for 2-4.
+- Rules say projects must be created during the submission period (2026-11-16 09:00 to 2026-12-18 17:00, Paris). The team reads this as the Devpost project entry, so code can start now. The rules do not spell this out. Create the entry and invite teammates once the period opens.
+
+# Workflow
+Current stage: 1. Use the skills in this order:
+1. `grill-with-docs`: settle open decisions one question at a time, recording them in `GLOSSARY.md` and `docs/adr/`.
+2. `prototype`: only when a logic or UI question stays open after grilling. Run `doc-check` before leaving this stage.
+3. `/setup-matt-pocock-skills`: once, before the first spec. It edits this file.
+4. `/to-spec`, then `/to-tickets`.
+5. `/implement`: one ticket at a time. It drives `tdd`, ends with `code-review`, and asks before committing.
+
+Only the user can start the skills written with a leading `/`, so ask them to type it. Use `diagnosing-bugs` for hard bugs and `pr` for PR bodies.
+
+# Other rules
+- Rules that are not commands, conventions, gotchas or workflow live in @RULES.md. Add new ones there.

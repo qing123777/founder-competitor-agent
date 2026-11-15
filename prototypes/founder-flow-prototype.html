@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Founder Flow 原型</title>
+<style>
+:root {
+  --bg: #f7f7f5; --card: #ffffff; --ink: #1f2328; --muted: #646b73; --line: #dcdedf;
+  --accent: #1f5fbf; --accent-ink: #ffffff; --soft: #e9f0fb;
+  --ok: #1d6b45; --warn: #8a5a00; --bad: #a12f2f; --old: #6a4a9c; --none: #5c6269;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #15171a; --card: #1e2125; --ink: #e8eaed; --muted: #a3a9b0; --line: #363a40;
+    --accent: #8db6f5; --accent-ink: #10161f; --soft: #22303f;
+    --ok: #74cfa0; --warn: #e0b45c; --bad: #ef9090; --old: #bda5e8; --none: #aeb4bb;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 system-ui, "Microsoft YaHei", "PingFang SC", sans-serif; }
+main { max-width: 1180px; margin: 0 auto; padding: 20px 16px 48px; }
+h1 { font-size: 24px; margin: 0 0 4px; }
+h2 { font-size: 19px; margin: 0 0 6px; }
+h3 { font-size: 15px; margin: 18px 0 6px; }
+p { margin: 0 0 10px; }
+.muted { color: var(--muted); font-size: 13px; }
+.tabs, .stages, .row { display: flex; flex-wrap: wrap; gap: 8px; }
+.stages { margin: 14px 0; gap: 4px; }
+.stage { padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.stage.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.stage.done { color: var(--ink); }
+button { font: inherit; padding: 7px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+button.tab.on { background: var(--soft); border-color: var(--accent); }
+button:disabled { opacity: .5; cursor: default; }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-bottom: 14px; }
+.notice { border-left: 3px solid var(--warn); padding: 6px 10px; margin-bottom: 12px; background: var(--card); }
+dl { margin: 0; font-size: 13px; }
+dt { color: var(--muted); margin-top: 8px; }
+dd { margin: 0; overflow-wrap: anywhere; }
+input[type=text], textarea { width: 100%; font: inherit; padding: 8px; margin: 4px 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
+label { font-size: 13px; color: var(--muted); }
+.log { font-size: 13px; padding-left: 18px; margin: 0 0 12px; }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: 13px; }
+th, td { border: 1px solid var(--line); padding: 8px; text-align: left; vertical-align: top; }
+th { background: var(--bg); }
+.tag { display: inline-block; font-size: 11px; padding: 0 6px; border: 1px solid currentColor; border-radius: 4px; }
+.verified { color: var(--ok); } .company-claimed { color: var(--warn); } .conflicting { color: var(--bad); } .outdated { color: var(--old); } .unknown { color: var(--none); }
+.small { font-size: 12px; color: var(--muted); }
+.vs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
+@media (max-width: 520px) { .vs { grid-template-columns: 1fr; } }
+.vs > div { border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
+.speech { border: 1px solid var(--line); border-radius: 6px; padding: 10px; margin-bottom: 10px; }
+.cite { display: block; font-size: 12px; margin-top: 4px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+<h1>Founder Flow 原型</h1>
+<div class="tabs" id="tabs"></div>
+<div class="panel" id="guide" style="margin-top:10px"></div>
+<div class="stages" id="stages"></div>
+<div id="notice"></div>
+<div class="panel" id="screen"></div>
+</main>
+
+<script>
+// ---- Pure logic: no DOM below this line until the page section. ----
+const FlowLogic = (() => {
+  const MAX_QUESTIONS = 3;
+  const ROWS = { unit: "计价单位", price: "公开价", status: "产品现况", size: "公司规模", target: "目标客户" };
+  const c = (id, comp, row, value, label, source, type, date, extra = {}) =>
+    ({ id, comp, row, value, label, source, type, date, ...extra });
+
+  const DATASETS = {
+    seat: {
+      name: "按 seat 收费的销售 agent",
+      competitors: ["Alpha", "Beta", "Gamma"],
+      hidden: "Gamma",
+      claims: [
+        c("A1", "Alpha", "unit", "seat", "verified", "定价页", "官方", "2026-10-30"),
+        c("A2", "Alpha", "price", "$49 / seat / 月", "verified", "定价页", "官方", "2026-10-30", { note: "第三方评测站写 $39（2026-03），只留作备注" }),
+        c("A3", "Alpha", "status", "已正式上线，上月有更新", "verified", "更新日志", "官方", "2026-10-12"),
+        c("A4", "Alpha", "size", "约 120 人", "company-claimed", "About 页", "官方", "2026-10-30"),
+        c("A5", "Alpha", "target", "中型销售团队", "company-claimed", "首页", "官方", "2026-10-30"),
+        c("B1", "Beta", "unit", "seat + credits", "verified", "定价页", "官方", "2026-10-28"),
+        c("B2", "Beta", "price", "$59 或 $79 / seat / 月", "conflicting", "定价页", "官方", "2026-10-28", { pair: [
+          { value: "$59 / seat / 月", source: "定价页", type: "官方", date: "2026-10-28" },
+          { value: "$79 / seat / 月", source: "帮助文档", type: "官方", date: "2026-10-25" } ] }),
+        c("B3", "Beta", "status", "内测，需要申请", "verified", "首页", "官方", "2026-10-28"),
+        c("B4", "Beta", "size", "查不到", "unknown", "无", "无", "2026-11-01", { note: "公开资料没有写" }),
+        c("B5", "Beta", "target", "小型销售团队", "company-claimed", "首页", "官方", "2026-10-28"),
+        c("G1", "Gamma", "unit", "查不到", "unknown", "定价页", "官方", "2026-11-01", { note: "页面只写 Contact sales" }),
+        c("G2", "Gamma", "price", "查不到", "unknown", "定价页", "官方", "2026-11-01", { note: "页面只写 Contact sales" }),
+        c("G3", "Gamma", "status", "已正式上线", "verified", "首页", "官方", "2026-11-01"),
+        c("G4", "Gamma", "size", "约 8 人", "outdated", "新闻报道", "第三方", "2024-05-02", { pair: [
+          { value: "约 8 人（旧）", source: "新闻报道", type: "第三方", date: "2024-05-02" },
+          { value: "约 25 人（新）", source: "About 页", type: "官方", date: "2026-11-01" } ] }),
+        c("G5", "Gamma", "target", "大型企业", "company-claimed", "首页", "官方", "2026-11-01"),
+      ],
+      presets: {
+        weak: {
+          text: "per seat 收 $39 / 月，因为竞品都比这更贵。",
+          defence: { text: "Alpha 的 $49 是 verified。Beta 无论是 $59 还是 $79，都高于 $39。", cites: ["A2", "B2"] },
+          attack: { text: "\"竞品都更贵\"说得太满。Gamma 的价格是 unknown，不能算进去。而且 Beta 还只是内测，它的价格未必可比。", cites: ["G2", "B3"], strength: "strong" },
+        },
+        strong: {
+          text: "per seat 收 $45 / 月，因为公开价格的两家都更贵，Gamma 的价格未知。",
+          defence: { text: "Alpha 的 $49 是 verified。Beta 的两个值都高于 $45。这个理由也已经说明 Gamma 未知。", cites: ["A2", "B2", "G2"] },
+          attack: { text: "表格里没有强力反对这个理由的证据，但这不等于决定已通过考验。", cites: [], strength: "none",
+            open: ["待查：Gamma 的真实价格（G2 是 unknown）。", "待查：Beta 的价格到底是哪一个（B2 是 conflicting）。", "假设，不是证据：如果 Gamma 其实低于 $45，这个理由要重看。"] },
+        },
+      },
+    },
+    minute: {
+      name: "按分钟收费的语音 agent",
+      competitors: ["Delta", "Echo", "Foxtrot"],
+      hidden: "Foxtrot",
+      claims: [
+        c("D1", "Delta", "unit", "分钟", "verified", "定价页", "官方", "2026-10-30"),
+        c("D2", "Delta", "price", "$0.07 / 分钟", "verified", "定价页", "官方", "2026-10-30"),
+        c("D3", "Delta", "status", "已正式上线", "verified", "首页", "官方", "2026-10-30"),
+        c("D4", "Delta", "size", "约 60 人", "company-claimed", "About 页", "官方", "2026-10-30"),
+        c("D5", "Delta", "target", "客服团队", "company-claimed", "首页", "官方", "2026-10-30"),
+        c("E1", "Echo", "unit", "分钟", "verified", "定价页", "官方", "2026-10-29"),
+        c("E2", "Echo", "price", "$0.09 或 $0.12 / 分钟", "conflicting", "定价页", "官方", "2026-10-29", { pair: [
+          { value: "$0.09 / 分钟", source: "定价页", type: "官方", date: "2026-10-29" },
+          { value: "$0.12 / 分钟", source: "API 文档", type: "官方", date: "2026-10-20" } ] }),
+        c("E3", "Echo", "status", "已正式上线", "verified", "首页", "官方", "2026-10-29"),
+        c("E4", "Echo", "size", "查不到", "unknown", "无", "无", "2026-11-01", { note: "公开资料没有写" }),
+        c("E5", "Echo", "target", "小型诊所", "company-claimed", "首页", "官方", "2026-10-29"),
+        c("F1", "Foxtrot", "unit", "查不到", "unknown", "定价页", "官方", "2026-11-01", { note: "页面只写 Contact sales" }),
+        c("F2", "Foxtrot", "price", "查不到", "unknown", "定价页", "官方", "2026-11-01", { note: "页面只写 Contact sales" }),
+        c("F3", "Foxtrot", "status", "内测，需要申请", "verified", "首页", "官方", "2026-11-01"),
+        c("F4", "Foxtrot", "size", "约 10 人", "company-claimed", "About 页", "官方", "2026-11-01"),
+        c("F5", "Foxtrot", "target", "大型呼叫中心", "company-claimed", "首页", "官方", "2026-11-01"),
+      ],
+      presets: {
+        weak: {
+          text: "按分钟收 $0.08，因为竞品都比这更贵。",
+          defence: { text: "Echo 无论是 $0.09 还是 $0.12，都高于 $0.08。", cites: ["E2"] },
+          attack: { text: "这个理由和表格矛盾：Delta 的 $0.07 是 verified，比 $0.08 便宜。", cites: ["D2"], strength: "strong" },
+        },
+        strong: {
+          text: "按分钟收 $0.06，因为公开价格的两家都更贵，Foxtrot 的价格未知。",
+          defence: { text: "Delta 的 $0.07 是 verified。Echo 的两个值都高于 $0.06。这个理由也已经说明 Foxtrot 未知。", cites: ["D2", "E2", "F2"] },
+          attack: { text: "表格里没有强力反对这个理由的证据，但这不等于决定已通过考验。", cites: [], strength: "none",
+            open: ["待查：Foxtrot 的真实价格（F2 是 unknown）。", "待查：Echo 的价格到底是哪一个（E2 是 conflicting）。", "假设，不是证据：如果 Foxtrot 其实低于 $0.06，这个理由要重看。"] },
+        },
+      },
+    },
+  };
+
+  const QUESTIONS = [
+    { id: "direction", text: "我找到两类竞品：按 seat 收费的销售 agent，和按分钟收费的语音 agent。你要比哪一类？",
+      options: [{ value: "seat", label: "销售 agent" }, { value: "minute", label: "语音 agent" }] },
+    { id: "dig", text: "有一家公司只写 Contact sales。要继续找第三方来源吗？",
+      options: [{ value: "yes", label: "继续找" }, { value: "no", label: "不用，标 unknown" }] },
+    { id: "size", text: "你也要比较公司规模吗？",
+      options: [{ value: "yes", label: "要" }, { value: "no", label: "不要" }] },
+  ];
+
+  const initial = () => ({
+    screen: "intake", product: "", customer: "", answers: {}, asked: 0, log: [],
+    cardsSeen: [], draft: "", preset: null, decision: "", route: null,
+    revisions: 0, verdict: null, notice: null, changed: "还没开始。",
+  });
+
+  const dataset = s => DATASETS[s.answers.direction || "seat"];
+  const nextQuestion = s => (s.asked < MAX_QUESTIONS ? QUESTIONS[s.asked] : null);
+
+  function claims(s) {
+    const d = dataset(s);
+    return d.claims
+      .filter(cl => cl.row !== "size" || s.answers.size !== "no")
+      .map(cl => (s.answers.dig === "yes" && cl.comp === d.hidden && cl.row === "price"
+        ? { ...cl, note: "页面只写 Contact sales。第三方评测站提到 $30 左右（2026-02），只留作备注，标签仍是 unknown" }
+        : cl));
+  }
+  const cards = s => claims(s).filter(cl => cl.pair);
+  const script = s => dataset(s).presets[s.preset || "weak"];
+
+  // Code check: every citation must resolve to a claim in this table.
+  function resolveCitations(s, ids) {
+    const table = claims(s);
+    return ids.map(id => ({ id, claim: table.find(cl => cl.id === id) || null }));
+  }
+
+  const blocked = (s, notice) => ({ ...s, notice });
+  const move = (s, patch, changed) => ({ ...s, ...patch, notice: null, changed });
+
+  function reduce(s, a) {
+    switch (a.type) {
+      case "RESET": return initial();
+      case "START":
+        if (s.screen !== "intake") return s;
+        return move(s, { screen: "search", product: a.product || "（示例）给销售团队用的 AI agent", customer: a.customer || "（示例）小型销售团队",
+          log: ["读取你的产品说明", "第一轮搜索：找到两类竞品"] }, "Agent 开始搜索，并问第一个方向问题。");
+      case "ANSWER": {
+        const q = nextQuestion(s);
+        if (s.screen !== "search" || !q || q.id !== a.id) return s;
+        const label = q.options.find(o => o.value === a.value).label;
+        const answers = { ...s.answers, [a.id]: a.value };
+        const logLine = a.id === "direction" ? `继续搜索：${DATASETS[a.value].name}（${DATASETS[a.value].competitors.join("、")}）`
+          : a.id === "dig" ? (a.value === "yes" ? "多搜一轮第三方来源" : "不再多搜，这个价格标 unknown")
+          : (a.value === "yes" ? "搜索公司规模" : "不搜公司规模");
+        return move(s, { answers, asked: s.asked + 1, log: [...s.log, logLine] }, `你回答了"${label}"，已问 ${s.asked + 1} / ${MAX_QUESTIONS} 个问题。`);
+      }
+      case "FINISH_SEARCH":
+        if (s.screen !== "search") return s;
+        return move(s, { screen: "table", log: [...s.log, "给每个 claim 打标签，生成比较表"] }, "搜索结束，比较表出来了。");
+      case "SEE_CARD":
+        if (s.screen !== "table" || s.cardsSeen.includes(a.id)) return s;
+        return move(s, { cardsSeen: [...s.cardsSeen, a.id] }, `你看过了 ${a.id} 的 review card。`);
+      case "TO_DECISION":
+        if (s.screen !== "table") return s;
+        return move(s, { screen: "decision" }, "轮到你做决定。");
+      case "USE_PRESET":
+        if (s.screen !== "decision") return s;
+        return move(s, { draft: dataset(s).presets[a.key].text, preset: a.key }, "已填入示例决定。");
+      case "SUBMIT": {
+        if (s.screen !== "decision") return s;
+        const text = (a.text !== undefined ? a.text : s.draft).trim();
+        if (!text) return blocked({ ...s, draft: "" }, "挡住了：没写决定和理由，反方没有东西可以反驳。");
+        const presets = dataset(s).presets;
+        const preset = Object.keys(presets).find(k => presets[k].text === text) || "weak";
+        return move(s, { screen: "debate", decision: text, draft: text, preset, route: "typed", verdict: null }, "你写下了决定，两个 AI 开始辩论。");
+      }
+      case "PRESS_REVIEWED":
+        if (s.screen !== "decision") return s;
+        return move(s, { screen: "record", decision: "", route: "button", verdict: null }, "你按了 I've reviewed this，跳过辩论。");
+      case "JUDGE":
+        if (s.screen !== "debate") return s;
+        if (a.choice === "revise") return move(s, { screen: "decision", revisions: s.revisions + 1, verdict: null }, "你决定改，回到写决定的页面。");
+        return move(s, { screen: "record", verdict: a.choice === "keep" ? "坚持原决定" : "先去查待查项，决定暂缓" }, `你当法官，裁决：${a.choice === "keep" ? "坚持原决定" : "决定暂缓"}。`);
+      default: return s;
+    }
+  }
+
+  return { reduce, initial, claims, cards, script, dataset, nextQuestion, resolveCitations, ROWS, MAX_QUESTIONS };
+})();
+
+// ---- Page ----
+const L = FlowLogic;
+const SCENARIOS = [
+  { name: "自己玩", desc: "", steps: [] },
+  { name: "完整流程", desc: "理由有漏洞，被反方指出后改掉。按蓝色按钮走。", steps: [
+    { type: "START" }, { type: "ANSWER", id: "direction", value: "seat" }, { type: "ANSWER", id: "dig", value: "yes" }, { type: "ANSWER", id: "size", value: "yes" },
+    { type: "FINISH_SEARCH" }, { type: "SEE_CARD", id: "B2" }, { type: "TO_DECISION" }, { type: "USE_PRESET", key: "weak" }, { type: "SUBMIT" },
+    { type: "JUDGE", choice: "revise" }, { type: "USE_PRESET", key: "strong" }, { type: "SUBMIT" }, { type: "JUDGE", choice: "keep" } ] },
+  { name: "证据一边倒", desc: "理由站得住，反方不硬吵，只列待查项。按蓝色按钮走。", steps: [
+    { type: "START" }, { type: "ANSWER", id: "direction", value: "seat" }, { type: "ANSWER", id: "dig", value: "no" }, { type: "ANSWER", id: "size", value: "no" },
+    { type: "FINISH_SEARCH" }, { type: "TO_DECISION" }, { type: "USE_PRESET", key: "strong" }, { type: "SUBMIT" }, { type: "JUDGE", choice: "keep" } ] },
+  { name: "只按按钮", desc: "不写理由，也没有辩论。按蓝色按钮走。", steps: [
+    { type: "START" }, { type: "FINISH_SEARCH" }, { type: "TO_DECISION" }, { type: "PRESS_REVIEWED" } ] },
+];
+
+const STAGES = [["intake", "1 说明产品"], ["search", "2 搜索和问方向"], ["table", "3 看比较表"], ["decision", "4 写决定"], ["debate", "5 辩论"], ["record", "6 决定记录"]];
+let state = L.initial(), scenario = 0, step = 0, shownScreen = state.screen;
+
+const esc = v => String(v).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+const tag = label => `<span class="tag ${label}">${label}</span>`;
+const sameStep = (a, b) => a.type === b.type && ["id", "value", "key", "choice"].every(k => a[k] === b[k]);
+// One blue button per screen: the next step in a walkthrough, or the main action in free play.
+const act = (label, action, main) => {
+  const steps = SCENARIOS[scenario].steps;
+  const on = steps.length ? !!steps[step] && sameStep(steps[step], action) : !!main;
+  return `<button class="${on ? "primary" : ""}" data-action='${esc(JSON.stringify(action))}'>${esc(label)}</button>`;
+};
+
+function citeLines(ids) {
+  return L.resolveCitations(state, ids).map(({ id, claim }) => claim
+    ? `<span class="cite">引用 ${id}：${esc(claim.comp)} ${esc(L.ROWS[claim.row])}，${esc(claim.value)} ${tag(claim.label)}</span>`
+    : `<span class="cite">引用 ${id}：表格里没有，这句话会被删掉</span>`).join("");
+}
+
+function screenHtml() {
+  const s = state;
+  if (s.screen === "intake") return `
+    <h2>说明你的产品</h2>
+    <label>你的产品</label><input type="text" id="product" placeholder="例如：给销售团队用的 AI agent">
+    <label>你的客户</label><input type="text" id="customer" placeholder="例如：小型销售团队">
+    ${act("开始搜索", { type: "START" }, true)}`;
+
+  if (s.screen === "search") {
+    const q = L.nextQuestion(s);
+    return `
+    <h2>搜索中</h2>
+    <p class="muted">方向问题 ${s.asked} / ${L.MAX_QUESTIONS}</p>
+    <ol class="log">${s.log.map(l => `<li>${esc(l)}</li>`).join("")}</ol>
+    ${q ? `<div class="speech"><strong>${esc(q.text)}</strong>
+      <div class="row" style="margin-top:8px">${q.options.map(o => act(o.label, { type: "ANSWER", id: q.id, value: o.value })).join("")}</div></div>` : ""}
+    ${act(q ? "不用再问，直接出表" : "出表", { type: "FINISH_SEARCH" }, !q)}`;
+  }
+
+  if (s.screen === "table") {
+    const d = L.dataset(s), table = L.claims(s), rows = [...new Set(table.map(c => c.row))];
+    return `
+    <h2>比较表：${esc(d.name)}</h2>
+    <div class="table-wrap"><table><thead><tr><th></th>${d.competitors.map(n => `<th>${esc(n)}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map(r => `<tr><th>${esc(L.ROWS[r])}</th>${d.competitors.map(n => {
+      const c = table.find(x => x.comp === n && x.row === r);
+      return `<td>${esc(c.value)}<br>${tag(c.label)} <span class="small">${esc(c.id)}</span><div class="small">${esc(c.source)}，${esc(c.date)}${c.note ? `<br>${esc(c.note)}` : ""}</div></td>`;
+    }).join("")}</tr>`).join("")}</tbody></table></div>
+    <h3>Review cards</h3>
+    ${L.cards(s).map(c => `<div class="speech"><strong>${esc(c.comp)} ${esc(L.ROWS[c.row])}</strong> ${tag(c.label)} <span class="small">${esc(c.id)}</span>
+      <div class="vs">${c.pair.map(p => `<div><strong>${esc(p.value)}</strong><div class="small">${esc(p.source)}，${esc(p.type)}，${esc(p.date)}</div></div>`).join("")}</div>
+      ${s.cardsSeen.includes(c.id) ? `<span class="small">已看过</span>` : act("我看过了", { type: "SEE_CARD", id: c.id })}</div>`).join("")}
+    ${act("去写决定", { type: "TO_DECISION" }, true)}`;
+  }
+
+  if (s.screen === "decision") return `
+    <h2>写下你的首发定价决定和理由</h2>
+    <div class="row" style="margin-bottom:8px">${act("填：有漏洞的决定", { type: "USE_PRESET", key: "weak" })}${act("填：站得住的决定", { type: "USE_PRESET", key: "strong" })}</div>
+    <textarea id="decision" rows="3" placeholder="例如：per seat 收 $39，因为……">${esc(s.draft)}</textarea>
+    <div class="row">${act("提交，开始辩论", { type: "SUBMIT" }, true)}${act("I've reviewed this（跳过辩论）", { type: "PRESS_REVIEWED" })}</div>`;
+
+  if (s.screen === "debate") {
+    const sc = L.script(s);
+    return `
+    <h2>模拟法庭：你是法官</h2>
+    <div class="speech"><strong>你的决定</strong><p>${esc(s.decision)}</p></div>
+    <div class="speech"><strong>辩护</strong><p>${esc(sc.defence.text)}</p>${citeLines(sc.defence.cites)}</div>
+    <div class="speech"><strong>反驳</strong><p>${esc(sc.attack.text)}</p>${citeLines(sc.attack.cites)}
+      ${sc.attack.open ? `<ul class="small">${sc.attack.open.map(o => `<li>${esc(o)}</li>`).join("")}</ul>` : ""}</div>
+    <div class="row">${act("裁决：坚持原决定", { type: "JUDGE", choice: "keep" }, true)}${act("裁决：我要改", { type: "JUDGE", choice: "revise" })}${act("裁决：先查再定", { type: "JUDGE", choice: "pause" })}</div>`;
+  }
+
+  const sc = s.route === "typed" ? L.script(s) : null;
+  return `
+    <h2>决定记录</h2>
+    <dl>
+      <dt>决定</dt><dd>${s.decision ? esc(s.decision) : "没有写，founder 只按了 I've reviewed this"}</dd>
+      <dt>比较范围</dt><dd>${esc(L.dataset(s).name)}</dd>
+      <dt>经过辩论吗</dt><dd>${sc ? `是，反方${sc.attack.strength === "none" ? "说表格反驳不了" : "提出了有证据的反驳"}` : "否"}</dd>
+      <dt>法官裁决</dt><dd>${s.verdict ? esc(s.verdict) : "无"}</dd>
+      <dt>改过几次</dt><dd>${s.revisions}</dd>
+    </dl>
+    <p style="margin-top:12px">${act("重新开始", { type: "RESET" })}</p>`;
+}
+
+function render() {
+  document.getElementById("tabs").innerHTML = SCENARIOS.map((sc, i) =>
+    `<button class="tab ${i === scenario ? "on" : ""}" data-tab="${i}">${esc(sc.name)}</button>`).join("");
+  const sc = SCENARIOS[scenario];
+  const guide = document.getElementById("guide");
+  guide.hidden = !sc.steps.length;
+  guide.innerHTML = `<p style="margin:0">${esc(sc.desc)}</p>`;
+  const at = STAGES.findIndex(([id]) => id === state.screen);
+  document.getElementById("stages").innerHTML = STAGES.map(([, label], i) =>
+    `<span class="stage ${i === at ? "on" : i < at ? "done" : ""}">${label}</span>`).join("");
+  document.getElementById("notice").innerHTML = state.notice ? `<div class="notice">${esc(state.notice)}</div>` : "";
+  document.getElementById("screen").innerHTML = screenHtml();
+  if (state.screen !== shownScreen) window.scrollTo(0, 0);
+  else if (sc.steps.length) document.querySelector("#screen button.primary")?.scrollIntoView({ block: "nearest" });
+  shownScreen = state.screen;
+}
+
+// Keep the walkthrough in step with buttons pressed on the page itself.
+function syncStep(action) {
+  const steps = SCENARIOS[scenario].steps;
+  if (!steps.length || state.notice) return;
+  if (action.type === "RESET") { step = 0; return; }
+  const at = steps.findIndex((st, i) => i >= step && sameStep(st, action));
+  if (at >= 0) step = at + 1;
+  else if (action.type !== "SEE_CARD" && action.type !== "USE_PRESET") { scenario = 0; step = 0; }
+}
+
+function dispatch(action) { state = L.reduce(state, action); syncStep(action); render(); }
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b || b.disabled) return;
+  if (b.dataset.tab !== undefined) { scenario = +b.dataset.tab; step = 0; state = L.initial(); render(); return; }
+  if (!b.dataset.action) return;
+  const action = JSON.parse(b.dataset.action);
+  if (action.type === "START") { action.product = document.getElementById("product").value; action.customer = document.getElementById("customer").value; }
+  if (action.type === "SUBMIT") action.text = document.getElementById("decision").value;
+  dispatch(action);
+});
+
+render();
+</script>
+</body>
+</html>

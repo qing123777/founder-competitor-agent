@@ -41,7 +41,7 @@ Two usable sources disagree and neither clearly replaces the other.
 _Avoid_: Contradiction
 
 **Unknown**:
-The information could not be found in public sources. It is a valid answer, not a failure.
+The information could not be found or read in public sources. It is a valid answer, not a failure.
 _Avoid_: Missing, N/A
 
 ## Pricing
@@ -54,8 +54,22 @@ _Avoid_: Pricing model, when only the unit is meant
 The lowest and highest public prices among competitors that use the same pricing unit. It describes the market and does not suggest a price.
 _Avoid_: Recommended range
 
+## Review
+
+**Evidence matrix**:
+A table with one row per kind of information and one column per competitor, where each cell shows a claim's label and links to its sources.
+_Avoid_: Dashboard, knowledge graph
+
+**Review card**:
+A prompt that shows the founder one claim needing judgment, with its sources side by side.
+_Avoid_: Alert, notification
+
+**Decision record**:
+The list of what the founder decided on each review card, and on what evidence.
+_Avoid_: Recommendation, report
+
 ## Testing
 
 **Golden set**:
-Test questions with answers confirmed by people, used only to score the system.
+Test questions with answers confirmed by a team member, used only to score the system.
 _Avoid_: Ground truth, benchmark, when the team's own test set is meant
