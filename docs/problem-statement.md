@@ -59,7 +59,7 @@ Targets stay open until we have baseline results from manual work and existing A
 | Unknown | Share of unavailable prices labelled unknown, number of made-up prices, and number of claims wrongly labelled unknown |
 | Time saved | Manual time against agent time, including human review, on the same task |
 
-Manual time will use published estimates as a reference, plus a timed run by a team member. Agent time will be measured on the same task, including human review.
+Time saved is estimated from published per-step times (decided 2026-11-15). The method and sources are in `docs/research-summary.md` under "Time saved estimates". A timed run by a team member is the fallback, and can calibrate the estimate later. Review time always counts as agent time.
 
 ## Evidence still needed
 

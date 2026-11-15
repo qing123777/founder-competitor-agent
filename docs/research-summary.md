@@ -129,3 +129,42 @@ Limits were reported by a research subagent and not rechecked. Confirm them befo
 - Save pages with date and hash, then plant traps for the four failures.
 - Papers use two labellers. We will use one team member, and state this limit.
 - Compare code-only checks with an LLM checker, and test 1-4 search rounds.
+
+## Time saved estimates
+
+Read on 2026-11-15 by research subagents from arXiv PDFs. Key quotes for Si, Spatharioti, Fan, Liu and GDPval were rechecked in the PDF text. No study times competitor or pricing research by hand, so every row is a proxy.
+
+### Per-step times
+
+| Step | Time | Source | Setting |
+|---|---|---|---|
+| Find and compare one fact across two products | 3.4 min by search, 1.6 min with LLM search | [Spatharioti 2023](https://arxiv.org/abs/2307.03744) | 90 MTurk workers, car specs. Closest task to ours |
+| Find one simple fact with Google | 3.37 min | [Xu 2023](https://arxiv.org/abs/2307.01135) | 95 Prolific participants |
+| Check one claim on the open web | 8.8 min | [Fan 2020](https://arxiv.org/abs/2011.05448) | MTurk, political claims |
+| Check one claim with Google, three claims per task | about 3.9 min (11.78 per task) | [Xu 2023](https://arxiv.org/abs/2307.01135) | Same study as above |
+| Check one claim against passages already retrieved | 2.53 min | [Si 2024](https://arxiv.org/abs/2310.12558) | 80 crowdworkers, Wikipedia claims |
+| Check the citations in one AI search answer | about 4 min | [Liu 2023](https://arxiv.org/abs/2304.09848) | 34 trained annotators |
+| Check support when the citation points to the exact passage | about half the time of whole-document citations | [Slobodkin 2024](https://arxiv.org/abs/2403.17104) | MTurk |
+| Expert review of an AI deliverable | 109 min against 404 min by hand | [GDPval 2025](https://arxiv.org/abs/2510.04374) | 220 expert tasks |
+
+### Why review time must count
+
+- AI made experienced developers 19% slower, while they believed it made them 20% faster ([METR 2025](https://arxiv.org/abs/2507.09089)).
+- Only 9.77% of cited answers were checked, and random citations still raised trust ([Ding 2025](https://arxiv.org/abs/2501.01303)).
+- When the AI was wrong, people checking its explanation scored below no evidence at all ([Si 2024](https://arxiv.org/abs/2310.12558)).
+
+### Estimate (inference, unverified)
+
+Time saved = 1 - (agent run time + review time + redo time) / manual time, following GDPval.
+
+- Task: 4 competitors, 5 claims each, so 20 claims.
+- By hand: finding about 40 min plus checking 78-176 min, so roughly 1.5-3.5 hours.
+- With the agent: review 20-50 min with page links (Si), or 8-20 min with exact-passage links (Slobodkin), plus run time.
+- Count the review time the founder should spend, not what people actually spend.
+- Report a range, never one number above 80%. Add a line for when the agent is often wrong.
+
+### What this means
+
+- Link each claim to the exact quote on the page, not just the page. It is the strongest lever on review time found.
+- Review cards should cover the claims that need judgment, and the founder should spot-check a few others.
+
