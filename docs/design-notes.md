@@ -28,7 +28,13 @@ Support only four kinds of messages:
 - Follow-up questions on results, using collected evidence first.
 - Off-topic messages, with a short reply that returns to the task.
 
+## Later, if time allows
+
+- A line in the comparable bill for what a human doing the same work would cost, since buyers compare AI agents with hiring. Not in the first version.
+
 ## Golden set
+
+- Save only pricing pages and About pages. Remove people's names and email addresses before saving, because the rules forbid third-party personal data without a legal basis.
 
 - Include all four failures from `docs/problem-statement.md`, plus normal correct cases.
 - Use saved copies of pages, because live prices change.

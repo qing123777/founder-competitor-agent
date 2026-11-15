@@ -63,6 +63,7 @@ Time saved is estimated from published per-step times (decided 2026-11-15). The 
 
 ## Evidence still needed
 
+- Known limit: team members stand in for founders in every test, so whether founders find the output useful cannot be shown.
 - Founder pain rests on self-reports in two forum posts. No independent founder survey found, and the team has no founder access, so founder demand stays unproven.
 - Run existing AI tools on the golden set and score all four failures, using the same questions as our agent.
 - Check that the output is still useful when many claims are company-claimed or unknown.

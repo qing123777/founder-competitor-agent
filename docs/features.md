@@ -17,7 +17,8 @@ A review card asks: "Which source do you trust, or do you leave it in doubt?" Th
 The founder enters a typical customer's monthly usage. For each competitor, code works out what that customer would pay per month from the competitor's public prices.
 
 - Use only prices from claims in the evidence matrix. A conflicting price gives a range. An unknown price gives an unknown bill, with the reason.
-- Show how each bill was worked out, and any usage assumption the founder must set, such as minutes per call.
+- Show how each bill was worked out. When a bill needs a usage number the founder has not given, such as minutes per call, the agent asks the founder before working it out and never guesses. These questions do not count toward the limit of 3 direction questions.
+- Compare at most 5 competitors per run.
 - The bill describes the market. It never suggests the founder's price (`docs/adr/0002-no-price-recommendation.md`).
 
 Why it may stand out: AI agent pricing mixes seats, credits, usage and outcomes, so list prices cannot be compared directly. Evidence is in `docs/problem-statement.md`.
@@ -30,7 +31,10 @@ After the founder writes a decision, one AI argues for it and one against, and t
 - Each side makes at most 3 points, short enough to read in about a minute.
 - Neither side names a price.
 
-Proposed, not confirmed: one round only, and pressing "I've reviewed this" instead of typing a decision skips the debate.
+- One round: one argument for, one against (decided 2026-11-15).
+- When the evidence is one-sided, the opposing side says plainly that it has no strong case. It then lists the unknown and conflicting claims the founder may want to check. It never invents an attack.
+
+Still open: whether pressing "I've reviewed this" instead of typing a decision skips the debate.
 
 ## Honest source fallback
 
@@ -39,6 +43,7 @@ When the official page cannot be read, the agent says so and shows where each va
 | Situation | Behaviour |
 |---|---|
 | Official page blocks agents or needs a login | Do not bypass it (decided). Label the official value unknown and record the reason |
+| Official page and a third-party figure differ on list price | The official page wins: label it verified, with no review card. Keep the third-party figure as a note with its source and date |
 | Only a third-party figure is available | Keep the label unknown. Show the figure as a note with its source and date |
 | Only an old snapshot of the official page is available | Show it with its date. Label it outdated unless a newer source confirms it |
 

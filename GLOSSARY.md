@@ -55,7 +55,7 @@ What a price is charged per, such as seat, minute or credit.
 _Avoid_: Pricing model, when only the unit is meant
 
 **Market price range**:
-The lowest and highest public prices among competitors that use the same pricing unit. It describes the market and does not suggest a price.
+The lowest and highest comparable bills among the competitors compared. It describes the market and does not suggest a price.
 _Avoid_: Recommended range
 
 **Typical customer**:
