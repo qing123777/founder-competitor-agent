@@ -10,7 +10,7 @@ After the comparison, the founder either presses a review button or types a deci
 
 Each claim shows its label and an inline citation. The citation opens the exact quote on the source page, not just the page, because exact passages roughly halve checking time (see "Time saved estimates" in `docs/research-summary.md`).
 
-A review card asks: "Which source do you trust, or do you leave it in doubt?" The answer changes the result (decided 2026-11-15). Picking one source makes the comparable bill use that value. Leaving it in doubt gives that competitor a low and a high bill. The decision record keeps the answer. The claim keeps its conflicting label, with a note of the founder's pick, because the founder chose it and the agent did not verify it. Only conflicting claims get a card (decided 2026-11-15). An outdated claim needs no judgment: the newer value is used, and the older one stays as a note with its source and date.
+A review card asks: "Which source do you trust, or do you leave it in doubt?" The answer changes the result (decided 2026-11-15). Picking one source makes the comparable bill use that value. Leaving it in doubt gives that competitor a low and a high bill. The decision record keeps the answer. The claim keeps its conflicting label, with a note of the founder's pick, because the founder chose it and the agent did not verify it. Only conflicting claims get a card (decided 2026-11-15). An outdated claim needs no judgment: the cell shows the newer value with its own label, and the older one stays as a note labelled outdated, with its source and date (decided 2026-11-16). The golden set scores both: the newer value is used, and the older one is labelled outdated.
 
 ## Comparable bill (chosen)
 
@@ -36,13 +36,13 @@ After the founder writes a decision, one AI argues for it and one against, and t
 
 - Pressing "I've reviewed this" instead of typing a decision skips the debate, because there is no reason to argue about. The decision record says "not debated" (decided 2026-11-15).
 
-## Honest source fallback
+## Honest source fallback (chosen)
 
 When the official page cannot be read, the agent says so and shows where each value came from. It never fills the gap silently from another source.
 
 | Situation | Behaviour |
 |---|---|
-| Official page blocks agents or needs a login | Do not bypass it (decided). Label the official value unknown and record the reason |
+| Official page blocks agents or needs a login | Do not bypass it (decided). Label the official value unknown and record the reason. Next to it, a button opens a small text box where the founder can paste the page text or upload a screenshot (decided 2026-11-16). How a pasted value is labelled is not decided yet |
 | Official page and a third-party figure differ on list price | The official page wins: label it verified, with no review card. Keep the third-party figure as a note with its source and date |
 | Only a third-party figure is available | Label it unknown, with the reason and the figure next to the label, such as "unknown · third-party only: $39 (G2, 2026-03)". The bill is unknown |
 | Only an old snapshot of the official page is available | Label it unknown, with the reason and the old value next to the label, such as "unknown · only an old copy: $29 (2025-05)". The bill is unknown |

@@ -89,7 +89,7 @@ A question the agent asks the founder during the search, only when the answer ch
 _Avoid_: Clarifying question
 
 **Human checkpoint**:
-A point where the founder reviews, challenges or validates the agent's output before any decision. Review cards and the debate are checkpoints.
+A point where the founder reviews, challenges or validates the agent's output before any decision. Review cards, the debate, and reviewing the evidence matrix and comparable bills before pressing "I've reviewed this" are checkpoints (decided 2026-11-16).
 _Avoid_: Approval step
 
 **Review card**:

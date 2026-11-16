@@ -51,6 +51,18 @@ Neither sample's default view uses a status label. Competely's own FAQ says deta
 
 No paper on search stopping rules was found, so our candidate limit of 2-3 rounds must be tested.
 
+### Direction question limit
+
+Read on 2026-11-16 by hand (abstracts and one prompt file).
+
+| Source | Finding | Use for us |
+|---|---|---|
+| [Ask Less, Ask Better](https://arxiv.org/abs/2610.24411) | Across 8 LLMs and 4 customer-service domains, limiting agents to 1-3 questions cut user-attention cost by 36-73% and kept 86-94% of the reward from unlimited questions | Supports a limit of 3. Different domain, so still test it |
+| [InteractComp](https://arxiv.org/abs/2510.24668) | Search agents rarely ask when a query is ambiguous: best model 13.73% against 71.50% with full context. Forced questions help a lot | Agents ask too little, not too much |
+| [open_deep_research](https://github.com/langchain-ai/open_deep_research) prompt | Asks a clarifying question only if needed; after one, "almost always" asks no more | A popular open agent uses about 1 |
+
+OpenAI, Gemini, Perplexity and Claude research tools publish no question limit.
+
 ## AI debate with a human judge
 
 Read on 2026-11-04 by research subagents, and not rechecked by hand. Many sources were read in part or as abstracts. Vendor and README claims are unverified. No study was found of founders judging their own business decision, so all of this applies only by analogy.
@@ -107,6 +119,13 @@ Fixes in order:
 4. Wayback Machine snapshots, labelled with their date.
 
 If a site blocks agents or needs a login, do not bypass it. Label the claim unknown and record the reason.
+
+Notes from 2026-11-16, unverified:
+
+- No study was found of how often pricing pages block agents. The team should try about 20 competitor pricing pages from a laptop and count blocks.
+- A [vendor test](https://www.scrapingbee.com/blog/bots-blocking-bots-in-llm-driven-browsers/) found cloud-server runs stopped at a Cloudflare challenge, while a home connection passed. A deployed demo runs on a cloud server, so it may be blocked more than a laptop.
+- [Cloudflare signed agents](https://blog.cloudflare.com/signed-agents/) lets approved agents identify themselves. The first members are large operators such as ChatGPT agent, so it is not open to us.
+- ScrapingBee offers only a 1,000-credit trial, and its value is proxies that get past bot checks, which our rule forbids.
 
 ## Free tools
 
