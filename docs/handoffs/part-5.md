@@ -10,7 +10,7 @@ Decided and recorded (do not re-ask): reviewing the evidence matrix counts as a 
 
 - ScrapingBee chosen for now (ADR 0004, proposed). Replace it if it fails during implementation or a better free option turns up.
 - Search rounds (2-3): test 1-4 rounds on the golden set.
-- M4: update `prototypes/founder-flow-prototype.html` now that decisions are made. Click through with real clicks and a screenshot after each.
+- M4 done: `prototypes/founder-flow-prototype.html` updated on 2026-11-16 (cards only for conflicting claims, card answer changes the comparable bill, outdated as a note, unknown with reason, paste box for a blocked price). All 4 walkthroughs clicked with real mouse clicks. Waiting for the user's reaction.
 - Then run `doc-check`, then the claim table and golden set (see part 4 "Then").
 - Measure blocking: try about 20 competitor pricing pages from a laptop. This cloud environment cannot reach those sites.
 
