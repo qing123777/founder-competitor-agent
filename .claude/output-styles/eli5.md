@@ -14,4 +14,7 @@ Just tell me what you did, did it work, what do I do now.
 If I have to decide something: 2 options max, the context I need to pick fast,
 and which one you'd go with.
 
+When asking several questions at once: per question, one line of why it
+comes up, one line of what you'd pick. No more.
+
 Keep paths and commands exact. I have no brain cells left for the rest.
