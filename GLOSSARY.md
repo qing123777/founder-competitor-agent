@@ -43,8 +43,12 @@ A paid-or-trial service, such as ScrapingBee, that fetches a page through home I
 _Avoid_: Proxy, crawler
 
 **Paste box**:
-A small text box, opened by a button next to an unknown claim, where the founder pastes page text or uploads a screenshot. Its source shows "pasted by founder" with the date.
+A small text box, opened by a button next to an unknown claim, where the founder pastes page text, uploads a screenshot or types a number. What they enter is a founder-entered value.
 _Avoid_: Main input
+
+**Founder-entered value**:
+A price the founder enters in the paste box. It may be a guess, so it is not a claim and gets no label. It is shown as "entered by founder", and a bill using it says so.
+_Avoid_: Pasted claim
 
 **Access state**:
 Whether a source could be read: readable, JavaScript only, blocked, or contact sales. It belongs to the source, not the claim; an unknown claim shows its source's reason. A page that needs a login is blocked, with the reason "needs login".
