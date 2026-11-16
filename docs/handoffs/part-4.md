@@ -1,5 +1,7 @@
 # Handoff: Founder Competitor Agent, part 4
 
+> Superseded on 2026-11-16 by `docs/handoffs/part-5.md`. The "do not bypass" rule below was replaced by `docs/adr/0004-scraping-api-for-bot-blocked-pages.md`.
+
 Written 2026-11-15 at the end of part 3. Part 3's handoff (`docs/handoffs/part-3.md`) is superseded.
 
 ## Your first job

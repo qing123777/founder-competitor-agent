@@ -125,7 +125,7 @@ Notes from 2026-11-16, unverified:
 - No study was found of how often pricing pages block agents. The team should try about 20 competitor pricing pages from a laptop and count blocks.
 - A [vendor test](https://www.scrapingbee.com/blog/bots-blocking-bots-in-llm-driven-browsers/) found cloud-server runs stopped at a Cloudflare challenge, while a home connection passed. A deployed demo runs on a cloud server, so it may be blocked more than a laptop.
 - [Cloudflare signed agents](https://blog.cloudflare.com/signed-agents/) lets approved agents identify themselves. The first members are large operators such as ChatGPT agent, so it is not open to us.
-- ScrapingBee offers only a 1,000-credit trial (stealth requests cost about 75 credits each, so about 13 runs of one page). It gets past bot checks by sending requests through home and mobile IP addresses and a real browser, so the request looks like a person at home. It may break site terms. Chosen for now and declared (see ADR 0004); replace it if a better free option turns up. The hackathon rules do not cover it, because it is not an AI model.
+- ScrapingBee offers only a 1,000-credit trial (stealth requests cost about 75 credits each, so about 13 runs of one page). It gets past bot checks by sending requests through home and mobile IP addresses and a real browser, so the request looks like a person at home. It may break site terms. Chosen for now and declared (see ADR 0004); replace it if a better free option turns up. The Equal Access runtime policy covers models only; the AI Disclosure still lists it as a tool.
 - Bot checks work in layers: the IP address (cloud servers look suspicious), the request fingerprint (headers and how the connection is set up), whether the page's JavaScript runs, and behaviour such as speed. A plain Python request fails the second and third layers on protected sites; a local browser such as Playwright passes more. Unprotected pages work with either. A login wall is not a bot check: no tool gets past it without an account.
 
 ## Free tools
@@ -145,7 +145,7 @@ Limits were reported by a research subagent and not rechecked. Confirm them befo
 
 - Score per claim, and report each label separately instead of one accuracy number.
 - Count made-up prices and wrongly labelled unknowns.
-- Record each claim's access state: readable, JavaScript only, blocked or contact sales.
+- Record each source's access state: readable, JavaScript only, blocked or contact sales.
 - Save pages with date and hash, then plant traps for the four failures.
 - Papers use two labellers. We will use one team member, and state this limit.
 - Compare code-only checks with an LLM checker, and test 1-4 search rounds.
@@ -186,5 +186,5 @@ Time saved = 1 - (agent run time + review time + redo time) / manual time, follo
 ### What this means
 
 - Link each claim to the exact quote on the page, not just the page. It is the strongest lever on review time found.
-- Review cards cover only conflicting claims. There is no spot-check step; every citation opens the exact quote instead (see Known limits in `docs/problem-statement.md`).
+- Review cards cover only conflicting claims. There is no spot-check step; every citation opens the exact quote instead (see "Evidence still needed" in `docs/problem-statement.md`).
 

@@ -1,6 +1,6 @@
 # Design Notes
 
-Ideas to revisit after the metrics are set. Only the conversation scope is decided.
+Ideas to revisit after the metrics are set. Sections marked decided are settled; the rest are candidates.
 
 ## Checker
 
@@ -17,14 +17,14 @@ Compare this with checking every claim on the golden set. Keep the rules if each
 
 ## Search
 
-Let the agent search again when results are incomplete, up to 2-3 rounds per claim. Then label the claim unknown.
+Let the agent search again when results are incomplete, up to 2-3 rounds per claim. Then label the claim unknown. The 2-3 is untested: compare 1-4 rounds on the golden set.
 
 ## Conversation
 
 Support only five kinds of messages:
 
 - Asking about the founder's product and customers before the run, with no search.
-- Asking about direction during the search, only when the answer changes what gets searched. The agent decides how many to ask, from 0 up to 3 per run (decided 2026-11-16, backed by "Direction question limit" in `docs/research-summary.md`). Record the count per run.
+- Asking about direction during the search, only when the answer changes what gets searched. The agent decides how many to ask, from 0 up to 3 per run (decided 2026-11-16, backed by "Direction question limit" in `docs/research-summary.md`). Record the count per run. Untested in our domain.
 - Asking the founder for a usage number a comparable bill needs. These do not count toward the 3 direction questions.
 - Follow-up questions on results, using collected evidence first.
 - Off-topic messages, with a short reply that returns to the task.

@@ -34,6 +34,18 @@ _Avoid_: First-party source
 Any source not published by the competitor, such as a review site or news article.
 _Avoid_: External source
 
+**Bot check**:
+A site's test for automated visitors, such as a Cloudflare challenge. A login wall is not a bot check.
+_Avoid_: Firewall, captcha, when the whole check is meant
+
+**Scraping API**:
+A paid-or-trial service, such as ScrapingBee, that fetches a page through home IP addresses and a real browser so it passes bot checks. Declared in the AI Disclosure.
+_Avoid_: Proxy, crawler
+
+**Paste box**:
+A small text box, opened by a button next to an unknown claim, where the founder pastes page text or uploads a screenshot. Its source shows "pasted by founder" with the date.
+_Avoid_: Main input
+
 **Access state**:
 Whether a source could be read: readable, JavaScript only, blocked, or contact sales. It belongs to the source, not the claim; an unknown claim shows its source's reason. A page that needs a login is blocked, with the reason "needs login".
 _Avoid_: Status, when access is meant
@@ -105,6 +117,14 @@ The founder's decision and reason, or a note that they reviewed without deciding
 _Avoid_: Recommendation, report
 
 ## Testing
+
+**Grounding**:
+The rule that the agent and debate sides cite only claims and comparable bills in the evidence matrix, and never name a price.
+_Avoid_: Faithfulness
+
+**Single AI critic**:
+One AI that lists weaknesses in the founder's decision, used as the baseline the debate is compared with.
+_Avoid_: Judge
 
 **Planted trap**:
 A deliberate error placed in a saved page or a test decision, whose right answer the team knows in advance.
