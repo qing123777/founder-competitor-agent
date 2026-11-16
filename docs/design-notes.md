@@ -31,7 +31,7 @@ Support only five kinds of messages:
 
 ## Saved pages (decided)
 
-Applies to every page the agent or the team saves, at runtime and in the golden set. Save only pricing pages and About pages. Remove people's names and email addresses before saving, because the rules forbid third-party personal data without a legal basis.
+Applies to every page the agent or the team saves, at runtime and in the golden set. Save only pricing pages and About pages. Pricing pages include third-party pages that state a competitor's price, such as a review site, and old snapshots of a pricing page (decided 2026-11-16). Remove people's names and email addresses before saving, because the rules forbid third-party personal data without a legal basis.
 
 ## Later, if time allows
 

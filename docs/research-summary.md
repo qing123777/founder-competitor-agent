@@ -114,7 +114,7 @@ Nothing found combines a labelled competitor table with a debate a human judges.
 Fixes in order:
 
 1. Official pages and APIs, with sitemap or search-based URL discovery.
-2. Local browser rendering for JavaScript pages, following robots.txt and site terms.
+2. Local browser rendering for JavaScript pages. If a bot check still blocks the page, retry once through a scraping API (`docs/adr/0004-scraping-api-for-bot-blocked-pages.md`). The hackathon rules do not mention site terms or robots.txt (checked 2026-11-16); we declare the scraping API anyway.
 3. Saving each fetched page with its date and a hash. This also feeds the golden set.
 4. Wayback Machine snapshots, labelled with their date.
 
