@@ -42,7 +42,7 @@ When the official page cannot be read, the agent says so and shows where each va
 
 | Situation | Behaviour |
 |---|---|
-| Official page blocks agents or needs a login | Do not bypass it (decided). Label the official value unknown and record the reason. Next to it, a button opens a small text box where the founder can paste the page text or upload a screenshot (decided 2026-11-16). How a pasted value is labelled is not decided yet |
+| Official page blocks agents or needs a login | If a bot check blocks it, retry once through a scraping API (`docs/adr/0004-scraping-api-for-bot-blocked-pages.md`). If it still fails, or needs a login, label the official value unknown and record the reason. Next to it, a button opens a small text box where the founder can paste the page text or upload a screenshot (decided 2026-11-16). How a pasted value is labelled is not decided yet |
 | Official page and a third-party figure differ on list price | The official page wins: label it verified, with no review card. Keep the third-party figure as a note with its source and date |
 | Only a third-party figure is available | Label it unknown, with the reason and the figure next to the label, such as "unknown · third-party only: $39 (G2, 2026-03)". The bill is unknown |
 | Only an old snapshot of the official page is available | Label it unknown, with the reason and the old value next to the label, such as "unknown · only an old copy: $29 (2025-05)". The bill is unknown |

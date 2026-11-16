@@ -7,6 +7,7 @@ Do these later, while building or after results exist. Re-check the official rul
 - [ ] Choose runtime models that are open-weight or free tier
 - [ ] Track tokens or calls per run
 - [ ] AI Disclosure Statement: every model, provider, tool, role, plan and usage estimate
+- [ ] Declare the scraping API (ScrapingBee or its replacement) in the AI Disclosure and Responsible AI sections: it gets past bot checks (ADR 0004)
 - [ ] Architecture diagram
 - [ ] Public repo or workflow export, with install instructions
 - [ ] Free way for judges to test it

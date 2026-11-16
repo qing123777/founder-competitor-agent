@@ -8,7 +8,7 @@ Decided and recorded (do not re-ask): reviewing the evidence matrix counts as a 
 
 ## Open
 
-- Waiting on the user: use ScrapingBee or not. Docs currently say no (it bypasses bot checks; trial only). Recommend no.
+- ScrapingBee chosen for now (ADR 0004, proposed). Replace it if it fails during implementation or a better free option turns up.
 - New open question: how a value pasted by the founder is labelled.
 - Search rounds (2-3): test 1-4 rounds on the golden set.
 - M4: update `prototypes/founder-flow-prototype.html` now that decisions are made. Click through with real clicks and a screenshot after each.

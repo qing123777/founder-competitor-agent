@@ -118,14 +118,14 @@ Fixes in order:
 3. Saving each fetched page with its date and a hash. This also feeds the golden set.
 4. Wayback Machine snapshots, labelled with their date.
 
-If a site blocks agents or needs a login, do not bypass it. Label the claim unknown and record the reason.
+If a site blocks agents, retry through a scraping API; if it still fails or needs a login, label the claim unknown and record the reason (changed 2026-11-16, see `docs/adr/0004-scraping-api-for-bot-blocked-pages.md`).
 
 Notes from 2026-11-16, unverified:
 
 - No study was found of how often pricing pages block agents. The team should try about 20 competitor pricing pages from a laptop and count blocks.
 - A [vendor test](https://www.scrapingbee.com/blog/bots-blocking-bots-in-llm-driven-browsers/) found cloud-server runs stopped at a Cloudflare challenge, while a home connection passed. A deployed demo runs on a cloud server, so it may be blocked more than a laptop.
 - [Cloudflare signed agents](https://blog.cloudflare.com/signed-agents/) lets approved agents identify themselves. The first members are large operators such as ChatGPT agent, so it is not open to us.
-- ScrapingBee offers only a 1,000-credit trial (stealth requests cost about 75 credits each, so about 13 runs of one page). It gets past bot checks by sending requests through home and mobile IP addresses and a real browser, so the request looks like a person at home. This breaks our "do not bypass" rule and may break site terms, so it is recorded but not used. The hackathon rules do not cover it, because it is not an AI model.
+- ScrapingBee offers only a 1,000-credit trial (stealth requests cost about 75 credits each, so about 13 runs of one page). It gets past bot checks by sending requests through home and mobile IP addresses and a real browser, so the request looks like a person at home. It may break site terms. Chosen for now and declared (see ADR 0004); replace it if a better free option turns up. The hackathon rules do not cover it, because it is not an AI model.
 - Bot checks work in layers: the IP address (cloud servers look suspicious), the request fingerprint (headers and how the connection is set up), whether the page's JavaScript runs, and behaviour such as speed. A plain Python request fails the second and third layers on protected sites; a local browser such as Playwright passes more. Unprotected pages work with either. A login wall is not a bot check: no tool gets past it without an account.
 
 ## Free tools
