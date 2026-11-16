@@ -35,7 +35,7 @@ Any source not published by the competitor, such as a review site or news articl
 _Avoid_: External source
 
 **Access state**:
-Whether a source could be read: readable, JavaScript only, blocked, or contact sales.
+Whether a source could be read: readable, JavaScript only, blocked, or contact sales. It belongs to the source, not the claim; an unknown claim shows its source's reason. A page that needs a login is blocked, with the reason "needs login".
 _Avoid_: Status, when access is meant
 
 ## Claim labels
@@ -85,7 +85,7 @@ A table with one row per kind of information and one column per competitor, wher
 _Avoid_: Dashboard, knowledge graph
 
 **Direction question**:
-A question the agent asks the founder during the search, only when the answer changes what gets searched. At most 3 per run.
+A question the agent asks the founder during the search, only when the answer changes what gets searched. The agent decides how many, at most 3 per run.
 _Avoid_: Clarifying question
 
 **Human checkpoint**:
