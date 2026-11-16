@@ -48,7 +48,7 @@ Bills use only prices in the evidence matrix. Competitors whose bill is unknown 
 
 ## What we will measure
 
-Targets stay open until we have baseline results from manual work and existing AI tools.
+Targets stay open until we have baseline results from manual work and existing AI tools. Grounding is the deliberate exception: its target is none, because any break breaks a rule.
 
 | Area | Measure |
 |---|---|
@@ -57,9 +57,9 @@ Targets stay open until we have baseline results from manual work and existing A
 | Outdated | Share of outdated claims caught |
 | Conflicts | Share of real conflicts found, and share of reported conflicts that are real |
 | Unknown | Share of unavailable prices labelled unknown, number of made-up prices, and number of claims wrongly labelled unknown |
-| Comparable bills | Share of bills that match a hand-worked answer, kept apart from wrong prices read from pages. Unknown and range bills handled as the rules in `docs/features.md` say |
+| Comparable bills | Share of bills that match a hand-worked answer, kept apart from wrong prices read from pages. Unknown bills, and conflicts with a low and a high bill, handled as the rules in `docs/features.md` say |
 | Grounding | Number of runs where the agent or a debate side names a price, or cites anything outside the evidence matrix. Target: none |
-| Debate | Planted flaws in a decision that the opposing side finds, compared with a single AI critic on the same cases |
+| Debate | Planted traps in a decision that the opposing side finds, and labels a side misuses, compared with a single AI critic on the same cases |
 | Time saved | Manual time against agent time, including human review, on the same task |
 
 Time saved is estimated from published per-step times (decided 2026-11-15). The method and sources are in `docs/research-summary.md` under "Time saved estimates". A timed run by a team member is the fallback, and can calibrate the estimate later. Review time always counts as agent time.

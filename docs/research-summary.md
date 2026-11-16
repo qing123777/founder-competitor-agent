@@ -18,7 +18,7 @@ ChatGPT deep research could not be read. Perplexity's citation format was not ch
 ### What this means
 
 - A sourced AI competitor table already exists and is cheap. It cannot be our main selling point.
-- Possible gaps: a label per claim, price ranges by pricing unit, no price recommendation, and an enforced human checkpoint.
+- Possible gaps: a label per claim, comparable bills for one typical customer, no price recommendation, and an enforced human checkpoint.
 - These gaps are only partly tested. See the Competely test below.
 
 ### Competely sample test
@@ -96,7 +96,7 @@ Nothing found combines a labelled competitor table with a debate a human judges.
 ### What this means
 
 - Debate may not beat a single AI critic, so compare the two on our own test cases.
-- We cannot claim better decisions, because no answer key exists for them. Measure planted flaws found and labels misused.
+- We cannot claim better decisions, because no answer key exists for them. Measure planted traps found and labels misused.
 - Check citations in code. The strongest results depend on verified evidence.
 - Keep rounds short and fixed. Extra rounds and judge questions showed little gain.
 - Do not force disagreement when evidence is one-sided. Report only the attacks the evidence supports, and say when they are weak. This is our inference, untested by any study found.
@@ -186,5 +186,5 @@ Time saved = 1 - (agent run time + review time + redo time) / manual time, follo
 ### What this means
 
 - Link each claim to the exact quote on the page, not just the page. It is the strongest lever on review time found.
-- Review cards should cover the claims that need judgment, and the founder should spot-check a few others.
+- Review cards cover only conflicting claims. There is no spot-check step; every citation opens the exact quote instead (see Known limits in `docs/problem-statement.md`).
 

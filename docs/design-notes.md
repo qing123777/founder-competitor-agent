@@ -29,7 +29,7 @@ Support only five kinds of messages:
 - Follow-up questions on results, using collected evidence first.
 - Off-topic messages, with a short reply that returns to the task.
 
-## Saved pages
+## Saved pages (decided)
 
 Applies to every page the agent or the team saves, at runtime and in the golden set. Save only pricing pages and About pages. Remove people's names and email addresses before saving, because the rules forbid third-party personal data without a legal basis.
 

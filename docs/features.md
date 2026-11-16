@@ -16,7 +16,7 @@ A review card asks: "Which source do you trust, or do you leave it in doubt?" Th
 
 The founder enters a typical customer's monthly usage. For each competitor, code works out what that customer would pay per month from the competitor's public prices.
 
-- Use only prices from claims in the evidence matrix. A conflicting price gives a low and a high bill. An unknown price gives an unknown bill, with the reason.
+- Use only prices from claims in the evidence matrix. A conflicting price gives a low and a high bill, unless the founder picked one source on its review card; then the bill uses that value. An unknown price gives an unknown bill, with the reason.
 - Show how each bill was worked out. When a bill needs a usage number the founder has not given, such as minutes per call, the agent asks the founder before working it out and never guesses. These questions do not count toward the limit of 3 direction questions.
 - Compare at most 5 competitors per run.
 - The bill describes the market. It never suggests the founder's price (`docs/adr/0002-no-price-recommendation.md`).
@@ -42,7 +42,7 @@ When the official page cannot be read, the agent says so and shows where each va
 
 | Situation | Behaviour |
 |---|---|
-| Official page blocks agents or needs a login | If a bot check blocks it, retry once through a scraping API (`docs/adr/0004-scraping-api-for-bot-blocked-pages.md`). If it still fails, or needs a login, label the official value unknown and record the reason. Next to it, a button opens a small text box where the founder can paste the page text or upload a screenshot (decided 2026-11-16). How a pasted value is labelled is not decided yet |
+| Official page blocks agents or needs a login | If a bot check blocks it, retry once through a scraping API (`docs/adr/0004-scraping-api-for-bot-blocked-pages.md`). If it still fails, or needs a login, label the official value unknown and record the reason. Next to it, a button opens a small text box where the founder can paste the page text or upload a screenshot (decided 2026-11-16). A pasted value gets no special label: its source shows "pasted by founder" with the date, and the founder's own paste is trusted (decided 2026-11-16) |
 | Official page and a third-party figure differ on list price | The official page wins: label it verified, with no review card. Keep the third-party figure as a note with its source and date |
 | Only a third-party figure is available | Label it unknown, with the reason and the figure next to the label, such as "unknown · third-party only: $39 (G2, 2026-03)". The bill is unknown |
 | Only an old snapshot of the official page is available | Label it unknown, with the reason and the old value next to the label, such as "unknown · only an old copy: $29 (2025-05)". The bill is unknown |
