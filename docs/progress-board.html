@@ -27,48 +27,47 @@ h2 small { color: var(--muted); font-weight: 400; margin-left: auto; font-varian
 .done i { background: var(--done); } .todo i { background: var(--todo); } .open i { background: var(--open); }
 ul { margin: 0; padding-left: 18px; display: grid; gap: 7px; }
 li { overflow-wrap: anywhere; }
-code { font-size: 12.5px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
-.who { color: var(--muted); font-size: 12.5px; }
 </style>
 <main>
   <header>
-    <h1>Founder Competitor Agent 进度</h1>
-    <p class="sub">阶段 1（定文档）· 更新于 2026-11-17 · 截止 2026-12-18 17:00 巴黎时间</p>
+    <h1>Founder Competitor Agent progress</h1>
+    <p class="sub">Updated 2026-11-17 · Deadline 2026-12-18 17:00 Paris time</p>
   </header>
   <div class="cols">
     <section class="done">
-      <h2><i></i>已完成<small>8</small></h2>
+      <h2><i></i>Done<small>7</small></h2>
       <ul>
-        <li>核心文档写好：问题陈述、功能表、词汇表、研究总结、设计笔记</li>
-        <li>上一轮留下的 5 个团队决定全部定了</li>
-        <li>人工检查点：创始人看完证据表和账单，再按“我看过了”</li>
-        <li>方向问题：0 到 3 个，由 agent 自己决定</li>
-        <li>页面被挡：重试一次，还不行就标 unknown，加一个小输入框</li>
-        <li>创始人自己填的价格不贴标签，只写“创始人填写”</li>
-        <li>原型更新好了，4 条流程用真实点击检查过</li>
-        <li>查过规则：Hermes Agent 可以用，只要模型免费并申报</li>
+        <li>Problem statement: who the agent helps and what it does</li>
+        <li>Feature list and how success will be measured</li>
+        <li>Human checkpoint: the founder reviews the evidence and the bills, then presses "I've reviewed this"</li>
+        <li>Blocked pages: retry once, then show unknown with a small box for the founder's own number</li>
+        <li>Clickable prototype of the founder's flow</li>
+        <li>Rules check: Hermes Agent is allowed if its models are free and declared</li>
+        <li>Estimate of manual time for the task: about 2 to 3.5 hours</li>
       </ul>
     </section>
     <section class="todo">
-      <h2><i></i>还没完成<small>8</small></h2>
+      <h2><i></i>Not done yet<small>10</small></h2>
       <ul>
-        <li>点一遍原型，说哪里不对 <span class="who">（你）</span></li>
-        <li>再跑一次 <code>doc-check</code></li>
-        <li>定 claim 表和一小套 golden set（标准答案题库）</li>
-        <li>用 golden set 测搜索 1 到 4 轮哪个最好</li>
-        <li>从你的电脑试约 20 个定价页，看多少被挡 <span class="who">（你）</span></li>
-        <li>建 Devpost 项目，邀请队友 <span class="who">（你）</span></li>
-        <li>把 <code>main-kyve9g</code> 的内容合进 <code>main</code></li>
-        <li>之后：<code>/setup-matt-pocock-skills</code> → <code>/to-spec</code> → <code>/to-tickets</code> → <code>/implement</code></li>
+        <li>Create the Devpost project and invite teammates</li>
+        <li>Choose runtime models that are open-weight or free tier</li>
+        <li>Build the agent</li>
+        <li>Build the test set with known answers, and score the agent on it</li>
+        <li>Measure time saved: our agent's time against manual time on the same task</li>
+        <li>Free way for judges to test it</li>
+        <li>Public repo with install instructions and an architecture diagram</li>
+        <li>AI Disclosure Statement: every model, provider and tool used</li>
+        <li>Project page in English: Time-Saved Report, Human Judgment, Responsible AI</li>
+        <li>Demo video, 3 minutes at most, showing a full run and the human checkpoint</li>
       </ul>
     </section>
     <section class="open">
-      <h2><i></i>还不确定<small>4</small></h2>
+      <h2><i></i>Not sure yet<small>4</small></h2>
       <ul>
-        <li>ScrapingBee：暂定用。免费额度大概只够 13 页（没验证），不行就换</li>
-        <li>搜索几轮：现在写 2 到 3 轮，只是猜的，还没测</li>
-        <li>到底有多少竞品页面会挡我们，还没量过</li>
-        <li>原型小怪处：选了一边的来源后，另一边还显示“待查”</li>
+        <li>ScrapingBee for blocked pages: chosen for now. Its free trial may cover only about 13 pages (unverified)</li>
+        <li>How many competitor pages will block us: not measured</li>
+        <li>How many search rounds the agent runs: 2 to 3 is a guess, not tested</li>
+        <li>Manual time: use the estimate from other people's studies, or time ourselves by hand</li>
       </ul>
     </section>
   </div>
