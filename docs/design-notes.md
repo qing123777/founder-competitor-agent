@@ -25,7 +25,7 @@ A teammate's idea, added 2026-11-17. A shared store of basics on AI agent compan
 
 ## Evaluator in parallel
 
-The evaluator checks claims while search keeps going, instead of after it ends. Untested.
+The evaluator checks claims while search keeps going, instead of after it ends. Untested. It could be an NLI model (natural language inference: does this quote support this claim?), an open-weight model from Hugging Face. Not decided.
 
 ## Conversation
 
