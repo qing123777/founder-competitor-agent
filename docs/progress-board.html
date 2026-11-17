@@ -29,6 +29,7 @@ figcaption { color: var(--muted); font-size: 13px; margin-top: 10px; }
 .agent { fill: var(--soft); stroke: var(--accent); stroke-width: 1.6; }
 .human { fill: var(--panel); stroke: var(--human); stroke-width: 2; }
 .frame { fill: none; stroke: var(--line); stroke-width: 1.4; stroke-dasharray: 6 5; }
+.hitl { fill: none; stroke: var(--human); stroke-width: 1.4; stroke-dasharray: 3 4; }
 .frame.solid { stroke-dasharray: none; }
 .edge { fill: none; stroke: currentColor; stroke-width: 1.4; }
 .edge.dash { stroke-dasharray: 5 4; }
@@ -39,7 +40,7 @@ figcaption { color: var(--muted); font-size: 13px; margin-top: 10px; }
 .lab { fill: currentColor; font-size: 12px; }
 .tip { fill: currentColor; }
 .cols { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
-.cols section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.rules, .cols section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
 h2 { font-family: var(--head); font-size: 15px; margin: 0 0 8px; }
 ul { margin: 0; padding-left: 18px; display: grid; gap: 5px; }
 .tag { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
@@ -74,6 +75,7 @@ ul { margin: 0; padding-left: 18px; display: grid; gap: 5px; }
       <text class="lab" x="184" y="208" text-anchor="middle">query</text>
       <line class="edge dash" x1="220" y1="252" x2="152" y2="252" marker-end="url(#arw)"/>
       <text class="lab" x="186" y="298" text-anchor="middle">0–3 follow-ups</text>
+      <text class="h" x="186" y="316" text-anchor="middle">HUMAN IN THE LOOP</text>
 
       <!-- Module 1 -->
       <rect class="frame solid" x="450" y="24" width="250" height="344" rx="12"/>
@@ -95,20 +97,24 @@ ul { margin: 0; padding-left: 18px; display: grid; gap: 5px; }
       <text class="lab" x="585" y="196">claims + sources</text>
       <text class="s" x="585" y="212">runs in parallel</text>
 
+      <!-- Human in the loop zone -->
+      <rect class="hitl" x="740" y="78" width="358" height="276" rx="14"/>
+      <text class="h" x="1092" y="100" text-anchor="end">HUMAN IN THE LOOP</text>
+
       <!-- Module 2 -->
-      <rect class="frame solid" x="750" y="96" width="180" height="214" rx="12"/>
+      <rect class="frame solid" x="750" y="96" width="180" height="248" rx="12"/>
       <text class="m" x="766" y="122">MODULE 2</text>
       <text class="t" x="766" y="146">Evidence matrix</text>
-      <text class="s" x="766" y="170">verified</text>
-      <text class="s" x="766" y="188">company-claimed</text>
-      <text class="s" x="766" y="206">outdated</text>
-      <text class="s" x="766" y="224">conflicting → review card</text>
-      <text class="s" x="766" y="242">unknown (+ paste box)</text>
-      <text class="lab" x="766" y="272">+ comparable bills</text>
-      <text class="s" x="766" y="290">for one typical customer</text>
+      <text class="lab" x="766" y="168">each claim gets one label:</text>
+      <text class="s" x="772" y="188">• verified</text>
+      <text class="s" x="772" y="206">• company-claimed</text>
+      <text class="s" x="772" y="224">• outdated</text>
+      <text class="s" x="772" y="242">• conflicting → review card</text>
+      <text class="s" x="772" y="260">• unknown → paste box</text>
+      <text class="lab" x="766" y="296">+ comparable bills</text>
+      <text class="s" x="766" y="314">for one typical customer</text>
 
       <path class="edge" d="M680,294 C716,294 716,200 748,200" marker-end="url(#arw)"/>
-      <text class="lab" x="708" y="334">labelled claims</text>
 
       <!-- Human checkpoint -->
       <rect class="human" x="958" y="146" width="136" height="112" rx="10"/>
@@ -125,7 +131,7 @@ ul { margin: 0; padding-left: 18px; display: grid; gap: 5px; }
       <text class="s" x="766" y="464">agents argue one point with sources,</text>
       <text class="s" x="766" y="480">founder judges → decision record</text>
       <path class="edge dash" d="M1026,258 L1026,392" marker-end="url(#arw)"/>
-      <text class="lab" x="1034" y="330">if wanted</text>
+      <text class="lab" x="1034" y="378">if wanted</text>
 
       <!-- Knowledge base -->
       <path class="box" d="M220,420 a235,14 0 0 1 470,0 v82 a235,14 0 0 1 -470,0 z"/>
@@ -142,6 +148,18 @@ ul { margin: 0; padding-left: 18px; display: grid; gap: 5px; }
     </div>
     <figcaption>Solid boxes are planned. Dashed boxes and arrows are optional or happen only sometimes. Blue boxes are AI agents; orange is the founder. On a phone, scroll the diagram sideways.</figcaption>
   </figure>
+
+  <section class="rules">
+    <p class="tag">Outside the modules</p>
+    <h2>Main agent rules</h2>
+    <ul>
+      <li>Asks 0 to 3 direction questions. It decides how many.</li>
+      <li>Asks the founder for a missing usage number, such as minutes per call, before working out a bill. Never guesses it. These questions don't count toward the 3.</li>
+      <li>Searches until it judges the info is enough: 2 to 3 rounds per claim (untested), then labels the claim unknown.</li>
+      <li>Never logs in to a site. A login page means unknown, "needs login".</li>
+      <li>Every claim links to the exact quote in its source.</li>
+    </ul>
+  </section>
 
   <div class="cols">
     <section>
