@@ -27,6 +27,10 @@ A teammate's idea, added 2026-11-17. A shared store of basics on AI agent compan
 
 The evaluator checks claims while search keeps going, instead of after it ends. Untested. It could be an NLI model (natural language inference: does this quote support this claim?), an open-weight model from Hugging Face. Not decided.
 
+## Stack (for now)
+
+Added 2026-11-17, not decided. Build the agents with Hermes Agent (Nous Research, MIT licence). Run them on NVIDIA open-source models, still to explore. Both must be declared in the AI Disclosure, and the models must stay open-weight or free tier.
+
 ## Conversation
 
 Support only five kinds of messages:
