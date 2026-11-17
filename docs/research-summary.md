@@ -180,6 +180,7 @@ Time saved = 1 - (agent run time + review time + redo time) / manual time, follo
 - Task: 4 competitors, 5 claims each, so 20 claims.
 - By hand: finding about 40 min (12 lookups at 3.4 min, Spatharioti) plus checking 78-176 min (20 claims at 3.9-8.8 min, Xu and Fan), so roughly 2-3.5 hours. About 70 min at the low end if finding and checking happen in one pass.
 - With the agent: review 20-50 min with page links (Si), or about half that, 10-25 min, with exact-passage links (Slobodkin), plus run time.
+- Decided 2026-11-17: the manual side stays this estimate from published studies, cited and marked as an estimate. The rules accept a "measured or reasonably estimated" saving. The agent side is our own measurement.
 - Count the review time the founder should spend, not what people actually spend.
 - Report a range, never one number above 80%. Add a line for when the agent is often wrong.
 
