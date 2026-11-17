@@ -19,6 +19,14 @@ Compare this with checking every claim on the golden set. Keep the rules if each
 
 Let the agent search again when results are incomplete, up to 2-3 rounds per claim. Then label the claim unknown. The 2-3 is untested: compare 1-4 rounds on the golden set.
 
+## Knowledge base
+
+A teammate's idea, added 2026-11-17. A shared store of basics on AI agent companies, used by the main agent and the evaluator, so search goes after deeper, specific facts. Not decided: vector or relational database, and what goes in it. If vector, use hybrid search (keyword plus vector similarity). Its facts still need a source and a date, like any claim.
+
+## Evaluator in parallel
+
+The evaluator checks claims while search keeps going, instead of after it ends. Untested.
+
 ## Conversation
 
 Support only five kinds of messages:
