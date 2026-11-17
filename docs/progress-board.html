@@ -1,72 +1,174 @@
-<title>Competitor Agent 进度板</title>
+<title>Competitor Agent Workflow</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
 <style>
-/* Layout: three status columns side by side, stacking to one column on a phone. */
+/* Layout: one wide flow diagram (left to right), short notes underneath. */
 :root {
-  --bg: #f5f7f8; --panel: #ffffff; --fg: #17212b; --muted: #5d6b78; --line: #dbe2e8;
-  --done: #1f8a5b; --todo: #2f6fd6; --open: #c07a12;
-  --font: "Inter", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --bg: #f4f6f8; --panel: #ffffff; --fg: #18222c; --muted: #5e6c79; --line: #c9d3dc;
+  --accent: #2563c9; --human: #c46a12; --soft: #e8eef6;
+  --body: "Inter", system-ui, sans-serif; --head: "Space Grotesk", "Inter", system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --bg: #12171c; --panel: #1b2229; --fg: #e8edf1; --muted: #9aa7b3; --line: #2c3640;
-  --done: #4cc38a; --todo: #6ea4f5; --open: #e5a640; color-scheme: dark } }
+  --bg: #11161b; --panel: #1a2128; --fg: #e7ecf0; --muted: #98a5b1; --line: #3a4652;
+  --accent: #6fa3f5; --human: #e9a04e; --soft: #1f2a36; color-scheme: dark } }
 :root[data-theme="dark"] {
-  --bg: #12171c; --panel: #1b2229; --fg: #e8edf1; --muted: #9aa7b3; --line: #2c3640;
-  --done: #4cc38a; --todo: #6ea4f5; --open: #e5a640; color-scheme: dark }
-body { background: var(--bg); color: var(--fg); font-family: var(--font); line-height: 1.55;
+  --bg: #11161b; --panel: #1a2128; --fg: #e7ecf0; --muted: #98a5b1; --line: #3a4652;
+  --accent: #6fa3f5; --human: #e9a04e; --soft: #1f2a36; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); line-height: 1.55;
   padding-block: 28px; padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-main { max-width: 1080px; margin: 0 auto; display: grid; gap: 20px; }
-h1 { font-size: 22px; margin: 0; }
+main { max-width: 1120px; margin: 0 auto; display: grid; gap: 22px; }
+h1 { font-family: var(--head); font-size: 24px; margin: 0; text-wrap: balance; }
 .sub { color: var(--muted); margin: 4px 0 0; }
-.cols { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; }
-section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; min-width: 0; }
-h2 { font-size: 16px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
-h2 i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
-h2 small { color: var(--muted); font-weight: 400; margin-left: auto; font-variant-numeric: tabular-nums; }
-.done i { background: var(--done); } .todo i { background: var(--todo); } .open i { background: var(--open); }
-ul { margin: 0; padding-left: 18px; display: grid; gap: 7px; }
-li { overflow-wrap: anywhere; }
+figure { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; }
+.scroll { overflow-x: auto; }
+svg { display: block; width: 100%; min-width: 860px; height: auto; color: var(--fg); font-family: var(--body); }
+figcaption { color: var(--muted); font-size: 13px; margin-top: 10px; }
+/* diagram parts */
+.box { fill: var(--panel); stroke: currentColor; stroke-width: 1.4; }
+.agent { fill: var(--soft); stroke: var(--accent); stroke-width: 1.6; }
+.human { fill: var(--panel); stroke: var(--human); stroke-width: 2; }
+.frame { fill: none; stroke: var(--line); stroke-width: 1.4; stroke-dasharray: 6 5; }
+.frame.solid { stroke-dasharray: none; }
+.edge { fill: none; stroke: currentColor; stroke-width: 1.4; }
+.edge.dash { stroke-dasharray: 5 4; }
+.t { fill: currentColor; font-size: 14px; font-weight: 600; }
+.s { fill: var(--muted); font-size: 12px; }
+.m { fill: var(--accent); font-size: 12px; font-weight: 600; letter-spacing: .06em; }
+.h { fill: var(--human); font-size: 12px; font-weight: 600; letter-spacing: .06em; }
+.lab { fill: currentColor; font-size: 12px; }
+.tip { fill: currentColor; }
+.cols { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.cols section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+h2 { font-family: var(--head); font-size: 15px; margin: 0 0 8px; }
+ul { margin: 0; padding-left: 18px; display: grid; gap: 5px; }
+.tag { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 </style>
 <main>
   <header>
-    <h1>Founder Competitor Agent progress</h1>
-    <p class="sub">Updated 2026-11-17 · Deadline 2026-12-18 17:00 Paris time</p>
+    <h1>Competitor Agent workflow</h1>
+    <p class="sub">How the backend works for now · 2026-11-17 · draft, not built yet</p>
   </header>
+
+  <figure>
+    <div class="scroll">
+    <svg viewBox="0 0 1100 540" role="img" aria-label="The founder asks the main agent. The main agent may ask up to 3 follow-ups, then searches the web. An evaluator agent checks the claims in parallel. Both use a shared knowledge base for basics. Labelled claims go into the evidence matrix, the founder reviews it, and an optional debate follows.">
+      <defs>
+        <marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path class="tip" d="M0,0 L10,5 L0,10 z"/>
+        </marker>
+      </defs>
+
+      <!-- Founder -->
+      <rect class="human" x="20" y="196" width="130" height="72" rx="10"/>
+      <text class="t" x="85" y="228" text-anchor="middle">Founder</text>
+      <text class="s" x="85" y="248" text-anchor="middle">asks a question</text>
+
+      <!-- Main agent -->
+      <rect class="agent" x="220" y="186" width="170" height="92" rx="10"/>
+      <text class="t" x="305" y="222" text-anchor="middle">Main agent</text>
+      <text class="s" x="305" y="242" text-anchor="middle">talks to the founder,</text>
+      <text class="s" x="305" y="258" text-anchor="middle">decides when it has enough</text>
+
+      <line class="edge" x1="150" y1="216" x2="218" y2="216" marker-end="url(#arw)"/>
+      <text class="lab" x="184" y="208" text-anchor="middle">query</text>
+      <line class="edge dash" x1="220" y1="252" x2="152" y2="252" marker-end="url(#arw)"/>
+      <text class="lab" x="186" y="298" text-anchor="middle">0–3 follow-ups</text>
+
+      <!-- Module 1 -->
+      <rect class="frame solid" x="450" y="24" width="250" height="344" rx="12"/>
+      <text class="m" x="468" y="50">MODULE 1 · AGENTIC RAG</text>
+
+      <rect class="box" x="470" y="66" width="210" height="84" rx="8"/>
+      <text class="t" x="575" y="94" text-anchor="middle">Search tool</text>
+      <text class="s" x="575" y="114" text-anchor="middle">web search + read pages</text>
+      <text class="s" x="575" y="132" text-anchor="middle">blocked → retry via scraping API</text>
+
+      <rect class="agent" x="470" y="250" width="210" height="88" rx="8"/>
+      <text class="t" x="575" y="280" text-anchor="middle">Evaluator agent</text>
+      <text class="s" x="575" y="300" text-anchor="middle">checks each claim</text>
+      <text class="s" x="575" y="318" text-anchor="middle">against its source</text>
+
+      <path class="edge" d="M390,206 C430,206 430,108 468,108" marker-end="url(#arw)"/>
+      <text class="lab" x="376" y="160">searches</text>
+      <line class="edge" x1="575" y1="150" x2="575" y2="248" marker-end="url(#arw)"/>
+      <text class="lab" x="585" y="196">claims + sources</text>
+      <text class="s" x="585" y="212">runs in parallel</text>
+
+      <!-- Module 2 -->
+      <rect class="frame solid" x="750" y="96" width="180" height="214" rx="12"/>
+      <text class="m" x="766" y="122">MODULE 2</text>
+      <text class="t" x="766" y="146">Evidence matrix</text>
+      <text class="s" x="766" y="170">verified</text>
+      <text class="s" x="766" y="188">company-claimed</text>
+      <text class="s" x="766" y="206">outdated</text>
+      <text class="s" x="766" y="224">conflicting → review card</text>
+      <text class="s" x="766" y="242">unknown (+ paste box)</text>
+      <text class="lab" x="766" y="272">+ comparable bills</text>
+      <text class="s" x="766" y="290">for one typical customer</text>
+
+      <path class="edge" d="M680,294 C716,294 716,200 748,200" marker-end="url(#arw)"/>
+      <text class="lab" x="690" y="324">labelled claims</text>
+
+      <!-- Human checkpoint -->
+      <rect class="human" x="958" y="146" width="136" height="112" rx="10"/>
+      <text class="h" x="1026" y="172" text-anchor="middle">CHECKPOINT</text>
+      <text class="t" x="1026" y="196" text-anchor="middle">Founder</text>
+      <text class="t" x="1026" y="214" text-anchor="middle">reviews</text>
+      <text class="s" x="1026" y="238" text-anchor="middle">"I've reviewed this"</text>
+      <line class="edge" x1="930" y1="202" x2="956" y2="202" marker-end="url(#arw)"/>
+
+      <!-- Module 3 optional -->
+      <rect class="frame" x="750" y="394" width="336" height="96" rx="12"/>
+      <text class="m" x="766" y="420">MODULE 3 · OPTIONAL</text>
+      <text class="t" x="766" y="444">Debate</text>
+      <text class="s" x="766" y="464">agents argue one point with sources,</text>
+      <text class="s" x="766" y="480">founder judges → decision record</text>
+      <path class="edge dash" d="M1026,258 L1026,392" marker-end="url(#arw)"/>
+      <text class="lab" x="1034" y="330">if wanted</text>
+
+      <!-- Knowledge base -->
+      <path class="box" d="M220,420 a235,14 0 0 1 470,0 v82 a235,14 0 0 1 -470,0 z"/>
+      <path class="edge" d="M220,420 a235,14 0 0 0 470,0"/>
+      <text class="t" x="455" y="458" text-anchor="middle">Knowledge base (shared)</text>
+      <text class="s" x="455" y="478" text-anchor="middle">basics on AI agent companies · hybrid search: keyword + vector</text>
+      <text class="s" x="455" y="496" text-anchor="middle">database type not decided: vector or relational</text>
+
+      <line class="edge dash" x1="305" y1="406" x2="305" y2="280" marker-end="url(#arw)"/>
+      <text class="lab" x="313" y="350">looks up basics</text>
+      <line class="edge dash" x1="575" y1="406" x2="575" y2="340" marker-end="url(#arw)"/>
+      <text class="lab" x="583" y="380">looks up basics</text>
+    </svg>
+    </div>
+    <figcaption>Solid boxes are planned. Dashed boxes and arrows are optional or happen only sometimes. Blue boxes are AI agents; orange is the founder. On a phone, scroll the diagram sideways.</figcaption>
+  </figure>
+
   <div class="cols">
-    <section class="done">
-      <h2><i></i>Done<small>7</small></h2>
+    <section>
+      <p class="tag">Module 1</p>
+      <h2>Agentic RAG</h2>
       <ul>
-        <li>Problem statement: who the agent helps and what it does</li>
-        <li>Feature list and how success will be measured</li>
-        <li>Human checkpoint: the founder reviews the evidence and the bills, then presses "I've reviewed this"</li>
-        <li>Blocked pages: retry once, then show unknown with a small box for the founder's own number</li>
-        <li>Clickable prototype of the founder's flow</li>
-        <li>Rules check: Hermes Agent is allowed if its models are free and declared</li>
-        <li>Estimate of manual time for the task: about 2 to 3.5 hours</li>
+        <li>The main agent searches until it judges the info is enough</li>
+        <li>The knowledge base covers basics, so search goes after deeper, specific facts</li>
+        <li>The evaluator checks claims while search keeps going</li>
       </ul>
     </section>
-    <section class="todo">
-      <h2><i></i>Not done yet<small>10</small></h2>
+    <section>
+      <p class="tag">Module 2</p>
+      <h2>Evidence matrix</h2>
       <ul>
-        <li>Create the Devpost project and invite teammates</li>
-        <li>Choose runtime models that are open-weight or free tier</li>
-        <li>Build the agent</li>
-        <li>Build the test set with known answers, and score the agent on it</li>
-        <li>Measure time saved: our agent's measured time against the manual estimate, with sources cited and marked as an estimate</li>
-        <li>Free way for judges to test it</li>
-        <li>Public repo with install instructions and an architecture diagram</li>
-        <li>AI Disclosure Statement: every model, provider and tool used</li>
-        <li>Project page in English: Time-Saved Report, Human Judgment, Responsible AI</li>
-        <li>Demo video, 3 minutes at most, showing a full run and the human checkpoint</li>
+        <li>Every claim gets one label and links to the exact quote</li>
+        <li>Only conflicting claims get a review card</li>
+        <li>The founder reviews this before any decision</li>
       </ul>
     </section>
-    <section class="open">
-      <h2><i></i>Not sure yet<small>3</small></h2>
+    <section>
+      <p class="tag">Not decided yet</p>
+      <h2>Open questions</h2>
       <ul>
-        <li>ScrapingBee for blocked pages: chosen for now. Its free trial may cover only about 13 pages (unverified)</li>
-        <li>How many competitor pages will block us: not measured</li>
-        <li>How many search rounds the agent runs: 2 to 3 is a guess, not tested</li>
+        <li>Knowledge base: vector or relational database, and what goes in it</li>
+        <li>Module 3 debate: in the first version or later</li>
+        <li>Scraping API: ScrapingBee for now, replace it if it fails</li>
       </ul>
     </section>
   </div>
