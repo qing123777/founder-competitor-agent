@@ -23,7 +23,11 @@ h1 { font-family: var(--head); font-size: 24px; margin: 0; text-wrap: balance; }
 figure { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; }
 .scroll { overflow-x: auto; }
 svg { display: block; width: 100%; min-width: 860px; height: auto; color: var(--fg); font-family: var(--body); }
-figcaption { color: var(--muted); font-size: 13px; margin-top: 10px; }
+figcaption { color: var(--muted); font-size: 13px; margin-top: 12px; }
+figcaption p { margin: 8px 0 0; }
+.legend { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.legend li { display: flex; align-items: center; gap: 8px; color: var(--fg); }
+svg.sw { width: 40px; min-width: 0; height: 22px; flex: none; color: var(--fg); overflow: visible; }
 /* diagram parts */
 .box { fill: var(--panel); stroke: currentColor; stroke-width: 1.4; }
 .agent { fill: var(--soft); stroke: var(--accent); stroke-width: 1.6; }
@@ -87,9 +91,10 @@ ul { margin: 0; padding-left: 18px; display: grid; gap: 5px; }
       <text class="s" x="575" y="132" text-anchor="middle">blocked → retry via scraping API</text>
 
       <rect class="agent" x="470" y="250" width="210" height="88" rx="8"/>
-      <text class="t" x="575" y="280" text-anchor="middle">Evaluator agent</text>
-      <text class="s" x="575" y="300" text-anchor="middle">checks each claim</text>
-      <text class="s" x="575" y="318" text-anchor="middle">against its source</text>
+      <text class="t" x="575" y="274" text-anchor="middle">Evaluator agent</text>
+      <text class="s" x="575" y="292" text-anchor="middle">checks each claim</text>
+      <text class="s" x="575" y="308" text-anchor="middle">against its source</text>
+      <text class="lab" x="575" y="327" text-anchor="middle">(potentially an NLI model)</text>
 
       <path class="edge" d="M390,206 C430,206 430,108 468,108" marker-end="url(#arw)"/>
       <text class="lab" x="426" y="120" text-anchor="end">searches</text>
@@ -146,7 +151,18 @@ ul { margin: 0; padding-left: 18px; display: grid; gap: 5px; }
       <text class="lab" x="583" y="392">looks up basics</text>
     </svg>
     </div>
-    <figcaption>Solid boxes are planned. Dashed boxes and arrows are optional or happen only sometimes. Blue boxes are AI agents; orange is the founder. On a phone, scroll the diagram sideways.</figcaption>
+    <figcaption>
+      <ul class="legend">
+        <li><svg class="sw" viewBox="0 0 40 22" aria-hidden="true"><rect class="box" x="2" y="3" width="36" height="16" rx="3"/></svg> Planned step</li>
+        <li><svg class="sw" viewBox="0 0 40 22" aria-hidden="true"><rect class="frame" x="2" y="3" width="36" height="16" rx="3"/></svg> Optional step</li>
+        <li><svg class="sw" viewBox="0 0 40 22" aria-hidden="true"><rect class="agent" x="2" y="3" width="36" height="16" rx="3"/></svg> AI agent</li>
+        <li><svg class="sw" viewBox="0 0 40 22" aria-hidden="true"><rect class="human" x="2" y="3" width="36" height="16" rx="3"/></svg> Founder (human)</li>
+        <li><svg class="sw" viewBox="0 0 40 22" aria-hidden="true"><rect class="hitl" x="2" y="3" width="36" height="16" rx="3"/></svg> Human in the loop</li>
+        <li><svg class="sw" viewBox="0 0 40 22" aria-hidden="true"><line class="edge" x1="2" y1="11" x2="36" y2="11" marker-end="url(#arw)"/></svg> Always happens</li>
+        <li><svg class="sw" viewBox="0 0 40 22" aria-hidden="true"><line class="edge dash" x1="2" y1="11" x2="36" y2="11" marker-end="url(#arw)"/></svg> Happens only sometimes</li>
+      </ul>
+      <p>On a phone, scroll the diagram sideways.</p>
+    </figcaption>
   </figure>
 
   <section class="rules">
