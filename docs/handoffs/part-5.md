@@ -6,7 +6,7 @@ Written 2026-11-16. Supersedes `docs/handoffs/part-4.md`. Branch: `main-kyve9g` 
 
 ## Done in part 4
 
-Decided and recorded (do not re-ask): reviewing the evidence matrix counts as a human checkpoint (H1); outdated cells show the newer value, older one noted as outdated (M1); direction questions: agent decides, 0-3 (M6, evidence in `docs/research-summary.md`); access state belongs to the source, login wall = blocked "needs login" (L6); blocked pages get a button that opens a small paste/screenshot box. A value the founder enters in the paste box is a founder-entered value: not a claim, no label. Part 4's no-decision fixes are done. Hermes Agent is allowed by the rules if runtime models are free or open-weight.
+Decided and recorded (do not re-ask): reviewing the evidence matrix counts as a human checkpoint (H1); outdated cells show the newer value, older one noted as outdated (M1); direction questions: agent decides, 0-3 (M6, evidence in `docs/research-summary.md`); access state belongs to the source, login wall = blocked "needs login" (L6); blocked pages get a button that opens a small paste/screenshot box (reversed 2026-11-21: no paste box). A value the founder enters in the paste box is a founder-entered value: not a claim, no label. Part 4's no-decision fixes are done. Hermes Agent is allowed by the rules if runtime models are free or open-weight.
 
 ## Open
 

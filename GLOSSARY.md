@@ -34,21 +34,17 @@ _Avoid_: First-party source
 Any source not published by the competitor, such as a review site or news article.
 _Avoid_: External source
 
+**Knowledge base**:
+A fixed store of basic facts about AI agent companies, such as what each does and where its pricing page is. Agents read it during a run but never change it. Each fact has a source and a date, and can be a claim.
+_Avoid_: Database, memory
+
 **Bot check**:
 A site's test for automated visitors, such as a Cloudflare challenge. A login wall is not a bot check.
 _Avoid_: Firewall, captcha, when the whole check is meant
 
 **Scraping API**:
-A paid-or-trial service, such as ScrapingBee, that fetches a page through home IP addresses and a real browser so it passes bot checks. Declared in the AI Disclosure.
+A service on a free tier, such as Scrapfly, that fetches a page through home IP addresses and a real browser so it passes bot checks. Declared in the AI Disclosure.
 _Avoid_: Proxy, crawler
-
-**Paste box**:
-A small text box, opened by a button next to an unknown claim, where the founder pastes page text, uploads a screenshot or types a number. What they enter is a founder-entered value.
-_Avoid_: Main input
-
-**Founder-entered value**:
-A price the founder enters in the paste box. It may be a guess, so it is not a claim and gets no label. It is shown as "entered by founder", and a bill using it says so.
-_Avoid_: Pasted claim
 
 **Access state**:
 Whether a source could be read: readable, JavaScript only, blocked, or contact sales. It belongs to the source, not the claim; an unknown claim shows its source's reason. A page that needs a login is blocked, with the reason "needs login".
@@ -73,7 +69,7 @@ Two usable sources disagree and neither clearly replaces the other.
 _Avoid_: Contradiction
 
 **Unknown**:
-No source that can settle the claim could be read. The reason is shown next to the label, with any third-party figure or old value found. It is a valid answer, not a failure.
+No source could settle the claim: none could be read, none supports it, only third-party sources exist, or the run hit its time limit. The reason is shown next to the label, with any third-party figure or old value found. It is a valid answer, not a failure. The founder cannot fill it in; there is no paste box (decided 2026-11-21).
 _Avoid_: Missing, N/A
 
 ## Pricing
@@ -100,12 +96,20 @@ _Avoid_: Normalized price, estimate, recommended price
 A table with one row per kind of information and one column per competitor, where each cell shows a claim's label and links to its sources.
 _Avoid_: Dashboard, knowledge graph
 
+**Run**:
+One request from the founder and the search and checks it starts, ending with an evidence matrix. A follow-up answered from the evidence already collected stays in the same run. A request that needs new search, such as adding a competitor, starts a new run with fresh limits (decided 2026-11-21).
+_Avoid_: Session, job
+
 **Direction question**:
-A question the agent asks the founder during the search, only when the answer changes what gets searched. The agent decides how many, at most 3 per run.
+A question the agent asks the founder during a run, only when the answer changes what gets searched. Confirming the competitor list counts as one. The agent decides how many, at most 3 per run.
 _Avoid_: Clarifying question
 
+**Human in the loop**:
+Any point in a run where the founder takes part: answering direction questions, confirming the competitor list, giving a usage number, and every human checkpoint. A human checkpoint is the kind that reviews output before a decision.
+_Avoid_: Human step
+
 **Human checkpoint**:
-A point where the founder reviews, challenges or validates the agent's output before any decision. Review cards, the debate, and reviewing the evidence matrix and comparable bills before pressing "I've reviewed this" are checkpoints (decided 2026-11-16).
+A point where the founder reviews, challenges or validates the agent's output before any decision. Review cards, and reviewing the evidence matrix and comparable bills before pressing "I've reviewed this", are checkpoints (decided 2026-11-16). The debate will be one too, in a later version (decided 2026-11-21).
 _Avoid_: Approval step
 
 **Review card**:
@@ -134,9 +138,23 @@ _Avoid_: Judge
 A deliberate error placed in a saved page or a test decision, whose right answer the team knows in advance.
 _Avoid_: Fake data, when a trap is meant
 
-**Checker**:
-An extra step that looks for another source to settle a claim, run only under fixed rules.
-_Avoid_: Judge, verifier
+**Main agent**:
+The agent that talks with the founder, searches the web, and hands each claim to the evaluator agent to check.
+_Avoid_: Search agent, orchestrator
+
+**Evaluator agent**:
+An agent, separate from the main agent, that checks each claim the main agent finds. It confirms the quote supports the claim (code plus an NLI model), and, under fixed rules, looks for another source to settle it (decided 2026-11-21).
+_Avoid_: Evaluator (alone), checker, judge, verifier
+
+**Module 1**:
+The search-and-check part of a run: the main agent, the evaluator agent and the knowledge base, ending with labelled claims.
+_Avoid_: Agentic RAG, when the whole module is meant
+
+**Module 2**:
+The review part of a run: the evidence matrix, review cards and comparable bills, which the founder reviews.
+
+**Module 3**:
+The debate, in a later version.
 
 **Golden set**:
 Test questions with answers confirmed by a team member, used only to score the system.

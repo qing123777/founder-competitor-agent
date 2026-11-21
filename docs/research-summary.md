@@ -49,7 +49,7 @@ Neither sample's default view uses a status label. Competely's own FAQ says deta
 
 "Zerong et al. (2025)" and "Maune (2026)" could not be found. Do not cite them without a URL or DOI.
 
-No paper on search stopping rules was found, so our candidate limit of 2-3 rounds must be tested.
+No paper on search stopping rules was found, so our limit of 3 rounds (untested) must be tested.
 
 ### Direction question limit
 
@@ -148,7 +148,7 @@ Limits were reported by a research subagent and not rechecked. Confirm them befo
 - Record each source's access state: readable, JavaScript only, blocked or contact sales.
 - Save pages with date and hash, then plant traps for the four failures.
 - Papers use two labellers. We will use one team member, and state this limit.
-- Compare code-only checks with an LLM checker, and test 1-4 search rounds.
+- Compare code-only checks with an LLM evaluator agent, and test 1-4 search rounds.
 
 ## Time saved estimates
 

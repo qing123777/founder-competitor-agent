@@ -7,6 +7,7 @@
   - https://ai-agents-founders-hetic-26.devpost.com/rules
 - Work in this order: problem statement, metrics and test cases, then the system.
 - Mark numbers and competitor claims as unverified until they have a source or our own measurement.
+- Testing and CI: read docs/testing-plan.md before cutting tickets, writing tests, or setting up CI.
 
 # Gotchas
 - The agent may only use open-weight models or free tiers at runtime. Undeclared paid AI means disqualification.
@@ -23,7 +24,7 @@ Current stage: 1. Use the skills in this order:
 4. `/to-spec`, then `/to-tickets`.
 5. `/implement`: one ticket at a time. It drives `tdd`, ends with `code-review`, and asks before committing.
 
-Only the user can start the skills written with a leading `/`, so ask them to type it. Use `diagnosing-bugs` for hard bugs and `pr` for PR bodies.
+Claude may start the skills written with a leading `/` itself: first tell the user which one it is about to run, and run it once they approve (decided 2026-11-21). Use `diagnosing-bugs` for hard bugs and `pr` for PR bodies.
 
 # Other rules
 - Rules that are not commands, conventions, gotchas or workflow live in @RULES.md. Add new ones there.

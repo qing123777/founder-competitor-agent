@@ -93,8 +93,8 @@ Update `docs/problem-statement.md`, `GLOSSARY.md`, `docs/features.md` and the AD
 
 ## Suggested skills
 
-- `anthropic-skills:grill-with-docs`: the current stage. Keep to one short question at a time.
-- `anthropic-skills:domain-modeling`: when updating `GLOSSARY.md` and the ADRs.
+- `grill-with-docs:grill-with-docs`: the current stage. Keep to one short question at a time.
+- `domain-modeling:domain-modeling`: when updating `GLOSSARY.md` and the ADRs.
 - `prototype`: if a flow question stays open. Its rules were updated this session.
 - `doc-check`: before leaving the grilling and prototype stages.
 - `writing-for-agents`: before editing `CLAUDE.md` or a skill.

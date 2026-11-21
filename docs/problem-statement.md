@@ -42,7 +42,7 @@ Help the founder decide launch pricing faster than checking by hand, while the f
 |---|---|
 | **Trustworthy**: every claim has a source, or a recorded reason when none could be read, and one label (verified, company-claimed, outdated, conflicting or unknown). When a value cannot be found, label it unknown and say why | 2, 4 |
 | **Comparable**: turn each competitor's prices into a comparable bill for the founder's typical customer | 3 |
-| **Fast, founder decides**: take less time than doing it by hand, review included. The founder writes the decision and judges the debate, or records that they reviewed without deciding. The agent sets no price | 1 |
+| **Fast, founder decides**: take less time than doing it by hand, review included. The founder writes the decision, or records that they reviewed without deciding. The agent sets no price | 1 |
 
 Bills use only prices in the evidence matrix. Competitors whose bill is unknown stay listed, with the reason. `[to be tested]`
 
@@ -59,14 +59,17 @@ Targets stay open until we have baseline results from manual work and existing A
 | Unknown | Share of unavailable prices labelled unknown, number of made-up prices, and number of claims wrongly labelled unknown |
 | Comparable bills | Share of bills that match a hand-worked answer, kept apart from wrong prices read from pages. Unknown bills, and conflicts with a low and a high bill, handled as the rules in `docs/features.md` say |
 | Grounding | Number of runs where the agent or a debate side names a price, or cites anything outside the evidence matrix. Target: none |
-| Debate | Planted traps in a decision that the opposing side finds, and labels a side misuses, compared with a single AI critic on the same cases |
+| Debate (later version, not measured in the first version) | Planted traps in a decision that the opposing side finds, and labels a side misuses, compared with a single AI critic on the same cases |
 | Time saved | Manual time against agent time, including human review, on the same task |
+| Evaluator agent | On planted traps in the golden set (a quote that does not support its claim), the share it catches, and the number of correct claims it wrongly rejects (decided 2026-11-21) |
+| Knowledge base | Share of 20 randomly picked rows that match their source page, checked once before the contest (decided 2026-11-21) |
+| Direction questions | Number asked per run, and how many of them changed what was searched; a question that changed nothing was not needed (decided 2026-11-21) |
 
-Time saved is estimated from published per-step times (decided 2026-11-15). The method and sources are in `docs/research-summary.md` under "Time saved estimates". A timed run by a team member is the fallback, and can calibrate the estimate later. Review time always counts as agent time.
+Time saved is estimated from published per-step times (decided 2026-11-15). The method and sources are in `docs/research-summary.md` under "Time saved estimates". A timed run by a team member is the fallback, and can calibrate the estimate later. Review time always counts as agent time. On 2026-11-17 we decided the manual side stays this cited estimate; the agent side is our own measurement.
 
 ## Evidence still needed
 
-- Known limit: only conflicting claims get a review card, and people rarely open citations, so other claims may go unchecked. Every claim's citation opens the exact quote, and the demo shows one being checked. No separate spot-check step.
+- Known limit: only conflicting claims get a review card, and people rarely open citations (Ding 2025 in `docs/research-summary.md`), so other claims may go unchecked. Every claim's citation opens the exact quote, and the demo shows one being checked. No separate spot-check step.
 - Known limit: team members stand in for founders in every test, so whether founders find the output useful cannot be shown.
 - Founder pain rests on self-reports in two forum posts. No independent founder survey found, and the team has no founder access, so founder demand stays unproven.
 - Run existing AI tools on the golden set and score all four failures, using the same questions as our agent.

@@ -57,7 +57,7 @@ ul { margin: 0; padding-left: 18px; display: grid; gap: 5px; }
 
   <figure>
     <div class="scroll">
-    <svg viewBox="0 0 1100 540" role="img" aria-label="The founder asks the main agent. The main agent may ask up to 3 follow-ups, then searches the web. An evaluator agent checks the claims in parallel. Both use a shared knowledge base for basics. Labelled claims go into the evidence matrix, the founder reviews it, and an optional debate follows.">
+    <svg viewBox="0 0 1100 540" role="img" aria-label="The founder asks the main agent. The main agent may ask up to 3 follow-ups, then searches the web. An evaluator agent checks the claims in parallel. Both use a shared knowledge base for basics. Labelled claims go into the evidence matrix, the founder reviews it, and a debate comes in a later version.">
       <defs>
         <marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
           <path class="tip" d="M0,0 L10,5 L0,10 z"/>
@@ -116,7 +116,7 @@ ul { margin: 0; padding-left: 18px; display: grid; gap: 5px; }
       <text class="s" x="772" y="206">• company-claimed</text>
       <text class="s" x="772" y="224">• outdated</text>
       <text class="s" x="772" y="242">• conflicting → review card</text>
-      <text class="s" x="772" y="260">• unknown → paste box</text>
+      <text class="s" x="772" y="260">• unknown + reason</text>
       <text class="lab" x="766" y="296">+ comparable bills</text>
       <text class="s" x="766" y="314">for one typical customer</text>
 
@@ -133,7 +133,7 @@ ul { margin: 0; padding-left: 18px; display: grid; gap: 5px; }
       <!-- Module 3 optional -->
       <rect class="frame" x="750" y="394" width="336" height="96" rx="12"/>
       <text class="m" x="766" y="420">MODULE 3</text>
-      <text class="t" x="766" y="444">Debate (optional)</text>
+      <text class="t" x="766" y="444">Debate (later)</text>
       <text class="s" x="766" y="464">agents argue one point with sources,</text>
       <text class="s" x="766" y="480">founder judges → decision record</text>
       <path class="edge dash" d="M1026,258 L1026,392" marker-end="url(#arw)"/>
@@ -171,7 +171,7 @@ ul { margin: 0; padding-left: 18px; display: grid; gap: 5px; }
     <ul>
       <li>Asks 0 to 3 direction questions. It decides how many.</li>
       <li>Asks the founder for a missing usage number, such as minutes per call, before working out a bill. Never guesses it. These questions don't count toward the 3.</li>
-      <li>Searches until it judges the info is enough: 2 to 3 rounds per claim (untested), then labels the claim unknown.</li>
+      <li>Searches until it judges the info is enough: 2 to 3 rounds per claim (a candidate, untested), then labels the claim unknown.</li>
       <li>Never logs in to a site. A login page means unknown, "needs login".</li>
       <li>Every claim links to the exact quote in its source.</li>
     </ul>
@@ -202,10 +202,9 @@ ul { margin: 0; padding-left: 18px; display: grid; gap: 5px; }
       <h2>Open questions</h2>
       <ul>
         <li>Knowledge base: vector or relational database, and what goes in it</li>
-        <li>Module 3 debate: in the first version or later</li>
         <li>Scraping API: ScrapingBee for now, replace it if it fails</li>
         <li>Agent framework: Hermes Agent for now</li>
-        <li>Models: NVIDIA open-source models for now, still to explore</li>
+        <li>Models: NVIDIA open-weight models for now, still to explore</li>
       </ul>
     </section>
   </div>

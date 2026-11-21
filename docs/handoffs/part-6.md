@@ -1,5 +1,7 @@
 # Handoff: Founder Competitor Agent, part 6
 
+> Superseded by `docs/handoffs/part-7.md`.
+
 Written 2026-11-21. Supersedes `docs/handoffs/part-5.md`. Branch: `main-kyve9g` (`main` does not have this work yet). Stage 1 (docs) is not finished.
 
 ## Read first

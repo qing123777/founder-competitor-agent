@@ -10,10 +10,14 @@ Do these later, while building or after results exist. Re-check the official rul
 - [ ] Declare the scraping API (ScrapingBee or its replacement) in the AI Disclosure and Responsible AI sections: it gets past bot checks (ADR 0004)
 - [ ] Architecture diagram
 - [ ] Public repo or workflow export, with install instructions
-- [ ] Free way for judges to test it
+- [ ] Free way for judges to test it: deployed link, test environment, or workflow export with setup instructions
+- [ ] Keep the deployed demo running, with free quota left, through judging (2026-12-19 to 2027-01-08; rules page read 2026-11-21). Limit runs per visitor so the free quota is not used up
+- [ ] Search API and scraping API on free tiers only, and listed in the AI Disclosure ("every model, provider and tool used"). The rules ban paid plans only for runtime models. Our own stricter rule (decided 2026-11-21): every service is free, so anyone can run the whole project without spending anything. Free-tier limits are accepted
+- [ ] Setup instructions so anyone can run it with their own free keys ("Could anyone reuse it?" is a judging question)
 - [ ] Declare libraries, templates and open-source components
 - [ ] Declare the docs and prototype made before 2026-11-16
 - [ ] Keep API keys and credentials out of the repo, demo video and workflow export
+- [ ] One separate key per service just for the demo, kept on the server only, with no card attached. If the provider lets a key expire, set it to expire after judging ends (2027-01-08); otherwise revoke it by hand then (decided 2026-11-21)
 
 ## After results exist
 
