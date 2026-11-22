@@ -15,6 +15,7 @@ Do these later, while building or after results exist. Re-check the official rul
 - [ ] Search API and scraping API on free tiers only, and listed in the AI Disclosure ("every model, provider and tool used"). The rules ban paid plans only for runtime models. Our own stricter rule (decided 2026-11-21): every service is free, so anyone can run the whole project without spending anything. Free-tier limits are accepted
 - [ ] Setup instructions so anyone can run it with their own free keys ("Could anyone reuse it?" is a judging question)
 - [ ] Declare libraries, templates and open-source components
+- [ ] Declare the knowledge base datasets, both MIT: `DeepNLP/AI-Agent-Marketplace-Index` and `DeepNLP/ai-agent-directory` (licences checked 2026-11-22, recorded in `docs/design-notes.md` and `data/knowledge_base/seed.json`). Its facts were drafted with an AI build tool and checked by code against the official pages (#10)
 - [ ] Declare the docs and prototype made before 2026-11-16
 - [ ] Keep API keys and credentials out of the repo, demo video and workflow export
 - [ ] One separate key per service just for the demo, kept on the server only, with no card attached. If the provider lets a key expire, set it to expire after judging ends (2027-01-08); otherwise revoke it by hand then (decided 2026-11-21)

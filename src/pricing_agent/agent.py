@@ -16,6 +16,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from pricing_agent.knowledge import SEARCH_TOOL_SCHEMA, search_tool
 from pricing_agent.providers import LLMConfig
 
 log = logging.getLogger(__name__)
@@ -160,6 +161,10 @@ def _ensure_hermes(hermes_home: str) -> None:
     registry.register(name="record_claim", toolset=TOOLSET, schema=RECORD_CLAIM_SCHEMA, handler=_record_claim)
     registry.register(
         name="check_support", toolset=TOOLSET, schema=CHECK_SUPPORT_SCHEMA, handler=_check_support
+    )
+    # Read only: the knowledge base's own connection refuses writes.
+    registry.register(
+        name="search_knowledge_base", toolset=TOOLSET, schema=SEARCH_TOOL_SCHEMA, handler=search_tool
     )
     _registered = True
 

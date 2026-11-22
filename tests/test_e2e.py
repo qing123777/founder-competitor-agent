@@ -17,7 +17,9 @@ from pricing_agent.app import create_app
 from pricing_agent.settings import Settings
 from tests.conftest import PRICING_URL, FakeLLM, Pages, _free_port, pricing_page_and_model
 
-WEB_DIST = Path(__file__).resolve().parents[1] / "web" / "dist"
+ROOT = Path(__file__).resolve().parents[1]
+WEB_DIST = ROOT / "web" / "dist"
+KNOWLEDGE_SEED = ROOT / "data" / "knowledge_base" / "seed.json"
 
 
 @pytest.fixture
@@ -25,7 +27,7 @@ def live_app(settings: Settings) -> Iterator[str]:
     if not (WEB_DIST / "index.html").exists():
         pytest.fail("Build the frontend first (npm run build in web/); the check command does this.")
     port = _free_port()
-    app = create_app(replace(settings, web_dist=WEB_DIST))
+    app = create_app(replace(settings, web_dist=WEB_DIST, knowledge_seed=KNOWLEDGE_SEED))
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
@@ -62,3 +64,21 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     cell.get_by_text("What the evaluator agent did").click()
     expect(cell.get_by_text("Quote on the saved page: yes")).to_be_visible()
     expect(cell.get_by_text("NLI support score: 0.97")).to_be_visible()
+
+
+def test_founder_searches_the_company_directory_and_sees_each_fact_s_source(
+    live_app: str, page: Page
+) -> None:
+    page.goto(live_app)
+    page.get_by_role("link", name="Company directory").click()
+
+    directory = page.get_by_role("region", name="Company directory")
+    page.get_by_label("Search companies").fill("voice")
+    directory.get_by_role("button", name="small businesses").click()
+
+    newo = directory.get_by_role("article", name="Newo")
+    expect(newo).to_be_visible()
+    expect(directory.get_by_role("article", name="Tidio")).to_have_count(0)
+    fact = newo.get_by_role("listitem").filter(has_text="Pricing page")
+    expect(fact.get_by_role("link", name="newo.ai").first).to_be_visible()
+    expect(fact).to_contain_text("read 20")

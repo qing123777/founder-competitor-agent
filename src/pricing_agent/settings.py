@@ -22,6 +22,8 @@ class Settings:
     # Unset: the support check cannot run, so no claim is verified.
     nli_url: str | None = None
     nli_api_key: str | None = None
+    # Seed file that rebuilds the knowledge base at every start. None leaves it empty.
+    knowledge_seed: Path | None = None
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -33,6 +35,7 @@ class Settings:
 
         fixtures = os.environ.get("FETCH_FIXTURE_DIR")
         dist = os.environ.get("WEB_DIST", "web/dist")
+        seed = Path(os.environ.get("KNOWLEDGE_SEED", "data/knowledge_base/seed.json"))
         return cls(
             database_url=need("DATABASE_URL"),
             llm_base_url=need("LLM_BASE_URL"),
@@ -44,4 +47,5 @@ class Settings:
             secure_cookies=os.environ.get("SECURE_COOKIES") == "1",
             nli_url=os.environ.get("NLI_URL") or None,
             nli_api_key=os.environ.get("NLI_API_KEY") or None,
+            knowledge_seed=seed if seed.is_file() else None,
         )

@@ -16,6 +16,7 @@ RUN uv run --no-project python scripts/fetch_hermes.py && uv sync --frozen --no-
 COPY src/ ./src/
 RUN uv sync --frozen --no-dev
 COPY --from=web /web/dist ./web/dist
-ENV WEB_DIST=/app/web/dist HERMES_HOME=/app/.hermes-home PORT=8000
+COPY data/knowledge_base/seed.json ./data/knowledge_base/seed.json
+ENV WEB_DIST=/app/web/dist HERMES_HOME=/app/.hermes-home PORT=8000 KNOWLEDGE_SEED=/app/data/knowledge_base/seed.json
 EXPOSE 8000
 CMD ["sh", "-c", "uv run --no-dev uvicorn --factory pricing_agent.main:build --host 0.0.0.0 --port $PORT"]
