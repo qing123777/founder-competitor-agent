@@ -36,11 +36,13 @@ Branches that pass their own tests can still break once merged: each branch only
 
 11. The pre-commit hook runs only the fast checks: lint and format, a few seconds in total. Tests, end-to-end tests and build run in CI.
 
-## Open: ask the user when you reach these
+### Tools (decided 2026-11-22)
 
-- **Stack tools**: which test framework, linter and type checker. Ask when setting up the project, if the spec does not fix them.
-- **Coverage threshold**: whether CI fails below a coverage level, and at what number. It is the only check that catches new code shipped without tests.
-- **Random test order**: whether CI shuffles test order (for example `pytest-randomly`) to catch tests that depend on each other.
-- **Browser tests** (for example Playwright): whether to add them, and for which flows. Only for stable flows whose breakage hurts the core experience.
+12. Python: `pytest`, `ruff`, `pyright`. React: `Vitest`.
+13. The end-to-end test runs in a browser with `Playwright`.
+14. Tests run in random order (`pytest-randomly`).
+15. No coverage threshold for now; revisit once there is enough code.
+
+## Open: ask the user when you reach these
 - **LLM as a judge**: if the product returns AI-generated answers, whether CI scores a fixed question set with a judge model and fails below a pass rate.
 - **Branch protection availability**: if the repo is private on a free GitHub plan, branch protection may be unavailable. Ask how to proceed before falling back.

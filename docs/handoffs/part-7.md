@@ -41,7 +41,7 @@ Do not re-ask anything marked decided in those files.
 1. Done 2026-11-22: docs committed (`0ba533f`, `18390da`).
 2. Done 2026-11-22: claim table and golden set drafted and decided (`docs/design-notes.md`, Claim table and Golden set).
 3. Done 2026-11-22: `/setup-matt-pocock-skills` (`84747bf`, GitHub Issues) and `/to-spec`: spec is issue #1 (Module 1 plus a simple evidence matrix UI; seams: Run and Providers, agreed with the user).
-4. Follow `docs/testing-plan.md`: `/to-tickets` with a tracer bullet first plus one end-to-end test; each ticket with `tdd`; the first code commit includes `.github/workflows/ci.yml` and the single check command. Ask the user about plan items marked Open when you reach them. If the plan conflicts with the spec, stop and ask.
+4. Done 2026-11-22: tickets #2-#16 are sub-issues of #1 with native blocked-by edges. Next: `/implement` #2 (tracer bullet). Original step: `/to-tickets` with a tracer bullet first plus one end-to-end test; each ticket with `tdd`; the first code commit includes `.github/workflows/ci.yml` and the single check command. Ask the user about plan items marked Open when you reach them. If the plan conflicts with the spec, stop and ask.
 
 ## User-side
 

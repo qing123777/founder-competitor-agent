@@ -101,6 +101,13 @@ Decided 2026-11-22:
 - Currency is kept as shown. The comparable bill is worked out in USD only; a price in another currency is shown, with the bill marked "different currency, not directly comparable". No exchange-rate conversion.
 - A claim belongs to one run. Each run searches again, since prices change often; older claims are kept as a record, so the founder can see a change (and Module 4 can compare weeks).
 
+## App shape (decided 2026-11-22)
+
+- A Python backend with Hermes, and a React frontend (the open-source UI candidates are React), shipped as one Docker container. The tracer-bullet ticket proves Hermes runs in this shape.
+- All state lives in Postgres, nothing only in memory: free hosts without a card sleep when idle (Render, Koyeb, SnapDeploy per 2026 comparisons, sources conflict; Oracle Cloud stays on but usually needs a card; Fly.io has no free tier). After waking, runs and answers are still there. Recheck hosts at the deploy ticket.
+- No login. Visitors are told apart by a browser session; each sees only their own runs, and runs per visitor are limited so free quotas last through judging.
+- UI text, prompts and agent answers are in English.
+
 ## Open-source components (decided 2026-11-22)
 
 Use open-source UI and agent libraries where they fit the direction (candidates: `assistant-ui` or `CopilotKit` for the agent chat, `TanStack Table` for tables). Each one used goes in the AI Disclosure.
