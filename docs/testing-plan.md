@@ -32,6 +32,11 @@ Branches that pass their own tests can still break once merged: each branch only
 9. Add `.github/workflows/ci.yml` in the first commit, even with a single test. It runs the check command on every `pull_request` and every push to `main`.
 10. Protect `main` on GitHub: the CI check must pass, and the branch must be up to date with `main` before merging ("Require branches to be up to date before merging"). This closes the gap where `main` moves after a PR's CI already passed.
 
+### Batching tickets (decided 2026-11-22)
+
+- Do not open a pull request per ticket. Build each ticket locally with `tdd`, run the check command, commit, and push the working branch. Open one pull request for a batch of tickets when the user asks or the batch is done.
+- After every merge into `main`, run the full check command again on the merged code, end-to-end test included, locally and in CI.
+
 ### pre-commit hook
 
 11. The pre-commit hook runs only the fast checks: lint and format, a few seconds in total. Tests, end-to-end tests and build run in CI.
