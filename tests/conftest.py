@@ -49,23 +49,19 @@ def pg_server() -> Iterator[str]:
         check=True,
         capture_output=True,
     )
-    subprocess.run(
-        [
-            bin_dir / "pg_ctl",
-            "-D",
-            data,
-            "-o",
-            f"-p {port} -h 127.0.0.1",
-            "-l",
-            data / "log.txt",
-            "-w",
-            "start",
-        ],
-        check=True,
+    options = f"-p {port} -h 127.0.0.1"
+    if os.name != "nt":
+        # The default socket folder (/var/run/postgresql) is not writable on CI runners.
+        options += f" -k {data}"
+    started = subprocess.run(
+        [bin_dir / "pg_ctl", "-D", data, "-o", options, "-l", data / "log.txt", "-w", "start"],
         # Not captured: the server inherits the pipes and keeps them open, so capturing would hang (Windows).
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
+    if started.returncode != 0:
+        log = (data / "log.txt").read_text(errors="replace") if (data / "log.txt").exists() else ""
+        raise RuntimeError(f"Postgres did not start. Server log:\n{log}")
     try:
         yield f"postgresql://postgres@127.0.0.1:{port}"
     finally:
