@@ -49,6 +49,7 @@ def create_app(settings: Settings) -> FastAPI:
         nli,
         hermes_home=str(settings.hermes_home),
         llm_fallbacks=settings.llm_fallbacks,
+        limits=settings.run_limits,
     )
     kb = KnowledgeBase(db)
 

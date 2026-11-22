@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from pricing_agent.fetching import SCRAPFLY_ENDPOINT
+from pricing_agent.limits import RunLimits
 from pricing_agent.provider_config import llm_chain_from_env
 from pricing_agent.providers import LLMConfig
 
@@ -33,6 +34,8 @@ class Settings:
     llm_fallbacks: tuple[LLMConfig, ...] = ()
     scrapfly_api_key: str | None = field(default=None, repr=False)
     scrapfly_url: str = SCRAPFLY_ENDPOINT
+    # Fixed in code (10 minutes, 100 tool calls, 3 search rounds per claim); tests pass smaller ones.
+    run_limits: RunLimits = RunLimits()
 
     @classmethod
     def from_env(cls) -> Settings:

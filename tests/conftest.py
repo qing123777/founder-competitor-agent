@@ -20,6 +20,7 @@ from typing import Any
 
 import psycopg
 import pytest
+from fastapi.testclient import TestClient
 from psycopg import sql
 
 from pricing_agent.settings import Settings
@@ -325,6 +326,17 @@ def wait_for(check: Callable[[], bool], timeout: float = 120) -> None:
             return
         time.sleep(0.1)
     raise AssertionError("condition not met in time")
+
+
+def start_run(client: TestClient, url: str = "https://fernly.example/pricing") -> dict:
+    """Start a run through the API, wait for it to end, and return it."""
+    res = client.post(
+        "/api/runs", json={"product_description": "AI support agent for SaaS", "competitor_url": url}
+    )
+    assert res.status_code == 201
+    run_id = res.json()["id"]
+    wait_for(lambda: client.get(f"/api/runs/{run_id}").json()["status"] != "running")
+    return client.get(f"/api/runs/{run_id}").json()
 
 
 # ---- the standard example: one competitor's pricing page and a model that reads it ----

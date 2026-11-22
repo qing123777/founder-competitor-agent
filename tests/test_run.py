@@ -23,18 +23,8 @@ from tests.conftest import (
     pricing_page_and_model,
     record_claim_then_stop,
     tool_call,
-    wait_for,
 )
-
-
-def _run(client: TestClient, url: str = PRICING_URL) -> dict:
-    res = client.post(
-        "/api/runs", json={"product_description": "AI support agent for SaaS", "competitor_url": url}
-    )
-    assert res.status_code == 201
-    run_id = res.json()["id"]
-    wait_for(lambda: client.get(f"/api/runs/{run_id}").json()["status"] != "running")
-    return client.get(f"/api/runs/{run_id}").json()
+from tests.conftest import start_run as _run
 
 
 def test_a_price_whose_quote_is_on_the_page_is_verified_with_a_citation(
