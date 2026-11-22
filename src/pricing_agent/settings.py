@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+
+from pricing_agent.fetching import SCRAPFLY_ENDPOINT
+from pricing_agent.provider_config import llm_chain_from_env
+from pricing_agent.providers import LLMConfig
 
 
 @dataclass(frozen=True)
@@ -14,10 +18,15 @@ class Settings:
     llm_api_key: str
     llm_model: str
     hermes_home: Path
-    # Fetch provider: a folder of saved pages (index.json maps URL -> file). Real fetching comes later.
+    # Fetch provider: a folder of saved pages (index.json maps URL -> file); without it, live fetching.
     fetch_fixture_dir: Path | None = None
     web_dist: Path | None = None
     secure_cookies: bool = False
+    # Provider chains (see provider_config.py). Keys come only from the server's environment.
+    llm_name: str = "LLM"
+    llm_fallbacks: tuple[LLMConfig, ...] = ()
+    scrapfly_api_key: str | None = field(default=None, repr=False)
+    scrapfly_url: str = SCRAPFLY_ENDPOINT
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -29,11 +38,15 @@ class Settings:
 
         fixtures = os.environ.get("FETCH_FIXTURE_DIR")
         dist = os.environ.get("WEB_DIST", "web/dist")
+        first, *fallbacks = llm_chain_from_env(os.environ)
         return cls(
             database_url=need("DATABASE_URL"),
-            llm_base_url=need("LLM_BASE_URL"),
-            llm_api_key=need("LLM_API_KEY"),
-            llm_model=need("LLM_MODEL"),
+            llm_base_url=first.base_url,
+            llm_api_key=first.api_key,
+            llm_model=first.model,
+            llm_name=first.name,
+            llm_fallbacks=tuple(fallbacks),
+            scrapfly_api_key=os.environ.get("SCRAPFLY_API_KEY") or None,
             hermes_home=Path(os.environ.get("HERMES_HOME", ".hermes-home")),
             fetch_fixture_dir=Path(fixtures) if fixtures else None,
             web_dist=Path(dist) if Path(dist).is_dir() else None,

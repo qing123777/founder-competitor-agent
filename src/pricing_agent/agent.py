@@ -5,9 +5,10 @@ from __future__ import annotations
 import json
 import os
 import threading
-from collections.abc import Callable
-from typing import Any
+from collections.abc import Callable, Sequence
+from typing import Any, cast
 
+from pricing_agent.llm_chain import LLMChain, SwitchSink
 from pricing_agent.providers import LLMConfig
 
 TOOLSET = "pricing"
@@ -78,17 +79,32 @@ def _ensure_hermes(hermes_home: str) -> None:
 
 
 def extract_claims(
-    *, run_id: str, page_url: str, page_text: str, llm: LLMConfig, hermes_home: str, on_claim: ClaimSink
-) -> None:
-    """Run the main agent on one saved page; each claim it records goes to `on_claim` straight away."""
+    *,
+    run_id: str,
+    page_url: str,
+    page_text: str,
+    llm: LLMConfig,
+    hermes_home: str,
+    on_claim: ClaimSink,
+    fallbacks: Sequence[LLMConfig] = (),
+    on_switch: SwitchSink | None = None,
+) -> str | None:
+    """Run the main agent on one saved page; each claim it records goes to `on_claim` straight away.
+
+    Hermes moves down `fallbacks` in order when a provider errors or runs out of quota; each switch goes
+    to `on_switch`. Returns None, or why every provider failed (for the server log, not for visitors)."""
     _ensure_hermes(hermes_home)
     from run_agent import AIAgent
 
     session = f"run-{run_id}"
+    chain = LLMChain(llm, fallbacks, on_switch)
     with _lock:
         _sinks[session] = on_claim
     try:
         agent = AIAgent(
+            # Typed as one dict, but Hermes takes an ordered list too (agent_init_fallback.py).
+            fallback_model=cast(Any, chain.hermes_fallbacks()),
+            status_callback=chain.on_status,
             base_url=llm.base_url,
             api_key=llm.api_key,
             provider="custom",
@@ -102,7 +118,8 @@ def extract_claims(
             session_id=session,
             ephemeral_system_prompt=SYSTEM_PROMPT,
         )
-        agent.run_conversation(f"Saved page from {page_url}:\n\n{page_text}")
+        result = agent.run_conversation(f"Saved page from {page_url}:\n\n{page_text}")
+        return chain.failure(result)
     finally:
         with _lock:
             _sinks.pop(session, None)

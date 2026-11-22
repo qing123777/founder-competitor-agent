@@ -54,8 +54,12 @@ _Avoid_: Firewall, captcha, when the whole check is meant
 A service on a free tier, such as Scrapfly, that fetches a page through home IP addresses and a real browser so it passes bot checks. Declared in the AI Disclosure.
 _Avoid_: Proxy, crawler
 
+**Provider switch**:
+A move from one free service to the next in its fallback order, for the language model, search or fetching, after an error or a used-up quota. Each run records its switches, with the reason (decided 2026-11-22).
+_Avoid_: Failover, retry
+
 **Access state**:
-Whether a source could be read: readable, JavaScript only, blocked, or contact sales. It belongs to the source, not the claim; an unknown claim shows its source's reason. A page that needs a login is blocked, with the reason "needs login".
+Whether a source could be read: readable, JavaScript only, blocked, contact sales, or unreachable. It belongs to the source, not the claim; an unknown claim shows its source's reason. Blocked means the site turned the agent away: a bot check that still failed after the scraping API retry, a page that needs a login (reason "needs login"), or a site that asks agents not to read the page. Unreachable means the page could not be got at all, with nobody refusing: no such page, the site did not answer, or no copy was available to read (decided 2026-11-22).
 _Avoid_: Status, when access is meant
 
 ## Claim labels

@@ -1,0 +1,37 @@
+# AI Disclosure: runtime services and libraries
+
+The running list for the Devpost AI Disclosure Statement (`docs/submission-checklist.md`). Add every runtime service, model and library here when code starts using it. Every runtime service must be free with no card (`RULES.md`). Free limits were read on 2026-11-22 and are unverified unless a source is given; recheck before the submission.
+
+## Runtime services
+
+Code tries each chain in order and moves on after an error or a used-up quota. Every switch is written to the server log and stored with the run (`provider_switches`), so it can be reported here. Keys live only in the server's environment.
+
+| Need | Order | Service | Free tier | Key variable | Notes |
+|---|---|---|---|---|---|
+| LLM | 1 (optional) | Any OpenAI-compatible endpoint | Must be free | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | Used first when set. NVIDIA's API catalog would go here; see below |
+| LLM | 2 | [Groq](https://console.groq.com/docs/rate-limits), `openai/gpt-oss-120b` (open-weight) | Free plan exists; per-model limits are shown only in the account (the docs table is the Developer plan: 30 requests/min, 1K/day) | `GROQ_API_KEY`, `GROQ_MODEL` | 429 when rate-limited |
+| LLM | 3 | [OpenRouter](https://openrouter.ai/docs/api-reference/limits) `:free` models; default `nvidia/nemotron-3-ultra-550b-a55b:free` | 20 requests/min, 50/day without buying credits | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | The app refuses a model without `:free`. Buying credits would break the rules |
+| Search | 1 | [Tavily](https://docs.tavily.com/documentation/api-credits), basic search, AI answer off | 1,000 credits/month, no card; 1 credit per basic search | `TAVILY_API_KEY` | 432/433 mean the credits are used up |
+| Search | 2 | Hermes keyless search (rotates the anonymous free tiers of Exa, Parallel, Firecrawl, Keenable) | No key; limits unpublished | none | Built into Hermes Agent |
+| Fetch | 1 | Plain HTTP fetch from our server | Free | none | Follows robots.txt; never logs in |
+| Fetch | 2 | [Scrapfly](https://scrapfly.io/pricing), anti-bot mode, only after a bot check | 1,000 credits/month, renews; about 40 bot-checked pages/month (unverified) | `SCRAPFLY_API_KEY` | Gets past bot checks: declare in Responsible AI too (ADR 0004) |
+| NLI | | Not wired yet (#4) | | | |
+| Database | | Neon Postgres, free tier | 1 GB, 100 compute-hours/month, no card | `DATABASE_URL` | No automatic switch |
+
+### NVIDIA API catalog: left out of the default chain (checked 2026-11-22)
+
+- NVIDIA's own docs say Developer Program members "have free access to NIM API endpoints for prototyping", and that this access "is for prototyping, research, development and testing purposes only" ([NIM API docs](https://docs.api.nvidia.com/nim/docs/product)). They do not say whether a card is needed or whether access ends.
+- An NVIDIA staff reply on the developer forum (2024) calls the catalog "a trial experience of NVIDIA NIM limited to 5000 free API credits", 1,000 at sign-up ([forum](https://forums.developer.nvidia.com/t/api-credits-for-build-nvidia-com/306633)). A one-off trial would break `RULES.md`, as ScrapingBee did.
+- Third-party guides from 2026 (for example [this one](https://pasqualepillitteri.it/en/news/1621/nvidia-build-free-api-100-ai-models-2026)) say usage is now rate-limited (about 40 requests/min, unverified) instead of credit-metered. No official page confirms this.
+- Since "free with no card, with no end" is not confirmed, NVIDIA is not in the default chain. It can still be used as the optional first endpoint (`LLM_BASE_URL=https://integrate.api.nvidia.com/v1`) once the team confirms it is free.
+
+## Libraries used at runtime
+
+| Library | Licence | Use |
+|---|---|---|
+| Hermes Agent (Nous Research) | MIT | Main agent, LLM fallback chain (`fallback_model`), keyless search |
+| FastAPI, Uvicorn | MIT, BSD-3 | Web app |
+| psycopg | LGPL-3.0 | Postgres driver |
+| httpx | BSD-3 | Plain fetch, Scrapfly and Tavily calls |
+| markdownify | MIT | Saved pages: HTML to Markdown with tables kept |
+| Beautiful Soup 4 | MIT | Saved pages: drop scripts, styles and images before cleaning |

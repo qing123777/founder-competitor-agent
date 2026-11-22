@@ -89,7 +89,8 @@ def test_a_page_that_cannot_be_read_gives_an_unknown_price_with_the_reason(
     assert claim["company"] == "missing.example"
     assert claim["kind"] == "price"
     assert claim["label"] == "unknown"
-    assert claim["reason"] == "Page could not be read"
+    assert claim["reason"] == "Page could not be read: no saved copy of it"
+    assert claim["access_state"] == "unreachable"
     assert fake_llm.requests == []
 
 
