@@ -74,7 +74,7 @@ export function App() {
       {run && run.status !== "running" ? (
         <section aria-label="Evidence matrix">
           <h2>Evidence matrix</h2>
-          <EvidenceMatrix claims={run.claims} />
+          <EvidenceMatrix runId={run.id} claims={run.claims} />
         </section>
       ) : null}
     </main>

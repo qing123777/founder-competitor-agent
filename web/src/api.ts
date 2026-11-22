@@ -8,6 +8,20 @@ export interface SupportCheckResult {
   nli_score: number | null;
 }
 
+export type SourceType = "official" | "third-party" | "archived copy";
+export type AccessState = "readable" | "javascript only" | "blocked" | "contact sales";
+
+/** The page a claim's citation points to. */
+export interface Source {
+  id: number;
+  url: string;
+  source_type: SourceType;
+  access_state: AccessState;
+  /** ISO time the agent read the page. */
+  read_at: string;
+  has_saved_page: boolean;
+}
+
 export interface Claim {
   id: string;
   company: string;
@@ -21,6 +35,7 @@ export interface Claim {
   citation: number;
   source_url: string;
   support_check: SupportCheckResult | null;
+  source: Source;
 }
 
 export interface Run {
@@ -39,6 +54,13 @@ export async function startRun(productDescription: string, competitorUrl: string
   });
   if (!res.ok) throw new Error(`Could not start the run (${res.status}).`);
   return (await res.json()).id;
+}
+
+/** The cleaned text of a source's saved page. */
+export async function getSavedPage(runId: string, sourceId: number): Promise<string> {
+  const res = await fetch(`/api/runs/${runId}/sources/${sourceId}/page`);
+  if (!res.ok) throw new Error(`Could not load the saved page (${res.status}).`);
+  return (await res.json()).text;
 }
 
 export async function getRun(id: string): Promise<Run> {

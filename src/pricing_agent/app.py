@@ -10,6 +10,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from pricing_agent.citations import saved_page_text
 from pricing_agent.db import Database
 from pricing_agent.providers import NLI, Fetcher, HttpNLI, LLMConfig, NoFetcher, NoNLI, SavedPageFetcher
 from pricing_agent.runs import RunService
@@ -77,6 +78,13 @@ def create_app(settings: Settings) -> FastAPI:
         if run is None:
             raise HTTPException(status_code=404, detail="Run not found.")
         return run
+
+    @app.get("/api/runs/{run_id}/sources/{source_id}/page")
+    def get_saved_page(run_id: str, source_id: int, request: Request) -> dict[str, str]:
+        text = saved_page_text(db, session_id=request.state.session_id, run_id=run_id, source_id=source_id)
+        if text is None:
+            raise HTTPException(status_code=404, detail="Saved page not found.")
+        return {"text": text}
 
     if settings.web_dist:
         app.mount("/", StaticFiles(directory=settings.web_dist, html=True), name="web")

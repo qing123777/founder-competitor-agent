@@ -190,7 +190,9 @@ class RunService:
                 return None
             claims = conn.execute(
                 """SELECT c.id, c.company, c.plan, c.kind, c.value_text, c.quote, c.label, c.reason,
-                          c.quote_found, c.numbers_match, c.nli_score, s.url AS source_url
+                          c.quote_found, c.numbers_match, c.nli_score, s.url AS source_url,
+                          s.id AS source_id, s.source_type, s.access_state, s.read_at,
+                          EXISTS (SELECT 1 FROM saved_pages p WHERE p.source_id = s.id) AS has_saved_page
                    FROM claims c JOIN sources s ON s.id = c.source_id
                    WHERE c.run_id = %s ORDER BY c.id""",
                 (run_id,),
@@ -204,9 +206,17 @@ class RunService:
         }
 
 
+# Row columns that go into `support_check` or `source` rather than the claim's top level.
+_NESTED = {
+    *("quote_found", "numbers_match", "nli_score"),
+    *("source_id", "source_type", "access_state", "read_at", "has_saved_page"),
+}
+
+
 def _claim_out(row: dict[str, Any], citation: int) -> dict[str, Any]:
-    """One claim for the API. `support_check` is what the evaluator agent did; empty until it has run."""
-    fields = {k: v for k, v in row.items() if k not in {"quote_found", "numbers_match", "nli_score"}}
+    """One claim for the API. `support_check` is what the evaluator agent did; empty until it has run.
+    `source` is the cited page, for the citation side panel."""
+    fields = {k: v for k, v in row.items() if k not in _NESTED}
     support = None
     if row["quote_found"] is not None:
         support = {
@@ -214,4 +224,12 @@ def _claim_out(row: dict[str, Any], citation: int) -> dict[str, Any]:
             "numbers_match": row["numbers_match"],
             "nli_score": None if row["nli_score"] is None else round(float(row["nli_score"]), 4),
         }
-    return {**fields, "id": f"c{row['id']}", "citation": citation, "support_check": support}
+    source = {
+        "id": row["source_id"],
+        "url": row["source_url"],
+        "source_type": row["source_type"],
+        "access_state": row["access_state"],
+        "read_at": row["read_at"].isoformat(),
+        "has_saved_page": row["has_saved_page"],
+    }
+    return {**fields, "id": f"c{row['id']}", "citation": citation, "support_check": support, "source": source}

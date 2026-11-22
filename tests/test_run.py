@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import threading
+from datetime import datetime
 
 import psycopg
 from fastapi.testclient import TestClient
@@ -50,6 +51,49 @@ def test_a_price_whose_quote_is_on_the_page_is_verified_with_a_citation(
     assert claim["label"] == "verified"
     assert claim["citation"] == 1
     assert claim["source_url"] == PRICING_URL
+
+
+def test_a_claim_carries_its_source_details_for_the_citation_panel(
+    settings: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    pricing_page_and_model(pages, fake_llm)
+    with TestClient(create_app(settings)) as client:
+        run = _run(client)
+
+    source = run["claims"][0]["source"]
+    assert source["url"] == PRICING_URL
+    assert source["source_type"] == "official"
+    assert source["access_state"] == "readable"
+    assert source["has_saved_page"] is True
+    assert datetime.fromisoformat(source["read_at"]).tzinfo is not None
+
+
+def test_the_saved_page_of_a_citation_can_be_read_by_the_runs_owner_only(
+    settings: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    pricing_page_and_model(pages, fake_llm)
+    app = create_app(settings)
+    with TestClient(app) as owner, TestClient(app) as stranger:
+        run = _run(owner)
+        source_id = run["claims"][0]["source"]["id"]
+        path = f"/api/runs/{run['id']}/sources/{source_id}/page"
+
+        res = owner.get(path)
+        assert res.status_code == 200
+        assert PRICING_QUOTE in res.json()["text"]
+        assert "<" not in res.json()["text"]  # cleaned text only, never the raw HTML
+        assert stranger.get(path).status_code == 404
+
+
+def test_a_blocked_source_has_no_saved_page(settings: Settings, fake_llm: FakeLLM) -> None:
+    with TestClient(create_app(settings)) as client:
+        run = _run(client, url="https://missing.example/pricing")
+        source = run["claims"][0]["source"]
+        res = client.get(f"/api/runs/{run['id']}/sources/{source['id']}/page")
+
+    assert source["access_state"] == "blocked"
+    assert source["has_saved_page"] is False
+    assert res.status_code == 404
 
 
 def test_the_evaluator_agent_checks_the_quote_supports_the_claim_and_the_nli_score_is_kept(
