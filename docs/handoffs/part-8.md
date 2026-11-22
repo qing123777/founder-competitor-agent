@@ -5,9 +5,8 @@ Next session: build the remaining Module 1 tickets (#3-#16), test-first, startin
 ## Where things stand
 - Stage 1 is done. Decisions are in `docs/design-notes.md`, `docs/features.md`, `docs/problem-statement.md`, `GLOSSARY.md` and `docs/adr/`. Part 7 (`docs/handoffs/part-7.md`) covers the design work and is fully done.
 - Spec: issue #1. Tickets: #2-#16, sub-issues of #1 with native blocked-by edges (`docs/agents/issue-tracker.md` says how to read them).
-- #2 (tracer bullet) is merged: PR #17, merge commit `e99beda` on `main`. After the merge, the full check passed locally (3 Vitest, 8 pytest including the Playwright end-to-end test). CI on `main` was still running at handoff; confirm it is green with `gh run list --branch main --limit 1`.
-- Local branch `main-kyve9g` was fast-forwarded to `origin/main`. Keep working there or on a new branch from `main`.
-- Uncommitted at handoff: `docs/testing-plan.md` (the "Batching tickets" rule) and this file. Commit them first.
+- #2 (tracer bullet) is merged: PR #17, merge commit `e99beda` on `main`. After the merge, the full check passed locally (3 Vitest, 8 pytest including the Playwright end-to-end test) and CI on `main` passed.
+- Branch `main-kyve9g` holds `main` plus this handoff and the "Batching tickets" rule (pushed, not yet on `main`). Keep working there.
 
 ## Ticket frontier
 Startable now (their only blocker, #2, is closed): #3 citation panel, #4 evaluator agent, #8 run limits, #9 real providers, #10 knowledge base, #14 human checkpoint. The rest wait as shown on each issue. Before each ticket, check `docs/ticket-tools-research.md`: it lists the free libraries, APIs and Hermes built-ins per ticket, and their pitfalls.
