@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from pricing_agent import knowledge
+from pricing_agent.citations import saved_page_text
 from pricing_agent.db import Database
 from pricing_agent.fetching import LiveFetcher, Scrapfly
 from pricing_agent.knowledge import KnowledgeBase
@@ -102,6 +103,13 @@ def create_app(settings: Settings) -> FastAPI:
     def list_companies(q: str = "", tag: Annotated[list[str] | None, Query()] = None) -> dict:
         """The company directory. `tag` is `kind:value`, such as `customer:SMB`; a company needs all."""
         return {"companies": kb.search(q, knowledge.parse_tags(tag or [])), "tags": kb.all_tags()}
+
+    @app.get("/api/runs/{run_id}/sources/{source_id}/page")
+    def get_saved_page(run_id: str, source_id: int, request: Request) -> dict[str, str]:
+        text = saved_page_text(db, session_id=request.state.session_id, run_id=run_id, source_id=source_id)
+        if text is None:
+            raise HTTPException(status_code=404, detail="Saved page not found.")
+        return {"text": text}
 
     if settings.web_dist:
         app.mount("/", StaticFiles(directory=settings.web_dist, html=True), name="web")

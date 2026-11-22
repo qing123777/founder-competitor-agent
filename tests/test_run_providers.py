@@ -66,7 +66,7 @@ def test_a_live_page_is_cleaned_to_markdown_with_its_table_kept_and_no_images(
     assert run["status"] == "done", run
     [claim] = run["claims"]
     assert claim["label"] == "verified"
-    assert claim["access_state"] == "readable"
+    assert claim["source"]["access_state"] == "readable"
     page_seen_by_model = str(fake_llm.requests[0]["messages"])
     assert "| Pro | $49 per seat / month |" in page_seen_by_model
     assert "hero.png" not in page_seen_by_model
@@ -162,7 +162,7 @@ def test_a_page_still_blocked_after_the_scrapfly_retry_is_unknown_with_the_reaso
 
     [claim] = run["claims"]
     assert claim["label"] == "unknown"
-    assert claim["access_state"] == "blocked"
+    assert claim["source"]["access_state"] == "blocked"
     assert claim["reason"].startswith("Blocked by a bot check; the retry through Scrapfly failed")
     assert len(fake_web.calls_to("/scrape")) == 1
     assert "scrapfly-test-key" not in json.dumps(run)
@@ -178,7 +178,11 @@ def test_a_login_page_is_never_logged_into_or_retried(
         run = _run(client, url)
 
     [claim] = run["claims"]
-    assert (claim["label"], claim["access_state"], claim["reason"]) == ("unknown", "blocked", "Needs login")
+    assert (claim["label"], claim["source"]["access_state"], claim["reason"]) == (
+        "unknown",
+        "blocked",
+        "Needs login",
+    )
     assert [r for r in fake_web.requests if r[0] == "POST"] == []
     assert fake_web.calls_to("/scrape") == []
 
@@ -190,7 +194,7 @@ def test_a_page_that_does_not_exist_is_unreachable_not_blocked(
         run = _run(client, fake_web.base_url + "/gone")
 
     [claim] = run["claims"]
-    assert claim["access_state"] == "unreachable"
+    assert claim["source"]["access_state"] == "unreachable"
     assert claim["reason"] == "Page could not be read: the site answered HTTP 404"
     assert fake_web.calls_to("/scrape") == []
 
@@ -204,5 +208,5 @@ def test_a_page_the_sites_robots_txt_disallows_is_not_fetched(
         run = _run(client, url)
 
     [claim] = run["claims"]
-    assert (claim["access_state"], claim["label"]) == ("blocked", "unknown")
+    assert (claim["source"]["access_state"], claim["label"]) == ("blocked", "unknown")
     assert fake_web.calls_to("/pricing") == []

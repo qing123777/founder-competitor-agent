@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { SupportCheck } from "./SupportCheck";
 
@@ -7,7 +7,7 @@ describe("SupportCheck", () => {
 
   it("shows what the evaluator agent found, with the NLI score", () => {
     render(<SupportCheck check={{ quote_found: true, numbers_match: true, nli_score: 0.93 }} />);
-    fireEvent.click(screen.getByText("What the evaluator agent did"));
+    expect(screen.getByRole("heading", { name: "What the evaluator agent did" })).toBeTruthy();
     expect(screen.getByText("Quote on the saved page: yes")).toBeTruthy();
     expect(screen.getByText("Numbers match the quote: yes")).toBeTruthy();
     expect(screen.getByText("NLI support score: 0.93")).toBeTruthy();
