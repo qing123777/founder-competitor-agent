@@ -1,5 +1,7 @@
 # Handoff: Founder Competitor Agent, part 3
 
+> Superseded on 2026-11-15. Most open items below were settled in part 3; the current state is in `GLOSSARY.md`, `docs/features.md`, `docs/problem-statement.md` and `docs/adr/`. Do not re-ask its questions.
+
 ## Your first job
 
 Read `CLAUDE.md`. Then ask the user one question: does the flow in `prototypes/founder-flow-prototype.html` look right? It has not been confirmed. Do not recap the project first.
@@ -91,8 +93,8 @@ Update `docs/problem-statement.md`, `GLOSSARY.md`, `docs/features.md` and the AD
 
 ## Suggested skills
 
-- `anthropic-skills:grill-with-docs`: the current stage. Keep to one short question at a time.
-- `anthropic-skills:domain-modeling`: when updating `GLOSSARY.md` and the ADRs.
+- `grill-with-docs:grill-with-docs`: the current stage. Keep to one short question at a time.
+- `domain-modeling:domain-modeling`: when updating `GLOSSARY.md` and the ADRs.
 - `prototype`: if a flow question stays open. Its rules were updated this session.
 - `doc-check`: before leaving the grilling and prototype stages.
 - `writing-for-agents`: before editing `CLAUDE.md` or a skill.

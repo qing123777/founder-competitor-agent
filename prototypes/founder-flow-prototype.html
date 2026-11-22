@@ -54,6 +54,10 @@ th { background: var(--bg); }
 @media (max-width: 520px) { .vs { grid-template-columns: 1fr; } }
 .vs > div { border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
 .speech { border: 1px solid var(--line); border-radius: 6px; padding: 10px; margin-bottom: 10px; }
+.box { margin-top: 6px; padding: 8px; border: 1px dashed var(--line); border-radius: 6px; }
+.box input { margin: 2px 0 6px; }
+tr.bill td, tr.bill th { background: var(--soft); }
+td button { margin-top: 6px; }
 .cite { display: block; font-size: 12px; margin-top: 4px; color: var(--muted); }
 </style>
 </head>
@@ -68,37 +72,40 @@ th { background: var(--bg); }
 </main>
 
 <script>
+// Question: does the founder flow still read right once (1) only conflicting claims get a review card
+// whose answer changes the comparable bill, (2) an outdated value is only a note, (3) an unknown shows
+// its reason inline, and (4) a blocked page lets the founder enter a value that is not a claim?
 // ---- Pure logic: no DOM below this line until the page section. ----
 const FlowLogic = (() => {
   const MAX_QUESTIONS = 3;
   const ROWS = { unit: "计价单位", price: "公开价", status: "产品现况", size: "公司规模", target: "目标客户" };
   const c = (id, comp, row, value, label, source, type, date, extra = {}) =>
     ({ id, comp, row, value, label, source, type, date, ...extra });
+  const BLOCKED = "定价页被挡住，重试一次仍读不到";
 
   const DATASETS = {
     seat: {
-      name: "按 seat 收费的销售 agent",
+      name: "按 seat 收费的销售 agent", unitWord: "seat", per: " / seat / 月", defaultUsage: 20,
+      money: n => "$" + n.toLocaleString("en-US"),
       competitors: ["Alpha", "Beta", "Gamma"],
-      hidden: "Gamma",
+      hidden: "Gamma", thirdParty: "third-party only：$30（评测站，2026-02）",
       claims: [
         c("A1", "Alpha", "unit", "seat", "verified", "定价页", "官方", "2026-10-30"),
-        c("A2", "Alpha", "price", "$49 / seat / 月", "verified", "定价页", "官方", "2026-10-30", { note: "第三方评测站写 $39（2026-03），只留作备注" }),
+        c("A2", "Alpha", "price", "$49 / seat / 月", "verified", "定价页", "官方", "2026-10-30", { num: 49, note: "第三方评测站写 $39（2026-03），只留作备注" }),
         c("A3", "Alpha", "status", "已正式上线，上月有更新", "verified", "更新日志", "官方", "2026-10-12"),
         c("A4", "Alpha", "size", "约 120 人", "company-claimed", "About 页", "官方", "2026-10-30"),
         c("A5", "Alpha", "target", "中型销售团队", "company-claimed", "首页", "官方", "2026-10-30"),
-        c("B1", "Beta", "unit", "seat + credits", "verified", "定价页", "官方", "2026-10-28"),
-        c("B2", "Beta", "price", "$59 或 $79 / seat / 月", "conflicting", "定价页", "官方", "2026-10-28", { pair: [
-          { value: "$59 / seat / 月", source: "定价页", type: "官方", date: "2026-10-28" },
-          { value: "$79 / seat / 月", source: "帮助文档", type: "官方", date: "2026-10-25" } ] }),
+        c("B1", "Beta", "unit", "seat", "verified", "定价页", "官方", "2026-10-28"),
+        c("B2", "Beta", "price", "$59 或 $79 / seat / 月", "conflicting", "定价页、帮助文档", "官方", "2026-10-28", { pair: [
+          { value: "$59 / seat / 月", num: 59, source: "定价页", type: "官方", date: "2026-10-28" },
+          { value: "$79 / seat / 月", num: 79, source: "帮助文档", type: "官方", date: "2026-10-25" } ] }),
         c("B3", "Beta", "status", "内测，需要申请", "verified", "首页", "官方", "2026-10-28"),
-        c("B4", "Beta", "size", "查不到", "unknown", "无", "无", "2026-11-01", { note: "公开资料没有写" }),
+        c("B4", "Beta", "size", "", "unknown", "无", "无", "2026-11-01", { reason: "公开资料没有写" }),
         c("B5", "Beta", "target", "小型销售团队", "company-claimed", "首页", "官方", "2026-10-28"),
-        c("G1", "Gamma", "unit", "查不到", "unknown", "定价页", "官方", "2026-11-01", { note: "页面只写 Contact sales" }),
-        c("G2", "Gamma", "price", "查不到", "unknown", "定价页", "官方", "2026-11-01", { note: "页面只写 Contact sales" }),
+        c("G1", "Gamma", "unit", "", "unknown", "定价页", "官方", "2026-11-01", { reason: BLOCKED }),
+        c("G2", "Gamma", "price", "", "unknown", "定价页", "官方", "2026-11-01", { reason: BLOCKED, blocked: true }),
         c("G3", "Gamma", "status", "已正式上线", "verified", "首页", "官方", "2026-11-01"),
-        c("G4", "Gamma", "size", "约 8 人", "outdated", "新闻报道", "第三方", "2024-05-02", { pair: [
-          { value: "约 8 人（旧）", source: "新闻报道", type: "第三方", date: "2024-05-02" },
-          { value: "约 25 人（新）", source: "About 页", type: "官方", date: "2026-11-01" } ] }),
+        c("G4", "Gamma", "size", "约 25 人", "company-claimed", "About 页", "官方", "2026-11-01", { old: { value: "约 8 人", source: "新闻报道", date: "2024-05-02" } }),
         c("G5", "Gamma", "target", "大型企业", "company-claimed", "首页", "官方", "2026-11-01"),
       ],
       presets: {
@@ -111,29 +118,30 @@ const FlowLogic = (() => {
           text: "per seat 收 $45 / 月，因为公开价格的两家都更贵，Gamma 的价格未知。",
           defence: { text: "Alpha 的 $49 是 verified。Beta 的两个值都高于 $45。这个理由也已经说明 Gamma 未知。", cites: ["A2", "B2", "G2"] },
           attack: { text: "表格里没有强力反对这个理由的证据，但这不等于决定已通过考验。", cites: [], strength: "none",
-            open: ["待查：Gamma 的真实价格（G2 是 unknown）。", "待查：Beta 的价格到底是哪一个（B2 是 conflicting）。", "假设，不是证据：如果 Gamma 其实低于 $45，这个理由要重看。"] },
+            open: ["待查：Gamma 的真实价格（G2 是 unknown）。", "待查：Beta 的价格到底是哪一个（B2 是 conflicting）。"] },
         },
       },
     },
     minute: {
-      name: "按分钟收费的语音 agent",
+      name: "按分钟收费的语音 agent", unitWord: "分钟", per: " / 分钟", defaultUsage: 3000,
+      money: n => "$" + n.toLocaleString("en-US", { maximumFractionDigits: 2 }),
       competitors: ["Delta", "Echo", "Foxtrot"],
-      hidden: "Foxtrot",
+      hidden: "Foxtrot", thirdParty: "third-party only：$0.05（评测站，2026-02）",
       claims: [
         c("D1", "Delta", "unit", "分钟", "verified", "定价页", "官方", "2026-10-30"),
-        c("D2", "Delta", "price", "$0.07 / 分钟", "verified", "定价页", "官方", "2026-10-30"),
+        c("D2", "Delta", "price", "$0.07 / 分钟", "verified", "定价页", "官方", "2026-10-30", { num: 0.07 }),
         c("D3", "Delta", "status", "已正式上线", "verified", "首页", "官方", "2026-10-30"),
         c("D4", "Delta", "size", "约 60 人", "company-claimed", "About 页", "官方", "2026-10-30"),
         c("D5", "Delta", "target", "客服团队", "company-claimed", "首页", "官方", "2026-10-30"),
         c("E1", "Echo", "unit", "分钟", "verified", "定价页", "官方", "2026-10-29"),
-        c("E2", "Echo", "price", "$0.09 或 $0.12 / 分钟", "conflicting", "定价页", "官方", "2026-10-29", { pair: [
-          { value: "$0.09 / 分钟", source: "定价页", type: "官方", date: "2026-10-29" },
-          { value: "$0.12 / 分钟", source: "API 文档", type: "官方", date: "2026-10-20" } ] }),
+        c("E2", "Echo", "price", "$0.09 或 $0.12 / 分钟", "conflicting", "定价页、API 文档", "官方", "2026-10-29", { pair: [
+          { value: "$0.09 / 分钟", num: 0.09, source: "定价页", type: "官方", date: "2026-10-29" },
+          { value: "$0.12 / 分钟", num: 0.12, source: "API 文档", type: "官方", date: "2026-10-20" } ] }),
         c("E3", "Echo", "status", "已正式上线", "verified", "首页", "官方", "2026-10-29"),
-        c("E4", "Echo", "size", "查不到", "unknown", "无", "无", "2026-11-01", { note: "公开资料没有写" }),
+        c("E4", "Echo", "size", "", "unknown", "无", "无", "2026-11-01", { reason: "公开资料没有写" }),
         c("E5", "Echo", "target", "小型诊所", "company-claimed", "首页", "官方", "2026-10-29"),
-        c("F1", "Foxtrot", "unit", "查不到", "unknown", "定价页", "官方", "2026-11-01", { note: "页面只写 Contact sales" }),
-        c("F2", "Foxtrot", "price", "查不到", "unknown", "定价页", "官方", "2026-11-01", { note: "页面只写 Contact sales" }),
+        c("F1", "Foxtrot", "unit", "", "unknown", "定价页", "官方", "2026-11-01", { reason: BLOCKED }),
+        c("F2", "Foxtrot", "price", "", "unknown", "定价页", "官方", "2026-11-01", { reason: BLOCKED, blocked: true }),
         c("F3", "Foxtrot", "status", "内测，需要申请", "verified", "首页", "官方", "2026-11-01"),
         c("F4", "Foxtrot", "size", "约 10 人", "company-claimed", "About 页", "官方", "2026-11-01"),
         c("F5", "Foxtrot", "target", "大型呼叫中心", "company-claimed", "首页", "官方", "2026-11-01"),
@@ -148,7 +156,7 @@ const FlowLogic = (() => {
           text: "按分钟收 $0.06，因为公开价格的两家都更贵，Foxtrot 的价格未知。",
           defence: { text: "Delta 的 $0.07 是 verified。Echo 的两个值都高于 $0.06。这个理由也已经说明 Foxtrot 未知。", cites: ["D2", "E2", "F2"] },
           attack: { text: "表格里没有强力反对这个理由的证据，但这不等于决定已通过考验。", cites: [], strength: "none",
-            open: ["待查：Foxtrot 的真实价格（F2 是 unknown）。", "待查：Echo 的价格到底是哪一个（E2 是 conflicting）。", "假设，不是证据：如果 Foxtrot 其实低于 $0.06，这个理由要重看。"] },
+            open: ["待查：Foxtrot 的真实价格（F2 是 unknown）。", "待查：Echo 的价格到底是哪一个（E2 是 conflicting）。"] },
         },
       },
     },
@@ -157,7 +165,7 @@ const FlowLogic = (() => {
   const QUESTIONS = [
     { id: "direction", text: "我找到两类竞品：按 seat 收费的销售 agent，和按分钟收费的语音 agent。你要比哪一类？",
       options: [{ value: "seat", label: "销售 agent" }, { value: "minute", label: "语音 agent" }] },
-    { id: "dig", text: "有一家公司只写 Contact sales。要继续找第三方来源吗？",
+    { id: "dig", text: "有一家公司的定价页被挡住了。要继续找第三方来源吗？",
       options: [{ value: "yes", label: "继续找" }, { value: "no", label: "不用，标 unknown" }] },
     { id: "size", text: "你也要比较公司规模吗？",
       options: [{ value: "yes", label: "要" }, { value: "no", label: "不要" }] },
@@ -165,8 +173,9 @@ const FlowLogic = (() => {
 
   const initial = () => ({
     screen: "intake", product: "", customer: "", answers: {}, asked: 0, log: [],
-    cardsSeen: [], draft: "", preset: null, decision: "", route: null,
-    revisions: 0, verdict: null, notice: null, changed: "还没开始。",
+    usage: null, picks: {}, entered: {}, boxOpen: null,
+    draft: "", preset: null, decision: "", route: null,
+    revisions: 0, verdict: null, notice: null,
   });
 
   const dataset = s => DATASETS[s.answers.direction || "seat"];
@@ -177,11 +186,33 @@ const FlowLogic = (() => {
     return d.claims
       .filter(cl => cl.row !== "size" || s.answers.size !== "no")
       .map(cl => (s.answers.dig === "yes" && cl.comp === d.hidden && cl.row === "price"
-        ? { ...cl, note: "页面只写 Contact sales。第三方评测站提到 $30 左右（2026-02），只留作备注，标签仍是 unknown" }
-        : cl));
+        ? { ...cl, reason: `${cl.reason} · ${d.thirdParty}` } : cl));
   }
-  const cards = s => claims(s).filter(cl => cl.pair);
+  // Only conflicting claims get a review card.
+  const cards = s => claims(s).filter(cl => cl.label === "conflicting");
   const script = s => dataset(s).presets[s.preset || "weak"];
+
+  // Comparable bill: worked out in code from the price claim, the card answer and the founder-entered value.
+  function bill(s, comp) {
+    const d = dataset(s), p = claims(s).find(cl => cl.comp === comp && cl.row === "price");
+    if (s.usage === null) return { kind: "wait", text: "先填用量" };
+    const times = n => `${d.money(n)} × ${s.usage.toLocaleString("en-US")} ${d.unitWord}`;
+    const entered = s.entered[p.id];
+    if (entered !== undefined) return { kind: "entered", low: entered * s.usage, high: entered * s.usage, text: d.money(entered * s.usage), how: `${times(entered)}，用的是 founder 填的值，不是 agent 查到的` };
+    if (p.label === "unknown") return { kind: "unknown", text: "unknown", how: `价格 unknown：${p.reason}` };
+    if (p.label === "conflicting") {
+      const pick = s.picks[p.id];
+      if (pick === 0 || pick === 1) { const n = p.pair[pick].num; return { kind: "picked", low: n * s.usage, high: n * s.usage, text: d.money(n * s.usage), how: `${times(n)}，用的是你选的来源（${p.pair[pick].source}）` }; }
+      const [a, b] = p.pair.map(x => x.num * s.usage).sort((x, y) => x - y);
+      return { kind: "range", low: a, high: b, text: `${d.money(a)} 到 ${d.money(b)}`, how: `两个来源各算一次：${p.pair.map(x => times(x.num)).join("；")}` };
+    }
+    return { kind: "exact", low: p.num * s.usage, high: p.num * s.usage, text: d.money(p.num * s.usage), how: times(p.num) };
+  }
+  function marketRange(s) {
+    const d = dataset(s), bs = d.competitors.map(n => bill(s, n)).filter(b => b.low !== undefined);
+    if (!bs.length) return null;
+    return `${d.money(Math.min(...bs.map(b => b.low)))} 到 ${d.money(Math.max(...bs.map(b => b.high)))}`;
+  }
 
   // Code check: every citation must resolve to a claim in this table.
   function resolveCitations(s, ids) {
@@ -190,7 +221,7 @@ const FlowLogic = (() => {
   }
 
   const blocked = (s, notice) => ({ ...s, notice });
-  const move = (s, patch, changed) => ({ ...s, ...patch, notice: null, changed });
+  const move = (s, patch) => ({ ...s, ...patch, notice: null });
 
   function reduce(s, a) {
     switch (a.type) {
@@ -198,67 +229,85 @@ const FlowLogic = (() => {
       case "START":
         if (s.screen !== "intake") return s;
         return move(s, { screen: "search", product: a.product || "（示例）给销售团队用的 AI agent", customer: a.customer || "（示例）小型销售团队",
-          log: ["读取你的产品说明", "第一轮搜索：找到两类竞品"] }, "Agent 开始搜索，并问第一个方向问题。");
+          log: ["读取你的产品说明", "第一轮搜索：找到两类竞品"] });
       case "ANSWER": {
         const q = nextQuestion(s);
         if (s.screen !== "search" || !q || q.id !== a.id) return s;
-        const label = q.options.find(o => o.value === a.value).label;
         const answers = { ...s.answers, [a.id]: a.value };
         const logLine = a.id === "direction" ? `继续搜索：${DATASETS[a.value].name}（${DATASETS[a.value].competitors.join("、")}）`
           : a.id === "dig" ? (a.value === "yes" ? "多搜一轮第三方来源" : "不再多搜，这个价格标 unknown")
           : (a.value === "yes" ? "搜索公司规模" : "不搜公司规模");
-        return move(s, { answers, asked: s.asked + 1, log: [...s.log, logLine] }, `你回答了"${label}"，已问 ${s.asked + 1} / ${MAX_QUESTIONS} 个问题。`);
+        return move(s, { answers, asked: s.asked + 1, log: [...s.log, logLine] });
       }
       case "FINISH_SEARCH":
         if (s.screen !== "search") return s;
-        return move(s, { screen: "table", log: [...s.log, "给每个 claim 打标签，生成比较表"] }, "搜索结束，比较表出来了。");
-      case "SEE_CARD":
-        if (s.screen !== "table" || s.cardsSeen.includes(a.id)) return s;
-        return move(s, { cardsSeen: [...s.cardsSeen, a.id] }, `你看过了 ${a.id} 的 review card。`);
+        return move(s, { screen: "table", log: [...s.log, "给每个 claim 打标签，生成 evidence matrix"] });
+      case "SET_USAGE": {
+        if (s.screen !== "table") return s;
+        const n = a.amount === "" || a.amount === undefined ? dataset(s).defaultUsage : Number(a.amount);
+        if (!(n > 0)) return blocked(s, "挡住了：用量要是大于 0 的数字。");
+        return move(s, { usage: n });
+      }
+      case "PICK":
+        if (s.screen !== "table" || s.picks[a.id] !== undefined || !cards(s).some(cl => cl.id === a.id)) return s;
+        return move(s, { picks: { ...s.picks, [a.id]: a.choice } });
+      case "OPEN_BOX":
+        if (s.screen !== "table") return s;
+        return move(s, { boxOpen: a.id });
+      case "ENTER_VALUE": {
+        if (s.screen !== "table" || s.boxOpen !== a.id) return s;
+        const n = Number(a.amount);
+        if (!(n > 0)) return blocked(s, "挡住了：请填一个大于 0 的价格数字。");
+        return move(s, { entered: { ...s.entered, [a.id]: n }, boxOpen: null });
+      }
       case "TO_DECISION":
         if (s.screen !== "table") return s;
-        return move(s, { screen: "decision" }, "轮到你做决定。");
+        return move(s, { screen: "decision", boxOpen: null });
       case "USE_PRESET":
         if (s.screen !== "decision") return s;
-        return move(s, { draft: dataset(s).presets[a.key].text, preset: a.key }, "已填入示例决定。");
+        return move(s, { draft: dataset(s).presets[a.key].text, preset: a.key });
       case "SUBMIT": {
         if (s.screen !== "decision") return s;
         const text = (a.text !== undefined ? a.text : s.draft).trim();
         if (!text) return blocked({ ...s, draft: "" }, "挡住了：没写决定和理由，反方没有东西可以反驳。");
         const presets = dataset(s).presets;
         const preset = Object.keys(presets).find(k => presets[k].text === text) || "weak";
-        return move(s, { screen: "debate", decision: text, draft: text, preset, route: "typed", verdict: null }, "你写下了决定，两个 AI 开始辩论。");
+        return move(s, { screen: "debate", decision: text, draft: text, preset, route: "typed", verdict: null });
       }
       case "PRESS_REVIEWED":
         if (s.screen !== "decision") return s;
-        return move(s, { screen: "record", decision: "", route: "button", verdict: null }, "你按了 I've reviewed this，跳过辩论。");
+        return move(s, { screen: "record", decision: "", route: "button", verdict: null });
       case "JUDGE":
         if (s.screen !== "debate") return s;
-        if (a.choice === "revise") return move(s, { screen: "decision", revisions: s.revisions + 1, verdict: null }, "你决定改，回到写决定的页面。");
-        return move(s, { screen: "record", verdict: a.choice === "keep" ? "坚持原决定" : "先去查待查项，决定暂缓" }, `你当法官，裁决：${a.choice === "keep" ? "坚持原决定" : "决定暂缓"}。`);
+        if (a.choice === "revise") return move(s, { screen: "decision", revisions: s.revisions + 1, verdict: null });
+        return move(s, { screen: "record", verdict: a.choice === "keep" ? "坚持原决定" : "先去查待查项，决定暂缓" });
       default: return s;
     }
   }
 
-  return { reduce, initial, claims, cards, script, dataset, nextQuestion, resolveCitations, ROWS, MAX_QUESTIONS };
+  return { reduce, initial, claims, cards, script, dataset, bill, marketRange, nextQuestion, resolveCitations, ROWS, MAX_QUESTIONS };
 })();
 
 // ---- Page ----
 const L = FlowLogic;
 const SCENARIOS = [
   { name: "自己玩", desc: "", steps: [] },
-  { name: "完整流程", desc: "理由有漏洞，被反方指出后改掉。按蓝色按钮走。", steps: [
+  { name: "完整流程", desc: "在 review card 上选一个来源，账单跟着变。理由有漏洞，被反方指出后改掉。按蓝色按钮走。", steps: [
     { type: "START" }, { type: "ANSWER", id: "direction", value: "seat" }, { type: "ANSWER", id: "dig", value: "yes" }, { type: "ANSWER", id: "size", value: "yes" },
-    { type: "FINISH_SEARCH" }, { type: "SEE_CARD", id: "B2" }, { type: "TO_DECISION" }, { type: "USE_PRESET", key: "weak" }, { type: "SUBMIT" },
+    { type: "FINISH_SEARCH" }, { type: "SET_USAGE" }, { type: "PICK", id: "B2", choice: 0 }, { type: "TO_DECISION" }, { type: "USE_PRESET", key: "weak" }, { type: "SUBMIT" },
     { type: "JUDGE", choice: "revise" }, { type: "USE_PRESET", key: "strong" }, { type: "SUBMIT" }, { type: "JUDGE", choice: "keep" } ] },
-  { name: "证据一边倒", desc: "理由站得住，反方不硬吵，只列待查项。按蓝色按钮走。", steps: [
+  { name: "证据一边倒", desc: "review card 先存疑，账单是一低一高。理由站得住，反方不硬吵，只列待查项。按蓝色按钮走。", steps: [
     { type: "START" }, { type: "ANSWER", id: "direction", value: "seat" }, { type: "ANSWER", id: "dig", value: "no" }, { type: "ANSWER", id: "size", value: "no" },
-    { type: "FINISH_SEARCH" }, { type: "TO_DECISION" }, { type: "USE_PRESET", key: "strong" }, { type: "SUBMIT" }, { type: "JUDGE", choice: "keep" } ] },
-  { name: "只按按钮", desc: "不写理由，也没有辩论。按蓝色按钮走。", steps: [
-    { type: "START" }, { type: "FINISH_SEARCH" }, { type: "TO_DECISION" }, { type: "PRESS_REVIEWED" } ] },
+    { type: "FINISH_SEARCH" }, { type: "SET_USAGE" }, { type: "PICK", id: "B2", choice: "doubt" }, { type: "TO_DECISION" }, { type: "USE_PRESET", key: "strong" }, { type: "SUBMIT" }, { type: "JUDGE", choice: "keep" } ] },
+  { name: "页面被挡住", desc: "一家的定价页读不到。你自己填一个价格，它不算 claim，没有标签。按蓝色按钮走。", steps: [
+    { type: "START" }, { type: "ANSWER", id: "direction", value: "minute" }, { type: "ANSWER", id: "dig", value: "no" },
+    { type: "FINISH_SEARCH" }, { type: "SET_USAGE" }, { type: "OPEN_BOX", id: "F2" }, { type: "ENTER_VALUE", id: "F2" }, { type: "TO_DECISION" }, { type: "PRESS_REVIEWED" } ] },
+  { name: "只按按钮", desc: "看完表就按 I've reviewed this。不写理由，也没有辩论。按蓝色按钮走。", steps: [
+    { type: "START" }, { type: "FINISH_SEARCH" }, { type: "SET_USAGE" }, { type: "TO_DECISION" }, { type: "PRESS_REVIEWED" } ] },
 ];
 
-const STAGES = [["intake", "1 说明产品"], ["search", "2 搜索和问方向"], ["table", "3 看比较表"], ["decision", "4 写决定"], ["debate", "5 辩论"], ["record", "6 决定记录"]];
+const STAGES = [["intake", "1 说明产品"], ["search", "2 搜索和问方向"], ["table", "3 看 evidence matrix"], ["decision", "4 写决定"], ["debate", "5 辩论"], ["record", "6 决定记录"]];
+const OPTIONAL = ["PICK", "OPEN_BOX", "ENTER_VALUE", "SET_USAGE", "USE_PRESET"];
 let state = L.initial(), scenario = 0, step = 0, shownScreen = state.screen;
 
 const esc = v => String(v).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
@@ -270,11 +319,27 @@ const act = (label, action, main) => {
   const on = steps.length ? !!steps[step] && sameStep(steps[step], action) : !!main;
   return `<button class="${on ? "primary" : ""}" data-action='${esc(JSON.stringify(action))}'>${esc(label)}</button>`;
 };
+const pickText = (c, pick) => pick === "doubt" ? "先存疑" : `信 ${c.pair[pick].source}（${c.pair[pick].value}）`;
 
 function citeLines(ids) {
   return L.resolveCitations(state, ids).map(({ id, claim }) => claim
-    ? `<span class="cite">引用 ${id}：${esc(claim.comp)} ${esc(L.ROWS[claim.row])}，${esc(claim.value)} ${tag(claim.label)}</span>`
+    ? `<span class="cite">引用 ${id}：${esc(claim.comp)} ${esc(L.ROWS[claim.row])}${claim.value ? "，" + esc(claim.value) : ""} ${tag(claim.label)}</span>`
     : `<span class="cite">引用 ${id}：表格里没有，这句话会被删掉</span>`).join("");
+}
+
+function cellHtml(c) {
+  const s = state, d = L.dataset(s), entered = s.entered[c.id];
+  const src = `<div class="small">${esc(c.id)} · ${esc(c.source)}，${esc(c.date)}</div>`;
+  if (entered !== undefined) return `${esc(d.money(entered) + d.per)}<div class="small">founder 填的，不是 claim，没有标签</div>`;
+  if (c.label === "unknown") return `${tag("unknown")} <span class="small">· ${esc(c.reason)}</span>${src}
+    ${c.blocked ? (s.boxOpen === c.id
+      ? `<div class="box"><label>你看到的价格（数字）</label><input type="text" id="entry" placeholder="${d.defaultUsage > 100 ? "0.05" : "30"}">${act("填入", { type: "ENTER_VALUE", id: c.id })}</div>`
+      : act("我自己填", { type: "OPEN_BOX", id: c.id })) : ""}`;
+  const pick = s.picks[c.id];
+  return `${esc(c.value)}<br>${tag(c.label)}${src}
+    ${pick !== undefined ? `<div class="small">你的选择：${esc(pickText(c, pick))}</div>` : ""}
+    ${c.note ? `<div class="small">${esc(c.note)}</div>` : ""}
+    ${c.old ? `<div class="small">旧值：${esc(c.old.value)} ${tag("outdated")} ${esc(c.old.source)}，${esc(c.old.date)}</div>` : ""}`;
 }
 
 function screenHtml() {
@@ -289,7 +354,7 @@ function screenHtml() {
     const q = L.nextQuestion(s);
     return `
     <h2>搜索中</h2>
-    <p class="muted">方向问题 ${s.asked} / ${L.MAX_QUESTIONS}</p>
+    <p class="muted">方向问题：已问 ${s.asked} 个，最多 ${L.MAX_QUESTIONS} 个</p>
     <ol class="log">${s.log.map(l => `<li>${esc(l)}</li>`).join("")}</ol>
     ${q ? `<div class="speech"><strong>${esc(q.text)}</strong>
       <div class="row" style="margin-top:8px">${q.options.map(o => act(o.label, { type: "ANSWER", id: q.id, value: o.value })).join("")}</div></div>` : ""}
@@ -297,46 +362,57 @@ function screenHtml() {
   }
 
   if (s.screen === "table") {
-    const d = L.dataset(s), table = L.claims(s), rows = [...new Set(table.map(c => c.row))];
+    const d = L.dataset(s), table = L.claims(s), rows = [...new Set(table.map(c => c.row))], range = L.marketRange(s);
     return `
-    <h2>比较表：${esc(d.name)}</h2>
+    <h2>Evidence matrix：${esc(d.name)}</h2>
+    <div class="speech"><strong>你的典型客户每月用多少 ${esc(d.unitWord)}？</strong>
+      <div class="row" style="margin-top:8px;align-items:center"><input type="text" id="usage" style="width:120px;margin:0" value="${s.usage ?? ""}" placeholder="${d.defaultUsage}">
+      ${act(s.usage === null ? "算账单" : "重算账单", { type: "SET_USAGE" }, s.usage === null)}</div></div>
     <div class="table-wrap"><table><thead><tr><th></th>${d.competitors.map(n => `<th>${esc(n)}</th>`).join("")}</tr></thead>
-    <tbody>${rows.map(r => `<tr><th>${esc(L.ROWS[r])}</th>${d.competitors.map(n => {
-      const c = table.find(x => x.comp === n && x.row === r);
-      return `<td>${esc(c.value)}<br>${tag(c.label)} <span class="small">${esc(c.id)}</span><div class="small">${esc(c.source)}，${esc(c.date)}${c.note ? `<br>${esc(c.note)}` : ""}</div></td>`;
-    }).join("")}</tr>`).join("")}</tbody></table></div>
+    <tbody>${rows.map(r => `<tr><th>${esc(L.ROWS[r])}</th>${d.competitors.map(n => `<td>${cellHtml(table.find(x => x.comp === n && x.row === r))}</td>`).join("")}</tr>`).join("")}
+    <tr class="bill"><th>Comparable bill<div class="small">这个客户每月要付</div></th>${d.competitors.map(n => { const b = L.bill(s, n);
+      return `<td>${b.kind === "unknown" ? tag("unknown") : `<strong>${esc(b.text)}</strong>`}${b.how ? `<div class="small">${esc(b.how)}</div>` : ""}</td>`; }).join("")}</tr>
+    </tbody></table></div>
+    ${range ? `<p class="muted">Market price range：${esc(range)} / 月。只描述市场，不是建议价。</p>` : ""}
     <h3>Review cards</h3>
     ${L.cards(s).map(c => `<div class="speech"><strong>${esc(c.comp)} ${esc(L.ROWS[c.row])}</strong> ${tag(c.label)} <span class="small">${esc(c.id)}</span>
+      <p style="margin:6px 0 0">你信哪个来源，还是先存疑？</p>
       <div class="vs">${c.pair.map(p => `<div><strong>${esc(p.value)}</strong><div class="small">${esc(p.source)}，${esc(p.type)}，${esc(p.date)}</div></div>`).join("")}</div>
-      ${s.cardsSeen.includes(c.id) ? `<span class="small">已看过</span>` : act("我看过了", { type: "SEE_CARD", id: c.id })}</div>`).join("")}
-    ${act("去写决定", { type: "TO_DECISION" }, true)}`;
+      ${s.picks[c.id] !== undefined ? `<span class="small">你的选择：${esc(pickText(c, s.picks[c.id]))}</span>`
+        : `<div class="row">${c.pair.map((p, i) => act(`信 ${p.source}`, { type: "PICK", id: c.id, choice: i })).join("")}${act("先存疑", { type: "PICK", id: c.id, choice: "doubt" })}</div>`}</div>`).join("")}
+    ${act("去写决定", { type: "TO_DECISION" }, s.usage !== null)}`;
   }
 
   if (s.screen === "decision") return `
     <h2>写下你的首发定价决定和理由</h2>
     <div class="row" style="margin-bottom:8px">${act("填：有漏洞的决定", { type: "USE_PRESET", key: "weak" })}${act("填：站得住的决定", { type: "USE_PRESET", key: "strong" })}</div>
     <textarea id="decision" rows="3" placeholder="例如：per seat 收 $39，因为……">${esc(s.draft)}</textarea>
-    <div class="row">${act("提交，开始辩论", { type: "SUBMIT" }, true)}${act("I've reviewed this（跳过辩论）", { type: "PRESS_REVIEWED" })}</div>`;
+    <div class="row">${act("提交，开始辩论", { type: "SUBMIT" }, true)}${act("I've reviewed this（不写决定）", { type: "PRESS_REVIEWED" })}</div>`;
 
   if (s.screen === "debate") {
     const sc = L.script(s);
     return `
-    <h2>模拟法庭：你是法官</h2>
+    <h2>辩论：你来判断</h2>
     <div class="speech"><strong>你的决定</strong><p>${esc(s.decision)}</p></div>
-    <div class="speech"><strong>辩护</strong><p>${esc(sc.defence.text)}</p>${citeLines(sc.defence.cites)}</div>
-    <div class="speech"><strong>反驳</strong><p>${esc(sc.attack.text)}</p>${citeLines(sc.attack.cites)}
+    <div class="speech"><strong>支持方</strong><p>${esc(sc.defence.text)}</p>${citeLines(sc.defence.cites)}</div>
+    <div class="speech"><strong>反对方</strong><p>${esc(sc.attack.text)}</p>${citeLines(sc.attack.cites)}
       ${sc.attack.open ? `<ul class="small">${sc.attack.open.map(o => `<li>${esc(o)}</li>`).join("")}</ul>` : ""}</div>
-    <div class="row">${act("裁决：坚持原决定", { type: "JUDGE", choice: "keep" }, true)}${act("裁决：我要改", { type: "JUDGE", choice: "revise" })}${act("裁决：先查再定", { type: "JUDGE", choice: "pause" })}</div>`;
+    <div class="row">${act("坚持原决定", { type: "JUDGE", choice: "keep" }, true)}${act("我要改", { type: "JUDGE", choice: "revise" })}${act("先查再定", { type: "JUDGE", choice: "pause" })}</div>`;
   }
 
-  const sc = s.route === "typed" ? L.script(s) : null;
+  const sc = s.route === "typed" ? L.script(s) : null, d = L.dataset(s), table = L.claims(s);
+  const picks = Object.entries(s.picks).map(([id, p]) => `${id}：${pickText(table.find(c => c.id === id), p)}`);
+  const entered = Object.entries(s.entered).map(([id, n]) => `${id}：${d.money(n)}${d.per}（founder 填的）`);
   return `
     <h2>决定记录</h2>
     <dl>
-      <dt>决定</dt><dd>${s.decision ? esc(s.decision) : "没有写，founder 只按了 I've reviewed this"}</dd>
-      <dt>比较范围</dt><dd>${esc(L.dataset(s).name)}</dd>
-      <dt>经过辩论吗</dt><dd>${sc ? `是，反方${sc.attack.strength === "none" ? "说表格反驳不了" : "提出了有证据的反驳"}` : "否"}</dd>
-      <dt>法官裁决</dt><dd>${s.verdict ? esc(s.verdict) : "无"}</dd>
+      <dt>决定</dt><dd>${s.decision ? esc(s.decision) : "没有写。founder 看完 evidence matrix 和 comparable bill 后按了 I've reviewed this"}</dd>
+      <dt>比较范围</dt><dd>${esc(d.name)}</dd>
+      <dt>Comparable bill</dt><dd>${s.usage === null ? "没有算" : d.competitors.map(n => `${esc(n)}：${esc(L.bill(s, n).text)}`).join("；")}</dd>
+      <dt>Review card 上的选择</dt><dd>${picks.length ? esc(picks.join("；")) : "没有选，按存疑算"}</dd>
+      <dt>founder 自己填的值</dt><dd>${entered.length ? esc(entered.join("；")) : "无"}</dd>
+      <dt>辩论</dt><dd>${sc ? `有，反对方${sc.attack.strength === "none" ? "说表格反驳不了" : "提出了有证据的反驳"}` : "未辩论（not debated）"}</dd>
+      <dt>你的判断</dt><dd>${s.verdict ? esc(s.verdict) : "无"}</dd>
       <dt>改过几次</dt><dd>${s.revisions}</dd>
     </dl>
     <p style="margin-top:12px">${act("重新开始", { type: "RESET" })}</p>`;
@@ -355,7 +431,7 @@ function render() {
   document.getElementById("notice").innerHTML = state.notice ? `<div class="notice">${esc(state.notice)}</div>` : "";
   document.getElementById("screen").innerHTML = screenHtml();
   if (state.screen !== shownScreen) window.scrollTo(0, 0);
-  else if (sc.steps.length) document.querySelector("#screen button.primary")?.scrollIntoView({ block: "nearest" });
+  else if (sc.steps.length) document.querySelector("#screen button.primary")?.scrollIntoView({ block: "center" });
   shownScreen = state.screen;
 }
 
@@ -366,7 +442,7 @@ function syncStep(action) {
   if (action.type === "RESET") { step = 0; return; }
   const at = steps.findIndex((st, i) => i >= step && sameStep(st, action));
   if (at >= 0) step = at + 1;
-  else if (action.type !== "SEE_CARD" && action.type !== "USE_PRESET") { scenario = 0; step = 0; }
+  else if (!OPTIONAL.includes(action.type)) { scenario = 0; step = 0; }
 }
 
 function dispatch(action) { state = L.reduce(state, action); syncStep(action); render(); }
@@ -379,6 +455,8 @@ document.addEventListener("click", e => {
   const action = JSON.parse(b.dataset.action);
   if (action.type === "START") { action.product = document.getElementById("product").value; action.customer = document.getElementById("customer").value; }
   if (action.type === "SUBMIT") action.text = document.getElementById("decision").value;
+  if (action.type === "SET_USAGE") action.amount = document.getElementById("usage").value.trim();
+  if (action.type === "ENTER_VALUE") { const v = document.getElementById("entry").value.trim(); action.amount = v || document.getElementById("entry").placeholder; }
   dispatch(action);
 });
 

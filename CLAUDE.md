@@ -1,5 +1,8 @@
 # Commands
-- No code yet. Add install, test and run commands when they exist.
+- Setup (once): `uv run --no-project --python 3.14 python scripts/fetch_hermes.py`, then `uv sync`, then `npm ci` in `web/`, then `uv run playwright install chromium --only-shell`, then `git config core.hooksPath .githooks` (fast pre-commit checks).
+- Check (lint, typecheck, all tests, build; CI runs the same): `uv run python scripts/check.py`. Tests need Postgres binaries: set `PG_BIN` to the folder holding `pg_ctl` and `initdb`.
+- One test file: `uv run pytest tests/test_run.py`.
+- Run locally: `uv run uvicorn --factory pricing_agent.main:build` with `DATABASE_URL`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` set (and `FETCH_FIXTURE_DIR` for saved pages); frontend dev server: `npm run dev` in `web/`.
 
 # Conventions
 - The official rules are the source of truth. Re-check them before relying on them, as the organizer may change them:
@@ -7,13 +10,14 @@
   - https://ai-agents-founders-hetic-26.devpost.com/rules
 - Work in this order: problem statement, metrics and test cases, then the system.
 - Mark numbers and competitor claims as unverified until they have a source or our own measurement.
+- Testing and CI: read docs/testing-plan.md before cutting tickets, writing tests, or setting up CI.
 
 # Gotchas
 - The agent may only use open-weight models or free tiers at runtime. Undeclared paid AI means disqualification.
 - Declare AI build tools, libraries, templates and open-source components.
 - Never commit API keys or credentials. Keep them out of the demo video and workflow exports too.
 - The agent needs at least one human checkpoint, and the demo video must show it.
-- Rules say projects must be created during the submission period (2026-11-16 09:00 to 2026-12-18 17:00, Paris). The team reads this as the Devpost project entry, so code can start now. The rules do not spell this out. Create the entry and invite teammates once the period opens.
+- Projects must be created during the submission period, 2026-11-16 09:00 to 2026-12-18 17:00 Paris. Use 17:00 even though the Devpost banner shows a later time. The organizer's 2026-11-04 update says development starts on 2026-11-16, so write product code only from then, and declare the docs and prototype made before it. Create the Devpost entry and invite teammates once the period opens.
 
 # Workflow
 Current stage: 1. Use the skills in this order:
@@ -23,7 +27,17 @@ Current stage: 1. Use the skills in this order:
 4. `/to-spec`, then `/to-tickets`.
 5. `/implement`: one ticket at a time. It drives `tdd`, ends with `code-review`, and asks before committing.
 
-Only the user can start the skills written with a leading `/`, so ask them to type it. Use `diagnosing-bugs` for hard bugs and `pr` for PR bodies.
+Claude may start the skills written with a leading `/` itself: first tell the user which one it is about to run, and run it once they approve (decided 2026-11-21). Use `diagnosing-bugs` for hard bugs and `pr` for PR bodies.
+
+## Agent skills
+
+### Issue tracker
+
+Specs and tickets are GitHub issues in `qing123777/founder-competitor-agent`, through the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
 # Other rules
 - Rules that are not commands, conventions, gotchas or workflow live in @RULES.md. Add new ones there.

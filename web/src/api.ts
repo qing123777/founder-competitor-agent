@@ -1,0 +1,38 @@
+export type Label = "verified" | "company-claimed" | "outdated" | "conflicting" | "unknown";
+export type ClaimKind = "price" | "included" | "basic";
+
+export interface Claim {
+  id: string;
+  company: string;
+  plan: string;
+  kind: ClaimKind;
+  value_text: string;
+  label: Label;
+  reason: string;
+  citation: number;
+  source_url: string;
+}
+
+export interface Run {
+  id: string;
+  status: "running" | "done" | "failed";
+  product_description: string;
+  error: string | null;
+  claims: Claim[];
+}
+
+export async function startRun(productDescription: string, competitorUrl: string): Promise<string> {
+  const res = await fetch("/api/runs", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ product_description: productDescription, competitor_url: competitorUrl }),
+  });
+  if (!res.ok) throw new Error(`Could not start the run (${res.status}).`);
+  return (await res.json()).id;
+}
+
+export async function getRun(id: string): Promise<Run> {
+  const res = await fetch(`/api/runs/${id}`);
+  if (!res.ok) throw new Error(`Could not load the run (${res.status}).`);
+  return res.json();
+}

@@ -1,0 +1,82 @@
+"""Web app: the HTTP API over the Run seam, an anonymous session per visitor, and the built frontend."""
+
+from __future__ import annotations
+
+import secrets
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from pricing_agent.db import Database
+from pricing_agent.providers import Fetcher, LLMConfig, NoFetcher, SavedPageFetcher
+from pricing_agent.runs import RunService
+from pricing_agent.settings import Settings
+
+SESSION_COOKIE = "sid"
+
+
+class StartRun(BaseModel):
+    product_description: str = Field(min_length=1, max_length=4000)
+    competitor_url: str = Field(min_length=1, max_length=2000, pattern=r"^https?://")
+
+
+def create_app(settings: Settings) -> FastAPI:
+    db = Database(settings.database_url)
+    fetcher: Fetcher = (
+        SavedPageFetcher(settings.fetch_fixture_dir) if settings.fetch_fixture_dir else NoFetcher()
+    )
+    runs = RunService(
+        db,
+        fetcher,
+        LLMConfig(settings.llm_base_url, settings.llm_api_key, settings.llm_model),
+        hermes_home=str(settings.hermes_home),
+    )
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        db.init_schema()
+        runs.fail_interrupted_runs()
+        yield
+
+    app = FastAPI(title="Pricing Evidence", lifespan=lifespan)
+
+    @app.middleware("http")
+    async def session(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+        sid = request.cookies.get(SESSION_COOKIE)
+        is_new = not sid
+        request.state.session_id = sid or secrets.token_urlsafe(24)
+        response = await call_next(request)
+        if is_new:
+            response.set_cookie(
+                SESSION_COOKIE,
+                request.state.session_id,
+                httponly=True,
+                samesite="lax",
+                secure=settings.secure_cookies,
+                max_age=60 * 60 * 24 * 60,
+            )
+        return response
+
+    @app.post("/api/runs", status_code=201)
+    def start_run(body: StartRun, request: Request) -> dict[str, str]:
+        run_id = runs.start(
+            session_id=request.state.session_id,
+            product_description=body.product_description,
+            competitor_url=body.competitor_url,
+        )
+        return {"id": run_id}
+
+    @app.get("/api/runs/{run_id}")
+    def get_run(run_id: str, request: Request) -> dict:
+        run = runs.get(session_id=request.state.session_id, run_id=run_id)
+        if run is None:
+            raise HTTPException(status_code=404, detail="Run not found.")
+        return run
+
+    if settings.web_dist:
+        app.mount("/", StaticFiles(directory=settings.web_dist, html=True), name="web")
+
+    return app
