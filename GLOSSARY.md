@@ -35,7 +35,7 @@ Any source not published by the competitor, such as a review site or news articl
 _Avoid_: External source
 
 **Saved page**:
-Our own copy of a page the agent fetched: cleaned text with tables, images, raw HTML, URL and read time. Citations, the evaluator agent and the golden set use it.
+Our own copy of a page the agent fetched: cleaned text with tables, raw HTML, URL and read time. Citations, the evaluator agent and the golden set use it.
 _Avoid_: Snapshot, when our own copy is meant
 
 **Archived copy**:
@@ -77,7 +77,7 @@ Two usable sources disagree and neither clearly replaces the other.
 _Avoid_: Contradiction
 
 **Unknown**:
-No source could settle the claim: for example none could be read, none supports it, only third-party sources or an old archived copy exist, the search hit its 3-round cap, or the run hit its time limit. The reason is shown next to the label, with any third-party figure or old value found. It is a valid answer, not a failure. The founder cannot fill it in; there is no paste box (decided 2026-11-21).
+No source could settle the claim: for example none could be read, none supports it, only third-party sources or an old archived copy exist, the price is shown only as an image, the search hit its 3-round cap, or the run hit its time limit. The reason is shown next to the label, with any third-party figure or old value found. It is a valid answer, not a failure. The founder cannot fill it in; there is no paste box (decided 2026-11-21).
 _Avoid_: Missing, N/A
 
 ## Pricing

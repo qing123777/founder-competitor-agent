@@ -83,6 +83,28 @@ Constraint on the whole stack: once deployed, judges must reach it easily and fo
 
 Not decided: a market-overview layer (common pricing units, company categories).
 
+Decided 2026-11-22:
+- The founder can browse and search the knowledge base on its own page, as a directory of AI agent companies. Same data the agents read; no second store.
+- Each company also gets a few tags: what it does, its customer type and its pricing unit. Before the run, the founder describes their product; the main agent ranks companies by how many tags overlap and proposes the closest as competitors. The UI shows this as an overlap map the founder picks from (to try; it needs a clear product description). Tags live in Postgres; no graph database.
+
+## Features included in each plan (decided 2026-11-22)
+
+What each plan includes, such as limits, seats and key features, is a claim and is checked like a price, because it shapes what the price buys. It appears in the evidence matrix next to the price. A general feature-by-feature product review is not built.
+
+## Claim table (draft 2026-11-22)
+
+Draft fields, with an example matrix: https://claude.ai/artifact/Y5qM7agTqaeksQoxAAGp2C. Fields: `id`, `run_id`, `company_id`, `plan`, `kind` (price, included, basic), `value_text`, `amount`, `currency`, `unit`, `billing`, `quote`, `source_id`, `label`, `reason`, `nli_score`, `rounds_used`, `replaces_id`, `founder_pick`. The founder sees only the evidence matrix and the citation side panel, not the table.
+
+Decided 2026-11-22:
+- One fact per claim: a price and what the plan includes are separate claims.
+- What a plan includes is stored two ways: numbers (free quota, usage included in a paid plan, seat limits) as amount and unit, usable in the comparable bill; features without a number as one line of text, at most 5 per plan, picked for their overlap with the founder's product.
+- Currency is kept as shown. The comparable bill is worked out in USD only; a price in another currency is shown, with the bill marked "different currency, not directly comparable". No exchange-rate conversion.
+- A claim belongs to one run. Each run searches again, since prices change often; older claims are kept as a record, so the founder can see a change (and Module 4 can compare weeks).
+
+## Open-source components (decided 2026-11-22)
+
+Use open-source UI and agent libraries where they fit the direction (candidates: `assistant-ui` or `CopilotKit` for the agent chat, `TanStack Table` for tables). Each one used goes in the AI Disclosure.
+
 ## Evaluator agent in parallel
 
 The evaluator agent checks claims while search keeps going, instead of after it ends. Try it at implementation with Hermes async delegation (see Delegation above; the sandbox showed tasks overlap). Keep it if the measured run time drops and golden-set scores do not.
@@ -94,8 +116,8 @@ Added 2026-11-17. Decided 2026-11-21: build the agents with [Hermes Agent](https
 ## Fetching and saving pages (decided 2026-11-21)
 
 - Search snippets only pick which URLs to open. The page is fetched, cleaned and saved; the LLM extracts claims into a fixed form with the exact quote; code checks the quote is in the saved page; then the evaluator agent checks the claim.
-- A saved page holds the cleaned Markdown (tables kept), the page's images, the raw HTML, the URL and the read time. Text goes in Postgres; where the images go is decided at implementation (Neon's free tier is 1 GB).
-- A price shown only in an image is read by a vision model, not labelled unknown. Until a free vision model is confirmed, it falls back to unknown with the reason "price shown only as an image". Still to decide at implementation: what counts as its quote, since there is no text to match.
+- A saved page holds the cleaned Markdown (tables kept), the raw HTML, the URL and the read time, all in Postgres. Images are not kept.
+- A price shown only in an image is out of scope (decided 2026-11-22, replacing the 2026-11-21 plan to read it with a vision model). It is labelled unknown with the reason "price shown only as an image".
 
 ## Citations open the source (2026-11-21)
 
@@ -140,7 +162,7 @@ Fallback chains (decided 2026-11-22):
 
 Key expiry: OpenRouter keys can be set to expire; for the others it is unverified.
 
-Vision (for prices shown only in images): the main LLM does not need to read images. Hermes sends images to a separate vision model (`auxiliary.vision`) when the main one cannot. No source says Nemotron 3 Ultra takes images. Candidate: [Nemotron 3 Nano Omni](https://build.nvidia.com/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning/modelcard) (image input, up to 256k context), on the same NVIDIA catalog; free status unverified.
+Vision: not used, since prices shown only in images are out of scope (decided 2026-11-22). Kept for a later version: the main LLM does not need to read images. Hermes sends images to a separate vision model (`auxiliary.vision`) when the main one cannot. No source says Nemotron 3 Ultra takes images. Candidate: [Nemotron 3 Nano Omni](https://build.nvidia.com/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning/modelcard) (image input, up to 256k context), on the same NVIDIA catalog; free status unverified.
 
 ## Conversation
 
@@ -170,3 +192,9 @@ Applies to every page the agent or the team saves, at runtime and in the golden 
 - Use saved copies of pages, because live prices change.
 - Keep it small. AI can draft questions and find material. A team member must confirm the answers.
 - Planted traps in saved pages give answers we control, including quotes that do not support their claim (for the evaluator agent's measure).
+
+Decided 2026-11-22 (draft cases: https://claude.ai/artifact/JzF1STwfNHAAyrMHympnej):
+- Mostly real queries on real pages: run a real query once, save every page the system reads, and a team member writes the right answers from those saved pages. Later test runs use the saved pages, so answers stay fixed and scores compare.
+- Planted-trap pages we write ourselves only for the 5-6 cases that real pages rarely show: an unsupported or made-up quote, a price only in an image, two official pages that disagree, an archived copy with an old price.
+- One test founder for every comparable bill case: an AI support agent for SaaS, with a typical customer of 5,000 tickets, 3 seats and 2,000 voice minutes a month. Bills are worked out by hand from that.
+- The user picks the real pages while testing about 20 pricing pages for blocking.
