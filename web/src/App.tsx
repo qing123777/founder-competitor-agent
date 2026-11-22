@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { getRun, type Run, startRun } from "./api";
 import { Directory } from "./Directory";
 import { EvidenceMatrix } from "./EvidenceMatrix";
+import { RunReview } from "./RunReview";
 
 const POLL_MS = 1000;
 
@@ -106,6 +107,15 @@ function RunPage() {
           <h2>Evidence matrix</h2>
           <EvidenceMatrix runId={run.id} claims={run.claims} />
         </section>
+      ) : null}
+      {run && run.status !== "running" ? (
+        <RunReview
+          runId={run.id}
+          onOpenRun={(id) => {
+            setRun(null);
+            setRunId(id);
+          }}
+        />
       ) : null}
     </>
   );

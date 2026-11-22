@@ -16,7 +16,15 @@ from playwright.sync_api import Page, expect
 
 from pricing_agent.app import create_app
 from pricing_agent.settings import Settings
-from tests.conftest import PRICING_QUOTE, PRICING_URL, FakeLLM, Pages, _free_port, pricing_page_and_model
+from tests.conftest import (
+    PRICING_QUOTE,
+    PRICING_URL,
+    FakeLLM,
+    Pages,
+    _free_port,
+    follow_up_model,
+    pricing_page_and_model,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB_DIST = ROOT / "web" / "dist"
@@ -76,6 +84,26 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     panel.get_by_role("button", name="Close").click()
     expect(panel).to_be_hidden()
     expect(matrix).to_be_visible()
+
+    # Follow-ups are answered from the evidence; a price for the founder's product is never named.
+    fake_llm.script = follow_up_model(
+        "answer_from_evidence", {"answer": "Fernly charges per seat on its Pro plan.", "citations": [1]}
+    )
+    followups = page.get_by_role("region", name="Follow-up questions")
+    followups.get_by_label("Ask about the evidence").fill("How does Fernly charge?")
+    followups.get_by_role("button", name="Ask").click()
+    expect(followups.get_by_text("Fernly charges per seat on its Pro plan.")).to_be_visible(timeout=60_000)
+    followups.get_by_label("Ask about the evidence").fill("What should I charge?")
+    followups.get_by_role("button", name="Ask").click()
+    expect(followups.get_by_text("I don't suggest a price for your product", exact=False)).to_be_visible()
+
+    # The run ends at the human checkpoint.
+    checkpoint = page.get_by_role("region", name="Human checkpoint")
+    expect(checkpoint.get_by_text("The run ends here", exact=False)).to_be_visible()
+    checkpoint.get_by_label("Your decision (optional)").fill("Price per resolved ticket, not per seat.")
+    checkpoint.get_by_role("button", name="Save my decision").click()
+    expect(checkpoint.get_by_text("The run has ended", exact=False)).to_be_visible()
+    expect(checkpoint.get_by_text("Price per resolved ticket, not per seat.")).to_be_visible()
 
 
 def test_founder_searches_the_company_directory_and_sees_each_fact_s_source(

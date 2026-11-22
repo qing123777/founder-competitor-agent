@@ -124,6 +124,17 @@ def evaluator_runs_the_support_check(body: dict) -> dict:
     return {"tool_calls": [tool_call("check_support", {"claim_id": claim_id})]}
 
 
+def follow_up_model(name: str, args: dict | None = None) -> Script:
+    """The main agent's model for a founder's follow-up: call one follow-up tool, then end its turn."""
+
+    def script(body: dict) -> dict:
+        if _has_tool_result(body):
+            return {"content": "Done."}
+        return {"tool_calls": [tool_call(name, args or {})]}
+
+    return script
+
+
 def main_and_evaluator(main: Script, evaluator: Script = evaluator_runs_the_support_check) -> Script:
     """One fake model serves both agents, as in the app: each request goes to its sender's script."""
 

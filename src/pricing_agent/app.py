@@ -13,6 +13,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from pricing_agent import knowledge
+from pricing_agent.checkpoint import CheckpointService, RunNotFinished
+from pricing_agent.checkpoint import NotFound as RunNotFound
 from pricing_agent.citations import saved_page_text
 from pricing_agent.db import Database
 from pricing_agent.fetching import LiveFetcher, Scrapfly
@@ -30,6 +32,15 @@ class StartRun(BaseModel):
     competitor_url: str = Field(min_length=1, max_length=2000, pattern=r"^https?://")
 
 
+class CheckIn(BaseModel):
+    # Empty: the founder pressed "I've reviewed this" without typing a decision.
+    decision: str | None = Field(default=None, max_length=4000)
+
+
+class FollowUp(BaseModel):
+    message: str = Field(min_length=1, max_length=2000)
+
+
 def create_app(settings: Settings) -> FastAPI:
     db = Database(settings.database_url)
     fetcher: Fetcher = (
@@ -42,14 +53,18 @@ def create_app(settings: Settings) -> FastAPI:
         )
     )
     nli: NLI = HttpNLI(settings.nli_url, settings.nli_api_key) if settings.nli_url else NoNLI()
+    llm = LLMConfig(settings.llm_base_url, settings.llm_api_key, settings.llm_model, settings.llm_name)
     runs = RunService(
         db,
         fetcher,
-        LLMConfig(settings.llm_base_url, settings.llm_api_key, settings.llm_model, settings.llm_name),
+        llm,
         nli,
         hermes_home=str(settings.hermes_home),
         llm_fallbacks=settings.llm_fallbacks,
         limits=settings.run_limits,
+    )
+    checkpoints = CheckpointService(
+        db, runs, llm, hermes_home=str(settings.hermes_home), llm_fallbacks=settings.llm_fallbacks
     )
     kb = KnowledgeBase(db)
 
@@ -62,6 +77,7 @@ def create_app(settings: Settings) -> FastAPI:
         else:
             log.warning("No knowledge base seed file: the knowledge base keeps whatever it held before.")
         knowledge.serve_to_agents(kb)
+        checkpoints.init_schema()
         runs.fail_interrupted_runs()
         yield
 
@@ -111,6 +127,28 @@ def create_app(settings: Settings) -> FastAPI:
         if text is None:
             raise HTTPException(status_code=404, detail="Saved page not found.")
         return {"text": text}
+
+    def _after_run(call: Callable[[], dict]) -> dict:
+        try:
+            return call()
+        except RunNotFound:
+            raise HTTPException(status_code=404, detail="Run not found.") from None
+        except RunNotFinished:
+            raise HTTPException(status_code=409, detail="The run has not finished yet.") from None
+
+    @app.get("/api/runs/{run_id}/review")
+    def get_review(run_id: str, request: Request) -> dict:
+        return _after_run(lambda: checkpoints.review(session_id=request.state.session_id, run_id=run_id))
+
+    @app.post("/api/runs/{run_id}/checkpoint", status_code=201)
+    def check_in(run_id: str, body: CheckIn, request: Request) -> dict:
+        sid = request.state.session_id
+        return _after_run(lambda: checkpoints.check_in(session_id=sid, run_id=run_id, decision=body.decision))
+
+    @app.post("/api/runs/{run_id}/followups", status_code=201)
+    def ask(run_id: str, body: FollowUp, request: Request) -> dict:
+        sid = request.state.session_id
+        return _after_run(lambda: checkpoints.ask(session_id=sid, run_id=run_id, message=body.message))
 
     if settings.web_dist:
         app.mount("/", StaticFiles(directory=settings.web_dist, html=True), name="web")
