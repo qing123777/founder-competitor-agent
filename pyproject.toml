@@ -25,7 +25,7 @@ dev = [
 hermes-agent = { path = "vendor/hermes-agent", editable = true }
 
 [tool.uv]
-environments = ["python_version >= '3.14'"]
+environments = ["python_version >= '3.14' and sys_platform != 'android'"]
 # Copied from hermes-agent's own [tool.uv] at the pinned commit; without them its exact pins clash.
 override-dependencies = [
   "pynacl>=1.6,<1.7",
