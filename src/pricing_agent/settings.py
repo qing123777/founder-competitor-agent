@@ -6,6 +6,8 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from pricing_agent.limits import RunLimits
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -22,6 +24,8 @@ class Settings:
     # Unset: the support check cannot run, so no claim is verified.
     nli_url: str | None = None
     nli_api_key: str | None = None
+    # Fixed in code (10 minutes, 100 tool calls, 3 search rounds per claim); tests pass smaller ones.
+    run_limits: RunLimits = RunLimits()
 
     @classmethod
     def from_env(cls) -> Settings:

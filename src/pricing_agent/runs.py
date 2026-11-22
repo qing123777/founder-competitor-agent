@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 from pricing_agent.agent import find_and_check_claims
 from pricing_agent.db import Database
 from pricing_agent.evaluator import support_check
+from pricing_agent.limits import RunBudget, RunLimits
 from pricing_agent.pages import html_to_text
 from pricing_agent.providers import NLI, Fetcher, FetchError, LLMConfig, NLIError
 
@@ -28,8 +29,17 @@ def _company_from_url(url: str) -> str:
 
 
 class RunService:
-    def __init__(self, db: Database, fetcher: Fetcher, llm: LLMConfig, nli: NLI, hermes_home: str) -> None:
+    def __init__(
+        self,
+        db: Database,
+        fetcher: Fetcher,
+        llm: LLMConfig,
+        nli: NLI,
+        hermes_home: str,
+        limits: RunLimits,
+    ) -> None:
         self.db = db
+        self.limits = limits
         self.fetcher = fetcher
         self.llm = llm
         self.nli = nli
@@ -55,19 +65,28 @@ class RunService:
         return run_id
 
     def _execute(self, run_id: str, url: str) -> None:
+        budget = RunBudget(self.limits)
         try:
-            self._search_and_check(run_id, url)
+            self._search_and_check(run_id, url, budget)
             status, error = "done", None
         except Exception as exc:  # the run must always end, with the reason recorded
             log.exception("run %s failed", run_id)
             status, error = "failed", f"{type(exc).__name__}: {exc}"
         with self.db.connect() as conn:
             conn.execute(
-                "UPDATE runs SET status = %s, error = %s, finished_at = now() WHERE id = %s",
-                (status, error, run_id),
+                "UPDATE runs SET status = %s, error = %s, finished_at = now(), run_seconds = %s, "
+                "tool_calls = %s, limit_reached = %s WHERE id = %s",
+                (
+                    status,
+                    error,
+                    round(budget.elapsed(), 3),
+                    budget.tool_calls,
+                    budget.stopped_reason,
+                    run_id,
+                ),
             )
 
-    def _search_and_check(self, run_id: str, url: str) -> None:
+    def _search_and_check(self, run_id: str, url: str, budget: RunBudget) -> None:
         try:
             page = self.fetcher.fetch(url)
         except FetchError:
@@ -96,11 +115,15 @@ class RunService:
             )
 
         claims: dict[int, dict[str, Any]] = {}
+        closed: list[str] = []  # set once the run has wrapped up; a late claim then starts out unknown
+        claims_lock = threading.Lock()
 
         def record(fields: dict[str, Any]) -> int:
-            with self.db.connect() as conn:
-                claim_id = self._add_claim(conn, run_id, source_id, fields, None, None)
-            claims[claim_id] = fields
+            with claims_lock, self.db.connect() as conn:
+                late = closed[0] if closed else None
+                claim_id = self._add_claim(conn, run_id, source_id, fields, "unknown" if late else None, late)
+                budget.use_round(claim_id)  # reading this page was the claim's first search round
+                claims[claim_id] = fields
             return claim_id
 
         def check(claim_id: int) -> dict[str, Any]:
@@ -113,7 +136,7 @@ class RunService:
             with self.db.connect() as conn:
                 conn.execute(
                     "UPDATE claims SET label = %s, reason = %s, quote_found = %s, numbers_match = %s, "
-                    "nli_score = %s WHERE id = %s",
+                    "nli_score = %s WHERE id = %s AND label IS NULL",
                     (
                         label,
                         reason,
@@ -125,7 +148,7 @@ class RunService:
                 )
             return {"label": label, "reason": reason, **support}
 
-        unchecked = find_and_check_claims(
+        find_and_check_claims(
             run_id=run_id,
             page_url=url,
             page_text=text,
@@ -133,12 +156,30 @@ class RunService:
             hermes_home=self.hermes_home,
             record=record,
             check=check,
+            budget=budget,
         )
-        if unchecked:
-            with self.db.connect() as conn:
-                conn.execute(
-                    "UPDATE claims SET label = 'unknown', reason = %s WHERE id = ANY(%s) AND label IS NULL",
-                    (NOT_CHECKED, unchecked),
+        stopped = budget.stopped_reason
+        with claims_lock, self.db.connect() as conn:
+            closed.append(stopped or NOT_CHECKED)
+            # Every claim still without a label, including one whose check was cut off mid-way. A check that
+            # lands later changes nothing: it only writes to claims with no label.
+            conn.execute(
+                "UPDATE claims SET label = 'unknown', reason = %s WHERE run_id = %s AND label IS NULL",
+                (closed[0], run_id),
+            )
+            with conn.cursor() as cur:
+                cur.executemany(
+                    "UPDATE claims SET rounds_used = %s WHERE id = %s",
+                    [(budget.rounds_used(claim_id), claim_id) for claim_id in claims],
+                )
+            if stopped and not claims:  # the run stopped before any claim: the price is still unknown
+                self._add_claim(
+                    conn,
+                    run_id,
+                    source_id,
+                    {"company": _company_from_url(url), "kind": "price", "value_text": "Unknown"},
+                    "unknown",
+                    stopped,
                 )
 
     @staticmethod
@@ -183,14 +224,15 @@ class RunService:
             return None
         with self.db.connect() as conn:
             run = conn.execute(
-                "SELECT id, status, product_description, error FROM runs WHERE id = %s AND session_id = %s",
+                "SELECT id, status, product_description, error, run_seconds, tool_calls, "
+                "direction_questions, limit_reached FROM runs WHERE id = %s AND session_id = %s",
                 (run_id, session_id),
             ).fetchone()
             if run is None:
                 return None
             claims = conn.execute(
                 """SELECT c.id, c.company, c.plan, c.kind, c.value_text, c.quote, c.label, c.reason,
-                          c.quote_found, c.numbers_match, c.nli_score, s.url AS source_url
+                          c.quote_found, c.numbers_match, c.nli_score, c.rounds_used, s.url AS source_url
                    FROM claims c JOIN sources s ON s.id = c.source_id
                    WHERE c.run_id = %s ORDER BY c.id""",
                 (run_id,),
@@ -200,6 +242,13 @@ class RunService:
             "status": run["status"],
             "product_description": run["product_description"],
             "error": run["error"],
+            # What the run used of its limits; empty while it runs.
+            "records": {
+                "run_seconds": run["run_seconds"],
+                "tool_calls": run["tool_calls"],
+                "direction_questions": run["direction_questions"],  # 0 until direction questions exist (#12)
+                "limit_reached": run["limit_reached"],
+            },
             "claims": [_claim_out(c, i) for i, c in enumerate(claims, start=1)],
         }
 

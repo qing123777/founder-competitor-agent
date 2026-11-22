@@ -1,0 +1,103 @@
+"""Limits: the run limits, enforced in code, not in prompts.
+
+One `RunBudget` per run counts every tool call any agent of the run makes (the main agent and every evaluator
+agent: Hermes' own iteration budget is per agent, so it cannot hold a per-run cap), keeps the run's deadline,
+and counts search rounds per claim. When a limit is reached the run stops and returns what it has.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+
+TIME_LIMIT = "Time limit reached"
+TOOL_CALL_LIMIT = "Tool call limit reached"
+ROUND_CAP = "Search round cap reached"
+
+
+@dataclass(frozen=True)
+class RunLimits:
+    """Decided 2026-11-21, not measured yet: record them per run and tune them."""
+
+    max_seconds: float = 600
+    max_tool_calls: int = 100
+    max_rounds_per_claim: int = 3
+
+
+class RunBudget:
+    """What one run has used of its limits. Thread-safe: evaluator agents run on their own threads."""
+
+    def __init__(self, limits: RunLimits, clock: Callable[[], float] = time.monotonic) -> None:
+        self.limits = limits
+        self._clock = clock
+        self._started = clock()
+        self._lock = threading.Lock()
+        self._tool_calls = 0
+        self._rounds: dict[int, int] = {}
+        self._stopped: str | None = None
+        self._on_stop: list[Callable[[], None]] = []
+
+    @property
+    def tool_calls(self) -> int:
+        return self._tool_calls
+
+    def elapsed(self) -> float:
+        return self._clock() - self._started
+
+    def remaining(self) -> float:
+        return max(0.0, self.limits.max_seconds - self.elapsed())
+
+    @property
+    def stopped_reason(self) -> str | None:
+        """Why the run was stopped early, without stopping it now (a run that ended in time keeps None)."""
+        return self._stopped
+
+    def limit_reached(self) -> str | None:
+        """The reason the run stopped early, or None while it may go on. Past the deadline, stops the run."""
+        if self._stopped is None and self.elapsed() >= self.limits.max_seconds:
+            self.stop(TIME_LIMIT)
+        return self._stopped
+
+    def stop(self, reason: str) -> None:
+        """Stop the run (first reason wins) and tell everyone who asked to know."""
+        with self._lock:
+            if self._stopped is not None:
+                return
+            self._stopped = reason
+            callbacks = list(self._on_stop)
+        for callback in callbacks:
+            callback()
+
+    def on_stop(self, callback: Callable[[], None]) -> None:
+        """Call `callback` once when the run stops early (at once if it already has)."""
+        with self._lock:
+            if self._stopped is None:
+                self._on_stop.append(callback)
+                return
+        callback()
+
+    def use_tool_call(self) -> str | None:
+        """Count one tool call. Returns why it is refused, or None if it may run."""
+        if reason := self.limit_reached():
+            return reason
+        with self._lock:
+            if self._tool_calls < self.limits.max_tool_calls:
+                self._tool_calls += 1
+                return None
+        self.stop(TOOL_CALL_LIMIT)
+        return TOOL_CALL_LIMIT
+
+    def use_round(self, claim_id: int) -> bool:
+        """Count one search round for a claim. False once the claim has used its rounds."""
+        with self._lock:
+            used = self._rounds.get(claim_id, 0)
+            if used >= self.limits.max_rounds_per_claim:
+                return False
+            self._rounds[claim_id] = used + 1
+            return True
+
+    def rounds_used(self, claim_id: int) -> int:
+        with self._lock:
+            return self._rounds.get(claim_id, 0)

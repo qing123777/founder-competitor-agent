@@ -35,6 +35,7 @@ def create_app(settings: Settings) -> FastAPI:
         LLMConfig(settings.llm_base_url, settings.llm_api_key, settings.llm_model),
         nli,
         hermes_home=str(settings.hermes_home),
+        limits=settings.run_limits,
     )
 
     @asynccontextmanager
