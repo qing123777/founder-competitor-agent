@@ -1,10 +1,41 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { getRun, type Run, startRun } from "./api";
+import { Directory } from "./Directory";
 import { EvidenceMatrix } from "./EvidenceMatrix";
 
 const POLL_MS = 1000;
 
+const DIRECTORY = "#/directory";
+
+function useHash(): string {
+  const [hash, setHash] = useState(window.location.hash);
+  useEffect(() => {
+    const onChange = () => setHash(window.location.hash);
+    window.addEventListener("hashchange", onChange);
+    return () => window.removeEventListener("hashchange", onChange);
+  }, []);
+  return hash;
+}
+
 export function App() {
+  const hash = useHash();
+  return (
+    <main className="page">
+      <h1>Pricing Evidence</h1>
+      <nav aria-label="Pages" className="nav">
+        <a href="#/" aria-current={hash === DIRECTORY ? undefined : "page"}>
+          New run
+        </a>
+        <a href={DIRECTORY} aria-current={hash === DIRECTORY ? "page" : undefined}>
+          Company directory
+        </a>
+      </nav>
+      {hash === DIRECTORY ? <Directory /> : <RunPage />}
+    </main>
+  );
+}
+
+function RunPage() {
   const [description, setDescription] = useState("");
   const [url, setUrl] = useState("");
   const [runId, setRunId] = useState<string | null>(null);
@@ -42,8 +73,7 @@ export function App() {
   };
 
   return (
-    <main className="page">
-      <h1>Pricing Evidence</h1>
+    <>
       <form className="start" onSubmit={submit}>
         <label htmlFor="description">Your product and customers</label>
         <textarea
@@ -77,6 +107,6 @@ export function App() {
           <EvidenceMatrix claims={run.claims} />
         </section>
       ) : null}
-    </main>
+    </>
   );
 }

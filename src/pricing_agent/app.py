@@ -2,20 +2,25 @@
 
 from __future__ import annotations
 
+import logging
 import secrets
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from pricing_agent import knowledge
 from pricing_agent.db import Database
+from pricing_agent.knowledge import KnowledgeBase
 from pricing_agent.providers import Fetcher, LLMConfig, NoFetcher, SavedPageFetcher
 from pricing_agent.runs import RunService
 from pricing_agent.settings import Settings
 
 SESSION_COOKIE = "sid"
+log = logging.getLogger(__name__)
 
 
 class StartRun(BaseModel):
@@ -34,10 +39,17 @@ def create_app(settings: Settings) -> FastAPI:
         LLMConfig(settings.llm_base_url, settings.llm_api_key, settings.llm_model),
         hermes_home=str(settings.hermes_home),
     )
+    kb = KnowledgeBase(db)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         db.init_schema()
+        knowledge.init_schema(db)
+        if settings.knowledge_seed:
+            knowledge.rebuild(db, knowledge.load_seed(settings.knowledge_seed))
+        else:
+            log.warning("No knowledge base seed file: the knowledge base keeps whatever it held before.")
+        knowledge.serve_to_agents(kb)
         runs.fail_interrupted_runs()
         yield
 
@@ -75,6 +87,11 @@ def create_app(settings: Settings) -> FastAPI:
         if run is None:
             raise HTTPException(status_code=404, detail="Run not found.")
         return run
+
+    @app.get("/api/companies")
+    def list_companies(q: str = "", tag: Annotated[list[str] | None, Query()] = None) -> dict:
+        """The company directory. `tag` is `kind:value`, such as `customer:SMB`; a company needs all."""
+        return {"companies": kb.search(q, knowledge.parse_tags(tag or [])), "tags": kb.all_tags()}
 
     if settings.web_dist:
         app.mount("/", StaticFiles(directory=settings.web_dist, html=True), name="web")

@@ -46,6 +46,10 @@ _Avoid_: Snapshot, old copy
 A fixed store of basic facts about AI agent companies, such as what each does and where its pricing page is. Agents read it during a run but never change it. Each fact has a source and a date, and can be a claim.
 _Avoid_: Database, memory
 
+**Company directory**:
+The page where the founder browses and searches the knowledge base, filtering by tags (what a company does, its customer type, its pricing unit). Same data the agents read.
+_Avoid_: Catalog, marketplace
+
 **Bot check**:
 A site's test for automated visitors, such as a Cloudflare challenge. A login wall is not a bot check.
 _Avoid_: Firewall, captcha, when the whole check is meant

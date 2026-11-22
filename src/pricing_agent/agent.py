@@ -8,6 +8,7 @@ import threading
 from collections.abc import Callable
 from typing import Any
 
+from pricing_agent.knowledge import SEARCH_TOOL_SCHEMA, search_tool
 from pricing_agent.providers import LLMConfig
 
 TOOLSET = "pricing"
@@ -74,6 +75,10 @@ def _ensure_hermes(hermes_home: str) -> None:
     from tools.registry import registry
 
     registry.register(name="record_claim", toolset=TOOLSET, schema=RECORD_CLAIM_SCHEMA, handler=_record_claim)
+    # Read only: the knowledge base's own connection refuses writes.
+    registry.register(
+        name="search_knowledge_base", toolset=TOOLSET, schema=SEARCH_TOOL_SCHEMA, handler=search_tool
+    )
     _registered = True
 
 

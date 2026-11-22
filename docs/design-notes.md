@@ -87,6 +87,13 @@ Decided 2026-11-22:
 - The founder can browse and search the knowledge base on its own page, as a directory of AI agent companies. Same data the agents read; no second store.
 - Each company also gets a few tags: what it does, its customer type and its pricing unit. Before the run, the founder describes their product; the main agent ranks companies by how many tags overlap and proposes the closest as competitors. The UI shows this as an overlap map the founder picks from (to try; it needs a clear product description). Tags live in Postgres; no graph database.
 
+Built in #10 (2026-11-22):
+- Datasets and licences, checked 2026-11-22 on each Hugging Face dataset card (`license: mit`): [DeepNLP/AI-Agent-Marketplace-Index](https://huggingface.co/datasets/DeepNLP/AI-Agent-Marketplace-Index) (MIT, revision `1841a45c`) and [DeepNLP/ai-agent-directory](https://huggingface.co/datasets/DeepNLP/ai-agent-directory) (MIT, revision `7d4b772b`). They are recorded in the seed file too. Only the company name and website are used, to pick candidates. Neither has a price field. Many index rows are articles or blog posts, not vendors, so candidates are picked by hand. The ai-agent-directory rows are directories and large platforms, so none are used yet. Avoided: `Meo-Advisors/ai-platforms-catalog` (CC-BY-NC), `e2b-dev/awesome-ai-agents` ("Other" licence).
+- Pipeline: `scripts/knowledge_drafts.py` holds the drafted rows, with each fact tied to an official pricing or About page plus a quote. `scripts/build_knowledge_seed.py` reads each page and runs the checks in `pricing_agent.knowledge_seed`. It writes only passing facts to `data/knowledge_base/seed.json`, dated with the read day. The app rebuilds the knowledge base from that file at every start.
+- Checks today are code only: known field, no price, and the quote is on the saved page (or the URL is on the site that was read). The evaluator agent's support check (#4) plugs in as one more `Check`. Until then, whether the quote supports the drafted value was judged by the agent that drafted it. Each fact's `checked_by` says which checks it passed.
+- Read-only for agents: they reach the knowledge base only through the `search_knowledge_base` tool. Its connection is a read-only Postgres transaction, so a write fails.
+- Claims still store `company` text. Linking a claim to a knowledge base `company_id` is left for #11 (competitor proposal).
+
 ## Features included in each plan (decided 2026-11-22)
 
 What each plan includes, such as limits, seats and key features, is a claim and is checked like a price, because it shapes what the price buys. It appears in the evidence matrix next to the price. A general feature-by-feature product review is not built.

@@ -18,6 +18,8 @@ class Settings:
     fetch_fixture_dir: Path | None = None
     web_dist: Path | None = None
     secure_cookies: bool = False
+    # Seed file that rebuilds the knowledge base at every start. None leaves it empty.
+    knowledge_seed: Path | None = None
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -29,6 +31,7 @@ class Settings:
 
         fixtures = os.environ.get("FETCH_FIXTURE_DIR")
         dist = os.environ.get("WEB_DIST", "web/dist")
+        seed = Path(os.environ.get("KNOWLEDGE_SEED", "data/knowledge_base/seed.json"))
         return cls(
             database_url=need("DATABASE_URL"),
             llm_base_url=need("LLM_BASE_URL"),
@@ -38,4 +41,5 @@ class Settings:
             fetch_fixture_dir=Path(fixtures) if fixtures else None,
             web_dist=Path(dist) if Path(dist).is_dir() else None,
             secure_cookies=os.environ.get("SECURE_COOKIES") == "1",
+            knowledge_seed=seed if seed.is_file() else None,
         )
