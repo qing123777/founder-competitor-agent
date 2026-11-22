@@ -16,6 +16,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Any
 
 import psycopg
 import pytest
@@ -136,6 +137,7 @@ class FakeLLM:
     base_url: str
     script: Script
     requests: list[dict] = field(default_factory=list)
+    fail_status: int | None = None
 
 
 def _handler_for(llm: FakeLLM) -> type[BaseHTTPRequestHandler]:
@@ -161,6 +163,14 @@ def _handler_for(llm: FakeLLM) -> type[BaseHTTPRequestHandler]:
                 self._send("application/json", b"{}")
                 return
             llm.requests.append(body)
+            if llm.fail_status:  # a provider that is down or out of quota
+                self.send_response(llm.fail_status)
+                payload = json.dumps({"error": {"message": "quota exceeded", "type": "rate_limit"}}).encode()
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+                return
             spec = llm.script(body)
             msg: dict = {"role": "assistant", "content": spec.get("content")}
             finish = "stop"
@@ -339,3 +349,81 @@ def pricing_page_and_model(
     fake_llm.script = main_and_evaluator(
         record_claim_then_stop(company="Fernly", plan="Pro", kind="price", value_text=value_text, quote=quote)
     )
+
+
+# ---- provider fallback: a second fake LLM, and a fake web for live fetch, Scrapfly and search APIs ----
+
+
+@pytest.fixture
+def backup_llm() -> Iterator[FakeLLM]:
+    """A second fake LLM, for the next provider in the chain."""
+    llm = FakeLLM(base_url="", script=lambda body: {"content": "No script set."})
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _handler_for(llm))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    llm.base_url = f"http://127.0.0.1:{server.server_port}/v1"
+    yield llm
+    server.shutdown()
+
+
+@dataclass
+class Route:
+    body: str = ""
+    status: int = 200
+    content_type: str = "text/html; charset=utf-8"
+    headers: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass
+class FakeWeb:
+    """One local server standing in for websites and for the Scrapfly and search APIs.
+
+    Routes are keyed by path; `requests` records (method, path with query, body) for every call."""
+
+    base_url: str = ""
+    routes: dict[str, Route] = field(default_factory=dict)
+    requests: list[tuple[str, str, str]] = field(default_factory=list)
+
+    def add(self, path: str, body: str = "", **route: Any) -> str:
+        self.routes[path] = Route(body=body, **route)
+        return self.base_url + path
+
+    def calls_to(self, path: str) -> list[tuple[str, str, str]]:
+        return [r for r in self.requests if r[1].split("?")[0] == path]
+
+
+def _web_handler(web: FakeWeb) -> type[BaseHTTPRequestHandler]:
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+        def _serve(self, method: str) -> None:
+            length = int(self.headers.get("Content-Length") or 0)
+            body = self.rfile.read(length).decode() if length else ""
+            web.requests.append((method, self.path, body))
+            route = web.routes.get(self.path.split("?")[0], Route(body="Not found", status=404))
+            payload = route.body.encode()
+            self.send_response(route.status)
+            self.send_header("Content-Type", route.content_type)
+            for name, value in route.headers.items():
+                self.send_header(name, value)
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def do_GET(self) -> None:
+            self._serve("GET")
+
+        def do_POST(self) -> None:
+            self._serve("POST")
+
+    return Handler
+
+
+@pytest.fixture
+def fake_web() -> Iterator[FakeWeb]:
+    web = FakeWeb()
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _web_handler(web))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    web.base_url = f"http://127.0.0.1:{server.server_port}"
+    yield web
+    server.shutdown()

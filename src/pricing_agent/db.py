@@ -27,9 +27,14 @@ CREATE TABLE IF NOT EXISTS sources (
     url TEXT NOT NULL,
     source_type TEXT NOT NULL CHECK (source_type IN ('official', 'third-party', 'archived copy')),
     access_state TEXT NOT NULL
-        CHECK (access_state IN ('readable', 'javascript only', 'blocked', 'contact sales')),
+        CHECK (access_state IN ('readable', 'javascript only', 'blocked', 'contact sales', 'unreachable')),
     read_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Databases made before 'unreachable' existed keep the old check; replace it.
+ALTER TABLE sources DROP CONSTRAINT IF EXISTS sources_access_state_check;
+ALTER TABLE sources ADD CONSTRAINT sources_access_state_check
+    CHECK (access_state IN ('readable', 'javascript only', 'blocked', 'contact sales', 'unreachable'));
 
 CREATE TABLE IF NOT EXISTS saved_pages (
     id BIGSERIAL PRIMARY KEY,
@@ -69,6 +74,18 @@ ALTER TABLE claims ALTER COLUMN label DROP NOT NULL;
 ALTER TABLE claims ALTER COLUMN reason DROP NOT NULL;
 ALTER TABLE claims ADD COLUMN IF NOT EXISTS quote_found BOOLEAN;
 ALTER TABLE claims ADD COLUMN IF NOT EXISTS numbers_match BOOLEAN;
+ALTER TABLE claims ADD COLUMN IF NOT EXISTS nli_score REAL;
+
+CREATE TABLE IF NOT EXISTS provider_switches (
+    id BIGSERIAL PRIMARY KEY,
+    run_id UUID NOT NULL REFERENCES runs (id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('llm', 'search', 'fetch')),
+    from_provider TEXT NOT NULL,
+    to_provider TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS provider_switches_run ON provider_switches (run_id);
 """
 
 

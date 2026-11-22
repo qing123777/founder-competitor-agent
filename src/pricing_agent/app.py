@@ -14,8 +14,9 @@ from pydantic import BaseModel, Field
 
 from pricing_agent import knowledge
 from pricing_agent.db import Database
+from pricing_agent.fetching import LiveFetcher, Scrapfly
 from pricing_agent.knowledge import KnowledgeBase
-from pricing_agent.providers import NLI, Fetcher, HttpNLI, LLMConfig, NoFetcher, NoNLI, SavedPageFetcher
+from pricing_agent.providers import NLI, Fetcher, HttpNLI, LLMConfig, NoNLI, SavedPageFetcher
 from pricing_agent.runs import RunService
 from pricing_agent.settings import Settings
 
@@ -31,15 +32,22 @@ class StartRun(BaseModel):
 def create_app(settings: Settings) -> FastAPI:
     db = Database(settings.database_url)
     fetcher: Fetcher = (
-        SavedPageFetcher(settings.fetch_fixture_dir) if settings.fetch_fixture_dir else NoFetcher()
+        SavedPageFetcher(settings.fetch_fixture_dir)
+        if settings.fetch_fixture_dir
+        else LiveFetcher(
+            scrapfly=Scrapfly(settings.scrapfly_api_key, settings.scrapfly_url)
+            if settings.scrapfly_api_key
+            else None
+        )
     )
     nli: NLI = HttpNLI(settings.nli_url, settings.nli_api_key) if settings.nli_url else NoNLI()
     runs = RunService(
         db,
         fetcher,
-        LLMConfig(settings.llm_base_url, settings.llm_api_key, settings.llm_model),
+        LLMConfig(settings.llm_base_url, settings.llm_api_key, settings.llm_model, settings.llm_name),
         nli,
         hermes_home=str(settings.hermes_home),
+        llm_fallbacks=settings.llm_fallbacks,
     )
     kb = KnowledgeBase(db)
 

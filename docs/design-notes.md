@@ -162,7 +162,7 @@ Subagents cannot ask the founder (`clarify` is blocked for them). When a subagen
 - Skills: `grounded-citations` accepts a quote only if it appears word for word in the fetched page, close to our code check. `product-price-monitor` keeps the last good value when a fetch fails.
 - Models: subagents share one `delegation.model`, which can differ from the main agent's model; per-task models need the `advanced-delegation` plugin. `output_schema` on a delegated task gives one retry when the output does not fit.
 - Web app: use `/v1/runs` (events over SSE, plus `/approval` and `/clarify` endpoints) with server-side session history; `/v1/chat/completions` is stateless and makes delegation blocking.
-- Hermes' own guide says a free Nemotron 3 Ultra period ended in June 2026; check whether that affects the NVIDIA API catalog or only Hermes' own route.
+- Hermes' own guide says a free Nemotron 3 Ultra period ended in June 2026; check whether that affects the NVIDIA API catalog or only Hermes' own route. Checked 2026-11-22: NVIDIA's free status is not confirmed (docs say free for prototyping; a staff post calls it a credit-limited trial), so NVIDIA is left out of the default LLM chain. See `docs/ai-disclosure.md`.
 
 ## Runtime services (researched 2026-11-21; Scrapfly and Neon chosen 2026-11-22, the rest still candidates)
 
@@ -178,7 +178,7 @@ Recommended picks from one research pass. Items marked unverified were not found
 
 Fallback chains (decided 2026-11-22):
 
-- LLM, search and scraping: code tries the providers in the order in the table. On an error or a used-up quota it moves to the next one. When all fail, the claim is labelled unknown with the reason, or the founder is told. Each switch is logged, for the AI Disclosure and for debugging.
+- LLM, search and scraping: code tries the providers in the order in the table (as built in #9: LLM Groq then OpenRouter `:free`, NVIDIA only as an optional first endpoint; search Tavily then Hermes keyless search; fetch plain then Scrapfly once for a bot check; the live list is `docs/ai-disclosure.md`). On an error or a used-up quota it moves to the next one. When all fail, the claim is labelled unknown with the reason, or the founder is told. Each switch is logged, for the AI Disclosure and for debugging.
 - Database: no automatic switch, since data written to one database would be missing from the other. Neon only; the data is exported to a seed file in the repo on a schedule, and if Neon fails the database is rebuilt on Aiven from that file by hand.
 
 Key expiry: OpenRouter keys can be set to expire; for the others it is unverified.

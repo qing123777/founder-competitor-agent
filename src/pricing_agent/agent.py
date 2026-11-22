@@ -13,10 +13,12 @@ import logging
 import os
 import threading
 import time
-from collections.abc import Callable
-from typing import Any
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from typing import Any, cast
 
 from pricing_agent.knowledge import SEARCH_TOOL_SCHEMA, search_tool
+from pricing_agent.llm_chain import LLMChain, SwitchSink
 from pricing_agent.providers import LLMConfig
 
 log = logging.getLogger(__name__)
@@ -177,6 +179,14 @@ def _wait_for_evaluators(session: str, timeout: float) -> None:
         time.sleep(0.1)
 
 
+@dataclass(frozen=True)
+class AgentOutcome:
+    unchecked: list[int]
+    """Ids of the claims no evaluator agent checked."""
+    failure: str | None
+    """None, or why every LLM provider failed (for the server log, not for visitors)."""
+
+
 def find_and_check_claims(
     *,
     run_id: str,
@@ -186,16 +196,26 @@ def find_and_check_claims(
     hermes_home: str,
     record: RecordClaim,
     check: CheckClaim,
+    fallbacks: Sequence[LLMConfig] = (),
+    on_switch: SwitchSink | None = None,
     evaluator_wait: float = EVALUATOR_WAIT_SECONDS,
-) -> list[int]:
+) -> AgentOutcome:
     """Run the main agent on one saved page. Each claim it records goes to `record` straight away and then to
     the evaluator agent, which calls `check`. Returns once every evaluator agent has finished, or after
-    `evaluator_wait` seconds, with the ids of the claims no evaluator agent checked."""
+    `evaluator_wait` seconds.
+
+    Hermes moves down `fallbacks` in order when a provider errors or runs out of quota; each switch of the
+    main agent goes to `on_switch`. Evaluator agents inherit the same chain (Hermes gives an unpinned
+    delegated child its parent's fallback chain), but their switches are not recorded."""
     _ensure_hermes(hermes_home)
     from run_agent import AIAgent
 
     session = f"run-{run_id}"
+    chain = LLMChain(llm, fallbacks, on_switch)
     agent = AIAgent(
+        # Typed as one dict, but Hermes takes an ordered list too (agent_init_fallback.py).
+        fallback_model=cast(Any, chain.hermes_fallbacks()),
+        status_callback=chain.on_status,
         base_url=llm.base_url,
         api_key=llm.api_key,
         provider="custom",
@@ -212,7 +232,8 @@ def find_and_check_claims(
     with _lock:
         _runs[session] = _Run(agent, record, check)
     try:
-        agent.run_conversation(f"Saved page from {page_url}:\n\n{page_text}")
+        result = agent.run_conversation(f"Saved page from {page_url}:\n\n{page_text}")
+        failure = chain.failure(result)
     finally:
         with _lock:
             _runs.pop(session, None)
@@ -221,4 +242,4 @@ def find_and_check_claims(
         unchecked = [cid for cid, (owner, _) in _pending.items() if owner == session]
         for cid in unchecked:
             _pending.pop(cid)
-    return unchecked
+    return AgentOutcome(unchecked, failure)

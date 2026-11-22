@@ -10,6 +10,8 @@ dependencies = [
   "uvicorn==0.38.0",
   "psycopg[binary]==3.3.2",
   "httpx==0.28.1",
+  "markdownify==1.2.4",
+  "beautifulsoup4==4.15.0",
 ]
 
 [dependency-groups]

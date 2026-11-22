@@ -17,7 +17,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from pricing_agent.knowledge import FACT_FIELDS, NO_PRICES, TAG_KINDS, looks_like_price
-from pricing_agent.pages import html_to_text, quote_on_page
+from pricing_agent.pages import html_to_markdown, quote_on_page
 from pricing_agent.providers import Fetcher, FetchError
 
 URL_FIELDS = ("website", "pricing_page", "about_page")
@@ -70,7 +70,7 @@ def build_seed(
     def page_text(url: str) -> str | None:
         if url not in pages:
             try:
-                pages[url] = html_to_text(fetcher.fetch(url).html)
+                pages[url] = html_to_markdown(fetcher.fetch(url).html)
             except FetchError:
                 pages[url] = None
         return pages[url]

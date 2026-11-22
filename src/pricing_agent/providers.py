@@ -3,21 +3,34 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 
 import httpx
+
+from pricing_agent.fallback import ProviderSwitch
+
+NO_SAVED_COPY = "Page could not be read: no saved copy of it"
 
 
 @dataclass(frozen=True)
 class FetchedPage:
     url: str
     html: str
+    switches: tuple[ProviderSwitch, ...] = ()
 
 
 class FetchError(Exception):
-    """The page could not be read."""
+    """The page could not be read: `reason` is shown to the founder, `access_state` goes on the source."""
+
+    def __init__(
+        self, reason: str, access_state: str = "unreachable", switches: tuple[ProviderSwitch, ...] = ()
+    ) -> None:
+        super().__init__(reason)
+        self.reason = reason
+        self.access_state = access_state
+        self.switches = switches
 
 
 class Fetcher(Protocol):
@@ -35,22 +48,16 @@ class SavedPageFetcher:
         index = json.loads(index_file.read_text()) if index_file.exists() else {}
         name = index.get(url)
         if not name:
-            raise FetchError(f"No saved page for {url}")
+            raise FetchError(NO_SAVED_COPY)
         return FetchedPage(url=url, html=(self.root / name).read_text(encoding="utf-8"))
-
-
-class NoFetcher:
-    """Used until real fetching exists: every page is unreadable."""
-
-    def fetch(self, url: str) -> FetchedPage:
-        raise FetchError("No fetch provider is configured.")
 
 
 @dataclass(frozen=True)
 class LLMConfig:
     base_url: str
-    api_key: str
+    api_key: str = field(repr=False)
     model: str
+    name: str = "LLM"
 
 
 class NLIError(Exception):
