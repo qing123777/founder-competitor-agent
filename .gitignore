@@ -9,3 +9,6 @@ web/dist/
 .pytest_cache/
 .ruff_cache/
 vendor/
+
+# Subagent git worktrees
+.claude/worktrees/

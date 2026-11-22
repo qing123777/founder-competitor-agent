@@ -15,8 +15,8 @@ QUOTE_MISSING = "Quote not found on the saved page"
 NOT_SUPPORTED = "Source does not support the claim"
 OFFICIAL_PAGE = "Official pricing page"
 
-# Untested threshold: set it from the golden set once baselines exist.
-SUPPORT_THRESHOLD = 0.5
+# Chosen by the user on 2026-11-22, not measured yet: tune it on the golden set (#15).
+SUPPORT_THRESHOLD = 0.8
 
 
 @dataclass(frozen=True)
