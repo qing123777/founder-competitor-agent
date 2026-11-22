@@ -22,6 +22,13 @@ Sandbox result (2026-11-21, Hermes commit `a3b993b`, real `AIAgent` and `delegat
 - The per-claim counter must also count `steer` and `continue`, not only `spawn`.
 - Install needs Python 3.14 and `uv sync --frozen`; a plain install failed on a pinned-version clash.
 
+As built in ticket #4 (2026-11-22, not yet reviewed by the user):
+- Code, not the main agent's model, hands each claim to the evaluator agent: the `record_claim` tool stores the claim unchecked and calls `delegate_task` itself with `background=True`, one subagent per claim. So no claim can skip the evaluator agent. The evaluator agent calls the `check_support` tool, which runs the support check in code and stores the label. A claim no evaluator agent checked ends unknown with the reason "The evaluator agent did not check the claim".
+- Inside the app's long-running process (Hermes embedded, no gateway) delegation is non-blocking: a test makes the support check wait until the main agent has ended its turn, and fails if delegation blocks. The run waits for the evaluator agents with `has_live_for_session`, up to 300 seconds (untested number; ticket #8 owns limits). Completion events stay in Hermes' in-memory queue, which nothing reads; harmless at demo scale.
+- Children inherit the parent's toolsets, so the main agent also sees `check_support`; the tool refuses calls from the main agent's session.
+- More than `delegation.max_concurrent_children` (default 10) claims at once makes the next spawn fall back to blocking; it still works, only slower.
+- The NLI provider is any HTTP endpoint in the Hugging Face text-classification format (`NLI_URL`, optional `NLI_API_KEY`). Where the real model runs is still open. Without `NLI_URL`, no claim can be verified. The support check also compares every number in the claim with the quote in code, and the hypothesis sent to the model states only the value ("It costs $49 per seat / month."), since the quote rarely names the company or plan.
+
 It checks every claim, not only conflicting ones. After the main agent finds a claim, the evaluator agent does two jobs:
 
 1. **Support check**: code confirms the quote is really on the page. Then an NLI model (natural language inference: does this quote support this claim?) checks the meaning, so the same fact in different words still counts. Open-weight, from Hugging Face; which model is not decided.

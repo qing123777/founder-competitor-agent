@@ -1,16 +1,26 @@
 export type Label = "verified" | "company-claimed" | "outdated" | "conflicting" | "unknown";
 export type ClaimKind = "price" | "included" | "basic";
 
+/** What the evaluator agent's support check found. */
+export interface SupportCheckResult {
+  quote_found: boolean;
+  numbers_match: boolean | null;
+  nli_score: number | null;
+}
+
 export interface Claim {
   id: string;
   company: string;
   plan: string;
   kind: ClaimKind;
   value_text: string;
-  label: Label;
-  reason: string;
+  quote: string;
+  /** Empty while the evaluator agent is still checking the claim. */
+  label: Label | null;
+  reason: string | null;
   citation: number;
   source_url: string;
+  support_check: SupportCheckResult | null;
 }
 
 export interface Run {

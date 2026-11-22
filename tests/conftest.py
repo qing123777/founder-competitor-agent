@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -89,18 +90,43 @@ def database_url(pg_server: str) -> Iterator[str]:
 Script = Callable[[dict], dict]
 
 
+def tool_call(name: str, args: dict) -> dict:
+    return {"id": "call_1", "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}
+
+
+def _has_tool_result(body: dict) -> bool:
+    return any(m.get("role") == "tool" for m in body.get("messages", []))
+
+
+def is_evaluator_request(body: dict) -> bool:
+    """The evaluator agent is a Hermes subagent; its task names the claim it must check."""
+    return "Support check for claim_id" in str(body.get("messages", []))
+
+
 def record_claim_then_stop(**claim: str) -> Script:
     """A model that records one claim with the given fields, then ends its turn."""
 
     def script(body: dict) -> dict:
-        if any(m.get("role") == "tool" for m in body.get("messages", [])):
+        if _has_tool_result(body):
             return {"content": "Recorded the claims."}
-        call = {
-            "id": "call_1",
-            "type": "function",
-            "function": {"name": "record_claim", "arguments": json.dumps(claim)},
-        }
-        return {"tool_calls": [call]}
+        return {"tool_calls": [tool_call("record_claim", claim)]}
+
+    return script
+
+
+def evaluator_runs_the_support_check(body: dict) -> dict:
+    """The evaluator agent's model: call check_support for the claim in its task, then report."""
+    if _has_tool_result(body):
+        return {"content": "Support check done."}
+    claim_id = int(re.findall(r"claim_id (\d+)", str(body["messages"]))[0])
+    return {"tool_calls": [tool_call("check_support", {"claim_id": claim_id})]}
+
+
+def main_and_evaluator(main: Script, evaluator: Script = evaluator_runs_the_support_check) -> Script:
+    """One fake model serves both agents, as in the app: each request goes to its sender's script."""
+
+    def script(body: dict) -> dict:
+        return evaluator(body) if is_evaluator_request(body) else main(body)
 
     return script
 
@@ -217,8 +243,60 @@ def pages(tmp_path: Path) -> Pages:
     return Pages(root)
 
 
+# ---- fake NLI provider: speaks the Hugging Face text-classification format, like the real one ----
+
+
+@dataclass
+class FakeNLI:
+    """Scores each (premise, hypothesis) pair with `entailment(premise, hypothesis)`."""
+
+    url: str
+    entailment: Callable[[str, str], float] = lambda premise, hypothesis: 0.97
+    before_answer: Callable[[], None] = lambda: None
+    requests: list[dict] = field(default_factory=list)
+
+
+def _nli_handler_for(nli: FakeNLI) -> type[BaseHTTPRequestHandler]:
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+        def do_POST(self) -> None:
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            nli.requests.append(body)
+            nli.before_answer()
+            pair = body["inputs"]
+            score = nli.entailment(pair["text"], pair["text_pair"])
+            rest = (1 - score) / 2
+            labels = [
+                {"label": "entailment", "score": score},
+                {"label": "neutral", "score": rest},
+                {"label": "contradiction", "score": rest},
+            ]
+            payload = json.dumps(sorted(labels, key=lambda x: -x["score"])).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+    return Handler
+
+
 @pytest.fixture
-def settings(database_url: str, fake_llm: FakeLLM, pages: Pages, tmp_path: Path) -> Settings:
+def fake_nli() -> Iterator[FakeNLI]:
+    nli = FakeNLI(url="")
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _nli_handler_for(nli))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    nli.url = f"http://127.0.0.1:{server.server_port}/nli"
+    yield nli
+    server.shutdown()
+
+
+@pytest.fixture
+def settings(
+    database_url: str, fake_llm: FakeLLM, fake_nli: FakeNLI, pages: Pages, tmp_path: Path
+) -> Settings:
     return Settings(
         database_url=database_url,
         llm_base_url=fake_llm.base_url,
@@ -226,6 +304,7 @@ def settings(database_url: str, fake_llm: FakeLLM, pages: Pages, tmp_path: Path)
         llm_model="fake-model",
         fetch_fixture_dir=pages.root,
         hermes_home=tmp_path / "hermes",
+        nli_url=fake_nli.url,
     )
 
 
@@ -254,8 +333,9 @@ def pricing_page_and_model(
     value_text: str = "$49 per seat / month",
     quote: str = PRICING_QUOTE,
 ) -> None:
-    """Save Fernly's pricing page and script the model to record one Pro price claim from it."""
+    """Save Fernly's pricing page and script the main agent to record one Pro price claim from it; the
+    evaluator agent then runs the support check on it."""
     pages.add(PRICING_URL, PRICING_HTML)
-    fake_llm.script = record_claim_then_stop(
-        company="Fernly", plan="Pro", kind="price", value_text=value_text, quote=quote
+    fake_llm.script = main_and_evaluator(
+        record_claim_then_stop(company="Fernly", plan="Pro", kind="price", value_text=value_text, quote=quote)
     )

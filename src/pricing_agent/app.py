@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from pricing_agent.db import Database
-from pricing_agent.providers import Fetcher, LLMConfig, NoFetcher, SavedPageFetcher
+from pricing_agent.providers import NLI, Fetcher, HttpNLI, LLMConfig, NoFetcher, NoNLI, SavedPageFetcher
 from pricing_agent.runs import RunService
 from pricing_agent.settings import Settings
 
@@ -28,10 +28,12 @@ def create_app(settings: Settings) -> FastAPI:
     fetcher: Fetcher = (
         SavedPageFetcher(settings.fetch_fixture_dir) if settings.fetch_fixture_dir else NoFetcher()
     )
+    nli: NLI = HttpNLI(settings.nli_url, settings.nli_api_key) if settings.nli_url else NoNLI()
     runs = RunService(
         db,
         fetcher,
         LLMConfig(settings.llm_base_url, settings.llm_api_key, settings.llm_model),
+        nli,
         hermes_home=str(settings.hermes_home),
     )
 

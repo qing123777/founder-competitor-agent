@@ -1,16 +1,28 @@
-"""The main agent: a Hermes AIAgent that reads a saved page and records claims through a fixed form."""
+"""The two Hermes agents.
+
+The main agent reads a saved page and records claims through a fixed form. Each recorded claim is handed at
+once to the evaluator agent: a Hermes subagent (`delegate_task`) with its own context window, which runs the
+support check through the `check_support` tool. Delegation runs in the background, so the main agent keeps
+working while claims are checked; this needs the long-running app process (see `main.py`).
+"""
 
 from __future__ import annotations
 
 import json
+import logging
 import os
 import threading
+import time
 from collections.abc import Callable
 from typing import Any
 
 from pricing_agent.providers import LLMConfig
 
+log = logging.getLogger(__name__)
+
 TOOLSET = "pricing"
+# Untested limit; the run limits (ticket #8) will own it.
+EVALUATOR_WAIT_SECONDS = 300
 
 RECORD_CLAIM_SCHEMA: dict[str, Any] = {
     "name": "record_claim",
@@ -38,29 +50,100 @@ RECORD_CLAIM_SCHEMA: dict[str, Any] = {
     },
 }
 
+CHECK_SUPPORT_SCHEMA: dict[str, Any] = {
+    "name": "check_support",
+    "description": (
+        "Evaluator agent only. Run the support check on one claim: code confirms its quote is on the saved "
+        "page, then an NLI model confirms the quote supports the claim. Returns the label and reason."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {"claim_id": {"type": "integer", "description": "The claim to check."}},
+        "required": ["claim_id"],
+    },
+}
+
 SYSTEM_PROMPT = (
     "You extract pricing facts from one saved web page for a founder comparing competitors. "
     "Use only the page text you are given. For each price, and for each thing a plan includes, call "
     "record_claim once, with the exact quote from the page. Never guess a value that is not on the page. "
-    "Never suggest a price for the founder's own product."
+    "Never suggest a price for the founder's own product. Each claim you record is checked by the "
+    "evaluator agent; you do not check claims yourself."
 )
 
 
-ClaimSink = Callable[[dict[str, Any]], None]
-"""Called once per recorded claim, at once, so the claim is stored while the agent is still working."""
+def evaluator_task(claim_id: int, claim: dict[str, Any]) -> dict[str, str]:
+    """The evaluator agent's task. It sees only this, not the main agent's conversation."""
+    return {
+        "goal": (
+            f"Support check for claim_id {claim_id}. Call check_support with claim_id {claim_id} once, "
+            "then reply with the label and reason it returns, in one line. Do not change the result."
+        ),
+        "context": "The claim, as the main agent recorded it:\n" + json.dumps(claim, ensure_ascii=False),
+    }
 
-_sinks: dict[str, ClaimSink] = {}
+
+RecordClaim = Callable[[dict[str, Any]], int]
+"""Stores one recorded claim, not yet checked, and returns its id."""
+CheckClaim = Callable[[int], dict[str, Any]]
+"""Runs the support check on one claim, stores the result, and returns it for the evaluator agent."""
+
+
+class _Run:
+    def __init__(self, agent: Any, record: RecordClaim, check: CheckClaim) -> None:
+        self.agent = agent
+        self.record = record
+        self.check = check
+
+
+_runs: dict[str, _Run] = {}  # main agent's session id -> its run
+# claim id -> (main agent's session id, its support check), until the evaluator agent runs it
+_pending: dict[int, tuple[str, CheckClaim]] = {}
 _lock = threading.Lock()
+# Hermes builds child agents on the calling thread, and building them is not thread-safe.
+_spawn_lock = threading.Lock()
 _registered = False
 
 
 def _record_claim(args: dict[str, Any], session_id: str | None = None, **_: Any) -> str:
     with _lock:
-        sink = _sinks.get(session_id or "")
-    if sink is None:
+        run = _runs.get(session_id or "")
+    if run is None:
         return json.dumps({"error": "No run is collecting claims for this session."})
-    sink(dict(args))
-    return json.dumps({"ok": True})
+    claim = dict(args)
+    claim_id = run.record(claim)
+    with _lock:
+        _pending[claim_id] = (session_id or "", run.check)
+    _spawn_evaluator(run.agent, claim_id, claim)
+    return json.dumps({"ok": True, "claim_id": claim_id, "status": "handed to the evaluator agent"})
+
+
+def _spawn_evaluator(agent: Any, claim_id: int, claim: dict[str, Any]) -> None:
+    """Start the evaluator agent on one claim, in the background. A claim it never checks ends unknown."""
+    from tools.delegate_tool import delegate_task
+
+    with _spawn_lock:
+        result = delegate_task(tasks=[evaluator_task(claim_id, claim)], background=True, parent_agent=agent)
+    try:
+        status = json.loads(result).get("status")
+    except ValueError:
+        status = None
+    if status != "dispatched":
+        log.warning("evaluator agent for claim %s was not dispatched in the background: %s", claim_id, result)
+
+
+def _check_support(args: dict[str, Any], session_id: str | None = None, **_: Any) -> str:
+    with _lock:
+        if (session_id or "") in _runs:
+            return json.dumps({"error": "Only the evaluator agent runs the support check."})
+        try:
+            claim_id = int(args.get("claim_id"))  # pyright: ignore[reportArgumentType]
+        except (TypeError, ValueError):
+            return json.dumps({"error": "claim_id must be a number."})
+        pending = _pending.pop(claim_id, None)
+    if pending is None:
+        return json.dumps({"error": f"Claim {claim_id} is not waiting for a support check."})
+    return json.dumps(pending[1](claim_id))
 
 
 def _ensure_hermes(hermes_home: str) -> None:
@@ -71,38 +154,66 @@ def _ensure_hermes(hermes_home: str) -> None:
     os.environ.setdefault("HERMES_HOME", hermes_home)
     os.environ.setdefault("HERMES_DISABLE_PLUGINS", "1")
     os.makedirs(os.environ["HERMES_HOME"], exist_ok=True)
+    import tools.delegate_tool  # noqa: F401  (registers delegate_task)
     from tools.registry import registry
 
     registry.register(name="record_claim", toolset=TOOLSET, schema=RECORD_CLAIM_SCHEMA, handler=_record_claim)
+    registry.register(
+        name="check_support", toolset=TOOLSET, schema=CHECK_SUPPORT_SCHEMA, handler=_check_support
+    )
     _registered = True
 
 
-def extract_claims(
-    *, run_id: str, page_url: str, page_text: str, llm: LLMConfig, hermes_home: str, on_claim: ClaimSink
-) -> None:
-    """Run the main agent on one saved page; each claim it records goes to `on_claim` straight away."""
+def _wait_for_evaluators(session: str, timeout: float) -> None:
+    from tools.async_delegation import has_live_for_session
+
+    end = time.monotonic() + timeout
+    while has_live_for_session(parent_session_id=session) and time.monotonic() < end:
+        time.sleep(0.1)
+
+
+def find_and_check_claims(
+    *,
+    run_id: str,
+    page_url: str,
+    page_text: str,
+    llm: LLMConfig,
+    hermes_home: str,
+    record: RecordClaim,
+    check: CheckClaim,
+    evaluator_wait: float = EVALUATOR_WAIT_SECONDS,
+) -> list[int]:
+    """Run the main agent on one saved page. Each claim it records goes to `record` straight away and then to
+    the evaluator agent, which calls `check`. Returns once every evaluator agent has finished, or after
+    `evaluator_wait` seconds, with the ids of the claims no evaluator agent checked."""
     _ensure_hermes(hermes_home)
     from run_agent import AIAgent
 
     session = f"run-{run_id}"
+    agent = AIAgent(
+        base_url=llm.base_url,
+        api_key=llm.api_key,
+        provider="custom",
+        model=llm.model,
+        enabled_toolsets=[TOOLSET],
+        quiet_mode=True,
+        skip_memory=True,
+        skip_context_files=True,
+        skip_background_review=True,
+        max_iterations=20,
+        session_id=session,
+        ephemeral_system_prompt=SYSTEM_PROMPT,
+    )
     with _lock:
-        _sinks[session] = on_claim
+        _runs[session] = _Run(agent, record, check)
     try:
-        agent = AIAgent(
-            base_url=llm.base_url,
-            api_key=llm.api_key,
-            provider="custom",
-            model=llm.model,
-            enabled_toolsets=[TOOLSET],
-            quiet_mode=True,
-            skip_memory=True,
-            skip_context_files=True,
-            skip_background_review=True,
-            max_iterations=20,
-            session_id=session,
-            ephemeral_system_prompt=SYSTEM_PROMPT,
-        )
         agent.run_conversation(f"Saved page from {page_url}:\n\n{page_text}")
     finally:
         with _lock:
-            _sinks.pop(session, None)
+            _runs.pop(session, None)
+    _wait_for_evaluators(session, evaluator_wait)
+    with _lock:
+        unchecked = [cid for cid, (owner, _) in _pending.items() if owner == session]
+        for cid in unchecked:
+            _pending.pop(cid)
+    return unchecked

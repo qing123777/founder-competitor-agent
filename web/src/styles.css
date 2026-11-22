@@ -139,3 +139,15 @@ body {
   color: var(--unk);
   background: var(--unk-bg);
 }
+.support {
+  font-size: 0.85em;
+  margin-top: 4px;
+}
+.support summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.support ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}

@@ -41,7 +41,7 @@ def live_app(settings: Settings) -> Iterator[str]:
     thread.join(timeout=10)
 
 
-def test_founder_starts_a_run_and_sees_a_verified_price_in_the_evidence_matrix(
+def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evidence_matrix(
     live_app: str, page: Page, fake_llm: FakeLLM, pages: Pages
 ) -> None:
     pricing_page_and_model(pages, fake_llm)
@@ -57,3 +57,8 @@ def test_founder_starts_a_run_and_sees_a_verified_price_in_the_evidence_matrix(
     cell = matrix.get_by_role("cell", name="$49 per seat / month")
     expect(cell.get_by_text("verified")).to_be_visible()
     expect(cell.get_by_role("button", name="Citation 1")).to_be_visible()
+
+    # The evaluator agent checked the claim; what it did is shown with the claim.
+    cell.get_by_text("What the evaluator agent did").click()
+    expect(cell.get_by_text("Quote on the saved page: yes")).to_be_visible()
+    expect(cell.get_by_text("NLI support score: 0.97")).to_be_visible()

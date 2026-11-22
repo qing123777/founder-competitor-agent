@@ -1,4 +1,5 @@
 import type { Claim, ClaimKind } from "./api";
+import { SupportCheck } from "./SupportCheck";
 
 const ROW_NAMES: Record<ClaimKind, string> = {
   price: "Plan price",
@@ -46,8 +47,13 @@ export function EvidenceMatrix({ claims }: Props) {
                             [{c.citation}]
                           </button>
                         </div>
-                        <span className={`chip chip-${c.label}`}>{c.label}</span>
-                        {SHOW_REASON.has(c.label) ? <div className="muted">{c.reason}</div> : null}
+                        {c.label ? (
+                          <span className={`chip chip-${c.label}`}>{c.label}</span>
+                        ) : (
+                          <span className="chip">checking</span>
+                        )}
+                        {c.label && SHOW_REASON.has(c.label) ? <div className="muted">{c.reason}</div> : null}
+                        <SupportCheck check={c.support_check} />
                       </div>
                     ))}
                   </td>

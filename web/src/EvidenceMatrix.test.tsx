@@ -9,10 +9,12 @@ const claim = (over: Partial<Claim>): Claim => ({
   plan: "Pro",
   kind: "price",
   value_text: "$49 per seat / month",
+  quote: "$49 per seat / month, billed monthly",
   label: "verified",
   reason: "Official pricing page",
   citation: 1,
   source_url: "https://fernly.example/pricing",
+  support_check: { quote_found: true, numbers_match: true, nli_score: 0.97 },
   ...over,
 });
 

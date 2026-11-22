@@ -8,17 +8,18 @@ import uuid
 from typing import Any
 from urllib.parse import urlparse
 
-from pricing_agent.agent import extract_claims
+from pricing_agent.agent import find_and_check_claims
 from pricing_agent.db import Database
-from pricing_agent.pages import html_to_text, quote_on_page
-from pricing_agent.providers import Fetcher, FetchError, LLMConfig
+from pricing_agent.evaluator import support_check
+from pricing_agent.pages import html_to_text
+from pricing_agent.providers import NLI, Fetcher, FetchError, LLMConfig, NLIError
 
 log = logging.getLogger(__name__)
 
-QUOTE_MISSING = "Quote not found on the saved page"
 UNREADABLE = "Page could not be read"
-OFFICIAL_PAGE = "Official pricing page"
 INTERRUPTED = "The server restarted before the run finished"
+NOT_CHECKED = "The evaluator agent did not check the claim"
+NLI_FAILED = "The support check could not run"
 
 
 def _company_from_url(url: str) -> str:
@@ -27,10 +28,11 @@ def _company_from_url(url: str) -> str:
 
 
 class RunService:
-    def __init__(self, db: Database, fetcher: Fetcher, llm: LLMConfig, hermes_home: str) -> None:
+    def __init__(self, db: Database, fetcher: Fetcher, llm: LLMConfig, nli: NLI, hermes_home: str) -> None:
         self.db = db
         self.fetcher = fetcher
         self.llm = llm
+        self.nli = nli
         self.hermes_home = hermes_home
 
     def fail_interrupted_runs(self) -> None:
@@ -93,25 +95,51 @@ class RunService:
                 (source_id, url, text, page.html),
             )
 
-        def store(fields: dict[str, Any]) -> None:
-            label, reason = self._label(fields, text)
-            with self.db.connect() as conn:
-                self._add_claim(conn, run_id, source_id, fields, label, reason)
+        claims: dict[int, dict[str, Any]] = {}
 
-        extract_claims(
+        def record(fields: dict[str, Any]) -> int:
+            with self.db.connect() as conn:
+                claim_id = self._add_claim(conn, run_id, source_id, fields, None, None)
+            claims[claim_id] = fields
+            return claim_id
+
+        def check(claim_id: int) -> dict[str, Any]:
+            try:
+                result, label, reason = support_check(claims[claim_id], text, self.nli)
+            except NLIError as exc:
+                log.warning("support check for claim %s failed: %s", claim_id, exc)
+                result, label, reason = None, "unknown", NLI_FAILED
+            support = result.as_dict() if result else {}
+            with self.db.connect() as conn:
+                conn.execute(
+                    "UPDATE claims SET label = %s, reason = %s, quote_found = %s, numbers_match = %s, "
+                    "nli_score = %s WHERE id = %s",
+                    (
+                        label,
+                        reason,
+                        support.get("quote_found"),
+                        support.get("numbers_match"),
+                        support.get("nli_score"),
+                        claim_id,
+                    ),
+                )
+            return {"label": label, "reason": reason, **support}
+
+        unchecked = find_and_check_claims(
             run_id=run_id,
             page_url=url,
             page_text=text,
             llm=self.llm,
             hermes_home=self.hermes_home,
-            on_claim=store,
+            record=record,
+            check=check,
         )
-
-    @staticmethod
-    def _label(fields: dict[str, Any], page_text: str) -> tuple[str, str]:
-        if not quote_on_page(str(fields.get("quote", "")), page_text):
-            return "unknown", QUOTE_MISSING
-        return "verified", OFFICIAL_PAGE
+        if unchecked:
+            with self.db.connect() as conn:
+                conn.execute(
+                    "UPDATE claims SET label = 'unknown', reason = %s WHERE id = ANY(%s) AND label IS NULL",
+                    (NOT_CHECKED, unchecked),
+                )
 
     @staticmethod
     def _add_source(conn: Any, run_id: str, url: str, access_state: str) -> int:
@@ -124,12 +152,12 @@ class RunService:
 
     @staticmethod
     def _add_claim(
-        conn: Any, run_id: str, source_id: int, claim: dict[str, Any], label: str, reason: str
-    ) -> None:
-        conn.execute(
+        conn: Any, run_id: str, source_id: int, claim: dict[str, Any], label: str | None, reason: str | None
+    ) -> int:
+        row = conn.execute(
             """INSERT INTO claims (run_id, company, plan, kind, value_text, amount, currency, unit, billing,
                                    quote, source_id, label, reason)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
             (
                 run_id,
                 claim.get("company", ""),
@@ -145,7 +173,8 @@ class RunService:
                 label,
                 reason,
             ),
-        )
+        ).fetchone()
+        return row["id"]
 
     def get(self, *, session_id: str, run_id: str) -> dict[str, Any] | None:
         try:
@@ -160,8 +189,8 @@ class RunService:
             if run is None:
                 return None
             claims = conn.execute(
-                """SELECT c.id, c.company, c.plan, c.kind, c.value_text, c.label, c.reason,
-                          s.url AS source_url
+                """SELECT c.id, c.company, c.plan, c.kind, c.value_text, c.quote, c.label, c.reason,
+                          c.quote_found, c.numbers_match, c.nli_score, s.url AS source_url
                    FROM claims c JOIN sources s ON s.id = c.source_id
                    WHERE c.run_id = %s ORDER BY c.id""",
                 (run_id,),
@@ -171,5 +200,18 @@ class RunService:
             "status": run["status"],
             "product_description": run["product_description"],
             "error": run["error"],
-            "claims": [{**c, "id": f"c{c['id']}", "citation": i} for i, c in enumerate(claims, start=1)],
+            "claims": [_claim_out(c, i) for i, c in enumerate(claims, start=1)],
         }
+
+
+def _claim_out(row: dict[str, Any], citation: int) -> dict[str, Any]:
+    """One claim for the API. `support_check` is what the evaluator agent did; empty until it has run."""
+    fields = {k: v for k, v in row.items() if k not in {"quote_found", "numbers_match", "nli_score"}}
+    support = None
+    if row["quote_found"] is not None:
+        support = {
+            "quote_found": row["quote_found"],
+            "numbers_match": row["numbers_match"],
+            "nli_score": None if row["nli_score"] is None else round(float(row["nli_score"]), 4),
+        }
+    return {**fields, "id": f"c{row['id']}", "citation": citation, "support_check": support}

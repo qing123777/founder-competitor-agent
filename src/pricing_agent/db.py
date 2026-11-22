@@ -53,15 +53,22 @@ CREATE TABLE IF NOT EXISTS claims (
     billing TEXT,
     quote TEXT NOT NULL DEFAULT '',
     source_id BIGINT NOT NULL REFERENCES sources (id),
-    label TEXT NOT NULL
-        CHECK (label IN ('verified', 'company-claimed', 'outdated', 'conflicting', 'unknown')),
-    reason TEXT NOT NULL,
+    -- Empty until the evaluator agent has checked the claim.
+    label TEXT CHECK (label IN ('verified', 'company-claimed', 'outdated', 'conflicting', 'unknown')),
+    reason TEXT,
+    quote_found BOOLEAN,
+    numbers_match BOOLEAN,
     nli_score REAL,
     rounds_used INTEGER NOT NULL DEFAULT 1,
     replaces_id BIGINT REFERENCES claims (id),
     founder_pick BIGINT REFERENCES sources (id)
 );
 CREATE INDEX IF NOT EXISTS claims_run ON claims (run_id);
+-- Databases made before the evaluator agent (ticket #4).
+ALTER TABLE claims ALTER COLUMN label DROP NOT NULL;
+ALTER TABLE claims ALTER COLUMN reason DROP NOT NULL;
+ALTER TABLE claims ADD COLUMN IF NOT EXISTS quote_found BOOLEAN;
+ALTER TABLE claims ADD COLUMN IF NOT EXISTS numbers_match BOOLEAN;
 """
 
 

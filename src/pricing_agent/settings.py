@@ -18,6 +18,10 @@ class Settings:
     fetch_fixture_dir: Path | None = None
     web_dist: Path | None = None
     secure_cookies: bool = False
+    # NLI provider: an HTTP endpoint in the Hugging Face text-classification format.
+    # Unset: the support check cannot run, so no claim is verified.
+    nli_url: str | None = None
+    nli_api_key: str | None = None
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -38,4 +42,6 @@ class Settings:
             fetch_fixture_dir=Path(fixtures) if fixtures else None,
             web_dist=Path(dist) if Path(dist).is_dir() else None,
             secure_cookies=os.environ.get("SECURE_COOKIES") == "1",
+            nli_url=os.environ.get("NLI_URL") or None,
+            nli_api_key=os.environ.get("NLI_API_KEY") or None,
         )
