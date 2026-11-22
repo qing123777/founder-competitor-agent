@@ -26,6 +26,16 @@ Current stage: 1. Use the skills in this order:
 
 Claude may start the skills written with a leading `/` itself: first tell the user which one it is about to run, and run it once they approve (decided 2026-11-21). Use `diagnosing-bugs` for hard bugs and `pr` for PR bodies.
 
+## Agent skills
+
+### Issue tracker
+
+Specs and tickets are GitHub issues in `qing123777/founder-competitor-agent`, through the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
 # Other rules
 - Rules that are not commands, conventions, gotchas or workflow live in @RULES.md. Add new ones there.
 - The repo owner's personal working preferences are in @.claude/personal/preferences.md.
