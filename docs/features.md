@@ -44,13 +44,13 @@ When the official page cannot be read, the agent says so and shows where each va
 
 | Situation | Behaviour |
 |---|---|
-| Official page blocks agents or needs a login | If a bot check blocks it, retry once through a scraping API (`docs/adr/0004-scraping-api-for-bot-blocked-pages.md`). If it still fails, or needs a login, label the official value unknown and record the reason. The bill is unknown. There is no paste box: the founder cannot enter a price for any unknown claim (decided 2026-11-21, replacing the 2026-11-16 paste box; if the agent cannot find a source, the founder usually cannot either) |
+| Official page blocks agents or needs a login | If a bot check blocks it, retry once through a scraping API (`docs/adr/0004-scraping-api-for-bot-blocked-pages.md`). If it still fails, or needs a login, label the official value unknown and record the reason. The bill is unknown. There is no paste box: the founder cannot enter a price for any unknown claim (decided 2026-11-21, replacing the 2026-11-16 paste box; the team's assumption: if the agent cannot find a source, the founder usually cannot either) |
 | Official page and a third-party figure differ on list price | The official page wins: label it verified, with no review card. Keep the third-party figure as a note with its source and date |
 | Only a third-party figure is available | Label it unknown, with the reason and the figure next to the label, such as "unknown · third-party only: $39 (G2, 2026-03)". The bill is unknown |
 | Only third-party figures, two or more, agreeing or not | Still unknown, because third-party sources cannot settle a list price. List every figure with its source, such as "unknown · third-party only: $39 (G2), $45 (Capterra)" (decided 2026-11-21) |
 | Two official pages disagree, such as the pricing page and an FAQ | The newer one is verified; the older one stays as a note labelled outdated. If they have the same date or no date, label it conflicting, with a review card (decided 2026-11-21) |
 | The evaluator agent finds the quote does not support the claim, and no other source does | Label it unknown, with the reason "source does not support the claim" (decided 2026-11-21) |
 | Monthly and annual prices differ | Not a conflict: they are two claims. The comparable bill uses the monthly price (decided 2026-11-21) |
-| Only an old snapshot of the official page is available | Label it unknown, with the reason and the old value next to the label, such as "unknown · only an old copy: $29 (2025-05)". The bill is unknown |
+| Only an archived copy of the official page is available | Label it unknown, with the reason and the old value next to the label, such as "unknown · only an old copy: $29 (2025-05)". The bill is unknown |
 
 Why it may stand out: in a [vendor benchmark](https://siteline.ai/blog/ai-agent-software-benchmark/), runs with access errors took 58% of content from third parties, against 12% for runs without errors. Whether other tools disclose this is untested.

@@ -4,7 +4,7 @@ Ideas to revisit after the metrics are set. Sections marked decided are settled;
 
 ## Evaluator agent (decided 2026-11-21: one component)
 
-The checker and the evaluator agent are one component, the evaluator agent (decided 2026-11-21). It is a Hermes subagent with its own LLM and its own context window, so it does not inherit the main agent's reasoning and is less prone to confirmation bias (decided 2026-11-21). It can search on its own.
+The checker and the evaluator agent are one component, the evaluator agent (decided 2026-11-21). It is a Hermes subagent with its own LLM and its own context window, so it does not inherit the main agent's reasoning and should be less prone to confirmation bias (the team's assumption, partly supported by the research under Models below; decided 2026-11-21). It can search on its own.
 
 Loop limit (decided 2026-11-21, so the agents never pass a claim back and forth forever): when the evaluator agent finds evidence against a claim, it sends that evidence to the main agent. The main agent searches once more, and then the loop stops for that claim. The limit is enforced in Python code, not by telling the agents in a prompt, because an agent may not follow an instruction (decided 2026-11-21). The code wraps the delegation tool with a counter per claim: after the evaluator agent sends a claim back once, the main agent gets one more search for it, and further calls for that claim are refused. A new claim, such as one from a new question by the founder, gets its own counter. Then code sets the label.
 
@@ -29,7 +29,7 @@ It checks every claim, not only conflicting ones. After the main agent finds a c
 
 | Claim | Cross-check |
 |---|---|
-| From the official pricing page, and the quote supports it | None |
+| From the official pricing page, the quote supports it, and the page is dated or was read this run | None |
 | Only the company says it | None; label company-claimed |
 | Third-party source only, sources conflict, or the page will not open | Look for another source. If none settles it, follow the fallback in `docs/features.md` |
 | Source date is old or missing | Look for a newer source |
@@ -69,10 +69,10 @@ Search API: the deployed demo uses the team's own free-tier key, kept on the ser
 A teammate's idea, added 2026-11-17. A shared store of basics on AI agent companies, used by the main agent and the evaluator agent, so search goes after deeper, specific facts. Its facts still need a source and a date, like any claim.
 
 Decided 2026-11-21:
-- Its facts can enter the evidence matrix as claims, with source and date (M2, option B).
+- Its facts can enter the evidence matrix as claims, with source and date (decided 2026-11-21).
 - Basic facts only: what each company does, its website, pricing page and About page URLs, and pricing unit. Prices are not stored; search reads them live each run.
 - Fixed: the agents only read it during a run.
-- Its facts come only from pricing pages and About pages, so it follows the saved-pages rule (M3, 2026-11-21).
+- Its facts come only from pricing pages and About pages, so it follows the saved-pages rule (2026-11-21).
 - Postgres, no vectors in the first version. The data is short rows, so no chunking or embedding. Add pgvector and an open-weight embedding model only if long text goes in later.
 - Start from existing datasets (candidates, unverified: [DeepNLP AI-Agent-Marketplace-Index](https://huggingface.co/datasets/DeepNLP/AI-Agent-Marketplace-Index/tree/main), [Meo-Advisors ai-platforms-catalog](https://huggingface.co/datasets/Meo-Advisors/ai-platforms-catalog), [Gravity CSVs](https://gravity.fast/data/ai-agent-pricing-changes/)). No found dataset lists AI agent companies with their pricing pages.
 
@@ -91,7 +91,37 @@ The evaluator agent checks claims while search keeps going, instead of after it 
 
 Added 2026-11-17. Decided 2026-11-21: build the agents with [Hermes Agent](https://hermes-agent.nousresearch.com/) (Nous Research, MIT licence). Its delegation was checked in a sandbox (see Delegation above). Models and services: see Runtime services below. Both must be declared in the AI Disclosure, and the models must stay open-weight or free tier.
 
-## Runtime services (candidates, researched 2026-11-21, not decided)
+## Fetching and saving pages (decided 2026-11-21)
+
+- Search snippets only pick which URLs to open. The page is fetched, cleaned and saved; the LLM extracts claims into a fixed form with the exact quote; code checks the quote is in the saved page; then the evaluator agent checks the claim.
+- A saved page holds the cleaned Markdown (tables kept), the page's images, the raw HTML, the URL and the read time. Text goes in Postgres; where the images go is decided at implementation (Neon's free tier is 1 GB).
+- A price shown only in an image is read by a vision model, not labelled unknown. Until a free vision model is confirmed, it falls back to unknown with the reason "price shown only as an image". Still to decide at implementation: what counts as its quote, since there is no text to match.
+
+## Citations open the source (2026-11-21)
+
+Clicking an inline citation opens the live page scrolled to the quote, with the quote highlighted (a text-fragment link, `#:~:text=`). No separate screenshot view. If the live page has changed, blocks, or the highlight fails, open our saved page with the quote highlighted instead.
+
+## Module 4, later version: weekly price watch (the user likes it, 2026-11-21)
+
+An automatic, scheduled report: a Hermes cron job re-checks the competitors every week and sends a message to Telegram or Slack only when a price changed, with the citation, and the founder confirms with a button. The gateway is only worth adding for this: founders will likely not open a dashboard every week (the team's assumption), so the alert goes where they already are. Build after the first version runs and the golden set has been scored. It needs a simple settings page: which competitors to watch, how often, and where to send alerts. Keep it much simpler than a full agent platform. The gateway belongs to this module; not built now, to keep the scope small.
+
+## Direction questions from subagents
+
+Subagents cannot ask the founder (`clarify` is blocked for them). When a subagent finds several possible directions, it returns the question and its options in a fixed form, and code passes them to the founder unchanged through the main agent, with no rewording, so the relay costs no extra LLM call. Giving the subagent the whole conversation instead would cost tokens and still not let it ask. A direction question offers 2-4 options plus "Other"; the founder picks one instead of typing (Hermes `clarify` supports this). Counts toward the max of 3 per run (decided 2026-11-21).
+
+## Hermes native features (researched 2026-11-21 in the code at `a3b993b`, not decided)
+
+- Parallel tool calls: several tool calls in one turn run at the same time when they are parallel-safe, up to 8 per batch. `web_search`, `web_extract` and `vision_analyze` are; `browser_exec`, `terminal`, `delegate_task` and `clarify` are not.
+- Built-in `web_search` / `web_extract` work with no key by rotating free tiers (Exa, Parallel, Firecrawl, Keenable); results cached 20 minutes, and identical queries from parallel subagents are merged. Rate limits unverified. Could replace a separate search API; each service still has to be declared.
+- `browser_exec` runs a local Chromium with `capture_screenshot()`, no key: usable for saved pages.
+- Gateways: about 28 platforms (Telegram, Slack, Discord, WhatsApp, email…). `clarify` asks 1-5 questions and shows buttons where the platform has them; it could carry a human checkpoint in chat.
+- Cron: scheduled runs that push to a gateway, with built-in `competitor-watch` and `price-watch` blueprints, `[SILENT]` to stay quiet when nothing changed, and `continuity=true` to compare with the last run.
+- Skills: `grounded-citations` accepts a quote only if it appears word for word in the fetched page, close to our code check. `product-price-monitor` keeps the last good value when a fetch fails.
+- Models: subagents share one `delegation.model`, which can differ from the main agent's model; per-task models need the `advanced-delegation` plugin. `output_schema` on a delegated task gives one retry when the output does not fit.
+- Web app: use `/v1/runs` (events over SSE, plus `/approval` and `/clarify` endpoints) with server-side session history; `/v1/chat/completions` is stateless and makes delegation blocking.
+- Hermes' own guide says a free Nemotron 3 Ultra period ended in June 2026; check whether that affects the NVIDIA API catalog or only Hermes' own route.
+
+## Runtime services (researched 2026-11-21; Scrapfly and Neon chosen 2026-11-22, the rest still candidates)
 
 Recommended picks from one research pass. Items marked unverified were not found on an official page.
 
@@ -99,11 +129,18 @@ Recommended picks from one research pass. Items marked unverified were not found
 |---|---|---|---|---|
 | LLM | [NVIDIA API catalog](https://build.nvidia.com/models), Nemotron 3 Ultra (tool calling, 1M context) | Not published; about 40 requests/min, no time limit (unverified, forum) | [OpenRouter `:free`](https://openrouter.ai/docs/api-reference/limits): 50 requests/day without buying credits; buying credits for more would break the rules. [Groq](https://console.groq.com/docs/rate-limits) gpt-oss-120b | NVIDIA's terms say "prototyping, research, development and testing purposes only"; the user judged on 2026-11-21 that a hackathon demo fits. Licence name differs between sources. Hugging Face Inference Providers is out: no free monthly credits |
 | Search | [Tavily](https://docs.tavily.com/documentation/api-credits), with its AI answer turned off | 1,000 credits/month, no card | [Serper](https://serper.dev/): 2,500 queries (one-off or monthly unverified). [Brave](https://brave.com/search/api/) needs a card | 1,000/month may not last through judging; cache results and limit runs per visitor |
-| Blocked pages | Plain fetch first; if blocked, [Scrapfly](https://scrapfly.io/pricing) free tier | 1,000 credits/month, renews; about 40 stealth pages/month (unverified) | [Firecrawl](https://www.firecrawl.dev/pricing), [Jina Reader](https://jina.ai/reader/) (does not get past bot checks) | Replaces ScrapingBee (ADR 0004) if confirmed. Follow robots.txt and site terms; log each fetch; use saved snapshots in the demo |
+| Blocked pages | Plain fetch first; if blocked, [Scrapfly](https://scrapfly.io/pricing) free tier | 1,000 credits/month, renews; about 40 stealth pages/month (unverified) | [Firecrawl](https://www.firecrawl.dev/pricing), [Jina Reader](https://jina.ai/reader/) (does not get past bot checks) | Chosen 2026-11-22, replaces ScrapingBee (ADR 0004). Follow robots.txt and site terms; log each fetch; use saved pages in the demo |
 | NLI model | [MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli](https://huggingface.co/MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli) | Open-weight, MIT, 0.2B, runs on CPU | The large version (0.4B, ANLI 0.702 against 0.579; slower) | Scores are self-reported on the model card |
-| Postgres | [Neon](https://neon.com/pricing) | 1 GB, 100 compute-hours/month, no card; scales to zero after 5 idle minutes and wakes on the next query | — | [Supabase](https://supabase.com/pricing) pauses a free project after a week idle, which would break the demo during judging |
+| Postgres | [Neon](https://neon.com/pricing) | 1 GB, 100 compute-hours/month, no card; scales to zero after 5 idle minutes and wakes on the next query | [Aiven](https://aiven.io/pricing) free Postgres, rebuilt by hand from the seed file | Chosen 2026-11-22. [Supabase](https://supabase.com/pricing) pauses a free project after a week idle, which would break the demo during judging |
+
+Fallback chains (decided 2026-11-22):
+
+- LLM, search and scraping: code tries the providers in the order in the table. On an error or a used-up quota it moves to the next one. When all fail, the claim is labelled unknown with the reason, or the founder is told. Each switch is logged, for the AI Disclosure and for debugging.
+- Database: no automatic switch, since data written to one database would be missing from the other. Neon only; the data is exported to a seed file in the repo on a schedule, and if Neon fails the database is rebuilt on Aiven from that file by hand.
 
 Key expiry: OpenRouter keys can be set to expire; for the others it is unverified.
+
+Vision (for prices shown only in images): the main LLM does not need to read images. Hermes sends images to a separate vision model (`auxiliary.vision`) when the main one cannot. No source says Nemotron 3 Ultra takes images. Candidate: [Nemotron 3 Nano Omni](https://build.nvidia.com/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning/modelcard) (image input, up to 256k context), on the same NVIDIA catalog; free status unverified.
 
 ## Conversation
 
@@ -117,7 +154,7 @@ Support only five kinds of messages:
 
 ## Saved pages (decided)
 
-Applies to every page the agent or the team saves, at runtime and in the golden set. Save only pricing pages and About pages. Pricing pages include third-party pages that state a competitor's price, such as a review site, and old snapshots of a pricing page (decided 2026-11-16). Remove people's names and email addresses before saving, because the rules forbid third-party personal data without a legal basis.
+Applies to every page the agent or the team saves, at runtime and in the golden set. Save only pricing pages and About pages. Pricing pages include third-party pages that state a competitor's price, such as a review site, and archived copies of a pricing page (decided 2026-11-16). Remove people's names and email addresses before saving, because the rules forbid third-party personal data without a legal basis.
 
 ## Later, if time allows
 
@@ -132,4 +169,4 @@ Applies to every page the agent or the team saves, at runtime and in the golden 
 - Later version: decisions with planted flaws for the debate test.
 - Use saved copies of pages, because live prices change.
 - Keep it small. AI can draft questions and find material. A team member must confirm the answers.
-- Planted traps in saved pages give answers we control.
+- Planted traps in saved pages give answers we control, including quotes that do not support their claim (for the evaluator agent's measure).

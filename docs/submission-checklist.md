@@ -7,7 +7,7 @@ Do these later, while building or after results exist. Re-check the official rul
 - [ ] Choose runtime models that are open-weight or free tier
 - [ ] Track tokens or calls per run
 - [ ] AI Disclosure Statement: every model, provider, tool, role, plan and usage estimate
-- [ ] Declare the scraping API (ScrapingBee or its replacement) in the AI Disclosure and Responsible AI sections: it gets past bot checks (ADR 0004)
+- [ ] Declare the scraping API (Scrapfly) in the AI Disclosure and Responsible AI sections: it gets past bot checks (ADR 0004)
 - [ ] Architecture diagram
 - [ ] Public repo or workflow export, with install instructions
 - [ ] Free way for judges to test it: deployed link, test environment, or workflow export with setup instructions
@@ -24,7 +24,7 @@ Do these later, while building or after results exist. Re-check the official rul
 - [ ] Time-Saved Report: the task before and after, with a measured or reasonably estimated saving
 - [ ] Human Judgment section: what the agent does, what the human decides, and why
 - [ ] Responsible AI section: data, privacy, known limitations, bias and failure cases
-- [ ] Demo video, 3 minutes at most, showing a full run and the human checkpoint
+- [ ] Demo video, 3 minutes at most, uploaded to YouTube or Vimeo, showing a full run and the human checkpoint
 - [ ] English project page
 
 ## From 2026-11-16

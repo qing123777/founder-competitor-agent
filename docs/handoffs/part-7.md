@@ -21,7 +21,7 @@ Do not re-ask anything marked decided in those files.
 - Knowledge base: fixed, Postgres without vectors, basic facts only (no prices), seeded from existing datasets after the evaluator agent checks each row. Its facts can be claims.
 - Competitors: main agent proposes up to 5, founder confirms (counts as a direction question). Search cap 3 rounds per claim (untested).
 - Stack: Hermes Agent. Async delegation tested in a sandbox with a fake model: it works; facts in `docs/design-notes.md` (Delegation), including the stateless-HTTP fallback to raise when building the web app.
-- Runtime services researched, not chosen: `docs/design-notes.md` (Runtime services).
+- Runtime services: Scrapfly and Neon chosen 2026-11-22 (Aiven as manual backup from a seed file); LLM, search and scraping use automatic fallback chains, the database does not. Details in `docs/design-notes.md` (Runtime services).
 - New glossary terms: Main agent, Evaluator agent, Knowledge base, Run, Module 1/2/3, Human in the loop. New measures in `docs/problem-statement.md`.
 - UI: build a simple UI with Module 1 from the first ticket (tracer bullet needs it); final UI later.
 - `CLAUDE.md`: Claude may run the `/` skills itself after telling the user and getting approval.
@@ -34,14 +34,14 @@ Do not re-ask anything marked decided in those files.
 - Resolved later the same day: M6 (every service free is our own stricter rule), M8 (follow-up from collected evidence stays in the run; new search starts a new run), NVIDIA terms (the user judged a hackathon demo fits).
 - Blocking not measured: the user should try about 20 pricing pages from a laptop.
 - Prototype `prototypes/founder-flow-prototype.html`: waiting for the user's reaction (still shows the old paste box).
-- The organizer's 2026-11-04 update (`CLAUDE.md`) could not be re-read: the updates page returns 403 even in Playwright.
+- The organizer's 2026-11-04 update (`CLAUDE.md`) is only partly verified: `curl` shows its preview ("November 16, 2026 — Official Kick-off!"), not the full text.
 
 ## Next, in order
 
 1. Commit the docs on `main-kyve9g` (ask first).
-3. Define the claim table and a small golden set.
-4. Run `/setup-matt-pocock-skills`, then `/to-spec` (tell the user first, run on approval).
-5. Follow `docs/testing-plan.md`: `/to-tickets` with a tracer bullet first plus one end-to-end test; each ticket with `tdd`; the first code commit includes `.github/workflows/ci.yml` and the single check command. Ask the user about plan items marked Open when you reach them. If the plan conflicts with the spec, stop and ask.
+2. Define the claim table and a small golden set.
+3. Run `/setup-matt-pocock-skills`, then `/to-spec` (tell the user first, run on approval).
+4. Follow `docs/testing-plan.md`: `/to-tickets` with a tracer bullet first plus one end-to-end test; each ticket with `tdd`; the first code commit includes `.github/workflows/ci.yml` and the single check command. Ask the user about plan items marked Open when you reach them. If the plan conflicts with the spec, stop and ask.
 
 ## User-side
 

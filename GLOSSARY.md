@@ -34,6 +34,14 @@ _Avoid_: First-party source
 Any source not published by the competitor, such as a review site or news article.
 _Avoid_: External source
 
+**Saved page**:
+Our own copy of a page the agent fetched: cleaned text with tables, images, raw HTML, URL and read time. Citations, the evaluator agent and the golden set use it.
+_Avoid_: Snapshot, when our own copy is meant
+
+**Archived copy**:
+An old copy of a page kept by someone else, such as a web archive. Only an archived copy of an official page gives an unknown claim, with the old value shown.
+_Avoid_: Snapshot, old copy
+
 **Knowledge base**:
 A fixed store of basic facts about AI agent companies, such as what each does and where its pricing page is. Agents read it during a run but never change it. Each fact has a source and a date, and can be a claim.
 _Avoid_: Database, memory
@@ -69,7 +77,7 @@ Two usable sources disagree and neither clearly replaces the other.
 _Avoid_: Contradiction
 
 **Unknown**:
-No source could settle the claim: none could be read, none supports it, only third-party sources exist, or the run hit its time limit. The reason is shown next to the label, with any third-party figure or old value found. It is a valid answer, not a failure. The founder cannot fill it in; there is no paste box (decided 2026-11-21).
+No source could settle the claim: for example none could be read, none supports it, only third-party sources or an old archived copy exist, the search hit its 3-round cap, or the run hit its time limit. The reason is shown next to the label, with any third-party figure or old value found. It is a valid answer, not a failure. The founder cannot fill it in; there is no paste box (decided 2026-11-21).
 _Avoid_: Missing, N/A
 
 ## Pricing
@@ -101,7 +109,7 @@ One request from the founder and the search and checks it starts, ending with an
 _Avoid_: Session, job
 
 **Direction question**:
-A question the agent asks the founder during a run, only when the answer changes what gets searched. Confirming the competitor list counts as one. The agent decides how many, at most 3 per run.
+A question the agent asks the founder during a run, only when the answer changes what gets searched. It offers a few options to pick from. Confirming the competitor list counts as one. The agent decides how many, at most 3 per run.
 _Avoid_: Clarifying question
 
 **Human in the loop**:
@@ -109,7 +117,7 @@ Any point in a run where the founder takes part: answering direction questions, 
 _Avoid_: Human step
 
 **Human checkpoint**:
-A point where the founder reviews, challenges or validates the agent's output before any decision. Review cards, and reviewing the evidence matrix and comparable bills before pressing "I've reviewed this", are checkpoints (decided 2026-11-16). The debate will be one too, in a later version (decided 2026-11-21).
+A point where the founder reviews, challenges or validates the agent's output before any decision. Review cards, and reviewing the evidence matrix and comparable bills before pressing "I've reviewed this" or typing a decision, are checkpoints (decided 2026-11-16; typed decision added 2026-11-21). Every run has one, even with no conflicting claims. The debate will be one too, in a later version (decided 2026-11-21).
 _Avoid_: Approval step
 
 **Review card**:
@@ -155,6 +163,9 @@ The review part of a run: the evidence matrix, review cards and comparable bills
 
 **Module 3**:
 The debate, in a later version.
+
+**Module 4**:
+The weekly price watch, in a later version: a scheduled re-check that alerts the founder only when a competitor's price changed.
 
 **Golden set**:
 Test questions with answers confirmed by a team member, used only to score the system.

@@ -30,7 +30,7 @@ These failures decide what the golden set tests. Revisit them after the first te
 | Failure | Example | Correct behaviour |
 |---|---|---|
 | Treats marketing as fact | Repeats a company's "#1 leader" claim as true | Label it company-claimed |
-| Uses outdated information | Reports $29 after the price rose to $49 | Label it outdated and show the date |
+| Uses outdated information | Reports $29 after the price rose to $49 | Show the newer price with its own label, and keep the old one as a note labelled outdated, with its source and date |
 | Hides a conflict | Reports only one of two differing sources, or shows both with no flag | Show both and label it conflicting |
 | Pretends to know | Guesses a price when the page says "Contact sales" | Label it unknown |
 
@@ -65,7 +65,7 @@ Targets stay open until we have baseline results from manual work and existing A
 | Knowledge base | Share of 20 randomly picked rows that match their source page, checked once before the contest (decided 2026-11-21) |
 | Direction questions | Number asked per run, and how many of them changed what was searched; a question that changed nothing was not needed (decided 2026-11-21) |
 
-Time saved is estimated from published per-step times (decided 2026-11-15). The method and sources are in `docs/research-summary.md` under "Time saved estimates". A timed run by a team member is the fallback, and can calibrate the estimate later. Review time always counts as agent time. On 2026-11-17 we decided the manual side stays this cited estimate; the agent side is our own measurement.
+Time saved is estimated from published per-step times (decided 2026-11-15). The method and sources are in `docs/research-summary.md` under "Time saved estimates". A timed run by a team member is the fallback, and can calibrate the estimate later. Review time always counts as agent time. On 2026-11-17 we decided the manual side stays this cited estimate; the agent side is our own measurement. Decided 2026-11-22: a team member also times one manual check of 5 competitors' prices, because the judging criterion asks whether the saving is "credible and measured"; the cited estimate stays as support.
 
 ## Evidence still needed
 
