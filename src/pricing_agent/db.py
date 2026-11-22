@@ -1,0 +1,84 @@
+"""Postgres storage. All run state lives here, never only in memory, so a sleeping host loses nothing."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import cast
+
+import psycopg
+from psycopg.rows import DictRow, dict_row
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS runs (
+    id UUID PRIMARY KEY,
+    session_id TEXT NOT NULL,
+    product_description TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('running', 'done', 'failed')),
+    error TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    finished_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS runs_session ON runs (session_id);
+
+CREATE TABLE IF NOT EXISTS sources (
+    id BIGSERIAL PRIMARY KEY,
+    run_id UUID NOT NULL REFERENCES runs (id) ON DELETE CASCADE,
+    url TEXT NOT NULL,
+    source_type TEXT NOT NULL CHECK (source_type IN ('official', 'third-party', 'archived copy')),
+    access_state TEXT NOT NULL
+        CHECK (access_state IN ('readable', 'javascript only', 'blocked', 'contact sales')),
+    read_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS saved_pages (
+    id BIGSERIAL PRIMARY KEY,
+    source_id BIGINT NOT NULL UNIQUE REFERENCES sources (id) ON DELETE CASCADE,
+    url TEXT NOT NULL,
+    text TEXT NOT NULL,
+    raw_html TEXT NOT NULL,
+    read_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS claims (
+    id BIGSERIAL PRIMARY KEY,
+    run_id UUID NOT NULL REFERENCES runs (id) ON DELETE CASCADE,
+    company TEXT NOT NULL,
+    plan TEXT NOT NULL DEFAULT '',
+    kind TEXT NOT NULL CHECK (kind IN ('price', 'included', 'basic')),
+    value_text TEXT NOT NULL,
+    amount NUMERIC,
+    currency TEXT,
+    unit TEXT,
+    billing TEXT,
+    quote TEXT NOT NULL DEFAULT '',
+    source_id BIGINT NOT NULL REFERENCES sources (id),
+    label TEXT NOT NULL
+        CHECK (label IN ('verified', 'company-claimed', 'outdated', 'conflicting', 'unknown')),
+    reason TEXT NOT NULL,
+    nli_score REAL,
+    rounds_used INTEGER NOT NULL DEFAULT 1,
+    replaces_id BIGINT REFERENCES claims (id),
+    founder_pick BIGINT REFERENCES sources (id)
+);
+CREATE INDEX IF NOT EXISTS claims_run ON claims (run_id);
+"""
+
+
+class Database:
+    def __init__(self, url: str) -> None:
+        self.url = url
+
+    @contextmanager
+    def connect(self) -> Iterator[psycopg.Connection[DictRow]]:
+        # psycopg 3.3's overloads on Python 3.14 do not match row_factory, so the type is stated here.
+        conn = cast(
+            "psycopg.Connection[DictRow]",
+            psycopg.connect(self.url, row_factory=dict_row),  # pyright: ignore[reportArgumentType, reportCallIssue]
+        )
+        with conn:
+            yield conn
+
+    def init_schema(self) -> None:
+        with self.connect() as conn:
+            conn.execute(SCHEMA)

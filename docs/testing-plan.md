@@ -24,7 +24,7 @@ Branches that pass their own tests can still break once merged: each branch only
 
 ### One check command
 
-7. One command runs every check in this order: lint, typecheck, all tests including end-to-end, build. Name it after the stack's convention (for example `npm run check` or `make check`).
+7. One command runs every check in this order: lint, typecheck, frontend build, all tests including end-to-end, image build. The frontend build comes before the tests because the end-to-end test serves it (changed 2026-11-22). The command is `uv run python scripts/check.py`.
 8. The same command runs locally and in CI. CI calls it; it never keeps its own copy of the steps.
 
 ### CI

@@ -1,5 +1,8 @@
 # Commands
-- No code yet. Add install, test and run commands when they exist.
+- Setup (once): `uv run --no-project --python 3.14 python scripts/fetch_hermes.py`, then `uv sync`, then `npm ci` in `web/`, then `uv run playwright install chromium --only-shell`, then `git config core.hooksPath .githooks` (fast pre-commit checks).
+- Check (lint, typecheck, all tests, build; CI runs the same): `uv run python scripts/check.py`. Tests need Postgres binaries: set `PG_BIN` to the folder holding `pg_ctl` and `initdb`.
+- One test file: `uv run pytest tests/test_run.py`.
+- Run locally: `uv run uvicorn --factory pricing_agent.main:build` with `DATABASE_URL`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` set (and `FETCH_FIXTURE_DIR` for saved pages); frontend dev server: `npm run dev` in `web/`.
 
 # Conventions
 - The official rules are the source of truth. Re-check them before relying on them, as the organizer may change them:

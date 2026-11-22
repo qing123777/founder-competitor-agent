@@ -1,0 +1,265 @@
+"""Shared test helpers: a throwaway Postgres, a scripted fake LLM, saved pages, and the app."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import socket
+import subprocess
+import tempfile
+import threading
+import time
+import uuid
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import psycopg
+import pytest
+from psycopg import sql
+
+from pricing_agent.settings import Settings
+
+
+def _pg_bin() -> Path:
+    if env := os.environ.get("PG_BIN"):
+        return Path(env)
+    found = shutil.which("pg_ctl")
+    if found:
+        return Path(found).parent
+    raise RuntimeError("Postgres binaries not found: set PG_BIN to the folder holding pg_ctl and initdb.")
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+@pytest.fixture(scope="session")
+def pg_server() -> Iterator[str]:
+    """One throwaway Postgres cluster for the whole test session; returns its admin DSN."""
+    bin_dir = _pg_bin()
+    data = Path(tempfile.mkdtemp(prefix="pgtest-"))
+    port = _free_port()
+    subprocess.run(
+        [bin_dir / "initdb", "-D", data, "-U", "postgres", "-A", "trust", "-E", "UTF8"],
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        [
+            bin_dir / "pg_ctl",
+            "-D",
+            data,
+            "-o",
+            f"-p {port} -h 127.0.0.1",
+            "-l",
+            data / "log.txt",
+            "-w",
+            "start",
+        ],
+        check=True,
+        # Not captured: the server inherits the pipes and keeps them open, so capturing would hang (Windows).
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        yield f"postgresql://postgres@127.0.0.1:{port}"
+    finally:
+        subprocess.run(
+            [bin_dir / "pg_ctl", "-D", data, "-m", "immediate", "stop"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        shutil.rmtree(data, ignore_errors=True)
+
+
+@pytest.fixture
+def database_url(pg_server: str) -> Iterator[str]:
+    """A fresh, empty database per test, dropped afterwards."""
+    name = "t_" + uuid.uuid4().hex[:12]
+    with psycopg.connect(pg_server + "/postgres", autocommit=True) as conn:
+        conn.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
+    yield f"{pg_server}/{name}"
+    with psycopg.connect(pg_server + "/postgres", autocommit=True) as conn:
+        conn.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(name)))
+
+
+# ---- scripted fake LLM (OpenAI-compatible), as in the 2026-11-21 Hermes sandbox ----
+
+Script = Callable[[dict], dict]
+
+
+def record_claim_then_stop(**claim: str) -> Script:
+    """A model that records one claim with the given fields, then ends its turn."""
+
+    def script(body: dict) -> dict:
+        if any(m.get("role") == "tool" for m in body.get("messages", [])):
+            return {"content": "Recorded the claims."}
+        call = {
+            "id": "call_1",
+            "type": "function",
+            "function": {"name": "record_claim", "arguments": json.dumps(claim)},
+        }
+        return {"tool_calls": [call]}
+
+    return script
+
+
+@dataclass
+class FakeLLM:
+    base_url: str
+    script: Script
+    requests: list[dict] = field(default_factory=list)
+
+
+def _handler_for(llm: FakeLLM) -> type[BaseHTTPRequestHandler]:
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+        def _send(self, mime: str, payload: bytes) -> None:
+            self.send_response(200)
+            self.send_header("Content-Type", mime)
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def do_GET(self) -> None:
+            self._send(
+                "application/json", json.dumps({"object": "list", "data": [{"id": "fake-model"}]}).encode()
+            )
+
+        def do_POST(self) -> None:
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            if "messages" not in body:  # Hermes probes the endpoint first; not a chat request
+                self._send("application/json", b"{}")
+                return
+            llm.requests.append(body)
+            spec = llm.script(body)
+            msg: dict = {"role": "assistant", "content": spec.get("content")}
+            finish = "stop"
+            if spec.get("tool_calls"):
+                msg["tool_calls"] = spec["tool_calls"]
+                finish = "tool_calls"
+            usage = {"prompt_tokens": 10, "completion_tokens": 4, "total_tokens": 14}
+            if body.get("stream"):
+                delta = {"role": "assistant", "content": msg["content"] or ""}
+                if spec.get("tool_calls"):
+                    delta["tool_calls"] = [{**tc, "index": i} for i, tc in enumerate(spec["tool_calls"])]
+                chunks = [
+                    {
+                        "id": "c",
+                        "object": "chat.completion.chunk",
+                        "created": 1,
+                        "model": "fake-model",
+                        "choices": [{"index": 0, "delta": delta, "finish_reason": None}],
+                    },
+                    {
+                        "id": "c",
+                        "object": "chat.completion.chunk",
+                        "created": 1,
+                        "model": "fake-model",
+                        "choices": [{"index": 0, "delta": {}, "finish_reason": finish}],
+                        "usage": usage,
+                    },
+                ]
+                data = "".join("data: " + json.dumps(c) + "\n\n" for c in chunks) + "data: [DONE]\n\n"
+                self._send("text/event-stream", data.encode())
+            else:
+                self._send(
+                    "application/json",
+                    json.dumps(
+                        {
+                            "id": "c",
+                            "object": "chat.completion",
+                            "created": 1,
+                            "model": "fake-model",
+                            "choices": [{"index": 0, "message": msg, "finish_reason": finish}],
+                            "usage": usage,
+                        }
+                    ).encode(),
+                )
+
+    return Handler
+
+
+@pytest.fixture
+def fake_llm() -> Iterator[FakeLLM]:
+    llm = FakeLLM(base_url="", script=lambda body: {"content": "No script set."})
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _handler_for(llm))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    llm.base_url = f"http://127.0.0.1:{server.server_port}/v1"
+    yield llm
+    server.shutdown()
+
+
+# ---- saved pages served by the fake fetch provider ----
+
+
+@dataclass
+class Pages:
+    root: Path
+
+    def add(self, url: str, html: str) -> str:
+        index_file = self.root / "index.json"
+        index = json.loads(index_file.read_text()) if index_file.exists() else {}
+        name = f"page{len(index)}.html"
+        (self.root / name).write_text(html, encoding="utf-8")
+        index[url] = name
+        index_file.write_text(json.dumps(index))
+        return url
+
+
+@pytest.fixture
+def pages(tmp_path: Path) -> Pages:
+    root = tmp_path / "pages"
+    root.mkdir()
+    return Pages(root)
+
+
+@pytest.fixture
+def settings(database_url: str, fake_llm: FakeLLM, pages: Pages, tmp_path: Path) -> Settings:
+    return Settings(
+        database_url=database_url,
+        llm_base_url=fake_llm.base_url,
+        llm_api_key="fake-key-not-real",
+        llm_model="fake-model",
+        fetch_fixture_dir=pages.root,
+        hermes_home=tmp_path / "hermes",
+    )
+
+
+def wait_for(check: Callable[[], bool], timeout: float = 120) -> None:
+    end = time.time() + timeout
+    while time.time() < end:
+        if check():
+            return
+        time.sleep(0.1)
+    raise AssertionError("condition not met in time")
+
+
+# ---- the standard example: one competitor's pricing page and a model that reads it ----
+
+PRICING_URL = "https://fernly.example/pricing"
+PRICING_HTML = """<html><body><h1>Pricing</h1>
+<div class="plan"><h2>Pro</h2><p>$49 per seat / month, billed monthly</p></div>
+</body></html>"""
+PRICING_QUOTE = "$49 per seat / month, billed monthly"
+
+
+def pricing_page_and_model(
+    pages: Pages,
+    fake_llm: FakeLLM,
+    *,
+    value_text: str = "$49 per seat / month",
+    quote: str = PRICING_QUOTE,
+) -> None:
+    """Save Fernly's pricing page and script the model to record one Pro price claim from it."""
+    pages.add(PRICING_URL, PRICING_HTML)
+    fake_llm.script = record_claim_then_stop(
+        company="Fernly", plan="Pro", kind="price", value_text=value_text, quote=quote
+    )
