@@ -38,8 +38,8 @@ Do not re-ask anything marked decided in those files.
 
 ## Next, in order
 
-1. Commit the docs on `main-kyve9g` (ask first).
-2. Define the claim table and a small golden set.
+1. Done 2026-11-22: docs committed (`0ba533f`, `18390da`).
+2. Done 2026-11-22: claim table and golden set drafted and decided (`docs/design-notes.md`, Claim table and Golden set).
 3. Run `/setup-matt-pocock-skills`, then `/to-spec` (tell the user first, run on approval).
 4. Follow `docs/testing-plan.md`: `/to-tickets` with a tracer bullet first plus one end-to-end test; each ticket with `tdd`; the first code commit includes `.github/workflows/ci.yml` and the single check command. Ask the user about plan items marked Open when you reach them. If the plan conflicts with the spec, stop and ask.
 
