@@ -188,6 +188,12 @@ Support only five kinds of messages:
 - Follow-up questions on results, using collected evidence first.
 - Off-topic messages, with a short reply that returns to the task.
 
+As built in ticket #14 (2026-11-22, not yet reviewed by the user):
+- A finished run waits at the human checkpoint. The founder presses "I've reviewed this" (stored with no decision) or types a decision; the latest one is stored per run (`checkpoints` table) and can be changed. Follow-ups work before and after it.
+- For a follow-up, the main agent's model only picks one of three tools: `answer_from_evidence` (answer plus citation numbers from this run), `start_new_search` (a competitor's pricing page web address), or `off_topic`. Code writes the off-topic reply and the new-run reply, and drops citations that are not in the run. Every follow-up is stored (`followups` table).
+- A new search starts a separate run with the same product description and only the new competitor's page, so it gets fresh limits; the earlier run stays as a record. The founder opens it from the reply.
+- The no-price rule is enforced in code (`no_price.py`): a question asking what the founder should charge never reaches the model and gets a fixed reply pointing to the evidence matrix, with no number. Any model reply that advises a price, or names an amount no collected claim states, is replaced by that same reply. Both are word lists and patterns; they will miss some phrasings and may catch a harmless one.
+
 ## Saved pages (decided)
 
 Applies to every page the agent or the team saves, at runtime and in the golden set. Save only pricing pages and About pages. Pricing pages include third-party pages that state a competitor's price, such as a review site, and archived copies of a pricing page (decided 2026-11-16). Remove people's names and email addresses before saving, because the rules forbid third-party personal data without a legal basis.

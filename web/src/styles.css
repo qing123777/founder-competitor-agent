@@ -151,3 +151,96 @@ body {
   margin: 4px 0 0;
   padding-left: 18px;
 }
+.followups,
+.checkpoint {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.followups h2,
+.checkpoint h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.followups p,
+.checkpoint p {
+  margin: 0;
+}
+.thread {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.thread li {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+.question {
+  font-weight: 600;
+}
+.cite-ref {
+  margin-left: 4px;
+  font: 11px monospace;
+  color: var(--accent);
+}
+.ask {
+  display: grid;
+  gap: 4px;
+}
+.ask-row {
+  display: flex;
+  gap: 8px;
+}
+.ask-row input,
+.checkpoint textarea {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+}
+.checkpoint {
+  border: 2px solid var(--accent);
+}
+.checkpoint-done {
+  border-color: var(--ok);
+}
+.checkpoint-state {
+  font-weight: 600;
+  color: var(--ok);
+}
+.checkpoint-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.followups button,
+.checkpoint button {
+  font: inherit;
+  padding: 8px 16px;
+  border-radius: 6px;
+  border: 0;
+  background: var(--accent);
+  color: var(--surface);
+  cursor: pointer;
+}
+.followups button.secondary,
+.checkpoint button.secondary {
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+}
+.followups button:disabled,
+.checkpoint button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
