@@ -1,4 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
+import { Composer } from "@/components/Composer";
+import { Shell } from "@/components/Shell";
+import { DesignPreview } from "@/design-preview/DesignPreview";
 import { getRun, type Run, startRun } from "./api";
 import { Directory } from "./Directory";
 import { EvidenceMatrix } from "./EvidenceMatrix";
@@ -7,6 +10,7 @@ import { RunReview } from "./RunReview";
 const POLL_MS = 1000;
 
 const DIRECTORY = "#/directory";
+const PREVIEW = "#/design-preview";
 
 function useHash(): string {
   const [hash, setHash] = useState(window.location.hash);
@@ -20,19 +24,22 @@ function useHash(): string {
 
 export function App() {
   const hash = useHash();
+  const page = hash === DIRECTORY ? "directory" : hash.startsWith(PREVIEW) ? "preview" : "run";
   return (
-    <main className="page">
-      <h1>Pricing Evidence</h1>
-      <nav aria-label="Pages" className="nav">
-        <a href="#/" aria-current={hash === DIRECTORY ? undefined : "page"}>
-          New run
-        </a>
-        <a href={DIRECTORY} aria-current={hash === DIRECTORY ? "page" : undefined}>
-          Company directory
-        </a>
-      </nav>
-      {hash === DIRECTORY ? <Directory /> : <RunPage />}
-    </main>
+    <Shell
+      nav={[
+        { href: "#/", label: "New run", current: page !== "directory" },
+        { href: DIRECTORY, label: "Company directory", current: page === "directory" },
+      ]}
+    >
+      {page === "directory" ? (
+        <Directory />
+      ) : page === "preview" ? (
+        <DesignPreview hash={hash} />
+      ) : (
+        <RunPage />
+      )}
+    </Shell>
   );
 }
 
@@ -73,42 +80,48 @@ function RunPage() {
     }
   };
 
-  return (
-    <>
-      <form className="start" onSubmit={submit}>
-        <label htmlFor="description">Your product and customers</label>
-        <textarea
-          id="description"
-          required
-          rows={3}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder="An AI support agent for SaaS companies with 20-200 staff"
-        />
-        <label htmlFor="competitor-url">Competitor pricing page</label>
-        <input
-          id="competitor-url"
-          type="url"
-          required
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          placeholder="https://example.com/pricing"
-        />
-        <button type="submit" disabled={run?.status === "running"}>
-          Start run
-        </button>
-      </form>
+  const finished = run && run.status !== "running";
 
-      {error ? <p role="alert">{error}</p> : null}
-      {run?.status === "running" ? <output>Checking the page…</output> : null}
-      {run?.status === "failed" ? <p role="alert">The run failed: {run.error}</p> : null}
-      {run && run.status !== "running" ? (
-        <section aria-label="Evidence matrix">
-          <h2>Evidence matrix</h2>
+  return (
+    <div className="flex flex-1 flex-col gap-8">
+      {run ? (
+        <div className="grid gap-1">
+          <h1 className="text-xl font-semibold tracking-tight text-ink-strong">Evidence for your pricing</h1>
+          <p className="max-w-[70ch] text-[0.8125rem] text-muted-foreground">{run.product_description}</p>
+        </div>
+      ) : (
+        <div className="mx-auto grid w-full max-w-3xl flex-1 content-center gap-2 py-10 text-center">
+          <h1 className="text-2xl font-semibold tracking-tight text-ink-strong">What are you pricing?</h1>
+          <p className="mx-auto max-w-[52ch] text-muted-foreground">
+            Describe your product. The agent finds the competitors closest to it, reads their pricing pages
+            and labels every claim with its source. It never suggests a price.
+          </p>
+        </div>
+      )}
+
+      {error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+      {run?.status === "running" ? (
+        <output className="flex items-center gap-2 text-[0.8125rem] text-muted-foreground">
+          <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-ink-strong" />
+          Checking the page…
+        </output>
+      ) : null}
+      {run?.status === "failed" ? (
+        <p role="alert" className="text-sm text-destructive">
+          The run failed: {run.error}
+        </p>
+      ) : null}
+      {finished ? (
+        <section aria-label="Evidence matrix" className="grid gap-3">
+          <h2 className="text-base font-semibold text-ink-strong">Evidence matrix</h2>
           <EvidenceMatrix runId={run.id} claims={run.claims} />
         </section>
       ) : null}
-      {run && run.status !== "running" ? (
+      {finished ? (
         <RunReview
           runId={run.id}
           onOpenRun={(id) => {
@@ -117,6 +130,30 @@ function RunPage() {
           }}
         />
       ) : null}
-    </>
+
+      {run ? null : (
+        <Composer
+          description={description}
+          onDescription={setDescription}
+          onSubmit={submit}
+          submitLabel="Start run"
+        >
+          <div className="grid gap-1 border-t border-border px-1 pt-2">
+            <label htmlFor="competitor-url" className="text-xs font-medium text-muted-foreground">
+              Competitor pricing page
+            </label>
+            <input
+              id="competitor-url"
+              type="url"
+              required
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://example.com/pricing"
+              className="w-full bg-transparent text-[0.8125rem] outline-none placeholder:text-muted-foreground"
+            />
+          </div>
+        </Composer>
+      )}
+    </div>
   );
 }
