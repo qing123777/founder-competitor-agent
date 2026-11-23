@@ -116,6 +116,24 @@ export const SPARES: Proposal[] = [
 
 export const MAX_COMPETITORS = 5;
 
+/** The stub proposals in the API's shape, for the real CompetitorProposal component. */
+export function stubApiProposal(): import("@/api").Proposal {
+  return {
+    product_tags: PRODUCT_TAGS,
+    note: null,
+    competitors: PROPOSALS.map((p) => ({
+      kb_id: p.origin === "web" ? null : p.id,
+      name: p.name,
+      origin: p.origin === "web" ? "web search" : "knowledge base",
+      website: p.website,
+      pricing_url: `${p.website.replace(/\/$/, "")}/pricing`,
+      what_it_does: p.whatItDoes,
+      tags: p.tags,
+      overlap: p.tags.filter((t) => PRODUCT_TAGS.some((m) => m.kind === t.kind && m.value === t.value)),
+    })),
+  };
+}
+
 export const isShared = (tag: Tag) => PRODUCT_TAGS.some((m) => m.kind === tag.kind && m.value === tag.value);
 export const sharedCount = (p: Proposal) => p.tags.filter(isShared).length;
 

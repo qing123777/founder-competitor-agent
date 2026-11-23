@@ -1,13 +1,19 @@
 // The design preview (#/design-preview/<screen>): the whole flow on stub data, for review before the
 // full build. Screens 4 and 5 use the real components; 1-3 are mocks of work still being built.
 import { type FormEvent, useMemo, useState } from "react";
+import { CompetitorProposal } from "@/CompetitorProposal";
 import { Composer } from "@/components/Composer";
 import { EvidenceMatrix } from "@/EvidenceMatrix";
 import { cn } from "@/lib/utils";
 import { RunReview } from "@/RunReview";
-import { CompetitorConfirm } from "./CompetitorConfirm";
 import { LiveProgress } from "./LiveProgress";
-import { loadStubPage, MATRIX_CLAIMS, PRODUCT_DESCRIPTION, stubReviewApi } from "./previewData";
+import {
+  loadStubPage,
+  MATRIX_CLAIMS,
+  PRODUCT_DESCRIPTION,
+  stubApiProposal,
+  stubReviewApi,
+} from "./previewData";
 
 const SCREENS = [
   { id: "describe", label: "Describe" },
@@ -124,7 +130,14 @@ export function DesignPreview({ hash }: { hash: string }) {
         <Steps current={id} />
       </div>
       {id === "describe" ? <Describe /> : null}
-      {id === "competitors" ? <CompetitorConfirm nextHref={href("run")} /> : null}
+      {id === "competitors" ? (
+        <CompetitorProposal
+          proposal={stubApiProposal()}
+          onConfirm={() => {
+            window.location.hash = href("run");
+          }}
+        />
+      ) : null}
       {id === "run" ? <LiveProgress /> : null}
       {id === "evidence" ? <Evidence /> : null}
       {id === "review" ? <Review /> : null}
