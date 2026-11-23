@@ -96,6 +96,18 @@ CREATE TABLE IF NOT EXISTS provider_switches (
     at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS provider_switches_run ON provider_switches (run_id);
+
+-- Live progress (ticket #13): one row per step an agent takes with a claim, with its plain caption.
+CREATE TABLE IF NOT EXISTS progress_events (
+    id BIGSERIAL PRIMARY KEY,
+    run_id UUID NOT NULL REFERENCES runs (id) ON DELETE CASCADE,
+    claim_id BIGINT NOT NULL REFERENCES claims (id) ON DELETE CASCADE,
+    step TEXT NOT NULL CHECK (step IN ('found', 'handed', 'checking', 'sentback', 'labelled')),
+    caption TEXT NOT NULL,
+    label TEXT,
+    at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS progress_events_run ON progress_events (run_id, id);
 """
 
 

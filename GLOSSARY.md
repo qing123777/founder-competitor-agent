@@ -116,6 +116,10 @@ _Avoid_: Dashboard, knowledge graph
 One request from the founder and the search and checks it starts, ending with an evidence matrix. A follow-up answered from the evidence already collected stays in the same run. A request that needs new search, such as adding a competitor, starts a new run with fresh limits (decided 2026-11-21).
 _Avoid_: Session, job
 
+**Progress event**:
+One step an agent takes with a claim during a run, with a plain caption for the founder: found (main agent), handed to the evaluator agent, checking, sent back to the main agent, labelled. Stored in Postgres and streamed to the live progress view (ticket #13).
+_Avoid_: Log, trace
+
 **Direction question**:
 A question the agent asks the founder during a run, only when the answer changes what gets searched. It offers a few options to pick from. Confirming the competitor list counts as one. The agent decides how many, at most 3 per run.
 _Avoid_: Clarifying question

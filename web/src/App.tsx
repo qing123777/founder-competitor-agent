@@ -2,11 +2,12 @@ import { type FormEvent, useEffect, useState } from "react";
 import { getRun, type Run, startRun } from "./api";
 import { Directory } from "./Directory";
 import { EvidenceMatrix } from "./EvidenceMatrix";
+import { RunProgress } from "./RunProgress";
 import { RunReview } from "./RunReview";
-
-const POLL_MS = 1000;
+import { useRunProgress } from "./useRunProgress";
 
 const DIRECTORY = "#/directory";
+const RUN_PREFIX = "#/runs/";
 
 function useHash(): string {
   const [hash, setHash] = useState(window.location.hash);
@@ -31,47 +32,58 @@ export function App() {
           Company directory
         </a>
       </nav>
-      {hash === DIRECTORY ? <Directory /> : <RunPage />}
+      {hash === DIRECTORY ? <Directory /> : <RunPage hash={hash} />}
     </main>
   );
 }
 
-function RunPage() {
+function RunPage({ hash }: { hash: string }) {
   const [description, setDescription] = useState("");
   const [url, setUrl] = useState("");
-  const [runId, setRunId] = useState<string | null>(null);
+  // The run is in the address, so a reload during a run shows it again.
+  const runId = hash.startsWith(RUN_PREFIX) ? hash.slice(RUN_PREFIX.length) : null;
+  const openRun = (id: string) => {
+    window.location.hash = RUN_PREFIX + id;
+  };
   const [run, setRun] = useState<Run | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { events, ended } = useRunProgress(runId);
+  // The matrix fills in as claims are labelled, and a found claim's details can be opened: fetch the run
+  // again after each found or labelled claim, and when the run ends.
+  const changes = events.filter((e) => e.step === "found" || e.step === "labelled").length;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `changes` and `ended` are refetch triggers.
   useEffect(() => {
-    if (!runId) return;
+    if (!runId) {
+      setRun(null);
+      return;
+    }
     let stop = false;
-    const tick = async () => {
-      try {
-        const r = await getRun(runId);
-        if (stop) return;
-        setRun(r);
-        if (r.status === "running") setTimeout(tick, POLL_MS);
-      } catch (e) {
+    getRun(runId)
+      .then((r) => {
+        if (!stop) setRun(r);
+      })
+      .catch((e) => {
         if (!stop) setError((e as Error).message);
-      }
-    };
-    tick();
+      });
     return () => {
       stop = true;
     };
-  }, [runId]);
+  }, [runId, changes, ended]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
     setRun(null);
     try {
-      setRunId(await startRun(description, url));
+      openRun(await startRun(description, url));
     } catch (err) {
       setError((err as Error).message);
     }
   };
+  const current = run?.id === runId ? run : null;
+  const running = current?.status === "running";
+  const labelledClaims = current?.claims.filter((c) => c.label !== null) ?? [];
 
   return (
     <>
@@ -94,29 +106,22 @@ function RunPage() {
           onChange={(e) => setUrl(e.target.value)}
           placeholder="https://example.com/pricing"
         />
-        <button type="submit" disabled={run?.status === "running"}>
+        <button type="submit" disabled={running}>
           Start run
         </button>
       </form>
 
       {error ? <p role="alert">{error}</p> : null}
-      {run?.status === "running" ? <output>Checking the page…</output> : null}
-      {run?.status === "failed" ? <p role="alert">The run failed: {run.error}</p> : null}
-      {run && run.status !== "running" ? (
+      {running ? <output>Checking the page…</output> : null}
+      {current?.status === "failed" ? <p role="alert">The run failed: {current.error}</p> : null}
+      {runId ? <RunProgress events={events} claims={current?.claims ?? []} /> : null}
+      {current && (!running || labelledClaims.length > 0) ? (
         <section aria-label="Evidence matrix">
           <h2>Evidence matrix</h2>
-          <EvidenceMatrix runId={run.id} claims={run.claims} />
+          <EvidenceMatrix runId={current.id} claims={running ? labelledClaims : current.claims} />
         </section>
       ) : null}
-      {run && run.status !== "running" ? (
-        <RunReview
-          runId={run.id}
-          onOpenRun={(id) => {
-            setRun(null);
-            setRunId(id);
-          }}
-        />
-      ) : null}
+      {current && !running ? <RunReview runId={current.id} onOpenRun={openRun} /> : null}
     </>
   );
 }
