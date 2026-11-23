@@ -29,12 +29,21 @@ class RunLimits:
 class RunBudget:
     """What one run has used of its limits. Thread-safe: evaluator agents run on their own threads."""
 
-    def __init__(self, limits: RunLimits, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(
+        self,
+        limits: RunLimits,
+        clock: Callable[[], float] = time.monotonic,
+        *,
+        spent_seconds: float = 0,
+        spent_tool_calls: int = 0,
+    ) -> None:
+        """`spent_*` is what the run already used before this budget, such as while proposing competitors;
+        the founder's time to confirm them is not counted."""
         self.limits = limits
         self._clock = clock
-        self._started = clock()
+        self._started = clock() - spent_seconds
         self._lock = threading.Lock()
-        self._tool_calls = 0
+        self._tool_calls = spent_tool_calls
         self._rounds: dict[int, int] = {}
         self._stopped: str | None = None
         self._on_stop: list[Callable[[], None]] = []

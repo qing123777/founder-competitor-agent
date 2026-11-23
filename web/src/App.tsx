@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { getRun, type Run, startRun } from "./api";
+import { type CompetitorChoice, confirmCompetitors, getRun, type Run, startRun } from "./api";
+import { CompetitorProposal } from "./CompetitorProposal";
 import { Directory } from "./Directory";
 import { EvidenceMatrix } from "./EvidenceMatrix";
 import { RunReview } from "./RunReview";
@@ -38,20 +39,21 @@ export function App() {
 
 function RunPage() {
   const [description, setDescription] = useState("");
-  const [url, setUrl] = useState("");
-  const [runId, setRunId] = useState<string | null>(null);
+  // The run being followed; a new object starts polling again (after the founder confirms competitors).
+  const [watch, setWatch] = useState<{ id: string } | null>(null);
+  const setRunId = (id: string) => setWatch({ id });
   const [run, setRun] = useState<Run | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!runId) return;
+    if (!watch) return;
     let stop = false;
     const tick = async () => {
       try {
-        const r = await getRun(runId);
+        const r = await getRun(watch.id);
         if (stop) return;
         setRun(r);
-        if (r.status === "running") setTimeout(tick, POLL_MS);
+        if (r.status === "running" || r.status === "proposing") setTimeout(tick, POLL_MS);
       } catch (e) {
         if (!stop) setError((e as Error).message);
       }
@@ -60,18 +62,32 @@ function RunPage() {
     return () => {
       stop = true;
     };
-  }, [runId]);
+  }, [watch]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
     setRun(null);
     try {
-      setRunId(await startRun(description, url));
+      setRunId(await startRun(description));
     } catch (err) {
       setError((err as Error).message);
     }
   };
+
+  const confirm = async (competitors: CompetitorChoice[]) => {
+    if (!run) return;
+    setError(null);
+    try {
+      await confirmCompetitors(run.id, competitors);
+      setRun({ ...run, status: "running" });
+      setRunId(run.id); // follow the price search
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+  const busy = run?.status === "running" || run?.status === "proposing";
+  const finished = run?.status === "done" || run?.status === "failed";
 
   return (
     <>
@@ -85,30 +101,25 @@ function RunPage() {
           onChange={(e) => setDescription(e.target.value)}
           placeholder="An AI support agent for SaaS companies with 20-200 staff"
         />
-        <label htmlFor="competitor-url">Competitor pricing page</label>
-        <input
-          id="competitor-url"
-          type="url"
-          required
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          placeholder="https://example.com/pricing"
-        />
-        <button type="submit" disabled={run?.status === "running"}>
+        <button type="submit" disabled={busy}>
           Start run
         </button>
       </form>
 
       {error ? <p role="alert">{error}</p> : null}
-      {run?.status === "running" ? <output>Checking the page…</output> : null}
+      {run?.status === "proposing" ? <output>Finding competitors…</output> : null}
+      {run?.status === "awaiting_confirmation" && run.proposal ? (
+        <CompetitorProposal key={run.id} proposal={run.proposal} onConfirm={confirm} />
+      ) : null}
+      {run?.status === "running" ? <output>Checking the pages…</output> : null}
       {run?.status === "failed" ? <p role="alert">The run failed: {run.error}</p> : null}
-      {run && run.status !== "running" ? (
+      {run && finished ? (
         <section aria-label="Evidence matrix">
           <h2>Evidence matrix</h2>
           <EvidenceMatrix runId={run.id} claims={run.claims} />
         </section>
       ) : null}
-      {run && run.status !== "running" ? (
+      {run && finished ? (
         <RunReview
           runId={run.id}
           onOpenRun={(id) => {

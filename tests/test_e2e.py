@@ -20,10 +20,15 @@ from tests.conftest import (
     PRICING_QUOTE,
     PRICING_URL,
     FakeLLM,
+    FakeWeb,
     Pages,
     _free_port,
     follow_up_model,
+    main_and_evaluator,
     pricing_page_and_model,
+    tavily_answers,
+    tool_turns,
+    with_fake_tavily,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,11 +37,13 @@ KNOWLEDGE_SEED = ROOT / "data" / "knowledge_base" / "seed.json"
 
 
 @pytest.fixture
-def live_app(settings: Settings) -> Iterator[str]:
+def live_app(settings: Settings, fake_web: FakeWeb) -> Iterator[str]:
+    """The app on a real port, with the real knowledge base seed and a fake Tavily on `fake_web`."""
     if not (WEB_DIST / "index.html").exists():
         pytest.fail("Build the frontend first (npm run build in web/); the check command does this.")
     port = _free_port()
-    app = create_app(replace(settings, web_dist=WEB_DIST, knowledge_seed=KNOWLEDGE_SEED))
+    searching = with_fake_tavily(settings, fake_web)
+    app = create_app(replace(searching, web_dist=WEB_DIST, knowledge_seed=KNOWLEDGE_SEED))
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
@@ -53,14 +60,42 @@ def live_app(settings: Settings) -> Iterator[str]:
 
 
 def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evidence_matrix(
-    live_app: str, page: Page, fake_llm: FakeLLM, pages: Pages
+    live_app: str, page: Page, fake_llm: FakeLLM, pages: Pages, fake_web: FakeWeb
 ) -> None:
     pricing_page_and_model(pages, fake_llm)
+    # The main agent reads the knowledge base and searches the web, then proposes Fernly, found by search.
+    hit = {"title": "Fernly: AI support agent", "url": "https://fernly.example/", "content": "Support"}
+    tavily_answers(fake_web, [hit])
+    fernly = {
+        "name": "Fernly",
+        "website": "https://fernly.example/",
+        "pricing_url": PRICING_URL,
+        "what_it_does": "AI support agent for SaaS",
+        "tags": ["does:customer support", "pricing_unit:seat"],
+    }
+    fake_llm.script = main_and_evaluator(
+        fake_llm.script,
+        proposal=tool_turns(
+            [("search_knowledge_base", {"query": "support"}), ("search_web", {"query": "AI support agent"})],
+            [("propose_competitors", {"product_tags": ["does:customer support"], "competitors": [fernly]})],
+        ),
+    )
 
     page.goto(live_app)
     page.get_by_label("Your product and customers").fill("An AI support agent for SaaS companies")
-    page.get_by_label("Competitor pricing page").fill(PRICING_URL)
     page.get_by_role("button", name="Start run").click()
+
+    # Before any price search, the founder confirms the proposed competitors: here Fernly only.
+    proposal = page.get_by_role("region", name="Competitor proposal")
+    expect(proposal).to_be_visible(timeout=60_000)
+    chip = proposal.get_by_role("listitem", name="Fernly")
+    expect(chip.get_by_text("Found by web search", exact=False)).to_be_visible()
+    expect(chip.get_by_text("Why: shares what it does: customer support")).to_be_visible()
+    expect(proposal.get_by_role("listitem", name="Tidio")).to_be_visible()  # from the company directory
+    for other in ("Tidio", "YourGPT"):
+        proposal.get_by_role("button", name=f"Remove {other}").click()
+    expect(proposal.get_by_role("listitem")).to_have_count(1)
+    proposal.get_by_role("button", name="Confirm competitors").click()
 
     matrix = page.get_by_role("region", name="Evidence matrix")
     expect(matrix).to_be_visible(timeout=30_000)
@@ -68,6 +103,7 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     cell = matrix.get_by_role("cell", name="$49 per seat / month")
     expect(cell.get_by_text("verified")).to_be_visible()
     expect(cell.get_by_role("button", name="Citation 1")).to_be_visible()
+    expect(matrix.get_by_role("columnheader")).to_have_count(1)  # only the confirmed competitor
 
     # The citation opens a side panel: our saved page with the quote highlighted, a live link to the quote,
     # the source details and what the evaluator agent did.

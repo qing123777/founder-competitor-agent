@@ -41,22 +41,70 @@ export interface Claim {
   source: Source;
 }
 
+/** Knowledge base tag kinds: what a company does, its customer type, its pricing unit. */
+export type TagKind = "does" | "customer" | "pricing_unit";
+
+export interface Tag {
+  kind: TagKind;
+  value: string;
+}
+
+/** One competitor the main agent proposed, ranked by the tags it shares with the founder's product. */
+export interface ProposedCompetitor {
+  kb_id: string | null;
+  name: string;
+  /** "knowledge base": from the company directory. "web search": found by search, not in the directory. */
+  origin: "knowledge base" | "web search";
+  website: string;
+  pricing_url: string;
+  what_it_does: string;
+  tags: Tag[];
+  /** The tags it shares with the founder's product: why it was picked. */
+  overlap: Tag[];
+}
+
+export interface Proposal {
+  product_tags: Tag[];
+  competitors: ProposedCompetitor[];
+  /** Set when no competitor could be proposed. */
+  note: string | null;
+}
+
+/** A competitor the founder confirms: as proposed, or added by hand. */
+export interface CompetitorChoice {
+  name: string;
+  pricing_url: string;
+}
+
 export interface Run {
   id: string;
-  status: "running" | "done" | "failed";
+  /** proposing: the main agent is choosing competitors. awaiting_confirmation: the founder confirms them. */
+  status: "proposing" | "awaiting_confirmation" | "running" | "done" | "failed";
   product_description: string;
   error: string | null;
   claims: Claim[];
+  proposal?: Proposal | null;
 }
 
-export async function startRun(productDescription: string, competitorUrl: string): Promise<string> {
+/** Start a run from the founder's description; the main agent proposes competitors first. */
+export async function startRun(productDescription: string): Promise<string> {
   const res = await fetch("/api/runs", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ product_description: productDescription, competitor_url: competitorUrl }),
+    body: JSON.stringify({ product_description: productDescription }),
   });
   if (!res.ok) throw new Error(`Could not start the run (${res.status}).`);
   return (await res.json()).id;
+}
+
+/** Confirm the competitor list (as proposed or edited); the price search starts. */
+export async function confirmCompetitors(runId: string, competitors: CompetitorChoice[]): Promise<void> {
+  const res = await fetch(`/api/runs/${runId}/competitors`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ competitors }),
+  });
+  if (!res.ok) throw new Error(`Could not confirm the competitors (${res.status}).`);
 }
 
 /** The cleaned text of a source's saved page. */

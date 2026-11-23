@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS runs (
     id UUID PRIMARY KEY,
     session_id TEXT NOT NULL,
     product_description TEXT NOT NULL,
-    status TEXT NOT NULL CHECK (status IN ('running', 'done', 'failed')),
+    status TEXT NOT NULL,  -- checked by runs_status_check below
     error TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     finished_at TIMESTAMPTZ
@@ -96,6 +96,47 @@ CREATE TABLE IF NOT EXISTS provider_switches (
     at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS provider_switches_run ON provider_switches (run_id);
+
+-- Competitor proposal (ticket #11): a run started from a description alone waits for the founder to confirm
+-- its competitors before any price search.
+ALTER TABLE runs DROP CONSTRAINT IF EXISTS runs_status_check;
+ALTER TABLE runs ADD CONSTRAINT runs_status_check
+    CHECK (status IN ('proposing', 'awaiting_confirmation', 'running', 'done', 'failed'));
+ALTER TABLE claims ADD COLUMN IF NOT EXISTS company_id TEXT;  -- the knowledge base company, if any
+
+CREATE TABLE IF NOT EXISTS proposals (
+    run_id UUID PRIMARY KEY REFERENCES runs (id) ON DELETE CASCADE,
+    product_tags JSONB NOT NULL,
+    competitors JSONB NOT NULL,  -- ranked, as shown to the founder
+    note TEXT,  -- shown when no competitor could be proposed
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- The competitors the founder confirmed, in order; the price search reads only these.
+CREATE TABLE IF NOT EXISTS run_competitors (
+    id BIGSERIAL PRIMARY KEY,
+    run_id UUID NOT NULL REFERENCES runs (id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    pricing_url TEXT NOT NULL,
+    kb_id TEXT,
+    origin TEXT NOT NULL CHECK (origin IN ('knowledge base', 'web search', 'founder')),
+    UNIQUE (run_id, position)
+);
+
+-- Direction questions asked in a run (ticket #11 records the competitor confirmation; #12 adds the rest).
+CREATE TABLE IF NOT EXISTS direction_questions (
+    id BIGSERIAL PRIMARY KEY,
+    run_id UUID NOT NULL REFERENCES runs (id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    question TEXT NOT NULL,
+    options JSONB NOT NULL DEFAULT '[]',
+    answer JSONB,
+    changed_search BOOLEAN,  -- empty until answered
+    asked_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    answered_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS direction_questions_run ON direction_questions (run_id);
 """
 
 

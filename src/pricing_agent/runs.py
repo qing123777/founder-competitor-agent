@@ -6,15 +6,19 @@ import logging
 import threading
 import uuid
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from typing import Any
 
-from pricing_agent.agent import UnknownSource, find_and_check_claims
+from psycopg.types.json import Jsonb
+
+from pricing_agent.agent import UnknownSource, find_and_check_claims, find_competitors
 from pricing_agent.db import Database
 from pricing_agent.evaluator import support_check
 from pricing_agent.fetching import ROBOTS
+from pricing_agent.knowledge import KnowledgeBase
 from pricing_agent.labels import (
     CONTACT_SALES,
     IMAGE_ONLY,
@@ -35,10 +39,38 @@ from pricing_agent.pages import (
     price_only_in_image,
     shows_a_price,
 )
+from pricing_agent.proposal import Candidate, host, parse_tags, rank
 from pricing_agent.provider_records import list_switches, record_switches
 from pricing_agent.providers import NLI, Archive, Fetcher, FetchError, LLMConfig, NLIError, NoArchive
+from pricing_agent.search import SearchChain, SearchError
 
 log = logging.getLogger(__name__)
+
+COMPETITOR_QUESTION = "Are these the competitors to compare? Confirm them, or remove, add or replace some."
+NO_SEARCH = "No web search provider is configured"
+NO_PROPOSAL = "No competitors could be proposed. Add the ones you want compared."
+FOUNDER = "founder"
+
+
+@dataclass(frozen=True)
+class Competitor:
+    """One competitor the price search reads: its pricing page, and its name when the founder confirmed it
+    (a run started on a bare pricing page has none, so the model's company name is kept)."""
+
+    pricing_url: str
+    name: str | None = None
+    kb_id: str | None = None
+    origin: str = FOUNDER
+
+
+class NotFound(Exception):
+    pass
+
+
+class NotAwaitingConfirmation(Exception):
+    """The run is not waiting for the founder to confirm its competitors (already confirmed, or still
+    proposing)."""
+
 
 NO_LLM = "No language model could read the page: every provider failed"
 INTERRUPTED = "The server restarted before the run finished"
@@ -73,6 +105,7 @@ class RunService:
         limits: RunLimits,
         llm_fallbacks: tuple[LLMConfig, ...] = (),
         archive: Archive | None = None,
+        search: SearchChain | None = None,
     ) -> None:
         self.db = db
         self.limits = limits
@@ -82,30 +115,174 @@ class RunService:
         self.hermes_home = hermes_home
         self.llm_fallbacks = llm_fallbacks
         self.archive = archive or NoArchive()
+        self.search = search
+        self.kb = KnowledgeBase(db)
 
     def fail_interrupted_runs(self) -> None:
-        """Run threads do not survive a restart, so a run still marked running at startup was cut off."""
+        """Run threads do not survive a restart, so a run still searching or proposing at startup was cut
+        off. A run waiting for the founder's confirmation keeps waiting: its proposal is in Postgres."""
         with self.db.connect() as conn:
             conn.execute(
-                "UPDATE runs SET status = 'failed', error = %s, finished_at = now() WHERE status = 'running'",
+                "UPDATE runs SET status = 'failed', error = %s, finished_at = now() "
+                "WHERE status IN ('running', 'proposing')",
                 (INTERRUPTED,),
             )
 
-    def start(self, *, session_id: str, product_description: str, competitor_url: str) -> str:
+    def start(self, *, session_id: str, product_description: str, competitor_url: str | None = None) -> str:
+        """Start a run. From a description alone, the main agent first proposes competitors and the run
+        waits for the founder to confirm them; no price search starts before that. With `competitor_url`
+        (a follow-up that names a competitor's pricing page) the founder already chose: the search starts."""
         run_id = str(uuid.uuid4())
+        status = "running" if competitor_url else "proposing"
         with self.db.connect() as conn:
             conn.execute(
-                "INSERT INTO runs (id, session_id, product_description, status) "
-                "VALUES (%s, %s, %s, 'running')",
-                (run_id, session_id, product_description),
+                "INSERT INTO runs (id, session_id, product_description, status) VALUES (%s, %s, %s, %s)",
+                (run_id, session_id, product_description, status),
             )
-        threading.Thread(target=self._execute, args=(run_id, competitor_url), daemon=True).start()
+        if competitor_url:
+            work, args = self._execute, (run_id, [Competitor(competitor_url)], RunBudget(self.limits))
+        else:
+            work, args = self._propose, (run_id, product_description)
+        threading.Thread(target=work, args=args, daemon=True).start()
         return run_id
 
-    def _execute(self, run_id: str, url: str) -> None:
+    # ---- the competitor proposal ----
+
+    def _propose(self, run_id: str, description: str) -> None:
+        """The main agent proposes competitors; code ranks them. The run then always waits for the founder,
+        who can add competitors even when none could be proposed."""
         budget = RunBudget(self.limits)
+        proposed: list[tuple[list[tuple[str, str]], list[Candidate]]] = []
+        note = None
         try:
-            self._search_and_check(run_id, url, budget)
+            kb_rows = self.kb.search()
+            searched: set[str] = set()
+            searched_lock = threading.Lock()
+
+            def search(query: str) -> list[dict[str, str]]:
+                if self.search is None:
+                    raise SearchError(NO_SEARCH)
+                try:
+                    result = self.search.search(query, 5)
+                except SearchError as exc:
+                    record_switches(self.db, run_id, exc.switches)
+                    raise
+                record_switches(self.db, run_id, result.switches)
+                with searched_lock:
+                    searched.update(host(hit.url) for hit in result.hits)
+                return [{"title": h.title, "url": h.url, "snippet": h.snippet} for h in result.hits]
+
+            def propose(args: dict[str, Any]) -> int:
+                product_tags = parse_tags(args.get("product_tags"))
+                with searched_lock:
+                    hosts = set(searched)
+                ranked = rank(product_tags, args.get("competitors") or [], kb_rows, hosts)
+                proposed.append((product_tags, ranked))
+                return len(ranked)
+
+            failure = find_competitors(
+                run_id=run_id,
+                product_description=description,
+                tag_values=sorted({(t["kind"], t["value"]) for c in kb_rows for t in c["tags"]}),
+                llm=self.llm,
+                hermes_home=self.hermes_home,
+                search=search,
+                propose=propose,
+                budget=budget,
+                fallbacks=self.llm_fallbacks,
+                on_switch=lambda switch: record_switches(self.db, run_id, (switch,)),
+            )
+            if failure:
+                log.warning("run %s: the competitor proposal failed: %s", run_id, failure)
+        except Exception:  # the founder can still add competitors by hand
+            log.exception("run %s: the competitor proposal failed", run_id)
+        product_tags, ranked = proposed[0] if proposed else ([], [])
+        if not ranked:
+            note = NO_PROPOSAL
+        competitors = [c.as_dict() for c in ranked]
+        try:
+            self._store_proposal(run_id, product_tags, competitors, note, budget)
+        except Exception as exc:  # the run must always end, with the reason recorded
+            log.exception("run %s: could not store the proposal", run_id)
+            with self.db.connect() as conn:
+                conn.execute(
+                    "UPDATE runs SET status = 'failed', error = %s, finished_at = now() WHERE id = %s",
+                    (f"{type(exc).__name__}: {exc}", run_id),
+                )
+
+    def _store_proposal(
+        self,
+        run_id: str,
+        product_tags: list[tuple[str, str]],
+        competitors: list[dict[str, Any]],
+        note: str | None,
+        budget: RunBudget,
+    ) -> None:
+        with self.db.connect() as conn:
+            conn.execute(
+                "INSERT INTO proposals (run_id, product_tags, competitors, note) VALUES (%s, %s, %s, %s)",
+                (run_id, Jsonb([{"kind": k, "value": v} for k, v in product_tags]), Jsonb(competitors), note),
+            )
+            # Confirming the list is the run's first direction question.
+            conn.execute(
+                "INSERT INTO direction_questions (run_id, kind, question, options) VALUES (%s, %s, %s, %s)",
+                (run_id, "competitors", COMPETITOR_QUESTION, Jsonb([c["name"] for c in competitors])),
+            )
+            conn.execute(
+                "UPDATE runs SET status = 'awaiting_confirmation', run_seconds = %s, tool_calls = %s, "
+                "direction_questions = (SELECT count(*) FROM direction_questions WHERE run_id = %s) "
+                "WHERE id = %s",
+                (round(budget.elapsed(), 3), budget.tool_calls, run_id, run_id),
+            )
+
+    def confirm(self, *, session_id: str, run_id: str, competitors: Sequence[dict[str, Any]]) -> None:
+        """The founder's answer to the competitor question: the list as proposed (one click) or edited.
+        Starts the price search on exactly these competitors."""
+        try:
+            uuid.UUID(run_id)
+        except ValueError:
+            raise NotFound from None
+        with self.db.connect() as conn:
+            run = conn.execute(
+                "SELECT status, run_seconds, tool_calls FROM runs "
+                "WHERE id = %s AND session_id = %s FOR UPDATE",
+                (run_id, session_id),
+            ).fetchone()
+            if run is None:
+                raise NotFound
+            if run["status"] != "awaiting_confirmation":
+                raise NotAwaitingConfirmation
+            row = conn.execute("SELECT competitors FROM proposals WHERE run_id = %s", (run_id,)).fetchone()
+            shown: list[dict[str, Any]] = row["competitors"] if row else []
+            chosen = [_confirmed(item, shown) for item in competitors]
+            with conn.cursor() as cur:
+                cur.executemany(
+                    "INSERT INTO run_competitors (run_id, position, name, pricing_url, kb_id, origin) "
+                    "VALUES (%s, %s, %s, %s, %s, %s)",
+                    [(run_id, i, c.name, c.pricing_url, c.kb_id, c.origin) for i, c in enumerate(chosen)],
+                )
+            changed = [(c.name, c.pricing_url) for c in chosen] != [
+                (s["name"], s["pricing_url"]) for s in shown
+            ]
+            conn.execute(
+                "UPDATE direction_questions SET answer = %s, changed_search = %s, answered_at = now() "
+                "WHERE run_id = %s AND kind = 'competitors' AND answered_at IS NULL",
+                (Jsonb([c.name for c in chosen]), changed, run_id),
+            )
+            conn.execute("UPDATE runs SET status = 'running' WHERE id = %s", (run_id,))
+        # The search goes on from what proposing used; the founder's time to confirm is not counted.
+        budget = RunBudget(
+            self.limits, spent_seconds=run["run_seconds"] or 0, spent_tool_calls=run["tool_calls"] or 0
+        )
+        threading.Thread(target=self._execute, args=(run_id, chosen, budget), daemon=True).start()
+
+    # ---- the price search ----
+
+    def _execute(self, run_id: str, competitors: Sequence[Competitor], budget: RunBudget) -> None:
+        try:
+            # One competitor after another, all within the run's limits.
+            for part, competitor in enumerate(competitors):
+                self._search_and_check(run_id, competitor, budget, part)
             status, error = "done", None
         except Exception as exc:  # the run must always end, with the reason recorded
             log.exception("run %s failed", run_id)
@@ -172,12 +349,24 @@ class RunService:
 
     # ---- the run ----
 
-    def _search_and_check(self, run_id: str, url: str, budget: RunBudget) -> None:
+    def _search_and_check(
+        self, run_id: str, competitor: Competitor, budget: RunBudget, part: int = 0
+    ) -> None:
+        url, kb_id = competitor.pricing_url, competitor.kb_id
+        name = competitor.name or host_of(url)
+        if stopped_before := budget.limit_reached():
+            # An earlier competitor used up the run's limits: its page is not even fetched.
+            with self.db.connect() as conn:
+                source_id = self._add_source(conn, run_id, url, "unreachable", "official", None)
+                self._unknown_price(conn, run_id, source_id, name, stopped_before, kb_id)
+            return
         official, first, intro = self._first_page(run_id, url)
         if first is None or first.text is None:
             with self.db.connect() as conn:
-                self._unknown_price(conn, run_id, official.id, host_of(url), official.reason or NO_LLM)
+                self._unknown_price(conn, run_id, official.id, name, official.reason or NO_LLM, kb_id)
             return
+        if competitor.name:
+            intro = f"Competitor: {competitor.name}. {intro}"
 
         sources: dict[str, _Source] = {official.url: official, first.url: first}
         claims: dict[int, dict[str, Any]] = {}
@@ -185,14 +374,19 @@ class RunService:
         supported: set[int] = set()
         closed: list[str] = []  # set once the run has wrapped up; a late claim then starts out unknown
         claims_lock = threading.Lock()
+        # read_page may run several at a time: each address is fetched and saved once, under its own lock.
+        page_locks: dict[str, threading.Lock] = {}
 
         def read(page_url: str) -> dict[str, Any]:
             with claims_lock:
-                source = sources.get(page_url)
-            if source is None:
-                source = self._fetch_page(run_id, page_url, source_type_for(page_url, url))
+                page_lock = page_locks.setdefault(page_url, threading.Lock())
+            with page_lock:
                 with claims_lock:
-                    sources.setdefault(page_url, source)
+                    source = sources.get(page_url)
+                if source is None:
+                    source = self._fetch_page(run_id, page_url, source_type_for(page_url, url))
+                    with claims_lock:
+                        sources[page_url] = source
             if source.text is None:
                 return {"error": f"The page could not be read: {source.reason}", "url": page_url}
             return {"url": page_url, "source_type": source.source_type, "text": source.text}
@@ -204,6 +398,9 @@ class RunService:
             if source is None or source.text is None:
                 raise UnknownSource(NOT_READ)
             fields = _as_shown(fields)
+            if competitor.name:  # the founder confirmed this name, so every claim lands in its column
+                fields["company"] = competitor.name
+            fields["company_id"] = kb_id
             with claims_lock, self.db.connect() as conn:
                 late = closed[0] if closed else None
                 claim_id = self._add_claim(conn, run_id, source.id, fields, "unknown" if late else None, late)
@@ -267,6 +464,7 @@ class RunService:
             fallbacks=self.llm_fallbacks,
             on_switch=lambda switch: record_switches(self.db, run_id, (switch,)),
             budget=budget,
+            part=part,
         )
         stopped = budget.stopped_reason
         with claims_lock, self.db.connect() as conn:
@@ -282,8 +480,9 @@ class RunService:
                     "UPDATE claims SET rounds_used = %s WHERE id = %s",
                     [(budget.rounds_used(claim_id), claim_id) for claim_id in claims],
                 )
-            company = _usual_company(claims.values()) or host_of(url)
-            placed = self._prices_no_page_shows(conn, run_id, company, list(sources.values()))
+            company = competitor.name or _usual_company(claims.values()) or host_of(url)
+            pages = list(sources.values())
+            placed = self._prices_no_page_shows(conn, run_id, company, kb_id, pages)
             # No claim came back: the price is still unknown, because the run stopped, every LLM failed, or
             # the archived copy (the only page there was) gave nothing.
             if not claims and not placed:
@@ -291,10 +490,13 @@ class RunService:
                 if reason is None and first is not official:
                     reason = official.reason
                 if reason:
-                    self._unknown_price(conn, run_id, first.id, company, reason)
-            self._settle(conn, run_id, supported, official.reason if first is not official else None)
+                    self._unknown_price(conn, run_id, first.id, company, reason, kb_id)
+            official_failure = official.reason if first is not official else None
+            self._settle(conn, run_id, supported, official_failure, [s.id for s in pages])
 
-    def _prices_no_page_shows(self, conn: Any, run_id: str, company: str, sources: list[_Source]) -> bool:
+    def _prices_no_page_shows(
+        self, conn: Any, run_id: str, company: str, kb_id: str | None, sources: list[_Source]
+    ) -> bool:
         """An unknown price for each page that asks visitors to contact sales, or shows its prices only in
         an image, when no price claim quotes it. Code adds these: no price is ever guessed for them."""
         placed = False
@@ -314,17 +516,26 @@ class RunService:
                 (source.id, IMAGE_ONLY),
             ).fetchone()
             if not quoted and not image_claim:
-                self._unknown_price(conn, run_id, source.id, company, reason)
+                self._unknown_price(conn, run_id, source.id, company, reason, kb_id)
                 placed = True
         return placed
 
-    def _settle(self, conn: Any, run_id: str, supported: set[int], official_failure: str | None) -> None:
-        """Apply the label rules that compare claims (`labels.settle`) and store what changed."""
+    def _settle(
+        self,
+        conn: Any,
+        run_id: str,
+        supported: set[int],
+        official_failure: str | None,
+        source_ids: list[int],
+    ) -> None:
+        """Apply the label rules that compare claims (`labels.settle`) to one competitor's claims (those
+        from `source_ids`) and store what changed."""
         rows = conn.execute(
             """SELECT c.id, c.company, c.kind, c.plan, c.value_text, c.amount, c.currency, c.billing, c.unit,
                       c.label, c.reason, s.source_type, s.url, s.page_date
-               FROM claims c JOIN sources s ON s.id = c.source_id WHERE c.run_id = %s ORDER BY c.id""",
-            (run_id,),
+               FROM claims c JOIN sources s ON s.id = c.source_id
+               WHERE c.run_id = %s AND c.source_id = ANY(%s) ORDER BY c.id""",
+            (run_id, source_ids),
         ).fetchall()
         evidence = [
             Evidence(
@@ -353,8 +564,10 @@ class RunService:
                 [(s.label, s.reason, s.replaced_by, claim_id) for claim_id, s in settled.items()],
             )
 
-    def _unknown_price(self, conn: Any, run_id: str, source_id: int, company: str, reason: str) -> None:
-        claim = {"company": company, "kind": "price", "value_text": UNKNOWN_VALUE}
+    def _unknown_price(
+        self, conn: Any, run_id: str, source_id: int, company: str, reason: str, kb_id: str | None = None
+    ) -> None:
+        claim = {"company": company, "company_id": kb_id, "kind": "price", "value_text": UNKNOWN_VALUE}
         self._add_claim(conn, run_id, source_id, claim, "unknown", reason)
 
     @staticmethod
@@ -373,12 +586,13 @@ class RunService:
         conn: Any, run_id: str, source_id: int, claim: dict[str, Any], label: str | None, reason: str | None
     ) -> int:
         row = conn.execute(
-            """INSERT INTO claims (run_id, company, plan, kind, value_text, amount, currency, unit, billing,
-                                   quote, source_id, label, reason)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+            """INSERT INTO claims (run_id, company, company_id, plan, kind, value_text, amount, currency,
+                                   unit, billing, quote, source_id, label, reason)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
             (
                 run_id,
                 claim.get("company", ""),
+                claim.get("company_id"),
                 claim.get("plan", ""),
                 claim.get("kind", "price"),
                 claim.get("value_text", ""),
@@ -408,13 +622,26 @@ class RunService:
             if run is None:
                 return None
             claims = conn.execute(
-                """SELECT c.id, c.company, c.plan, c.kind, c.value_text, c.amount, c.currency, c.billing,
-                          c.unit, c.quote, c.label, c.reason, c.replaced_by_id, c.quote_found,
+                """SELECT c.id, c.company, c.company_id, c.plan, c.kind, c.value_text, c.amount, c.currency,
+                          c.billing, c.unit, c.quote, c.label, c.reason, c.replaced_by_id, c.quote_found,
                           c.numbers_match, c.nli_score, c.rounds_used, s.url AS source_url,
                           s.id AS source_id, s.source_type, s.access_state, s.read_at, s.page_date,
                           EXISTS (SELECT 1 FROM saved_pages p WHERE p.source_id = s.id) AS has_saved_page
                    FROM claims c JOIN sources s ON s.id = c.source_id
                    WHERE c.run_id = %s ORDER BY c.id""",
+                (run_id,),
+            ).fetchall()
+            proposal = conn.execute(
+                "SELECT product_tags, competitors, note FROM proposals WHERE run_id = %s", (run_id,)
+            ).fetchone()
+            confirmed = conn.execute(
+                "SELECT name, pricing_url, kb_id, origin FROM run_competitors "
+                "WHERE run_id = %s ORDER BY position",
+                (run_id,),
+            ).fetchall()
+            questions = conn.execute(
+                "SELECT kind, question, options, answer, changed_search FROM direction_questions "
+                "WHERE run_id = %s ORDER BY id",
                 (run_id,),
             ).fetchall()
         return {
@@ -426,9 +653,14 @@ class RunService:
             "records": {
                 "run_seconds": run["run_seconds"],
                 "tool_calls": run["tool_calls"],
-                "direction_questions": run["direction_questions"],  # 0 until direction questions exist (#12)
+                "direction_questions": run["direction_questions"],  # the competitor question counts as one
                 "limit_reached": run["limit_reached"],
             },
+            # What the main agent proposed (None for a run started on a named pricing page), and the
+            # competitors the founder confirmed.
+            "proposal": dict(proposal) if proposal else None,
+            "competitors": [dict(c) for c in confirmed],
+            "direction_questions": [dict(q) for q in questions],
             "claims": [_claim_out(c, i) for i, c in enumerate(claims, start=1)],
             "provider_switches": list_switches(self.db, run_id),
         }
@@ -448,6 +680,16 @@ def _as_shown(fields: dict[str, Any]) -> dict[str, Any]:
         return {**fields, "value_text": "Contact sales", "amount": None, "currency": None}
     amount, currency = amount_and_currency(value)
     return {**fields, "amount": Decimal(amount) if amount else None, "currency": currency}
+
+
+def _confirmed(item: dict[str, Any], shown: list[dict[str, Any]]) -> Competitor:
+    """One competitor the founder confirmed. It keeps its proposal's knowledge base id and origin only when it
+    is that proposal unchanged; anything else is the founder's own."""
+    name, url = str(item["name"]).strip(), str(item["pricing_url"]).strip()
+    for s in shown:
+        if (s["name"], s["pricing_url"]) == (name, url):
+            return Competitor(url, name, s.get("kb_id"), s["origin"])
+    return Competitor(url, name)
 
 
 def _usual_company(claims: Any) -> str | None:

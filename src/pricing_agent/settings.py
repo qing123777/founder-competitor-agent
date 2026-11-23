@@ -10,6 +10,7 @@ from pricing_agent.fetching import SCRAPFLY_ENDPOINT, WAYBACK_ENDPOINT
 from pricing_agent.limits import RunLimits
 from pricing_agent.provider_config import llm_chain_from_env
 from pricing_agent.providers import LLMConfig
+from pricing_agent.search import TAVILY_ENDPOINT
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,11 @@ class Settings:
     # Wayback Machine availability API, for an archived copy when a competitor's page cannot be read.
     # None: no archive lookup (tests). From the environment it is on unless WAYBACK_URL=off.
     wayback_url: str | None = None
+    # Web search, for the competitor proposal: Tavily when its key is set, then Hermes' keyless search
+    # (on from the environment; off by default so tests never reach the network).
+    tavily_api_key: str | None = field(default=None, repr=False)
+    tavily_url: str = TAVILY_ENDPOINT
+    keyless_search: bool = False
     # Fixed in code (10 minutes, 100 tool calls, 3 search rounds per claim); tests pass smaller ones.
     run_limits: RunLimits = RunLimits()
 
@@ -61,6 +67,8 @@ class Settings:
             llm_name=first.name,
             llm_fallbacks=tuple(fallbacks),
             scrapfly_api_key=os.environ.get("SCRAPFLY_API_KEY") or None,
+            tavily_api_key=os.environ.get("TAVILY_API_KEY") or None,
+            keyless_search=os.environ.get("KEYLESS_SEARCH") != "off",
             wayback_url=None if wayback == "off" else wayback,
             hermes_home=Path(os.environ.get("HERMES_HOME", ".hermes-home")),
             fetch_fixture_dir=Path(fixtures) if fixtures else None,
