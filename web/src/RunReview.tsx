@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { askFollowUp, type CheckIn, checkIn, type FollowUp, getReview, type Review } from "./api";
+import { CheckpointAsideLayout, CheckpointBarLayout, currentVariant } from "./prototype/CheckpointVariants";
 
 export interface ReviewApi {
   getReview: (runId: string) => Promise<Review>;
@@ -47,23 +48,32 @@ export function RunReview({ runId, onOpenRun, api = realApi }: Props) {
       </p>
     ) : null;
 
+  const followUps = (
+    <FollowUps
+      followups={review.followups}
+      onAsk={async (message) => {
+        const f = await api.askFollowUp(runId, message);
+        setReview((r) => (r ? { ...r, followups: [...r.followups, f] } : r));
+      }}
+      onOpenRun={onOpenRun}
+    />
+  );
+  const onCheckIn = async (decision: string | null) => {
+    const c = await api.checkIn(runId, decision);
+    setReview((r) => (r ? { ...r, checkpoint: c } : r));
+  };
+  // PROTOTYPE (branch prototype-checkpoint): checkpoint variants by ?variant= in the hash.
+  const variant = currentVariant();
+  if (variant === "B")
+    return <CheckpointBarLayout followUps={followUps} checkpoint={review.checkpoint} onCheckIn={onCheckIn} />;
+  if (variant === "C")
+    return (
+      <CheckpointAsideLayout followUps={followUps} checkpoint={review.checkpoint} onCheckIn={onCheckIn} />
+    );
   return (
     <div className="grid gap-10">
-      <FollowUps
-        followups={review.followups}
-        onAsk={async (message) => {
-          const f = await api.askFollowUp(runId, message);
-          setReview((r) => (r ? { ...r, followups: [...r.followups, f] } : r));
-        }}
-        onOpenRun={onOpenRun}
-      />
-      <Checkpoint
-        checkpoint={review.checkpoint}
-        onCheckIn={async (decision) => {
-          const c = await api.checkIn(runId, decision);
-          setReview((r) => (r ? { ...r, checkpoint: c } : r));
-        }}
-      />
+      {followUps}
+      <Checkpoint checkpoint={review.checkpoint} onCheckIn={onCheckIn} />
     </div>
   );
 }

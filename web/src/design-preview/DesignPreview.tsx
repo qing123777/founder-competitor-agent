@@ -4,6 +4,8 @@ import { type FormEvent, useMemo, useState } from "react";
 import { Composer } from "@/components/Composer";
 import { EvidenceMatrix } from "@/EvidenceMatrix";
 import { cn } from "@/lib/utils";
+import { CHECKPOINT_VARIANTS, currentVariant } from "@/prototype/CheckpointVariants";
+import { PrototypeSwitcher } from "@/prototype/PrototypeSwitcher";
 import { RunReview } from "@/RunReview";
 import { CompetitorConfirm } from "./CompetitorConfirm";
 import { LiveProgress } from "./LiveProgress";
@@ -103,7 +105,7 @@ function Evidence() {
 function Review() {
   const api = useMemo(stubReviewApi, []);
   return (
-    <div className="grid max-w-3xl gap-8">
+    <div className={cn("grid gap-8", currentVariant() === "C" ? "max-w-6xl" : "max-w-3xl")}>
       <div className="grid gap-1">
         <h2 className="text-xl font-semibold tracking-tight text-ink-strong">Your review</h2>
         <p className="text-[0.8125rem] text-muted-foreground">{PRODUCT_DESCRIPTION}</p>
@@ -114,7 +116,8 @@ function Review() {
 }
 
 export function DesignPreview({ hash }: { hash: string }) {
-  const id = (SCREENS.find((s) => hash === href(s.id))?.id ?? "describe") as ScreenId;
+  const path = hash.split("?")[0];
+  const id = (SCREENS.find((s) => path === href(s.id))?.id ?? "describe") as ScreenId;
   return (
     <div className="flex flex-1 flex-col gap-8">
       <div className="grid gap-4 border-b border-border pb-5">
@@ -128,6 +131,9 @@ export function DesignPreview({ hash }: { hash: string }) {
       {id === "run" ? <LiveProgress /> : null}
       {id === "evidence" ? <Evidence /> : null}
       {id === "review" ? <Review /> : null}
+      {id === "review" ? (
+        <PrototypeSwitcher variants={CHECKPOINT_VARIANTS} current={currentVariant()} />
+      ) : null}
     </div>
   );
 }
