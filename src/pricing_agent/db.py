@@ -81,6 +81,10 @@ ALTER TABLE runs ADD COLUMN IF NOT EXISTS tool_calls INTEGER;
 ALTER TABLE runs ADD COLUMN IF NOT EXISTS direction_questions INTEGER NOT NULL DEFAULT 0;
 -- Why the run stopped early ("Time limit reached", "Tool call limit reached"), or empty.
 ALTER TABLE runs ADD COLUMN IF NOT EXISTS limit_reached TEXT;
+-- Label rules (ticket #5): the date a page says it was updated (an archived copy: the day it was taken),
+-- empty when it states none; and, on an outdated claim, the claim that replaces it.
+ALTER TABLE sources ADD COLUMN IF NOT EXISTS page_date DATE;
+ALTER TABLE claims ADD COLUMN IF NOT EXISTS replaced_by_id BIGINT REFERENCES claims (id);
 
 CREATE TABLE IF NOT EXISTS provider_switches (
     id BIGSERIAL PRIMARY KEY,

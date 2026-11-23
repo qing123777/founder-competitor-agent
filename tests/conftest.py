@@ -124,6 +124,19 @@ def evaluator_runs_the_support_check(body: dict) -> dict:
     return {"tool_calls": [tool_call("check_support", {"claim_id": claim_id})]}
 
 
+def tool_steps(*calls: tuple[str, dict]) -> Script:
+    """A main agent that makes the given tool calls one per turn, in order, then ends its turn."""
+
+    def script(body: dict) -> dict:
+        done = sum(1 for m in body.get("messages", []) if m.get("role") == "tool")
+        if done >= len(calls):
+            return {"content": "Done."}
+        name, args = calls[done]
+        return {"tool_calls": [tool_call(name, args)]}
+
+    return script
+
+
 def follow_up_model(name: str, args: dict | None = None) -> Script:
     """The main agent's model for a founder's follow-up: call one follow-up tool, then end its turn."""
 
@@ -248,13 +261,35 @@ def fake_llm() -> Iterator[FakeLLM]:
 class Pages:
     root: Path
 
+    def _index(self, file: str) -> dict:
+        path = self.root / file
+        return json.loads(path.read_text()) if path.exists() else {}
+
+    def _write(self, file: str, index: dict) -> None:
+        (self.root / file).write_text(json.dumps(index))
+
     def add(self, url: str, html: str) -> str:
-        index_file = self.root / "index.json"
-        index = json.loads(index_file.read_text()) if index_file.exists() else {}
+        index = self._index("index.json")
         name = f"page{len(index)}.html"
         (self.root / name).write_text(html, encoding="utf-8")
         index[url] = name
-        index_file.write_text(json.dumps(index))
+        self._write("index.json", index)
+        return url
+
+    def add_refusal(self, url: str, reason: str, access_state: str = "blocked") -> str:
+        """A page saved as refused: reading it gives this access state and reason, as a live fetch would."""
+        index = self._index("index.json")
+        index[url] = {"access_state": access_state, "reason": reason}
+        self._write("index.json", index)
+        return url
+
+    def add_archived_copy(self, url: str, html: str, timestamp: str) -> str:
+        """An archived copy of `url` taken at `timestamp` (Wayback style, such as 20250503120000)."""
+        index = self._index("archive.json")
+        name = f"archived{len(index)}.html"
+        (self.root / name).write_text(html, encoding="utf-8")
+        index[url] = {"file": name, "timestamp": timestamp}
+        self._write("archive.json", index)
         return url
 
 

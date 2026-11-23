@@ -210,3 +210,62 @@ def test_a_page_the_sites_robots_txt_disallows_is_not_fetched(
     [claim] = run["claims"]
     assert (claim["source"]["access_state"], claim["label"]) == ("blocked", "unknown")
     assert fake_web.calls_to("/pricing") == []
+    assert fake_web.calls_to("/wayback/available") == []  # the site asked agents to stay away
+
+
+def _wayback_has(web: FakeWeb, url: str, stamp: str, html: str) -> None:
+    copy = f"{web.base_url}/web/{stamp}/{url}"
+    closest = {"available": True, "status": "200", "timestamp": stamp, "url": copy}
+    web.add(
+        "/wayback/available",
+        json.dumps({"archived_snapshots": {"closest": closest}}),
+        content_type="application/json",
+    )
+    web.add(f"/web/{stamp}id_/{url}", html)
+
+
+def test_a_blocked_page_falls_back_to_the_wayback_machine_and_the_old_value_stays_unknown(
+    settings: Settings, fake_llm: FakeLLM, fake_web: FakeWeb
+) -> None:
+    url = fake_web.add("/pricing", CHALLENGE, status=403, headers={"Server": "cloudflare"})
+    _scrapfly_returns(fake_web, "", status=429)
+    _wayback_has(fake_web, url, "20250503120000", "<p>Pro: $29 per seat / month</p>")
+    fake_llm.script = main_and_evaluator(
+        record_claim_then_stop(
+            company="Fernly",
+            plan="Pro",
+            kind="price",
+            value_text="$29 per seat / month",
+            quote="Pro: $29 per seat / month",
+        )
+    )
+    live = _live(settings, fake_web, wayback_url=fake_web.base_url + "/wayback/available")
+    with TestClient(create_app(live)) as client:
+        run = _run(client, url)
+
+    [claim] = run["claims"]
+    assert claim["label"] == "unknown"
+    assert claim["reason"].endswith("only an archived copy: $29 per seat / month (2025-05-03)")
+    assert claim["source"]["source_type"] == "archived copy"
+    assert claim["source"]["url"] == f"{fake_web.base_url}/web/20250503120000/{url}"
+    [(_, query, _)] = fake_web.calls_to("/wayback/available")
+    assert "url=" in query
+
+
+def test_with_no_archived_copy_a_blocked_page_stays_unknown_with_its_reason(
+    settings: Settings, fake_llm: FakeLLM, fake_web: FakeWeb
+) -> None:
+    url = fake_web.add("/pricing", CHALLENGE, status=403, headers={"Server": "cloudflare"})
+    _scrapfly_returns(fake_web, "", status=429)
+    fake_web.add(
+        "/wayback/available", json.dumps({"archived_snapshots": {}}), content_type="application/json"
+    )
+    live = _live(settings, fake_web, wayback_url=fake_web.base_url + "/wayback/available")
+    with TestClient(create_app(live)) as client:
+        run = _run(client, url)
+
+    [claim] = run["claims"]
+    assert claim["label"] == "unknown"
+    assert claim["reason"].startswith("Blocked by a bot check")
+    assert claim["value_text"] == "Unknown"
+    assert fake_llm.requests == []

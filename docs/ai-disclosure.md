@@ -17,6 +17,7 @@ Code tries each chain in order and moves on after an error or a used-up quota. E
 | Fetch | 2 | [Scrapfly](https://scrapfly.io/pricing), anti-bot mode, only after a bot check | 1,000 credits/month, renews; about 40 bot-checked pages/month (unverified) | `SCRAPFLY_API_KEY` | Gets past bot checks: declare in Responsible AI too (ADR 0004) |
 | NLI | 1 (no fallback) | [`cross-encoder/nli-deberta-v3-small`](https://huggingface.co/cross-encoder/nli-deberta-v3-small), open-weight, Apache-2.0, on a self-hosted HTTP endpoint in the Hugging Face text-classification format | Where it runs is not chosen yet. It must be free with no card, like every service here | `NLI_URL`, `NLI_API_KEY` (optional) | Code: `HttpNLI` in `providers.py`. Without `NLI_URL` no claim can be verified. No automatic switch |
 | Database | | Neon Postgres, free tier | 1 GB, 100 compute-hours/month, no card | `DATABASE_URL` | No automatic switch |
+| Archived copies | 1 (no fallback) | [Wayback Machine availability API](https://archive.org/help/wayback_api.php) (Internet Archive) | Free, no key, no card; rate limits unpublished | `WAYBACK_URL` (optional; `off` turns it off) | Used only when a competitor's own page cannot be read (not when its robots.txt says no). A claim from the copy stays unknown, with the old value and date |
 
 ### NVIDIA API catalog: left out of the default chain (checked 2026-11-22)
 
@@ -35,3 +36,5 @@ Code tries each chain in order and moves on after an error or a used-up quota. E
 | httpx | BSD-3 | Plain fetch, Scrapfly and Tavily calls |
 | markdownify | MIT | Saved pages: HTML to Markdown with tables kept |
 | Beautiful Soup 4 | MIT | Saved pages: drop scripts, styles and images before cleaning |
+| htmldate (Adrien Barbaresi) | Apache-2.0 | The date a page says it was updated, from its markup only, for the outdated and conflicting rules |
+| price-parser (Zyte) | BSD-3-Clause | Amount and currency read from a claim's value exactly as shown, never converted |

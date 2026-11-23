@@ -66,6 +66,50 @@ describe("EvidenceMatrix", () => {
     vi.unstubAllGlobals();
   });
 
+  it("shows the newer value first and the outdated one as a note linking to the claim that replaces it", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ text: "Pro: $59 per seat / month" })),
+    );
+    const reason =
+      "Replaced by a newer official page: $59 per seat / month (fernly.example/pricing, 2026-10-01)";
+    render(
+      <EvidenceMatrix
+        runId="r1"
+        claims={[
+          claim({
+            id: "c1",
+            value_text: "$49 per seat / month",
+            label: "outdated",
+            reason,
+            replaced_by: "c2",
+          }),
+          claim({
+            id: "c2",
+            value_text: "$59 per seat / month",
+            citation: 2,
+            quote: "Pro: $59 per seat / month",
+          }),
+        ]}
+      />,
+    );
+    const cell = screen.getByRole("cell", { name: /\$59 per seat/ });
+    const values = within(cell).getAllByText(/per seat \/ month$/, { selector: ".value" });
+    expect(values.map((v) => v.textContent)).toEqual(["$59 per seat / month", "$49 per seat / month"]);
+    expect(within(cell).getByText(reason)).toBeTruthy();
+
+    fireEvent.click(within(cell).getByRole("button", { name: "Replaced by citation 2" }));
+    expect(screen.getByRole("dialog", { name: "Citation 2" })).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
+
+  it("shows the reason of a conflicting claim in its cell", () => {
+    const reason =
+      "Official pages disagree: $59 (fernly.example/pricing, no date); $49 (fernly.example/faq, no date)";
+    render(<EvidenceMatrix runId="r1" claims={[claim({ label: "conflicting", reason })]} />);
+    expect(within(screen.getByRole("cell", { name: /\$49 per seat/ })).getByText(reason)).toBeTruthy();
+  });
+
   it("says not found for a competitor with no claim in a row", () => {
     render(
       <EvidenceMatrix

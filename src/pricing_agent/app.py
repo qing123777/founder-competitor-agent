@@ -17,9 +17,19 @@ from pricing_agent.checkpoint import CheckpointService, RunNotFinished
 from pricing_agent.checkpoint import NotFound as RunNotFound
 from pricing_agent.citations import saved_page_text
 from pricing_agent.db import Database
-from pricing_agent.fetching import LiveFetcher, Scrapfly
+from pricing_agent.fetching import LiveFetcher, Scrapfly, WaybackArchive
 from pricing_agent.knowledge import KnowledgeBase
-from pricing_agent.providers import NLI, Fetcher, HttpNLI, LLMConfig, NoNLI, SavedPageFetcher
+from pricing_agent.providers import (
+    NLI,
+    Archive,
+    Fetcher,
+    HttpNLI,
+    LLMConfig,
+    NoArchive,
+    NoNLI,
+    SavedArchive,
+    SavedPageFetcher,
+)
 from pricing_agent.runs import RunService
 from pricing_agent.settings import Settings
 
@@ -52,6 +62,14 @@ def create_app(settings: Settings) -> FastAPI:
             else None
         )
     )
+    # Archived copies, used only when the competitor's own page cannot be read.
+    archive: Archive = (
+        SavedArchive(settings.fetch_fixture_dir)
+        if settings.fetch_fixture_dir
+        else WaybackArchive(settings.wayback_url)
+        if settings.wayback_url
+        else NoArchive()
+    )
     nli: NLI = HttpNLI(settings.nli_url, settings.nli_api_key) if settings.nli_url else NoNLI()
     llm = LLMConfig(settings.llm_base_url, settings.llm_api_key, settings.llm_model, settings.llm_name)
     runs = RunService(
@@ -62,6 +80,7 @@ def create_app(settings: Settings) -> FastAPI:
         hermes_home=str(settings.hermes_home),
         llm_fallbacks=settings.llm_fallbacks,
         limits=settings.run_limits,
+        archive=archive,
     )
     checkpoints = CheckpointService(
         db, runs, llm, hermes_home=str(settings.hermes_home), llm_fallbacks=settings.llm_fallbacks
