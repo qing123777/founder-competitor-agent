@@ -47,8 +47,9 @@ show the human checkpoint.
 
 ## Brand Commitments
 
-From the owner's brief: minimalist, white background, no blue as the main colour, black and dark grey for
-emphasis; calm, evidence-first, reliable.
+From the owner's brief: minimalist, white background, black and dark grey for text and emphasis; calm,
+evidence-first, reliable. On 2026-11-23 the owner asked for some colour and picked cobalt blue as the one
+accent (action, selection, the current step, the open checkpoint), over teal and indigo options.
 
 ## Evidence on Hand
 

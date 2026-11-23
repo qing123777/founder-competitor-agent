@@ -39,3 +39,18 @@ Code tries each chain in order and moves on after an error or a used-up quota. E
 | htmldate (Adrien Barbaresi) | Apache-2.0 | The date a page says it was updated, from its markup only, for the outdated and conflicting rules |
 | price-parser (Zyte) | BSD-3-Clause | Amount and currency read from a claim's value exactly as shown, never converted |
 | sse-starlette | BSD-3-Clause | Streams the live progress of a run to the browser over SSE, with keepalive pings |
+
+## Frontend libraries, components and fonts
+
+| Library | Licence | Use |
+|---|---|---|
+| React, React DOM | MIT | UI |
+| Vite | MIT | Dev server and build |
+| Tailwind CSS 4, tw-animate-css | MIT | Styling and enter/exit animations |
+| shadcn/ui (new-york style, copied into `web/src/components/ui/`) | MIT | Button, Input, Textarea, Dialog, DropdownMenu |
+| Radix UI (`radix-ui`) | MIT | Accessible primitives under the shadcn components |
+| class-variance-authority, clsx, tailwind-merge | Apache-2.0, MIT, MIT | Class name helpers used by shadcn |
+| Lucide (`lucide-react`) | ISC | Icons |
+| Public Sans, JetBrains Mono (via Fontsource, self-hosted) | OFL-1.1 | UI font and data font |
+
+The two agent characters on the live progress view are our own inline SVG, drawn in code.
