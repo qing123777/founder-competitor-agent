@@ -156,7 +156,9 @@ function RunPage({ hash }: { hash: string }) {
           The run failed: {current?.error}
         </p>
       ) : null}
-      {running || events.length > 0 ? <RunProgress events={events} claims={current?.claims ?? []} /> : null}
+      {running || events.length > 0 ? (
+        <RunProgress events={events} claims={current?.claims ?? []} done={finished} />
+      ) : null}
       {current && searching && (!running || labelledClaims.length > 0) ? (
         <section aria-label="Evidence matrix" className="grid gap-3">
           <h2 className="text-base font-semibold text-ink-strong">Evidence matrix</h2>

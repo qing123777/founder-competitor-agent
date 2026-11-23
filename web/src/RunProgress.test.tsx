@@ -56,7 +56,7 @@ describe("RunProgress", () => {
     render(<RunProgress events={script()} claims={[]} />);
     fireEvent.click(screen.getByRole("button", { name: /Sent back: quote not on the page/ }));
 
-    const details = screen.getByRole("region", { name: "Details of c2" });
+    const details = screen.getByRole("dialog", { name: "Claim c2" });
     expect(
       within(details)
         .getAllByRole("listitem")
