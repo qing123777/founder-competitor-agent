@@ -166,6 +166,10 @@ _Avoid_: Fake data, when a trap is meant
 The agent that talks with the founder, searches the web, and hands each claim to the evaluator agent to check.
 _Avoid_: Search agent, orchestrator
 
+**Send-back**:
+The evaluator agent returns a claim to the main agent because another source disagrees with it; the main agent then reads that source once and records what it says. A claim is sent back at most once. Code counts the send-backs per claim, not Hermes' `delegate_task` calls, since the models never see that tool (decided 2026-11-23). A new claim gets its own count.
+_Avoid_: Retry, escalation
+
 **Evaluator agent**:
 An agent, separate from the main agent, that checks each claim the main agent finds. It confirms the quote supports the claim (code plus an NLI model), and, under fixed rules, looks for another source to settle it (decided 2026-11-21).
 _Avoid_: Evaluator (alone), checker, judge, verifier

@@ -42,6 +42,8 @@ export interface Claim {
   /** On an outdated claim: the id of the claim that replaces it. */
   replaced_by?: string | null;
   support_check: SupportCheckResult | null;
+  /** Search rounds the claim used, the page it came from included. */
+  rounds_used?: number;
   source: Source;
 }
 

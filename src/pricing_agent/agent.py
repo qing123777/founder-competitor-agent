@@ -236,9 +236,10 @@ def _record_claim(args: dict[str, Any], session_id: str | None = None, **_: Any)
 def _spawn_evaluator(run: _Run, claim_id: int, claim: dict[str, Any]) -> str | None:
     """Start the evaluator agent on one claim, in the background. A claim it never checks ends unknown.
 
-    The spawn counts as one tool call of the run (spec #1: the counter counts each `spawn`, `steer` and
-    `continue`). Code only ever spawns: the agents' models never see `delegate_task`, since their toolset is
-    `pricing` alone, so no `steer` or `continue` happens. Returns why the spawn was refused, or None."""
+    The spawn counts as one tool call of the run. Code only ever spawns: the agents' models never see
+    `delegate_task`, since their toolset is `pricing` alone, so no `steer` or `continue` happens (which is
+    why send-backs are counted per claim in code, `RunBudget.send_back`). Returns why the spawn was refused,
+    or None."""
     from tools.delegate_tool import delegate_task
 
     if reason := run.budget.use_tool_call():

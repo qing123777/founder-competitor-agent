@@ -207,3 +207,12 @@ def test_a_claim_gets_at_most_three_search_rounds() -> None:
     assert [budget.use_round(7) for _ in range(4)] == [True, True, True, False]
     assert budget.rounds_used(7) == 3
     assert budget.use_round(8) is True
+
+
+def test_a_budget_lets_a_claim_be_sent_back_once_and_each_claim_has_its_own_count() -> None:
+    budget = RunBudget(RunLimits())
+
+    assert budget.send_back(1) is True
+    assert budget.send_back(1) is False
+    assert budget.send_back(1) is False
+    assert budget.send_back(2) is True

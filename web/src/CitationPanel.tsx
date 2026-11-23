@@ -150,7 +150,7 @@ export function CitationPanel({ claim, loadSavedPage, onClose }: Props) {
           )}
         </div>
 
-        <SupportCheck check={claim.support_check} />
+        <SupportCheck check={claim.support_check} rounds={claim.rounds_used} />
 
         <section aria-labelledby="saved-heading" className="grid gap-2">
           <h3 id="saved-heading" className="text-[0.8125rem] font-semibold">

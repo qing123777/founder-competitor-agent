@@ -2,7 +2,8 @@
 
 One `RunBudget` per run counts every tool call any agent of the run makes (the main agent and every evaluator
 agent: Hermes' own iteration budget is per agent, so it cannot hold a per-run cap), keeps the run's deadline,
-and counts search rounds per claim. When a limit is reached the run stops and returns what it has.
+counts search rounds per claim, and lets each claim be sent back once. When a limit is reached the run
+stops and returns what it has.
 """
 
 from __future__ import annotations
@@ -45,6 +46,7 @@ class RunBudget:
         self._lock = threading.Lock()
         self._tool_calls = spent_tool_calls
         self._rounds: dict[int, int] = {}
+        self._sent_back: set[int] = set()
         self._stopped: str | None = None
         self._on_stop: list[Callable[[], None]] = []
 
@@ -105,6 +107,15 @@ class RunBudget:
             if used >= self.limits.max_rounds_per_claim:
                 return False
             self._rounds[claim_id] = used + 1
+            return True
+
+    def send_back(self, claim_id: int) -> bool:
+        """Count the send-back of a claim: the evaluator agent returns it to the main agent. False when the
+        claim was sent back already, so one claim goes back once at most; every claim has its own count."""
+        with self._lock:
+            if claim_id in self._sent_back:
+                return False
+            self._sent_back.add(claim_id)
             return True
 
     def rounds_used(self, claim_id: int) -> int:

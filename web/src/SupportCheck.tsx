@@ -5,6 +5,8 @@ const yesNo = (value: boolean) => (value ? "yes" : "no");
 
 interface Props {
   check: SupportCheckResult | null;
+  /** Search rounds the claim used (the page it came from counts as the first). */
+  rounds?: number;
 }
 
 function Mark({ ok }: { ok: boolean | null }) {
@@ -21,7 +23,7 @@ function Mark({ ok }: { ok: boolean | null }) {
 const row = "flex items-center gap-2";
 
 /** What the evaluator agent did for one claim. Shown in the citation side panel. */
-export function SupportCheck({ check }: Props) {
+export function SupportCheck({ check, rounds }: Props) {
   return (
     <section className="grid gap-2" aria-labelledby="support-heading">
       <h3 id="support-heading" className="text-[0.8125rem] font-semibold">
@@ -43,6 +45,12 @@ export function SupportCheck({ check }: Props) {
             <li className={row}>
               <Mark ok={null} />
               <span>NLI support score: {check.nli_score.toFixed(2)}</span>
+            </li>
+          ) : null}
+          {rounds !== undefined ? (
+            <li className={row}>
+              <Mark ok={null} />
+              <span>Search rounds used: {rounds}</span>
             </li>
           ) : null}
         </ul>
