@@ -1,0 +1,287 @@
+"""Run seam: the main agent proposes competitors from a description, and the founder confirms or edits them
+before any price search starts."""
+
+from __future__ import annotations
+
+import json
+import time
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from pricing_agent.app import create_app
+from pricing_agent.limits import RunLimits
+from pricing_agent.settings import Settings
+from tests.conftest import (
+    PRICING_HTML,
+    PRICING_QUOTE,
+    PRICING_URL,
+    FakeLLM,
+    FakeNLI,
+    FakeWeb,
+    Pages,
+    confirm,
+    kb_company,
+    main_and_evaluator,
+    propose,
+    record_claim_then_stop,
+    tool_turns,
+    wait_for,
+    with_fake_tavily,
+    write_seed,
+)
+
+SUPPORT_SMB_CONVERSATION = ["does:customer support", "customer:small businesses", "pricing_unit:conversation"]
+
+KB = [
+    kb_company("tidio", "Tidio", SUPPORT_SMB_CONVERSATION, what="AI customer service chatbot"),
+    kb_company("deskly", "Deskly", SUPPORT_SMB_CONVERSATION),
+    kb_company(
+        "fernly", "Fernly", ["does:customer support", "customer:small businesses", "pricing_unit:seat"]
+    ),
+    kb_company("helpwave", "Helpwave", ["does:customer support", "customer:enterprise", "pricing_unit:seat"]),
+    kb_company(
+        "tallowbot", "Tallowbot", ["does:voice agent", "customer:small businesses", "pricing_unit:minute"]
+    ),
+    kb_company("chatty", "Chatty", ["does:customer support", "customer:agencies", "pricing_unit:credit"]),
+    kb_company("ringo", "Ringo", ["does:voice agent", "customer:agencies", "pricing_unit:conversation"]),
+    kb_company("quillnote", "Quillnote", ["does:meeting notes", "customer:teams", "pricing_unit:seat"]),
+]
+
+
+@pytest.fixture
+def seeded(settings: Settings, tmp_path: Path) -> Settings:
+    return replace(settings, knowledge_seed=write_seed(tmp_path, KB))
+
+
+def _proposal_model(competitors: list[dict], product_tags: list[str] = SUPPORT_SMB_CONVERSATION):
+    """The main agent reads the knowledge base, then proposes."""
+    return tool_turns(
+        [("search_knowledge_base", {"query": "support"})],
+        [("propose_competitors", {"product_tags": product_tags, "competitors": competitors})],
+    )
+
+
+def _tags(items: list[dict]) -> list[str]:
+    return [f"{t['kind']}:{t['value']}" for t in items]
+
+
+def test_a_description_yields_up_to_five_proposals_ranked_by_tag_overlap_each_with_its_overlapping_tags(
+    seeded: Settings, fake_llm: FakeLLM
+) -> None:
+    # The model names four companies; code ranks every knowledge base company by shared tags and keeps five.
+    fake_llm.script = _proposal_model([{"kb_id": i} for i in ("deskly", "tidio", "fernly", "ringo")])
+    with TestClient(create_app(seeded)) as client:
+        run = propose(client, "An AI support agent for small SaaS businesses, priced per conversation")
+
+    assert run["status"] == "awaiting_confirmation", run
+    proposal = run["proposal"]
+    assert _tags(proposal["product_tags"]) == SUPPORT_SMB_CONVERSATION
+    names = [c["name"] for c in proposal["competitors"]]
+    assert names == ["Deskly", "Tidio", "Fernly", "Ringo", "Chatty"]
+    tidio = proposal["competitors"][1]
+    assert tidio["origin"] == "knowledge base"
+    assert tidio["pricing_url"] == "https://tidio.example/pricing"
+    assert tidio["what_it_does"] == "AI customer service chatbot"
+    assert _tags(tidio["overlap"]) == SUPPORT_SMB_CONVERSATION
+    assert _tags(proposal["competitors"][3]["overlap"]) == ["pricing_unit:conversation"]
+    assert run["claims"] == []
+
+
+@pytest.fixture
+def two_competitors(settings: Settings, tmp_path: Path, fake_llm: FakeLLM, pages: Pages) -> Settings:
+    """Fernly's pricing page is saved and the main agent records its Pro price; Tidio's page has no saved
+    copy. The main agent proposes both."""
+    pages.add(PRICING_URL, PRICING_HTML)
+    fake_llm.script = main_and_evaluator(
+        record_claim_then_stop(
+            company="Fernly Inc.",
+            plan="Pro",
+            kind="price",
+            value_text="$49 per seat / month",
+            quote=PRICING_QUOTE,
+        ),
+        proposal=_proposal_model([{"kb_id": "fernly"}, {"kb_id": "tidio"}]),
+    )
+    fernly = kb_company("fernly", "Fernly", ["does:customer support", "customer:small businesses"])
+    return replace(settings, knowledge_seed=write_seed(tmp_path, [fernly, KB[0]]))
+
+
+def _as_proposed(run: dict) -> list[dict]:
+    return [{"name": c["name"], "pricing_url": c["pricing_url"]} for c in run["proposal"]["competitors"]]
+
+
+def test_no_price_search_starts_before_the_founder_confirms(
+    two_competitors: Settings, fake_llm: FakeLLM, fake_nli: FakeNLI
+) -> None:
+    with TestClient(create_app(two_competitors)) as client:
+        run = propose(client)
+        time.sleep(1)  # give a wrongly started search time to show
+        again = client.get(f"/api/runs/{run['id']}").json()
+
+    assert again["status"] == "awaiting_confirmation"
+    assert again["claims"] == []
+    assert not any(PRICING_QUOTE in str(r["messages"]) for r in fake_llm.requests), "no pricing page was read"
+    assert fake_nli.requests == []
+
+
+def test_confirming_in_one_click_searches_the_proposed_competitors_and_counts_one_direction_question(
+    two_competitors: Settings,
+) -> None:
+    with TestClient(create_app(two_competitors)) as client:
+        proposed = propose(client)
+        assert proposed["records"]["direction_questions"] == 1
+        run = confirm(client, proposed["id"], _as_proposed(proposed))
+
+    assert run["status"] == "done", run
+    assert [c["name"] for c in run["competitors"]] == ["Tidio", "Fernly"]  # Tidio shares three tags
+    by_company = {c["company"]: c for c in run["claims"]}
+    assert by_company.keys() == {"Fernly", "Tidio"}  # the confirmed names, not the model's "Fernly Inc."
+    assert by_company["Fernly"]["label"] == "verified"
+    assert by_company["Fernly"]["company_id"] == "fernly"
+    assert by_company["Tidio"]["label"] == "unknown"
+    assert by_company["Tidio"]["reason"] == "Page could not be read: no saved copy of it"
+    assert run["records"]["direction_questions"] == 1
+    [question] = run["direction_questions"]
+    assert question["kind"] == "competitors"
+    assert question["answer"] == ["Tidio", "Fernly"]
+    assert question["changed_search"] is False
+
+
+def test_the_founder_can_remove_add_and_replace_competitors_before_the_search(
+    two_competitors: Settings, pages: Pages
+) -> None:
+    pages.add("https://helpwave.example/pricing", "<p>Team: $19 per agent / month</p>")
+    with TestClient(create_app(two_competitors)) as client:
+        proposed = propose(client)
+        _tidio, fernly = _as_proposed(proposed)
+        # Tidio removed; Helpwave added in its place; Fernly kept.
+        edited = [{"name": "Helpwave", "pricing_url": "https://helpwave.example/pricing"}, fernly]
+        run = confirm(client, proposed["id"], edited)
+
+    assert run["status"] == "done", run
+    assert [(c["name"], c["origin"]) for c in run["competitors"]] == [
+        ("Helpwave", "founder"),
+        ("Fernly", "knowledge base"),
+    ]
+    assert {c["company"] for c in run["claims"]} == {"Helpwave", "Fernly"}
+    assert run["records"]["direction_questions"] == 1
+    assert run["direction_questions"][0]["changed_search"] is True
+
+
+def test_a_competitor_list_is_confirmed_once_by_its_owner_with_one_to_five_competitors(
+    two_competitors: Settings,
+) -> None:
+    app = create_app(two_competitors)
+    with TestClient(app) as client, TestClient(app) as stranger:
+        proposed = propose(client)
+        path = f"/api/runs/{proposed['id']}/competitors"
+        one = {"name": "Fernly", "pricing_url": PRICING_URL}
+
+        assert client.post(path, json={"competitors": []}).status_code == 422
+        assert client.post(path, json={"competitors": [one] * 6}).status_code == 422
+        assert client.post(path, json={"competitors": [{**one, "pricing_url": "fernly"}]}).status_code == 422
+        assert stranger.post(path, json={"competitors": [one]}).status_code == 404
+        assert client.post(path, json={"competitors": [one]}).status_code == 200
+        assert client.post(path, json={"competitors": [one]}).status_code == 409
+        wait_for(lambda: client.get(f"/api/runs/{proposed['id']}").json()["status"] != "running")
+
+
+def test_when_no_competitor_can_be_proposed_the_founder_adds_them_and_the_search_goes_on(
+    seeded: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    pages.add(PRICING_URL, PRICING_HTML)
+    fake_llm.fail_status = 429  # the only LLM provider is out of quota while proposing
+    with TestClient(create_app(seeded)) as client:
+        proposed = propose(client)
+        assert proposed["status"] == "awaiting_confirmation"
+        assert proposed["proposal"]["competitors"] == []
+        assert (
+            proposed["proposal"]["note"]
+            == "No competitors could be proposed. Add the ones you want compared."
+        )
+        fake_llm.fail_status = None
+        fake_llm.script = main_and_evaluator(
+            record_claim_then_stop(
+                company="Fernly",
+                plan="Pro",
+                kind="price",
+                value_text="$49 per seat / month",
+                quote=PRICING_QUOTE,
+            )
+        )
+        run = confirm(client, proposed["id"], [{"name": "Fernly", "pricing_url": PRICING_URL}])
+
+    assert run["status"] == "done", run
+    assert [c["label"] for c in run["claims"]] == ["verified"]
+    assert run["direction_questions"][0]["changed_search"] is True
+
+
+def test_a_competitor_reached_after_a_run_limit_is_unknown_with_that_limit_and_its_page_is_not_read(
+    two_competitors: Settings, pages: Pages
+) -> None:
+    # Proposing uses 2 tool calls, recording Fernly's price the 3rd; handing it on is refused.
+    limited = replace(two_competitors, run_limits=RunLimits(max_tool_calls=3))
+    with TestClient(create_app(limited)) as client:
+        proposed = propose(client)
+        _tidio, fernly = _as_proposed(proposed)
+        run = confirm(
+            client, proposed["id"], [fernly, {"name": "Helpwave", "pricing_url": "https://h.example/p"}]
+        )
+
+    assert run["records"]["limit_reached"] == "Tool call limit reached"
+    assert run["records"]["tool_calls"] == 3
+    by_company = {c["company"]: c for c in run["claims"]}
+    assert by_company["Fernly"]["reason"] == "Tool call limit reached"
+    assert by_company["Helpwave"]["label"] == "unknown"
+    assert by_company["Helpwave"]["reason"] == "Tool call limit reached"  # not "no saved copy": never fetched
+
+
+def test_a_company_found_by_web_search_but_not_in_the_knowledge_base_can_be_proposed(
+    seeded: Settings, fake_llm: FakeLLM, fake_web: FakeWeb
+) -> None:
+    hit = {
+        "title": "Replydesk: AI agent for SaaS support",
+        "url": "https://www.replydesk.example/",
+        "content": "x",
+    }
+    settings = with_fake_tavily(seeded, fake_web, [hit])
+    replydesk = {
+        "name": "Replydesk",
+        "website": "https://www.replydesk.example/",
+        "pricing_url": "https://replydesk.example/pricing",
+        "what_it_does": "AI agent that answers SaaS support tickets",
+        "tags": ["does:customer support", "customer:small businesses", "pricing_unit:resolution"],
+    }
+    made_up = {"name": "Ghostco", "website": "https://ghostco.example", "tags": SUPPORT_SMB_CONVERSATION}
+    fake_llm.script = tool_turns(
+        [("search_knowledge_base", {"query": "support"}), ("search_web", {"query": "AI support agent SaaS"})],
+        [
+            (
+                "propose_competitors",
+                {"product_tags": SUPPORT_SMB_CONVERSATION, "competitors": [replydesk, made_up]},
+            )
+        ],
+    )
+    with TestClient(create_app(settings)) as client:
+        run = propose(client)
+
+    [(_, _, query)] = fake_web.calls_to("/search")
+    assert json.loads(query)["query"] == "AI support agent SaaS"
+    competitors = {c["name"]: c for c in run["proposal"]["competitors"]}
+    assert "Ghostco" not in competitors, "a company web search never returned is not proposed"
+    found = competitors["Replydesk"]
+    assert found["origin"] == "web search"
+    assert found["kb_id"] is None
+    assert found["pricing_url"] == "https://replydesk.example/pricing"
+    assert _tags(found["overlap"]) == ["does:customer support", "customer:small businesses"]
+    # Ties go to the companies the model named, so Replydesk comes before Fernly (both share two tags).
+    assert [c["name"] for c in run["proposal"]["competitors"]] == [
+        "Deskly",
+        "Tidio",
+        "Replydesk",
+        "Fernly",
+        "Chatty",
+    ]
