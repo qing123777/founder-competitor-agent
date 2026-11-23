@@ -119,4 +119,49 @@ describe("EvidenceMatrix", () => {
     );
     expect(screen.getAllByText("Not found").length).toBe(2);
   });
+
+  it("shows rows for price, included usage, free quota and key features, each value with its plan", () => {
+    render(
+      <EvidenceMatrix
+        runId="r1"
+        claims={[
+          claim({}),
+          claim({
+            id: "c2",
+            citation: 2,
+            kind: "included",
+            inclusion: "usage",
+            value_text: "2,000 conversations / month",
+          }),
+          claim({ id: "c3", citation: 3, kind: "included", inclusion: "seats", value_text: "Up to 3 seats" }),
+          claim({
+            id: "c4",
+            citation: 4,
+            kind: "included",
+            inclusion: "free quota",
+            plan: "Free",
+            value_text: "100 conversations / month",
+          }),
+          claim({
+            id: "c5",
+            citation: 5,
+            kind: "included",
+            inclusion: "feature",
+            value_text: "Custom branding",
+          }),
+        ]}
+      />,
+    );
+    const rows = screen.getAllByRole("rowheader").map((h) => h.textContent);
+    expect(rows).toEqual(["Plan price", "Included usage", "Free quota", "Key features"]);
+    const usage = screen.getByRole("row", { name: /Included usage/ });
+    expect(within(usage).getByText("2,000 conversations / month")).toBeTruthy();
+    expect(within(usage).getByText("Up to 3 seats")).toBeTruthy();
+    const free = screen.getByRole("row", { name: /Free quota/ });
+    expect(within(free).getByText("Free:")).toBeTruthy();
+    expect(within(free).getByRole("button", { name: "Citation 4" })).toBeTruthy();
+    const features = screen.getByRole("row", { name: /Key features/ });
+    expect(within(features).getByText("Custom branding")).toBeTruthy();
+    expect(within(features).getByText("verified")).toBeTruthy();
+  });
 });

@@ -106,6 +106,10 @@ _Avoid_: Persona, simulated buyer
 What the typical customer would pay one competitor per month, worked out from that competitor's public prices. It describes the market and does not suggest a price.
 _Avoid_: Normalized price, estimate, recommended price
 
+**Inclusion**:
+One thing a plan includes, stored as its own claim: included usage (in a paid plan), a free quota, or a seat limit, each with an amount and unit; or a key feature, one line of text with no amount. At most 5 key features per plan, picked for their overlap with the founder's product (ticket #7).
+_Avoid_: Plan details, entitlement
+
 ## Review
 
 **Evidence matrix**:

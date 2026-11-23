@@ -16,6 +16,7 @@ import time
 from collections.abc import Callable, Sequence
 from typing import Any, cast
 
+from pricing_agent.includes import INCLUSIONS, MAX_FEATURES
 from pricing_agent.knowledge import SEARCH_TOOL_SCHEMA, search_tool
 from pricing_agent.limits import TIME_LIMIT, RunBudget
 from pricing_agent.llm_chain import LLMChain, SwitchSink
@@ -55,6 +56,13 @@ RECORD_CLAIM_SCHEMA: dict[str, Any] = {
                 "description": "What the price is charged per: seat, minute, credit...",
             },
             "billing": {"type": "string", "enum": ["monthly", "annual", "one-off"]},
+            "inclusion": {
+                "type": "string",
+                "enum": list(INCLUSIONS),
+                "description": "For kind included: usage included in a paid plan, a free plan's or trial's "
+                "free quota, a seat limit (each with its number and unit), or a key feature with no number "
+                "(one line of text).",
+            },
             "source_url": {
                 "type": "string",
                 "description": "The page the quote is from, if not the first page you were given. "
@@ -94,12 +102,14 @@ CHECK_SUPPORT_SCHEMA: dict[str, Any] = {
 SYSTEM_PROMPT = (
     "You extract pricing facts from one saved web page for a founder comparing competitors. "
     "Use only the page text you are given. For each price, and for each thing a plan includes, call "
-    "record_claim once, with the exact quote from the page. Never guess a value that is not on the page: "
-    "when the page says to contact sales, record that as the value. You may open other pages that state "
-    "the competitor's prices with read_page. The knowledge base (search_knowledge_base) holds known "
-    "companies' pricing and About page addresses, what each does and its pricing unit, never prices: read "
-    "it to find pages worth opening. Several read_page or search_knowledge_base calls in one turn run at "
-    "the same time. "
+    "record_claim once, with the exact quote from the page. What a plan includes: each number (usage "
+    "included in a paid plan, a free quota, a seat limit) with its amount and unit, and at most "
+    f"{MAX_FEATURES} key features per plan, one line each, picking those closest to the founder's product. "
+    "Never guess a value that is not on the page: when the page says to contact sales, record that as the "
+    "value. You may open other pages that state the competitor's prices with read_page. The knowledge "
+    "base (search_knowledge_base) holds known companies' pricing and About page addresses, what each does "
+    "and its pricing unit, never prices: read it to find pages worth opening. Several read_page or "
+    "search_knowledge_base calls in one turn run at the same time. "
     "Never suggest a price for the founder's own product. Each claim you record is checked by the "
     "evaluator agent; you do not check claims yourself."
 )
@@ -156,7 +166,11 @@ Propose = Callable[[dict[str, Any]], int]
 """Ranks and stores the main agent's proposal, and returns how many competitors the founder is shown."""
 
 
-class UnknownSource(ValueError):
+class ClaimRefused(ValueError):
+    """A claim the run does not store; the message tells the main agent why."""
+
+
+class UnknownSource(ClaimRefused):
     """A claim names a page the run has not read."""
 
 
@@ -212,7 +226,7 @@ def _record_claim(args: dict[str, Any], session_id: str | None = None, **_: Any)
     claim = dict(args)
     try:
         claim_id = run.record(claim)
-    except UnknownSource as exc:
+    except ClaimRefused as exc:
         return json.dumps({"error": str(exc)})
     if reason := _spawn_evaluator(run, claim_id, claim):
         return _refused(reason)  # stored but never checked, so it ends unknown with the reason

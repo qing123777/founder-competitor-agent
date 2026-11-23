@@ -16,6 +16,7 @@ from typing import Any, Literal
 from sse_starlette import ServerSentEvent
 from starlette.concurrency import run_in_threadpool
 
+from pricing_agent import includes
 from pricing_agent.db import Database
 from pricing_agent.labels import OFFICIAL_PAGE
 
@@ -55,7 +56,14 @@ def found(conn: Any, run_id: str, claim_id: int, claim: dict[str, Any]) -> None:
     if kind == "price":
         caption = f"Found a price: {value}"
     elif kind == "included":
-        caption = f"Found what {claim.get('plan') or 'a plan'} includes: {value}"
+        plan = claim.get("plan") or "a plan"
+        match claim.get("inclusion"):
+            case includes.FREE_QUOTA:
+                caption = f"Found the free quota of {plan}: {value}"
+            case includes.FEATURE:
+                caption = f"Found a key feature of {plan}: {value}"
+            case _:
+                caption = f"Found what {plan} includes: {value}"
     else:
         caption = f"Found a fact: {value}"
     add(conn, run_id, claim_id, "found", caption)

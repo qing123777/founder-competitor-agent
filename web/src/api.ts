@@ -1,5 +1,7 @@
 export type Label = "verified" | "company-claimed" | "outdated" | "conflicting" | "unknown";
 export type ClaimKind = "price" | "included" | "basic";
+/** What kind of thing an `included` claim is: a number (usage, free quota, seat limit) or a key feature. */
+export type Inclusion = "usage" | "free quota" | "seats" | "feature";
 
 /** What the evaluator agent's support check found. */
 export interface SupportCheckResult {
@@ -29,6 +31,8 @@ export interface Claim {
   company: string;
   plan: string;
   kind: ClaimKind;
+  /** Set on an `included` claim only. */
+  inclusion?: Inclusion | null;
   value_text: string;
   quote: string;
   /** Empty while the evaluator agent is still checking the claim. */

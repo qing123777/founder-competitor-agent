@@ -15,10 +15,11 @@ from typing import Any
 from psycopg.types.json import Jsonb
 
 from pricing_agent import progress
-from pricing_agent.agent import UnknownSource, find_and_check_claims, find_competitors
+from pricing_agent.agent import ClaimRefused, UnknownSource, find_and_check_claims, find_competitors
 from pricing_agent.db import Database
 from pricing_agent.evaluator import support_check
 from pricing_agent.fetching import ROBOTS
+from pricing_agent.includes import FEATURE_CAP, as_included, feature_cap_reached
 from pricing_agent.knowledge import KnowledgeBase
 from pricing_agent.labels import (
     CONTACT_SALES,
@@ -281,9 +282,10 @@ class RunService:
 
     def _execute(self, run_id: str, competitors: Sequence[Competitor], budget: RunBudget) -> None:
         try:
+            product = self._founders_product(run_id)
             # One competitor after another, all within the run's limits.
             for part, competitor in enumerate(competitors):
-                self._search_and_check(run_id, competitor, budget, part)
+                self._search_and_check(run_id, competitor, budget, part, product)
             status, error = "done", None
         except Exception as exc:  # the run must always end, with the reason recorded
             log.exception("run %s failed", run_id)
@@ -301,6 +303,21 @@ class RunService:
                     run_id,
                 ),
             )
+
+    def _founders_product(self, run_id: str) -> str:
+        """The founder's description and, once proposed, the product's tags: the main agent picks each plan's
+        key features by their overlap with these."""
+        with self.db.connect() as conn:
+            row = conn.execute(
+                "SELECT r.product_description, p.product_tags FROM runs r "
+                "LEFT JOIN proposals p ON p.run_id = r.id WHERE r.id = %s",
+                (run_id,),
+            ).fetchone()
+        if row is None:
+            return ""
+        text = f"The founder's product: {row['product_description']}"
+        tags = ", ".join(f"{t['kind']}: {t['value']}" for t in row["product_tags"] or [])
+        return f"{text} (tags: {tags})" if tags else text
 
     # ---- pages ----
 
@@ -351,7 +368,7 @@ class RunService:
     # ---- the run ----
 
     def _search_and_check(
-        self, run_id: str, competitor: Competitor, budget: RunBudget, part: int = 0
+        self, run_id: str, competitor: Competitor, budget: RunBudget, part: int = 0, product: str = ""
     ) -> None:
         url, kb_id = competitor.pricing_url, competitor.kb_id
         name = competitor.name or host_of(url)
@@ -368,11 +385,14 @@ class RunService:
             return
         if competitor.name:
             intro = f"Competitor: {competitor.name}. {intro}"
+        if product:
+            intro = f"{product}\n\n{intro}"
 
         sources: dict[str, _Source] = {official.url: official, first.url: first}
         claims: dict[int, dict[str, Any]] = {}
         claim_source: dict[int, _Source] = {}
         supported: set[int] = set()
+        failed: set[int] = set()  # checked and not supported: such a feature takes none of the 5 places
         closed: list[str] = []  # set once the run has wrapped up; a late claim then starts out unknown
         claims_lock = threading.Lock()
         # read_page may run several at a time: each address is fetched and saved once, under its own lock.
@@ -403,6 +423,9 @@ class RunService:
                 fields["company"] = competitor.name
             fields["company_id"] = kb_id
             with claims_lock, self.db.connect() as conn:
+                kept = (c for cid, c in claims.items() if cid not in failed)
+                if feature_cap_reached(fields, kept):
+                    raise ClaimRefused(FEATURE_CAP)
                 late = closed[0] if closed else None
                 claim_id = self._add_claim(conn, run_id, source.id, fields, "unknown" if late else None, late)
                 progress.found(conn, run_id, claim_id, fields)
@@ -462,9 +485,9 @@ class RunService:
                 ).rowcount
                 if updated:  # the same transaction, so the matrix and the progress view agree
                     progress.labelled(conn, run_id, claim_id, label, reason)
-            if updated and problem is None:
+            if updated:
                 with claims_lock:
-                    supported.add(claim_id)
+                    (failed if problem else supported).add(claim_id)
             return {"label": label, "reason": reason, **support}
 
         failure = find_and_check_claims(
@@ -551,7 +574,7 @@ class RunService:
         from `source_ids`) and store what changed."""
         rows = conn.execute(
             """SELECT c.id, c.company, c.kind, c.plan, c.value_text, c.amount, c.currency, c.billing, c.unit,
-                      c.label, c.reason, s.source_type, s.url, s.page_date
+                      c.inclusion, c.label, c.reason, s.source_type, s.url, s.page_date
                FROM claims c JOIN sources s ON s.id = c.source_id
                WHERE c.run_id = %s AND c.source_id = ANY(%s) ORDER BY c.id""",
             (run_id, source_ids),
@@ -573,6 +596,7 @@ class RunService:
                 source_type=r["source_type"],
                 source_url=r["url"],
                 source_date=r["page_date"],
+                inclusion=r["inclusion"],
             )
             for r in rows
         ]
@@ -611,8 +635,8 @@ class RunService:
     ) -> int:
         row = conn.execute(
             """INSERT INTO claims (run_id, company, company_id, plan, kind, value_text, amount, currency,
-                                   unit, billing, quote, source_id, label, reason)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+                                   unit, billing, quote, source_id, label, reason, inclusion)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
             (
                 run_id,
                 claim.get("company", ""),
@@ -628,6 +652,7 @@ class RunService:
                 source_id,
                 label,
                 reason,
+                claim.get("inclusion"),
             ),
         ).fetchone()
         return row["id"]
@@ -646,9 +671,9 @@ class RunService:
             if run is None:
                 return None
             claims = conn.execute(
-                """SELECT c.id, c.company, c.company_id, c.plan, c.kind, c.value_text, c.amount, c.currency,
-                          c.billing, c.unit, c.quote, c.label, c.reason, c.replaced_by_id, c.quote_found,
-                          c.numbers_match, c.nli_score, c.rounds_used, s.url AS source_url,
+                """SELECT c.id, c.company, c.company_id, c.plan, c.kind, c.inclusion, c.value_text, c.amount,
+                          c.currency, c.billing, c.unit, c.quote, c.label, c.reason, c.replaced_by_id,
+                          c.quote_found, c.numbers_match, c.nli_score, c.rounds_used, s.url AS source_url,
                           s.id AS source_id, s.source_type, s.access_state, s.read_at, s.page_date,
                           EXISTS (SELECT 1 FROM saved_pages p WHERE p.source_id = s.id) AS has_saved_page
                    FROM claims c JOIN sources s ON s.id = c.source_id
@@ -700,6 +725,9 @@ def _as_shown(fields: dict[str, Any]) -> dict[str, Any]:
         str(fields.get("value_text", "")),
         str(fields.get("quote", "")),
     )
+    if kind == "included":
+        return as_included(fields)
+    fields = {k: v for k, v in fields.items() if k != "inclusion"}
     if is_contact_sales(kind, value, quote):
         return {**fields, "value_text": "Contact sales", "amount": None, "currency": None}
     amount, currency = amount_and_currency(value)
