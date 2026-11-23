@@ -17,6 +17,7 @@ from tests.conftest import (
     wait_for,
 )
 from tests.test_run import _run
+from tests.test_run_providers import _with_backup_llm
 
 MONEY = re.compile(r"[$€£]\s?\d|\d\s?(?:USD|EUR|GBP|dollars?|euros?)\b", re.IGNORECASE)
 
@@ -329,3 +330,27 @@ def test_follow_ups_are_kept_in_order_with_the_run(
         "What should we charge for our product?",
     ]
     assert review["followups"] == [first, second]
+
+
+def test_a_follow_ups_provider_switch_is_recorded_with_its_run(
+    settings: Settings, fake_llm: FakeLLM, backup_llm: FakeLLM, pages: Pages
+) -> None:
+    """The run reads the page on the first LLM; that one is out of quota by the follow-up."""
+    with TestClient(create_app(_with_backup_llm(settings, backup_llm))) as client:
+        run = _finished_run(client, pages, fake_llm)
+        assert run["provider_switches"] == []
+        fake_llm.fail_status = 429
+        backup_llm.script = follow_up_model(
+            "answer_from_evidence", {"answer": "Fernly charges per seat.", "citations": [1]}
+        )
+        reply = _ask(client, run["id"], "How does Fernly charge?")
+        after = client.get(f"/api/runs/{run['id']}").json()
+
+    assert reply["answer"] == "Fernly charges per seat."
+    [switch] = after["provider_switches"]
+    assert (switch["kind"], switch["from_provider"], switch["to_provider"]) == (
+        "llm",
+        "First LLM",
+        "Backup LLM",
+    )
+    assert "429" in switch["reason"]

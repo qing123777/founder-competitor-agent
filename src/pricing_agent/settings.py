@@ -16,7 +16,7 @@ from pricing_agent.providers import LLMConfig
 class Settings:
     database_url: str
     llm_base_url: str
-    llm_api_key: str
+    llm_api_key: str = field(repr=False)
     llm_model: str
     hermes_home: Path
     # Fetch provider: a folder of saved pages (index.json maps URL -> file); without it, live fetching.

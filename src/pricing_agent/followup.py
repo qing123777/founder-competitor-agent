@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any, cast
 
-from pricing_agent.llm_chain import LLMChain
+from pricing_agent.llm_chain import LLMChain, SwitchSink
 from pricing_agent.providers import LLMConfig
 
 TOOLSET = "followup"
@@ -124,10 +124,15 @@ def evidence_prompt(
 
 
 def choose(
-    *, llm: LLMConfig, hermes_home: str, prompt: str, fallbacks: Sequence[LLMConfig] = ()
+    *,
+    llm: LLMConfig,
+    hermes_home: str,
+    prompt: str,
+    fallbacks: Sequence[LLMConfig] = (),
+    on_switch: SwitchSink | None = None,
 ) -> tuple[Choice, str]:
     """Ask the main agent's model which kind of follow-up this is. Returns its choice and its final text.
-    Hermes moves down `fallbacks` like a run does; a follow-up's switches are not recorded."""
+    Hermes moves down `fallbacks` like a run does; each switch is logged and goes to `on_switch`."""
     _ensure_tools(hermes_home)
     from run_agent import AIAgent
 
@@ -135,10 +140,12 @@ def choose(
     choice = Choice()
     with _lock:
         _choices[session] = choice
+    chain = LLMChain(llm, fallbacks, on_switch)
     try:
         agent = AIAgent(
             # Typed as one dict, but Hermes takes an ordered list too (agent_init_fallback.py).
-            fallback_model=cast(Any, LLMChain(llm, fallbacks, None).hermes_fallbacks()),
+            fallback_model=cast(Any, chain.hermes_fallbacks()),
+            status_callback=chain.on_status,
             base_url=llm.base_url,
             api_key=llm.api_key,
             provider="custom",
@@ -156,5 +163,7 @@ def choose(
     finally:
         with _lock:
             _choices.pop(session, None)
+    if isinstance(result, dict):
+        chain.failure(result)  # every provider failed: logged and recorded as a switch to "none left"
     text = result.get("final_response") if isinstance(result, dict) else None
     return choice, str(text or "")

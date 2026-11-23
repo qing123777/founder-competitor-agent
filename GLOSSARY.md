@@ -59,7 +59,7 @@ A service on a free tier, such as Scrapfly, that fetches a page through home IP 
 _Avoid_: Proxy, crawler
 
 **Provider switch**:
-A move from one free service to the next in its fallback order, for the language model, search or fetching, after an error or a used-up quota. Each run records its switches, with the reason (decided 2026-11-22).
+A move from one free service to the next in its fallback order, for the language model, search or fetching, after an error or a used-up quota. Each run records its switches, with the reason (decided 2026-11-22), including those of its follow-ups. Exception in code: an evaluator agent's LLM switches are not recorded, since Hermes builds it without the callback that reports them; only Hermes' own log notes them.
 _Avoid_: Failover, retry
 
 **Access state**:

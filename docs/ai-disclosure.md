@@ -4,7 +4,7 @@ The running list for the Devpost AI Disclosure Statement (`docs/submission-check
 
 ## Runtime services
 
-Code tries each chain in order and moves on after an error or a used-up quota. Every switch is written to the server log and stored with the run (`provider_switches`), so it can be reported here. Keys live only in the server's environment.
+Code tries each chain in order and moves on after an error or a used-up quota. Every switch of the main agent, of a follow-up, of search and of fetching is written to the server log and stored with the run (`provider_switches`; a follow-up's switches go with the run it asks about), so it can be reported here. One exception: an evaluator agent's LLM switch is not stored with the run and not in our log. It moves down the same chain, but Hermes builds the evaluator agent without our status callback, so the switch appears only in Hermes' own `Fallback activated` log line, at INFO level (WARNING when the provider refused for billing), and the default server logging shows only WARNING and above. Keys live only in the server's environment.
 
 | Need | Order | Service | Free tier | Key variable | Notes |
 |---|---|---|---|---|---|
@@ -15,7 +15,7 @@ Code tries each chain in order and moves on after an error or a used-up quota. E
 | Search | 2 | Hermes keyless search (rotates the anonymous free tiers of Exa, Parallel, Firecrawl, Keenable) | No key; limits unpublished | none | Built into Hermes Agent |
 | Fetch | 1 | Plain HTTP fetch from our server | Free | none | Follows robots.txt; never logs in |
 | Fetch | 2 | [Scrapfly](https://scrapfly.io/pricing), anti-bot mode, only after a bot check | 1,000 credits/month, renews; about 40 bot-checked pages/month (unverified) | `SCRAPFLY_API_KEY` | Gets past bot checks: declare in Responsible AI too (ADR 0004) |
-| NLI | | Not wired yet (#4) | | | |
+| NLI | 1 (no fallback) | [`cross-encoder/nli-deberta-v3-small`](https://huggingface.co/cross-encoder/nli-deberta-v3-small), open-weight, Apache-2.0, on a self-hosted HTTP endpoint in the Hugging Face text-classification format | Where it runs is not chosen yet. It must be free with no card, like every service here | `NLI_URL`, `NLI_API_KEY` (optional) | Code: `HttpNLI` in `providers.py`. Without `NLI_URL` no claim can be verified. No automatic switch |
 | Database | | Neon Postgres, free tier | 1 GB, 100 compute-hours/month, no card | `DATABASE_URL` | No automatic switch |
 
 ### NVIDIA API catalog: left out of the default chain (checked 2026-11-22)

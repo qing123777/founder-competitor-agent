@@ -120,24 +120,34 @@ def _record_claim(args: dict[str, Any], session_id: str | None = None, **_: Any)
         return _refused(reason)
     claim = dict(args)
     claim_id = run.record(claim)
-    with _lock:
-        _pending[claim_id] = run
-    _spawn_evaluator(run.agent, claim_id, claim)
+    if reason := _spawn_evaluator(run, claim_id, claim):
+        return _refused(reason)  # stored but never checked, so it ends unknown with the reason
     return json.dumps({"ok": True, "claim_id": claim_id, "status": "handed to the evaluator agent"})
 
 
-def _spawn_evaluator(agent: Any, claim_id: int, claim: dict[str, Any]) -> None:
-    """Start the evaluator agent on one claim, in the background. A claim it never checks ends unknown."""
+def _spawn_evaluator(run: _Run, claim_id: int, claim: dict[str, Any]) -> str | None:
+    """Start the evaluator agent on one claim, in the background. A claim it never checks ends unknown.
+
+    The spawn counts as one tool call of the run (spec #1: the counter counts each `spawn`, `steer` and
+    `continue`). Code only ever spawns: the agents' models never see `delegate_task`, since their toolset is
+    `pricing` alone, so no `steer` or `continue` happens. Returns why the spawn was refused, or None."""
     from tools.delegate_tool import delegate_task
 
+    if reason := run.budget.use_tool_call():
+        return reason
+    with _lock:
+        _pending[claim_id] = run
     with _spawn_lock:
-        result = delegate_task(tasks=[evaluator_task(claim_id, claim)], background=True, parent_agent=agent)
+        result = delegate_task(
+            tasks=[evaluator_task(claim_id, claim)], background=True, parent_agent=run.agent
+        )
     try:
         status = json.loads(result).get("status")
     except ValueError:
         status = None
     if status != "dispatched":
         log.warning("evaluator agent for claim %s was not dispatched in the background: %s", claim_id, result)
+    return None
 
 
 def _check_support(args: dict[str, Any], session_id: str | None = None, **_: Any) -> str:
@@ -163,6 +173,19 @@ def _check_support(args: dict[str, Any], session_id: str | None = None, **_: Any
     return json.dumps(run.check(claim_id))
 
 
+def _search_knowledge_base(args: dict[str, Any], session_id: str | None = None, **kwargs: Any) -> str:
+    """The knowledge base search, counted as one tool call of the main agent's run. An evaluator agent's
+    session is not tied to a run Hermes lets us look up, so its calls are refused without being counted
+    (bounded by Hermes' own per-agent budget); its task never needs the knowledge base."""
+    with _lock:
+        run = _runs.get(session_id or "")
+    if run is None:
+        return json.dumps({"error": "Only the main agent of a run searches the knowledge base."})
+    if reason := run.budget.use_tool_call():
+        return _refused(reason)
+    return search_tool(args, **kwargs)
+
+
 def _ensure_hermes(hermes_home: str) -> None:
     """Hermes reads its home folder at import time, so set it before the first import."""
     global _registered
@@ -180,7 +203,10 @@ def _ensure_hermes(hermes_home: str) -> None:
     )
     # Read only: the knowledge base's own connection refuses writes.
     registry.register(
-        name="search_knowledge_base", toolset=TOOLSET, schema=SEARCH_TOOL_SCHEMA, handler=search_tool
+        name="search_knowledge_base",
+        toolset=TOOLSET,
+        schema=SEARCH_TOOL_SCHEMA,
+        handler=_search_knowledge_base,
     )
     _registered = True
 

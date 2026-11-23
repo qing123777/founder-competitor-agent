@@ -5,6 +5,9 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
+from decimal import Decimal
+
+from pricing_agent.numbers import NUMBER, numbers_in, parse_number
 
 # The founder asks what to charge for their own product.
 _ASKS_FOR_A_PRICE = re.compile(
@@ -31,25 +34,22 @@ _ADVISES_A_PRICE = re.compile(
 
 # A money amount: a currency sign or code next to a number.
 _MONEY = re.compile(
-    r"(?:[$€£¥]|\b(?:USD|EUR|GBP)\s?)\s?\d[\d,]*(?:\.\d+)?"
-    r"|\d[\d,]*(?:\.\d+)?\s?(?:USD|EUR|GBP|dollars?|euros?)\b",
+    rf"(?:[$€£¥]|\b(?:USD|EUR|GBP)\s?)\s?(?P<before>{NUMBER})"
+    rf"|(?P<after>{NUMBER})\s?(?:[$€£¥]|(?:USD|EUR|GBP|dollars?|euros?)\b)",
     re.IGNORECASE,
 )
-_DIGITS = re.compile(r"\d[\d,]*(?:\.\d+)?")
 
 
 def asks_for_own_price(message: str) -> bool:
     return bool(_ASKS_FOR_A_PRICE.search(message))
 
 
-def _amounts(text: str) -> set[float]:
-    found: set[float] = set()
-    for money in _MONEY.findall(text):
-        for digits in _DIGITS.findall(money):
-            try:
-                found.add(float(digits.replace(",", "")))
-            except ValueError:
-                pass
+def _amounts(text: str) -> set[Decimal]:
+    """Every money amount in the text, read like every other number (`numbers.py`)."""
+    found: set[Decimal] = set()
+    for money in _MONEY.finditer(text):
+        if (amount := parse_number(money.group("before") or money.group("after"))) is not None:
+            found.add(amount)
     return found
 
 
@@ -58,10 +58,9 @@ def suggests_a_price(reply: str, evidence: Iterable[str]) -> bool:
     only be the agent's own number)."""
     if _ADVISES_A_PRICE.search(reply):
         return True
-    known: set[float] = set()
+    known: set[Decimal] = set()
     for text in evidence:
-        known |= _amounts(text)
-        known |= {float(d.replace(",", "")) for d in _DIGITS.findall(text) if d.replace(",", "")}
+        known |= numbers_in(text)
     return not _amounts(reply) <= known
 
 

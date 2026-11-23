@@ -14,6 +14,7 @@ from urllib.parse import urlparse
 
 from pricing_agent import followup, no_price
 from pricing_agent.db import Database
+from pricing_agent.provider_records import record_switches
 from pricing_agent.providers import LLMConfig
 from pricing_agent.runs import RunService
 
@@ -128,7 +129,12 @@ class CheckpointService:
             history = self.review(session_id=session_id, run_id=run_id)["followups"]
             prompt = followup.evidence_prompt(run["product_description"], claims, history, message)
             choice, text = followup.choose(
-                llm=self.llm, fallbacks=self.llm_fallbacks, hermes_home=self.hermes_home, prompt=prompt
+                llm=self.llm,
+                fallbacks=self.llm_fallbacks,
+                hermes_home=self.hermes_home,
+                prompt=prompt,
+                # Stored with the run the follow-up belongs to, next to the run's own switches.
+                on_switch=lambda switch: record_switches(self.db, run_id, (switch,)),
             )
             if choice.tool == "off_topic":
                 kind, answer = "off_topic", OFF_TOPIC_REPLY

@@ -3,11 +3,11 @@ confirms the quote supports the claim. Code, not the model, decides the outcome.
 
 from __future__ import annotations
 
-import re
 from dataclasses import asdict, dataclass
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from typing import Any
 
+from pricing_agent.numbers import numbers_in
 from pricing_agent.pages import quote_on_page
 from pricing_agent.providers import NLI
 
@@ -42,31 +42,13 @@ def claim_statement(claim: dict[str, Any]) -> str:
             return value
 
 
-_NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
-
-
-def _numbers(text: str) -> set[Decimal]:
-    """Every number in the text, so "$1,200.00" and "1200" are the same."""
-    found = set()
-    for raw in _NUMBER.findall(text):
-        if re.fullmatch(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?", raw):
-            raw = raw.replace(",", "")
-        elif "," in raw and "." not in raw and re.fullmatch(r"\d+,\d{1,2}", raw):
-            raw = raw.replace(",", ".")  # decimal comma, as in "49,99 €"
-        try:
-            found.add(Decimal(raw).normalize())
-        except InvalidOperation:
-            continue
-    return found
-
-
 def numbers_match(claim: dict[str, Any], quote: str) -> bool:
     """True when every number the claim states also appears in the quote. NLI models are weak on numbers, so
     code checks them: a quote saying "$49" never supports a claim of "$39"."""
-    claimed = _numbers(str(claim.get("value_text", "")))
+    claimed = numbers_in(str(claim.get("value_text", "")))
     if isinstance(claim.get("amount"), int | float):
         claimed.add(Decimal(str(claim["amount"])).normalize())
-    return claimed <= _numbers(quote)
+    return claimed <= numbers_in(quote)
 
 
 def support_check(claim: dict[str, Any], page_text: str, nli: NLI) -> tuple[SupportCheck, str, str]:

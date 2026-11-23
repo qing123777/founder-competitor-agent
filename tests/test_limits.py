@@ -19,6 +19,7 @@ from tests.conftest import (
     PRICING_URL,
     FakeLLM,
     Pages,
+    is_evaluator_request,
     main_and_evaluator,
     pricing_page_and_model,
     record_claim_then_stop,
@@ -36,8 +37,8 @@ def test_a_run_records_its_run_time_tool_calls_rounds_per_claim_and_direction_qu
 
     assert run["status"] == "done", run
     records = run["records"]
-    # The main agent's record_claim and the evaluator agent's check_support.
-    assert records["tool_calls"] == 2
+    # The main agent's record_claim, the evaluator agent's spawn and its check_support.
+    assert records["tool_calls"] == 3
     assert 0 < records["run_seconds"] < 120
     assert records["direction_questions"] == 0
     assert records["limit_reached"] is None
@@ -72,10 +73,45 @@ def test_a_run_that_reaches_its_tool_call_limit_stops_and_unfinished_claims_are_
         run = _run(client)
 
     assert run["status"] == "done", run
+    # Plan 0's record_claim and spawn, then Plan 1's record_claim; Plan 1's spawn is refused.
     assert run["records"]["tool_calls"] == 3
     assert run["records"]["limit_reached"] == "Tool call limit reached"
-    assert [c["plan"] for c in run["claims"]] == ["Plan 0", "Plan 1", "Plan 2"]
+    assert [c["plan"] for c in run["claims"]] == ["Plan 0", "Plan 1"]
     assert {(c["label"], c["reason"]) for c in run["claims"]} == {("unknown", "Tool call limit reached")}
+
+
+def test_each_evaluator_agent_spawn_counts_toward_the_tool_call_limit(
+    settings: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    """With one tool call left after record_claim, the spawn is refused: no evaluator agent starts."""
+    pricing_page_and_model(pages, fake_llm)
+    limited = replace(settings, run_limits=RunLimits(max_tool_calls=1))
+    with TestClient(create_app(limited)) as client:
+        run = _run(client)
+
+    assert run["status"] == "done", run
+    assert run["records"]["tool_calls"] == 1
+    assert run["records"]["limit_reached"] == "Tool call limit reached"
+    [claim] = run["claims"]
+    assert (claim["label"], claim["reason"]) == ("unknown", "Tool call limit reached")
+    assert not any(is_evaluator_request(r) for r in fake_llm.requests)
+
+
+def test_knowledge_base_searches_count_toward_the_tool_call_limit_and_are_refused_after_it(
+    settings: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    pages.add(PRICING_URL, PRICING_HTML)
+    fake_llm.script = lambda body: {"tool_calls": [tool_call("search_knowledge_base", {"query": "support"})]}
+    limited = replace(settings, run_limits=RunLimits(max_tool_calls=2))
+    with TestClient(create_app(limited)) as client:
+        run = _run(client)
+
+    assert run["status"] == "done", run
+    assert run["records"]["tool_calls"] == 2
+    # Only a refused third call reaches the limit.
+    assert run["records"]["limit_reached"] == "Tool call limit reached"
+    replies = [m["content"] for r in fake_llm.requests for m in r["messages"] if m.get("role") == "tool"]
+    assert any("companies" in reply for reply in replies)
 
 
 @pytest.fixture
