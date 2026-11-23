@@ -118,7 +118,7 @@ export function CitationPanel({ claim, loadSavedPage, onClose }: Props) {
         <p className="muted">No live page to open: the site turned the agent away.</p>
       )}
 
-      <SupportCheck check={claim.support_check} />
+      <SupportCheck check={claim.support_check} rounds={claim.rounds_used} />
 
       <section aria-labelledby="saved-heading">
         <h3 id="saved-heading">Our saved page</h3>

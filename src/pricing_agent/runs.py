@@ -16,6 +16,13 @@ from psycopg.types.json import Jsonb
 
 from pricing_agent import progress
 from pricing_agent.agent import ClaimRefused, UnknownSource, find_and_check_claims, find_competitors
+from pricing_agent.crosscheck import (
+    AGAINST,
+    NEWER_SOURCE,
+    cross_check_need,
+    evidence_from,
+    is_newer,
+)
 from pricing_agent.db import Database
 from pricing_agent.evaluator import support_check
 from pricing_agent.fetching import ROBOTS
@@ -33,7 +40,7 @@ from pricing_agent.labels import (
     settle,
     source_type_for,
 )
-from pricing_agent.limits import RunBudget, RunLimits
+from pricing_agent.limits import ROUND_CAP, RunBudget, RunLimits
 from pricing_agent.pages import (
     amount_and_currency,
     html_to_markdown,
@@ -77,6 +84,7 @@ class NotAwaitingConfirmation(Exception):
 NO_LLM = "No language model could read the page: every provider failed"
 INTERRUPTED = "The server restarted before the run finished"
 NOT_CHECKED = "The evaluator agent did not check the claim"
+SENT_BACK = "Sent back by the evaluator agent"
 NLI_FAILED = "The support check could not run"
 NOT_READ = "Read this page with read_page before recording a claim from it"
 UNKNOWN_VALUE = "Unknown"
@@ -389,6 +397,7 @@ class RunService:
             intro = f"{product}\n\n{intro}"
 
         sources: dict[str, _Source] = {official.url: official, first.url: first}
+        reading = [first]  # the page the main agent's claims come from unless they name another
         claims: dict[int, dict[str, Any]] = {}
         claim_source: dict[int, _Source] = {}
         supported: set[int] = set()
@@ -413,7 +422,7 @@ class RunService:
             return {"url": page_url, "source_type": source.source_type, "text": source.text}
 
         def record(fields: dict[str, Any]) -> int:
-            source_url = str(fields.pop("source_url", None) or first.url)
+            source_url = str(fields.pop("source_url", None) or reading[0].url)
             with claims_lock:
                 source = sources.get(source_url)
             if source is None or source.text is None:
@@ -490,21 +499,105 @@ class RunService:
                     (failed if problem else supported).add(claim_id)
             return {"label": label, "reason": reason, **support}
 
-        failure = find_and_check_claims(
-            run_id=run_id,
-            page_intro=intro,
-            page_text=first.text,
-            llm=self.llm,
-            hermes_home=self.hermes_home,
-            record=record,
-            check=check,
-            read=read,
-            fallbacks=self.llm_fallbacks,
-            on_switch=lambda switch: record_switches(self.db, run_id, (switch,)),
-            on_hand=hand,
-            budget=budget,
-            part=part,
-        )
+        def run_agents(page_intro: str, page_text: str, agents_part: int) -> str | None:
+            return find_and_check_claims(
+                run_id=run_id,
+                page_intro=page_intro,
+                page_text=page_text,
+                llm=self.llm,
+                hermes_home=self.hermes_home,
+                record=record,
+                check=check,
+                read=read,
+                fallbacks=self.llm_fallbacks,
+                on_switch=lambda switch: record_switches(self.db, run_id, (switch,)),
+                on_hand=hand,
+                budget=budget,
+                part=agents_part,
+            )
+
+        official_failure = official.reason if first is not official else None
+        failure = run_agents(intro, first.text, part)
+
+        def cross_check() -> set[int]:
+            """The evaluator agent's cross-check. For each claim the rules pick, look for another source: one
+            search, then each page read is a search round of the claim. A page that disagrees sends the claim
+            back to the main agent, once. Returns the claims that ran out of search rounds."""
+            capped: set[int] = set()
+            if self.search is None:
+                return capped
+            with claims_lock, self.db.connect() as conn:
+                evidence = self._evidence(conn, run_id, supported, [s.id for s in sources.values()])
+                recorded = {cid: (claims[cid], claim_source[cid]) for cid in sorted(claims)}
+                checked = set(supported)
+            settled = settle(evidence, official_failure)
+            sent = 0
+            for claim_id, (claim, source) in recorded.items():
+                need = cross_check_need(
+                    supported=claim_id in checked,
+                    kind=str(claim.get("kind", "")),
+                    source_type=source.source_type,
+                    page_date=source.page_date,
+                    label=settled[claim_id].label,
+                )
+                if need is None or budget.limit_reached():
+                    continue
+                if budget.rounds_used(claim_id) >= budget.limits.max_rounds_per_claim:
+                    capped.add(claim_id)
+                    continue
+                if budget.use_tool_call():
+                    break
+                words = (str(claim.get("company", "")), str(claim.get("plan", "")), "pricing")
+                try:
+                    found = self.search.search(" ".join(w for w in words if w))
+                except SearchError as exc:
+                    record_switches(self.db, run_id, exc.switches)
+                    log.warning("cross-check search for claim %s failed: %s", claim_id, exc.reason)
+                    continue
+                record_switches(self.db, run_id, found.switches)
+                for hit in found.hits:
+                    if hit.url == source.url or budget.limit_reached():
+                        continue
+                    if not budget.use_round(claim_id):
+                        capped.add(claim_id)
+                        break
+                    if budget.use_tool_call():
+                        break
+                    with claims_lock:
+                        page = sources.get(hit.url)
+                    if page is None:
+                        page = self._fetch_page(run_id, hit.url, source_type_for(hit.url, url))
+                        with claims_lock:
+                            sources[hit.url] = page
+                    if page.text is None:
+                        continue
+                    if need == NEWER_SOURCE and not is_newer(page.page_date, source.page_date):
+                        continue
+                    verdict = evidence_from(claim, page.text)
+                    if verdict is None:
+                        continue
+                    if verdict[0] != AGAINST:
+                        break  # another source agrees: nothing more to look for
+                    if not budget.send_back(claim_id):
+                        continue  # refused: this claim was sent back already
+                    with self.db.connect() as conn:
+                        progress.sent_back(conn, run_id, claim_id, f"{host_of(page.url)} says: {verdict[1]}")
+                    sent += 1
+                    task = (
+                        f"{SENT_BACK}: the {claim.get('plan')} {claim.get('kind')} of "
+                        f"{claim.get('company')}. "
+                        f'It was "{claim.get("value_text")}" on {source.url}, and this page disagrees. '
+                        f"Record only what it says about the {claim.get('plan')} {claim.get('kind')}. "
+                        f"Saved page from {page.url}"
+                    )
+                    reading[0] = page
+                    try:
+                        run_agents(task, page.text, (part + 1) * 1000 + sent)
+                    finally:
+                        reading[0] = first
+            return capped
+
+        capped = cross_check()
         stopped = budget.stopped_reason
         with claims_lock, self.db.connect() as conn:
             closed.append(stopped or NOT_CHECKED)
@@ -533,8 +626,8 @@ class RunService:
                     reason = official.reason
                 if reason:
                     self._unknown_price(conn, run_id, first.id, company, reason, kb_id)
-            official_failure = official.reason if first is not official else None
             self._settle(conn, run_id, supported, official_failure, [s.id for s in pages])
+            self._round_cap_reached(conn, run_id, capped)
 
     def _prices_no_page_shows(
         self, conn: Any, run_id: str, company: str, kb_id: str | None, sources: list[_Source]
@@ -572,6 +665,32 @@ class RunService:
     ) -> None:
         """Apply the label rules that compare claims (`labels.settle`) to one competitor's claims (those
         from `source_ids`) and store what changed."""
+        evidence = self._evidence(conn, run_id, supported, source_ids)
+        settled = settle(evidence, official_failure)
+        for e in evidence:  # a label that changed once claims were compared, such as conflicting or outdated
+            s = settled[e.id]
+            if (s.label, s.reason) != (e.label, e.reason):
+                progress.labelled(conn, run_id, e.id, s.label, s.reason)
+        with conn.cursor() as cur:
+            cur.executemany(
+                "UPDATE claims SET label = %s, reason = %s, replaced_by_id = %s WHERE id = %s",
+                [(s.label, s.reason, s.replaced_by, claim_id) for claim_id, s in settled.items()],
+            )
+
+    def _round_cap_reached(self, conn: Any, run_id: str, claim_ids: set[int]) -> None:
+        """A claim that needed another source but used all its search rounds stays unknown, and says so."""
+        for claim_id in sorted(claim_ids):
+            row = conn.execute(
+                "UPDATE claims SET reason = %s || '; ' || lower(left(reason, 1)) || substr(reason, 2) "
+                "WHERE id = %s AND label = 'unknown' AND reason IS NOT NULL AND reason <> '' "
+                "RETURNING reason",
+                (ROUND_CAP, claim_id),
+            ).fetchone()
+            if row:
+                progress.labelled(conn, run_id, claim_id, "unknown", row["reason"])
+
+    def _evidence(self, conn: Any, run_id: str, supported: set[int], source_ids: list[int]) -> list[Evidence]:
+        """One competitor's claims (those from `source_ids`) as the label rules read them."""
         rows = conn.execute(
             """SELECT c.id, c.company, c.kind, c.plan, c.value_text, c.amount, c.currency, c.billing, c.unit,
                       c.inclusion, c.label, c.reason, s.source_type, s.url, s.page_date
@@ -579,7 +698,7 @@ class RunService:
                WHERE c.run_id = %s AND c.source_id = ANY(%s) ORDER BY c.id""",
             (run_id, source_ids),
         ).fetchall()
-        evidence = [
+        return [
             Evidence(
                 id=r["id"],
                 company=r["company"],
@@ -600,16 +719,6 @@ class RunService:
             )
             for r in rows
         ]
-        settled = settle(evidence, official_failure)
-        for e in evidence:  # a label that changed once claims were compared, such as conflicting or outdated
-            s = settled[e.id]
-            if (s.label, s.reason) != (e.label, e.reason):
-                progress.labelled(conn, run_id, e.id, s.label, s.reason)
-        with conn.cursor() as cur:
-            cur.executemany(
-                "UPDATE claims SET label = %s, reason = %s, replaced_by_id = %s WHERE id = %s",
-                [(s.label, s.reason, s.replaced_by, claim_id) for claim_id, s in settled.items()],
-            )
 
     def _unknown_price(
         self, conn: Any, run_id: str, source_id: int, company: str, reason: str, kb_id: str | None = None

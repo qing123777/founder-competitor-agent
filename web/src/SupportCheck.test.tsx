@@ -19,6 +19,11 @@ describe("SupportCheck", () => {
     expect(screen.queryByText(/NLI support score/)).toBeNull();
   });
 
+  it("shows how many search rounds the claim used", () => {
+    render(<SupportCheck check={{ quote_found: true, numbers_match: true, nli_score: 0.93 }} rounds={2} />);
+    expect(screen.getByText("Search rounds used: 2")).toBeTruthy();
+  });
+
   it("says when the evaluator agent did not check the claim", () => {
     render(<SupportCheck check={null} />);
     expect(screen.getByText("Not checked by the evaluator agent")).toBeTruthy();
