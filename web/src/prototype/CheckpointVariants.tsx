@@ -16,7 +16,19 @@ export const CHECKPOINT_VARIANTS = [
 
 export function currentVariant(): string {
   const query = window.location.hash.split("?")[1] ?? "";
-  return new URLSearchParams(query).get("variant") ?? "A";
+  return new URLSearchParams(query).get("variant") ?? "C";
+}
+
+export const PALETTES = [
+  { key: "ink", name: "Ink (no colour)" },
+  { key: "cobalt", name: "Cobalt blue" },
+  { key: "teal", name: "Deep teal" },
+  { key: "indigo", name: "Indigo on warm paper" },
+];
+
+export function currentPalette(): string {
+  const query = window.location.hash.split("?")[1] ?? "";
+  return new URLSearchParams(query).get("palette") ?? "cobalt";
 }
 
 interface Props {
@@ -143,30 +155,28 @@ export function CheckpointAsideLayout({ followUps, checkpoint, onCheckIn }: Prop
   const open = !checkpoint || editing;
 
   return (
-    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_380px] xl:gap-16">
       <div className="order-2 lg:order-1">{followUps}</div>
       <aside className="order-1 lg:sticky lg:top-6 lg:order-2">
         {open ? (
           <section
             aria-label="Human checkpoint"
-            className="grid gap-5 rounded-lg bg-ink-strong p-5 text-primary-foreground shadow-[0_12px_32px_-12px_oklch(0_0_0/0.45)] [&_*:focus-visible]:outline-white"
+            className="grid gap-5 rounded-xl bg-brand p-6 text-brand-foreground shadow-[0_16px_40px_-16px_color-mix(in_oklch,var(--brand)_70%,transparent)] [&_*:focus-visible]:outline-white"
           >
-            <div className="grid gap-1">
-              <p className="text-xs font-medium tracking-wide text-primary-foreground/60 uppercase">
-                Human checkpoint
-              </p>
-              <h2 className="text-lg font-semibold">Sign off this run</h2>
-            </div>
-            <ol className="grid gap-4 text-sm">
+            <h2 className="flex items-center gap-2 text-lg font-semibold">
+              <UserRound aria-hidden="true" className="size-5" strokeWidth={2.25} />
+              Your sign-off
+            </h2>
+            <ol className="grid gap-4 text-[0.9375rem]">
               <li className="flex gap-3">
-                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary-foreground text-ink-strong">
+                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-foreground text-brand">
                   <Check aria-hidden="true" className="size-3.5" strokeWidth={3} />
                 </span>
                 <span className="pt-0.5">
                   Check the evidence matrix.{" "}
                   <a
                     href="#/design-preview/evidence"
-                    className="text-primary-foreground underline underline-offset-4"
+                    className="text-brand-foreground underline decoration-current underline-offset-4"
                   >
                     Open it
                   </a>
@@ -178,7 +188,7 @@ export function CheckpointAsideLayout({ followUps, checkpoint, onCheckIn }: Prop
                     2
                   </span>
                   <span className="pt-0.5">
-                    Write your decision <span className="text-primary-foreground/60">(optional)</span>
+                    Write your decision <span className="text-brand-foreground/75">(optional)</span>
                   </span>
                 </span>
                 <Textarea
@@ -187,7 +197,7 @@ export function CheckpointAsideLayout({ followUps, checkpoint, onCheckIn }: Prop
                   value={decision}
                   onChange={(e) => setDecision(e.target.value)}
                   placeholder="Price per resolved ticket, because…"
-                  className="border-white/25 bg-white/[0.06] text-primary-foreground placeholder:text-primary-foreground/60"
+                  className="border-white/30 bg-white/[0.08] text-brand-foreground placeholder:text-brand-foreground/70"
                 />
               </li>
               <li className="grid gap-2">
@@ -201,7 +211,7 @@ export function CheckpointAsideLayout({ followUps, checkpoint, onCheckIn }: Prop
                   type="button"
                   disabled={busy}
                   onClick={() => save(decision.trim() || null)}
-                  className="w-full bg-primary-foreground text-ink-strong hover:bg-primary-foreground/90"
+                  className="h-10 w-full bg-brand-foreground text-brand hover:bg-brand-foreground/90"
                 >
                   <PenLine aria-hidden="true" />
                   Sign off
@@ -212,21 +222,18 @@ export function CheckpointAsideLayout({ followUps, checkpoint, onCheckIn }: Prop
         ) : (
           <section
             aria-label="Human checkpoint"
-            className="relative grid animate-drop-in gap-4 overflow-hidden rounded-lg border border-line-strong bg-background p-5"
+            className="relative grid animate-drop-in gap-4 overflow-hidden rounded-xl border border-line-strong bg-card p-6"
           >
             <div
               aria-hidden="true"
-              className="absolute top-4 right-4 grid size-16 rotate-[-12deg] place-items-center rounded-full border-2 border-ink-strong text-center font-mono text-[9px] leading-tight font-bold tracking-wider text-ink-strong"
+              className="absolute top-4 right-4 grid size-16 rotate-[-12deg] place-items-center rounded-full border-2 border-brand text-center font-mono text-[9px] leading-tight font-bold tracking-wider text-brand-ink"
             >
               SIGNED
               <br />
               OFF
             </div>
             <div className="grid gap-1 pr-20">
-              <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                Human checkpoint
-              </p>
-              <h2 className="text-lg font-semibold text-ink-strong">Run signed off</h2>
+              <h2 className="text-lg font-semibold text-ink-strong">Human checkpoint: signed off</h2>
               <time dateTime={checkpoint.reviewed_at} className="font-mono text-xs text-muted-foreground">
                 {when(checkpoint.reviewed_at)}
               </time>

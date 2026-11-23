@@ -14,12 +14,12 @@ export function Shell({ nav, children }: { nav: NavItem[]; children: ReactNode }
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-8 lg:px-12">
           <a
             href="#/"
             className="flex items-center gap-2 text-[0.9375rem] font-bold tracking-tight text-ink-strong no-underline"
           >
-            <span aria-hidden="true" className="grid size-6 place-items-center rounded-sm bg-ink-strong">
+            <span aria-hidden="true" className="grid size-6 place-items-center rounded-sm bg-brand">
               <span className="size-2 rounded-full bg-background" />
             </span>
             {PRODUCT_NAME}
@@ -38,7 +38,7 @@ export function Shell({ nav, children }: { nav: NavItem[]; children: ReactNode }
           </nav>
         </div>
       </header>
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-8 sm:px-6 sm:py-10">
+      <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-4 py-8 sm:px-8 sm:py-10 lg:px-12">
         {children}
       </main>
     </div>

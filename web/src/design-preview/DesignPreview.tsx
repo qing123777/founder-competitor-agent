@@ -1,10 +1,10 @@
 // The design preview (#/design-preview/<screen>): the whole flow on stub data, for review before the
 // full build. Screens 4 and 5 use the real components; 1-3 are mocks of work still being built.
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { Composer } from "@/components/Composer";
 import { EvidenceMatrix } from "@/EvidenceMatrix";
 import { cn } from "@/lib/utils";
-import { CHECKPOINT_VARIANTS, currentVariant } from "@/prototype/CheckpointVariants";
+import { currentPalette, currentVariant, PALETTES } from "@/prototype/CheckpointVariants";
 import { PrototypeSwitcher } from "@/prototype/PrototypeSwitcher";
 import { RunReview } from "@/RunReview";
 import { CompetitorConfirm } from "./CompetitorConfirm";
@@ -21,6 +21,10 @@ const SCREENS = [
 type ScreenId = (typeof SCREENS)[number]["id"];
 
 const href = (id: ScreenId) => `#/design-preview/${id}`;
+const hrefKeep = (id: ScreenId) => {
+  const query = window.location.hash.split("?")[1];
+  return query ? `${href(id)}?${query}` : href(id);
+};
 
 /** The run's five steps. The numbers carry the order, so they stay. */
 function Steps({ current }: { current: ScreenId }) {
@@ -32,7 +36,7 @@ function Steps({ current }: { current: ScreenId }) {
           <li key={s.id} className="flex items-center gap-1">
             {i > 0 ? <span aria-hidden="true" className="h-px w-4 bg-line-strong sm:w-6" /> : null}
             <a
-              href={href(s.id)}
+              href={hrefKeep(s.id)}
               aria-current={s.id === current ? "step" : undefined}
               className={cn(
                 "flex items-center gap-1.5 rounded-md px-2 py-1 no-underline transition-colors hover:bg-secondary",
@@ -44,7 +48,7 @@ function Steps({ current }: { current: ScreenId }) {
                 className={cn(
                   "grid size-5 place-items-center rounded-full border font-mono text-[10px]",
                   s.id === current
-                    ? "border-ink-strong bg-ink-strong text-primary-foreground"
+                    ? "border-brand bg-brand text-brand-foreground"
                     : i < at
                       ? "border-ink-strong"
                       : "border-line-strong",
@@ -66,7 +70,7 @@ function Describe() {
   const [description, setDescription] = useState(PRODUCT_DESCRIPTION);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    window.location.hash = href("competitors");
+    window.location.hash = hrefKeep("competitors");
   };
   return (
     <div className="flex min-h-[60dvh] flex-1 flex-col">
@@ -105,7 +109,7 @@ function Evidence() {
 function Review() {
   const api = useMemo(stubReviewApi, []);
   return (
-    <div className={cn("grid gap-8", currentVariant() === "C" ? "max-w-6xl" : "max-w-3xl")}>
+    <div className={cn("grid gap-8", currentVariant() === "C" ? "" : "max-w-3xl")}>
       <div className="grid gap-1">
         <h2 className="text-xl font-semibold tracking-tight text-ink-strong">Your review</h2>
         <p className="text-[0.8125rem] text-muted-foreground">{PRODUCT_DESCRIPTION}</p>
@@ -118,6 +122,10 @@ function Review() {
 export function DesignPreview({ hash }: { hash: string }) {
   const path = hash.split("?")[0];
   const id = (SCREENS.find((s) => path === href(s.id))?.id ?? "describe") as ScreenId;
+  const palette = currentPalette();
+  useEffect(() => {
+    document.documentElement.dataset.palette = palette;
+  }, [palette]);
   return (
     <div className="flex flex-1 flex-col gap-8">
       <div className="grid gap-4 border-b border-border pb-5">
@@ -127,13 +135,11 @@ export function DesignPreview({ hash }: { hash: string }) {
         <Steps current={id} />
       </div>
       {id === "describe" ? <Describe /> : null}
-      {id === "competitors" ? <CompetitorConfirm nextHref={href("run")} /> : null}
+      {id === "competitors" ? <CompetitorConfirm nextHref={hrefKeep("run")} /> : null}
       {id === "run" ? <LiveProgress /> : null}
       {id === "evidence" ? <Evidence /> : null}
       {id === "review" ? <Review /> : null}
-      {id === "review" ? (
-        <PrototypeSwitcher variants={CHECKPOINT_VARIANTS} current={currentVariant()} />
-      ) : null}
+      <PrototypeSwitcher variants={PALETTES} current={palette} param="palette" />
     </div>
   );
 }

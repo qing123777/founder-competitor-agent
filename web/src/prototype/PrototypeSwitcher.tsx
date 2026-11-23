@@ -7,20 +7,29 @@ export interface VariantInfo {
   name: string;
 }
 
-function setVariant(key: string) {
+function setVariant(key: string, param: string) {
   const [path, query = ""] = window.location.hash.split("?");
   const params = new URLSearchParams(query);
-  params.set("variant", key);
+  params.set(param, key);
   history.replaceState(null, "", `${path}?${params.toString()}`);
   window.dispatchEvent(new HashChangeEvent("hashchange"));
 }
 
-export function PrototypeSwitcher({ variants, current }: { variants: VariantInfo[]; current: string }) {
+export function PrototypeSwitcher({
+  variants,
+  current,
+  param = "variant",
+}: {
+  variants: VariantInfo[];
+  current: string;
+  param?: string;
+}) {
   const index = Math.max(
     0,
     variants.findIndex((v) => v.key === current),
   );
-  const go = (step: number) => setVariant(variants[(index + step + variants.length) % variants.length].key);
+  const go = (step: number) =>
+    setVariant(variants[(index + step + variants.length) % variants.length].key, param);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -44,9 +53,7 @@ export function PrototypeSwitcher({ variants, current }: { variants: VariantInfo
       <button type="button" onClick={() => go(-1)} aria-label="Previous variant" className="px-1">
         ←
       </button>
-      <span>
-        {v.key} ({v.name})
-      </span>
+      <span>{v.name}</span>
       <button type="button" onClick={() => go(1)} aria-label="Next variant" className="px-1">
         →
       </button>

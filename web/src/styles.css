@@ -35,8 +35,63 @@
   --highlight: oklch(0.92 0.12 95);
   --highlight-edge: oklch(0.7 0.14 85);
 
+  /* Brand: action, selection, the current step and the open checkpoint. */
+  --brand: oklch(0.14 0 0);
+  --brand-foreground: oklch(0.99 0 0);
+  --brand-soft: oklch(0.965 0 0);
+  --brand-ink: oklch(0.14 0 0);
+
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   color-scheme: light;
+}
+
+/* PROTOTYPE (branch prototype-checkpoint): palette options, picked by ?palette= in the hash. */
+:root[data-palette="cobalt"] {
+  --brand: oklch(0.49 0.2 262);
+  --brand-foreground: oklch(0.99 0.005 262);
+  --brand-soft: oklch(0.965 0.02 262);
+  --brand-ink: oklch(0.42 0.18 262);
+  --primary: var(--brand);
+  --ring: var(--brand);
+  --background: oklch(0.995 0.002 262);
+  --secondary: oklch(0.962 0.008 262);
+  --muted: oklch(0.975 0.006 262);
+  --border: oklch(0.91 0.01 262);
+  --foreground: oklch(0.21 0.02 262);
+  --ink-strong: oklch(0.17 0.03 262);
+  --muted-foreground: oklch(0.47 0.03 262);
+}
+:root[data-palette="teal"] {
+  --brand: oklch(0.47 0.085 185);
+  --brand-foreground: oklch(0.99 0.005 185);
+  --brand-soft: oklch(0.965 0.02 185);
+  --brand-ink: oklch(0.4 0.08 185);
+  --primary: var(--brand);
+  --ring: var(--brand);
+  --background: oklch(0.995 0.003 185);
+  --secondary: oklch(0.962 0.008 185);
+  --muted: oklch(0.975 0.006 185);
+  --border: oklch(0.91 0.01 185);
+  --foreground: oklch(0.21 0.015 200);
+  --ink-strong: oklch(0.18 0.02 200);
+  --muted-foreground: oklch(0.47 0.02 200);
+}
+:root[data-palette="indigo"] {
+  --brand: oklch(0.45 0.17 285);
+  --brand-foreground: oklch(0.99 0.005 285);
+  --brand-soft: oklch(0.96 0.025 285);
+  --brand-ink: oklch(0.4 0.16 285);
+  --primary: var(--brand);
+  --ring: var(--brand);
+  --background: oklch(0.986 0.006 85);
+  --card: oklch(0.995 0.003 85);
+  --secondary: oklch(0.955 0.01 85);
+  --muted: oklch(0.97 0.008 85);
+  --border: oklch(0.9 0.012 85);
+  --line-strong: oklch(0.76 0.015 85);
+  --foreground: oklch(0.22 0.01 60);
+  --ink-strong: oklch(0.17 0.015 60);
+  --muted-foreground: oklch(0.48 0.015 60);
 }
 
 @theme inline {
@@ -67,6 +122,10 @@
   --color-conflict-tint: var(--conflict-tint);
   --color-highlight: var(--highlight);
   --color-highlight-edge: var(--highlight-edge);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-ink: var(--brand-ink);
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -85,21 +144,21 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    font-size: 0.875rem;
-    line-height: 1.5;
+    font-size: 0.9375rem;
+    line-height: 1.55;
     font-feature-settings: "tnum" 1;
   }
   ::selection {
-    background: oklch(0.2 0 0);
-    color: oklch(0.99 0 0);
+    background: var(--brand);
+    color: var(--brand-foreground);
   }
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
   a {
-    color: var(--ink-strong);
-    text-decoration-color: var(--line-strong);
+    color: var(--brand-ink);
+    text-decoration-color: color-mix(in oklch, var(--brand-ink) 40%, transparent);
     text-underline-offset: 3px;
     text-decoration-thickness: 1px;
   }
