@@ -60,8 +60,9 @@ describe("CompetitorProposal", () => {
     ).toBeTruthy();
     const replydesk = within(region).getByRole("listitem", { name: "Replydesk" });
     expect(within(replydesk).getByText(/web search/)).toBeTruthy();
-    const overlap = within(region).getByRole("table", { name: "Tag overlap" });
-    expect(within(overlap).getAllByRole("row")).toHaveLength(3);
+    // The tags each one shares with the product are marked, not by colour alone.
+    expect(within(tidio).getAllByText("(shared with you)", { exact: false })).toHaveLength(2);
+    expect(within(replydesk).getAllByText("(shared with you)", { exact: false })).toHaveLength(1);
 
     fireEvent.click(within(region).getByRole("button", { name: "Confirm competitors" }));
     expect(onConfirm).toHaveBeenCalledWith([

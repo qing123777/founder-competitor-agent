@@ -112,14 +112,14 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
 
     page.goto(live_app)
     page.get_by_label("Your product and customers").fill("An AI support agent for SaaS companies")
-    page.get_by_role("button", name="Start run").click()
+    page.get_by_role("button", name="Find competitors").click()
 
     # Before any price search, the founder confirms the proposed competitors: here Fernly only.
     proposal = page.get_by_role("region", name="Competitor proposal")
     expect(proposal).to_be_visible(timeout=60_000)
     chip = proposal.get_by_role("listitem", name="Fernly")
-    expect(chip.get_by_text("Found by web search", exact=False)).to_be_visible()
-    expect(chip.get_by_text("Why: shares what it does: customer support")).to_be_visible()
+    expect(chip.get_by_text("Web search only")).to_be_visible()
+    expect(chip.get_by_text("customer support (shared with you)")).to_be_visible()
     expect(proposal.get_by_role("listitem", name="Tidio")).to_be_visible()  # from the company directory
     for other in ("Tidio", "YourGPT"):
         proposal.get_by_role("button", name=f"Remove {other}").click()
@@ -134,9 +134,11 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     page.reload()
     expect(claim).to_be_visible(timeout=10_000)
     claim.get_by_role("button").click()
-    details = progress.get_by_role("region", name=re.compile("^Details of"))
+    details = page.get_by_role("dialog")
     expect(details.get_by_text("Found a price: $49 per seat / month")).to_be_visible()
     expect(details.get_by_text("→ Handed to the evaluator agent")).to_be_visible()
+    page.keyboard.press("Escape")  # the details pop-up hides the page behind it
+    expect(details).to_be_hidden()
 
     release.set()
     expect(progress.get_by_role("listitem").filter(has_text="Verified").first).to_be_visible(timeout=30_000)
