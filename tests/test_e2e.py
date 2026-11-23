@@ -137,6 +137,8 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     details = page.get_by_role("dialog")
     expect(details.get_by_text("Found a price: $49 per seat / month")).to_be_visible()
     expect(details.get_by_text("→ Handed to the evaluator agent")).to_be_visible()
+    page.keyboard.press("Escape")  # the details pop-up hides the page behind it
+    expect(details).to_be_hidden()
 
     release.set()
     expect(progress.get_by_role("listitem").filter(has_text="Verified").first).to_be_visible(timeout=30_000)
