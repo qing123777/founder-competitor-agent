@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -15,9 +16,11 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Any
 
 import psycopg
 import pytest
+from fastapi.testclient import TestClient
 from psycopg import sql
 
 from pricing_agent.settings import Settings
@@ -89,18 +92,54 @@ def database_url(pg_server: str) -> Iterator[str]:
 Script = Callable[[dict], dict]
 
 
+def tool_call(name: str, args: dict) -> dict:
+    return {"id": "call_1", "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}
+
+
+def _has_tool_result(body: dict) -> bool:
+    return any(m.get("role") == "tool" for m in body.get("messages", []))
+
+
+def is_evaluator_request(body: dict) -> bool:
+    """The evaluator agent is a Hermes subagent; its task names the claim it must check."""
+    return "Support check for claim_id" in str(body.get("messages", []))
+
+
 def record_claim_then_stop(**claim: str) -> Script:
     """A model that records one claim with the given fields, then ends its turn."""
 
     def script(body: dict) -> dict:
-        if any(m.get("role") == "tool" for m in body.get("messages", [])):
+        if _has_tool_result(body):
             return {"content": "Recorded the claims."}
-        call = {
-            "id": "call_1",
-            "type": "function",
-            "function": {"name": "record_claim", "arguments": json.dumps(claim)},
-        }
-        return {"tool_calls": [call]}
+        return {"tool_calls": [tool_call("record_claim", claim)]}
+
+    return script
+
+
+def evaluator_runs_the_support_check(body: dict) -> dict:
+    """The evaluator agent's model: call check_support for the claim in its task, then report."""
+    if _has_tool_result(body):
+        return {"content": "Support check done."}
+    claim_id = int(re.findall(r"claim_id (\d+)", str(body["messages"]))[0])
+    return {"tool_calls": [tool_call("check_support", {"claim_id": claim_id})]}
+
+
+def follow_up_model(name: str, args: dict | None = None) -> Script:
+    """The main agent's model for a founder's follow-up: call one follow-up tool, then end its turn."""
+
+    def script(body: dict) -> dict:
+        if _has_tool_result(body):
+            return {"content": "Done."}
+        return {"tool_calls": [tool_call(name, args or {})]}
+
+    return script
+
+
+def main_and_evaluator(main: Script, evaluator: Script = evaluator_runs_the_support_check) -> Script:
+    """One fake model serves both agents, as in the app: each request goes to its sender's script."""
+
+    def script(body: dict) -> dict:
+        return evaluator(body) if is_evaluator_request(body) else main(body)
 
     return script
 
@@ -110,6 +149,7 @@ class FakeLLM:
     base_url: str
     script: Script
     requests: list[dict] = field(default_factory=list)
+    fail_status: int | None = None
 
 
 def _handler_for(llm: FakeLLM) -> type[BaseHTTPRequestHandler]:
@@ -135,6 +175,14 @@ def _handler_for(llm: FakeLLM) -> type[BaseHTTPRequestHandler]:
                 self._send("application/json", b"{}")
                 return
             llm.requests.append(body)
+            if llm.fail_status:  # a provider that is down or out of quota
+                self.send_response(llm.fail_status)
+                payload = json.dumps({"error": {"message": "quota exceeded", "type": "rate_limit"}}).encode()
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+                return
             spec = llm.script(body)
             msg: dict = {"role": "assistant", "content": spec.get("content")}
             finish = "stop"
@@ -217,8 +265,60 @@ def pages(tmp_path: Path) -> Pages:
     return Pages(root)
 
 
+# ---- fake NLI provider: speaks the Hugging Face text-classification format, like the real one ----
+
+
+@dataclass
+class FakeNLI:
+    """Scores each (premise, hypothesis) pair with `entailment(premise, hypothesis)`."""
+
+    url: str
+    entailment: Callable[[str, str], float] = lambda premise, hypothesis: 0.97
+    before_answer: Callable[[], None] = lambda: None
+    requests: list[dict] = field(default_factory=list)
+
+
+def _nli_handler_for(nli: FakeNLI) -> type[BaseHTTPRequestHandler]:
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+        def do_POST(self) -> None:
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            nli.requests.append(body)
+            nli.before_answer()
+            pair = body["inputs"]
+            score = nli.entailment(pair["text"], pair["text_pair"])
+            rest = (1 - score) / 2
+            labels = [
+                {"label": "entailment", "score": score},
+                {"label": "neutral", "score": rest},
+                {"label": "contradiction", "score": rest},
+            ]
+            payload = json.dumps(sorted(labels, key=lambda x: -x["score"])).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+    return Handler
+
+
 @pytest.fixture
-def settings(database_url: str, fake_llm: FakeLLM, pages: Pages, tmp_path: Path) -> Settings:
+def fake_nli() -> Iterator[FakeNLI]:
+    nli = FakeNLI(url="")
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _nli_handler_for(nli))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    nli.url = f"http://127.0.0.1:{server.server_port}/nli"
+    yield nli
+    server.shutdown()
+
+
+@pytest.fixture
+def settings(
+    database_url: str, fake_llm: FakeLLM, fake_nli: FakeNLI, pages: Pages, tmp_path: Path
+) -> Settings:
     return Settings(
         database_url=database_url,
         llm_base_url=fake_llm.base_url,
@@ -226,6 +326,7 @@ def settings(database_url: str, fake_llm: FakeLLM, pages: Pages, tmp_path: Path)
         llm_model="fake-model",
         fetch_fixture_dir=pages.root,
         hermes_home=tmp_path / "hermes",
+        nli_url=fake_nli.url,
     )
 
 
@@ -236,6 +337,17 @@ def wait_for(check: Callable[[], bool], timeout: float = 120) -> None:
             return
         time.sleep(0.1)
     raise AssertionError("condition not met in time")
+
+
+def start_run(client: TestClient, url: str = "https://fernly.example/pricing") -> dict:
+    """Start a run through the API, wait for it to end, and return it."""
+    res = client.post(
+        "/api/runs", json={"product_description": "AI support agent for SaaS", "competitor_url": url}
+    )
+    assert res.status_code == 201
+    run_id = res.json()["id"]
+    wait_for(lambda: client.get(f"/api/runs/{run_id}").json()["status"] != "running")
+    return client.get(f"/api/runs/{run_id}").json()
 
 
 # ---- the standard example: one competitor's pricing page and a model that reads it ----
@@ -254,8 +366,87 @@ def pricing_page_and_model(
     value_text: str = "$49 per seat / month",
     quote: str = PRICING_QUOTE,
 ) -> None:
-    """Save Fernly's pricing page and script the model to record one Pro price claim from it."""
+    """Save Fernly's pricing page and script the main agent to record one Pro price claim from it; the
+    evaluator agent then runs the support check on it."""
     pages.add(PRICING_URL, PRICING_HTML)
-    fake_llm.script = record_claim_then_stop(
-        company="Fernly", plan="Pro", kind="price", value_text=value_text, quote=quote
+    fake_llm.script = main_and_evaluator(
+        record_claim_then_stop(company="Fernly", plan="Pro", kind="price", value_text=value_text, quote=quote)
     )
+
+
+# ---- provider fallback: a second fake LLM, and a fake web for live fetch, Scrapfly and search APIs ----
+
+
+@pytest.fixture
+def backup_llm() -> Iterator[FakeLLM]:
+    """A second fake LLM, for the next provider in the chain."""
+    llm = FakeLLM(base_url="", script=lambda body: {"content": "No script set."})
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _handler_for(llm))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    llm.base_url = f"http://127.0.0.1:{server.server_port}/v1"
+    yield llm
+    server.shutdown()
+
+
+@dataclass
+class Route:
+    body: str = ""
+    status: int = 200
+    content_type: str = "text/html; charset=utf-8"
+    headers: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass
+class FakeWeb:
+    """One local server standing in for websites and for the Scrapfly and search APIs.
+
+    Routes are keyed by path; `requests` records (method, path with query, body) for every call."""
+
+    base_url: str = ""
+    routes: dict[str, Route] = field(default_factory=dict)
+    requests: list[tuple[str, str, str]] = field(default_factory=list)
+
+    def add(self, path: str, body: str = "", **route: Any) -> str:
+        self.routes[path] = Route(body=body, **route)
+        return self.base_url + path
+
+    def calls_to(self, path: str) -> list[tuple[str, str, str]]:
+        return [r for r in self.requests if r[1].split("?")[0] == path]
+
+
+def _web_handler(web: FakeWeb) -> type[BaseHTTPRequestHandler]:
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+        def _serve(self, method: str) -> None:
+            length = int(self.headers.get("Content-Length") or 0)
+            body = self.rfile.read(length).decode() if length else ""
+            web.requests.append((method, self.path, body))
+            route = web.routes.get(self.path.split("?")[0], Route(body="Not found", status=404))
+            payload = route.body.encode()
+            self.send_response(route.status)
+            self.send_header("Content-Type", route.content_type)
+            for name, value in route.headers.items():
+                self.send_header(name, value)
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def do_GET(self) -> None:
+            self._serve("GET")
+
+        def do_POST(self) -> None:
+            self._serve("POST")
+
+    return Handler
+
+
+@pytest.fixture
+def fake_web() -> Iterator[FakeWeb]:
+    web = FakeWeb()
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _web_handler(web))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    web.base_url = f"http://127.0.0.1:{server.server_port}"
+    yield web
+    server.shutdown()

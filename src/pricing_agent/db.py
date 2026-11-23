@@ -27,9 +27,14 @@ CREATE TABLE IF NOT EXISTS sources (
     url TEXT NOT NULL,
     source_type TEXT NOT NULL CHECK (source_type IN ('official', 'third-party', 'archived copy')),
     access_state TEXT NOT NULL
-        CHECK (access_state IN ('readable', 'javascript only', 'blocked', 'contact sales')),
+        CHECK (access_state IN ('readable', 'javascript only', 'blocked', 'contact sales', 'unreachable')),
     read_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Databases made before 'unreachable' existed keep the old check; replace it.
+ALTER TABLE sources DROP CONSTRAINT IF EXISTS sources_access_state_check;
+ALTER TABLE sources ADD CONSTRAINT sources_access_state_check
+    CHECK (access_state IN ('readable', 'javascript only', 'blocked', 'contact sales', 'unreachable'));
 
 CREATE TABLE IF NOT EXISTS saved_pages (
     id BIGSERIAL PRIMARY KEY,
@@ -53,15 +58,40 @@ CREATE TABLE IF NOT EXISTS claims (
     billing TEXT,
     quote TEXT NOT NULL DEFAULT '',
     source_id BIGINT NOT NULL REFERENCES sources (id),
-    label TEXT NOT NULL
-        CHECK (label IN ('verified', 'company-claimed', 'outdated', 'conflicting', 'unknown')),
-    reason TEXT NOT NULL,
+    -- Empty until the evaluator agent has checked the claim.
+    label TEXT CHECK (label IN ('verified', 'company-claimed', 'outdated', 'conflicting', 'unknown')),
+    reason TEXT,
+    quote_found BOOLEAN,
+    numbers_match BOOLEAN,
     nli_score REAL,
     rounds_used INTEGER NOT NULL DEFAULT 1,
     replaces_id BIGINT REFERENCES claims (id),
     founder_pick BIGINT REFERENCES sources (id)
 );
 CREATE INDEX IF NOT EXISTS claims_run ON claims (run_id);
+-- Databases made before the evaluator agent (ticket #4).
+ALTER TABLE claims ALTER COLUMN label DROP NOT NULL;
+ALTER TABLE claims ALTER COLUMN reason DROP NOT NULL;
+ALTER TABLE claims ADD COLUMN IF NOT EXISTS quote_found BOOLEAN;
+ALTER TABLE claims ADD COLUMN IF NOT EXISTS numbers_match BOOLEAN;
+ALTER TABLE claims ADD COLUMN IF NOT EXISTS nli_score REAL;
+-- Run records (ticket #8): what each run used of its limits; empty while it runs.
+ALTER TABLE runs ADD COLUMN IF NOT EXISTS run_seconds REAL;
+ALTER TABLE runs ADD COLUMN IF NOT EXISTS tool_calls INTEGER;
+ALTER TABLE runs ADD COLUMN IF NOT EXISTS direction_questions INTEGER NOT NULL DEFAULT 0;
+-- Why the run stopped early ("Time limit reached", "Tool call limit reached"), or empty.
+ALTER TABLE runs ADD COLUMN IF NOT EXISTS limit_reached TEXT;
+
+CREATE TABLE IF NOT EXISTS provider_switches (
+    id BIGSERIAL PRIMARY KEY,
+    run_id UUID NOT NULL REFERENCES runs (id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('llm', 'search', 'fetch')),
+    from_provider TEXT NOT NULL,
+    to_provider TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS provider_switches_run ON provider_switches (run_id);
 """
 
 

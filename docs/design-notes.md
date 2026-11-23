@@ -22,9 +22,25 @@ Sandbox result (2026-11-21, Hermes commit `a3b993b`, real `AIAgent` and `delegat
 - The per-claim counter must also count `steer` and `continue`, not only `spawn`.
 - Install needs Python 3.14 and `uv sync --frozen`; a plain install failed on a pinned-version clash.
 
+As built in ticket #4 (2026-11-22, not yet reviewed by the user):
+- Code, not the main agent's model, hands each claim to the evaluator agent: the `record_claim` tool stores the claim unchecked and calls `delegate_task` itself with `background=True`, one subagent per claim. So no claim can skip the evaluator agent. The evaluator agent calls the `check_support` tool, which runs the support check in code and stores the label. A claim no evaluator agent checked ends unknown with the reason "The evaluator agent did not check the claim".
+- Inside the app's long-running process (Hermes embedded, no gateway) delegation is non-blocking: a test makes the support check wait until the main agent has ended its turn, and fails if delegation blocks. The run waits for the evaluator agents with `has_live_for_session`, up to 300 seconds (untested number; ticket #8 owns limits). Completion events stay in Hermes' in-memory queue, which nothing reads; harmless at demo scale. Since ticket #8 that wait ends at the run's time limit instead.
+- Children inherit the parent's toolsets, so the main agent also sees `check_support`; the tool refuses calls from the main agent's session. The models never see `delegate_task` (their toolset is `pricing` only), so only code spawns, and nothing steers or continues an evaluator agent.
+- More than `delegation.max_concurrent_children` (default 10) claims at once makes the next spawn fall back to blocking; it still works, only slower.
+- The NLI provider is any HTTP endpoint in the Hugging Face text-classification format (`NLI_URL`, optional `NLI_API_KEY`), meant for a self-hosted `cross-encoder/nli-deberta-v3-small` (Apache-2.0; declared in `docs/ai-disclosure.md`). Where the real model runs is still open. Without `NLI_URL`, no claim can be verified. The support check also compares every number in the claim with the quote in code, and the hypothesis sent to the model states only the value ("It costs $49 per seat / month."), since the quote rarely names the company or plan.
+
+As built in ticket #8 (2026-11-22, not yet reviewed by the user):
+- `src/pricing_agent/limits.py` holds the limits (`RunLimits`: 600 s, 100 tool calls, 3 search rounds per claim) and one `RunBudget` per run. Tests pass smaller limits through `Settings.run_limits`.
+- Tool calls are counted in our own tool handlers (`record_claim`, `check_support`, `search_knowledge_base`), across the main agent and every evaluator agent, because Hermes' iteration budget is per agent. Any tool added later must call `budget.use_tool_call()` too. An evaluator agent's call is counted against the run that owns its claim id; a call with an unknown claim id is refused without being counted (bounded by Hermes' own per-agent budget). Each `delegate_task` spawn of an evaluator agent counts as one tool call too, as spec #1 asks (it counts `spawn`, `steer` and `continue`; only spawns happen). A refused spawn leaves its claim unchecked, so it ends unknown with the limit reason. So a claim costs 3 calls: `record_claim`, the spawn, `check_support`.
+- `search_knowledge_base` is counted against the main agent's run. An evaluator agent's session cannot be traced to its run (Hermes does not tell us its session id), so its calls are refused without being counted; its task never needs the knowledge base.
+- At a limit, code refuses further tool calls, interrupts the main agent and its evaluator agents, and the run returns what it has. The main agent runs on its own thread, so the run ends at the deadline even if an interrupt does not stop it. Unfinished claims (every claim of the run still without a label, a check cut off mid-way included) become unknown with "Time limit reached" or "Tool call limit reached" (the reason names the limit that was hit, so the founder knows which one). A check or claim that lands after that cannot change the result. When a run stops at a limit, a claim whose evaluator agent had already ended without checking it also gets the limit reason, since Hermes does not report per claim which evaluator ended. The fetch before the agents is not cut off by the deadline yet; real fetching (#9) has its own per-request timeouts, not tied to the run's deadline. If no claim was recorded yet, the run adds one unknown price claim with that reason.
+- The deadline counts from the start of the run, Hermes' one-off import (about 8-20 s on the first run in a process) included.
+- Search rounds: reading the competitor's page is each claim's first round, stored in `claims.rounds_used`. Nothing searches a second time yet (#9 added search providers, but no run searches again for a claim), so the 3-round cap (`RunBudget.use_round`) is only tested below the Run seam; the first ticket that searches again for a claim (#6) must call it and end the claim unknown with "Search round cap reached".
+- Run records live on `runs`: `run_seconds`, `tool_calls`, `direction_questions` (0 until #12) and `limit_reached`, returned as `records` by `GET /api/runs/{id}`. Provider switches are stored per run since #9 (`provider_switches` table, returned as `provider_switches`): the main agent's LLM switches, search and fetch switches, and since the batch review also each follow-up's LLM switches. An evaluator agent's LLM switches are not stored: Hermes builds it without our status callback, so only Hermes' own `Fallback activated` log line (INFO) notes them.
+
 It checks every claim, not only conflicting ones. After the main agent finds a claim, the evaluator agent does two jobs:
 
-1. **Support check**: code confirms the quote is really on the page. Then an NLI model (natural language inference: does this quote support this claim?) checks the meaning, so the same fact in different words still counts. Open-weight, from Hugging Face; which model is not decided.
+1. **Support check**: code confirms the quote is really on the page. Then an NLI model (natural language inference: does this quote support this claim?) checks the meaning, so the same fact in different words still counts. Open-weight, from Hugging Face; the code is built for `cross-encoder/nli-deberta-v3-small` (see As built in ticket #4).
 2. **Cross-check**: fixed rules, not a model, decide when to look for another source.
 
 | Claim | Cross-check |
@@ -87,6 +103,13 @@ Decided 2026-11-22:
 - The founder can browse and search the knowledge base on its own page, as a directory of AI agent companies. Same data the agents read; no second store.
 - Each company also gets a few tags: what it does, its customer type and its pricing unit. Before the run, the founder describes their product; the main agent ranks companies by how many tags overlap and proposes the closest as competitors. The UI shows this as an overlap map the founder picks from (to try; it needs a clear product description). Tags live in Postgres; no graph database.
 
+Built in #10 (2026-11-22):
+- Datasets and licences, checked 2026-11-22 on each Hugging Face dataset card (`license: mit`): [DeepNLP/AI-Agent-Marketplace-Index](https://huggingface.co/datasets/DeepNLP/AI-Agent-Marketplace-Index) (MIT, revision `1841a45c`) and [DeepNLP/ai-agent-directory](https://huggingface.co/datasets/DeepNLP/ai-agent-directory) (MIT, revision `7d4b772b`). They are recorded in the seed file too. Only the company name and website are used, to pick candidates. Neither has a price field. Many index rows are articles or blog posts, not vendors, so candidates are picked by hand. The ai-agent-directory rows are directories and large platforms, so none are used yet. Avoided: `Meo-Advisors/ai-platforms-catalog` (CC-BY-NC), `e2b-dev/awesome-ai-agents` ("Other" licence).
+- Pipeline: `scripts/knowledge_drafts.py` holds the drafted rows, with each fact tied to an official pricing or About page plus a quote. `scripts/build_knowledge_seed.py` reads each page and runs the checks in `pricing_agent.knowledge_seed`. It writes only passing facts to `data/knowledge_base/seed.json`, dated with the read day. The app rebuilds the knowledge base from that file at every start.
+- Checks today are code only: known field, no price, and the quote is on the saved page (or the URL is on the site that was read). The evaluator agent's support check (#4, now built) plugs in as one more `Check` once an NLI endpoint runs. Until then, whether the quote supports the drafted value was judged by the agent that drafted it. Each fact's `checked_by` says which checks it passed.
+- Read-only for agents: they reach the knowledge base only through the `search_knowledge_base` tool. Its connection is a read-only Postgres transaction, so a write fails.
+- Claims still store `company` text. Linking a claim to a knowledge base `company_id` is left for #11 (competitor proposal).
+
 ## Features included in each plan (decided 2026-11-22)
 
 What each plan includes, such as limits, seats and key features, is a claim and is checked like a price, because it shapes what the price buys. It appears in the evidence matrix next to the price. A general feature-by-feature product review is not built.
@@ -148,7 +171,7 @@ Subagents cannot ask the founder (`clarify` is blocked for them). When a subagen
 - Skills: `grounded-citations` accepts a quote only if it appears word for word in the fetched page, close to our code check. `product-price-monitor` keeps the last good value when a fetch fails.
 - Models: subagents share one `delegation.model`, which can differ from the main agent's model; per-task models need the `advanced-delegation` plugin. `output_schema` on a delegated task gives one retry when the output does not fit.
 - Web app: use `/v1/runs` (events over SSE, plus `/approval` and `/clarify` endpoints) with server-side session history; `/v1/chat/completions` is stateless and makes delegation blocking.
-- Hermes' own guide says a free Nemotron 3 Ultra period ended in June 2026; check whether that affects the NVIDIA API catalog or only Hermes' own route.
+- Hermes' own guide says a free Nemotron 3 Ultra period ended in June 2026; check whether that affects the NVIDIA API catalog or only Hermes' own route. Checked 2026-11-22: NVIDIA's free status is not confirmed (docs say free for prototyping; a staff post calls it a credit-limited trial), so NVIDIA is left out of the default LLM chain. See `docs/ai-disclosure.md`.
 
 ## Runtime services (researched 2026-11-21; Scrapfly and Neon chosen 2026-11-22, the rest still candidates)
 
@@ -164,7 +187,7 @@ Recommended picks from one research pass. Items marked unverified were not found
 
 Fallback chains (decided 2026-11-22):
 
-- LLM, search and scraping: code tries the providers in the order in the table. On an error or a used-up quota it moves to the next one. When all fail, the claim is labelled unknown with the reason, or the founder is told. Each switch is logged, for the AI Disclosure and for debugging.
+- LLM, search and scraping: code tries the providers in the order in the table (as built in #9: LLM Groq then OpenRouter `:free`, NVIDIA only as an optional first endpoint; search Tavily then Hermes keyless search; fetch plain then Scrapfly once for a bot check; the live list is `docs/ai-disclosure.md`). On an error or a used-up quota it moves to the next one. When all fail, the claim is labelled unknown with the reason, or the founder is told. Each switch is logged, for the AI Disclosure and for debugging.
 - Database: no automatic switch, since data written to one database would be missing from the other. Neon only; the data is exported to a seed file in the repo on a schedule, and if Neon fails the database is rebuilt on Aiven from that file by hand.
 
 Key expiry: OpenRouter keys can be set to expire; for the others it is unverified.
@@ -180,6 +203,22 @@ Support only five kinds of messages:
 - Asking the founder for a usage number a comparable bill needs. These do not count toward the 3 direction questions.
 - Follow-up questions on results, using collected evidence first.
 - Off-topic messages, with a short reply that returns to the task.
+
+As built in ticket #14 (2026-11-22, not yet reviewed by the user):
+- A finished run waits at the human checkpoint. The founder presses "I've reviewed this" (stored with no decision) or types a decision; the latest one is stored per run (`checkpoints` table) and can be changed. Follow-ups work before and after it.
+- A follow-up's LLM moves down the same fallback chain as a run; each switch is logged and stored with the run it asks about (added in the batch review).
+- For a follow-up, the main agent's model only picks one of three tools: `answer_from_evidence` (answer plus citation numbers from this run), `start_new_search` (a competitor's pricing page web address), or `off_topic`. Code writes the off-topic reply and the new-run reply, and drops citations that are not in the run. Every follow-up is stored (`followups` table).
+- A new search starts a separate run with the same product description and only the new competitor's page, so it gets fresh limits; the earlier run stays as a record. The founder opens it from the reply.
+- Numbers are read one way everywhere (`numbers.py`, used by the support check and the no-price rule): "49,99" is a decimal comma, "1,299" a thousands separator.
+- The no-price rule is enforced in code (`no_price.py`): a question asking what the founder should charge never reaches the model and gets a fixed reply pointing to the evidence matrix, with no number. Any model reply that advises a price, or names an amount no collected claim states, is replaced by that same reply. Both are word lists and patterns; they will miss some phrasings and may catch a harmless one.
+
+## Left open after the batch review (2026-11-23)
+
+- #10: the seed rows are not yet checked by the evaluator agent's support check; that needs a running NLI endpoint.
+- #11: the main agent's prompt does not mention the knowledge base, so it may never call `search_knowledge_base`.
+- A `failed` run can still take a checkpoint and follow-ups. Kept on purpose: the founder can still record a decision and ask about what was collected.
+- The fetch timeout is not tied to the run's deadline, so a slow fetch can push a run past 10 minutes.
+- `SupportCheck` does not show the rounds used; `rounds_used` is on the claim only.
 
 ## Saved pages (decided)
 

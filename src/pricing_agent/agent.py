@@ -1,14 +1,27 @@
-"""The main agent: a Hermes AIAgent that reads a saved page and records claims through a fixed form."""
+"""The two Hermes agents.
+
+The main agent reads a saved page and records claims through a fixed form. Each recorded claim is handed at
+once to the evaluator agent: a Hermes subagent (`delegate_task`) with its own context window, which runs the
+support check through the `check_support` tool. Delegation runs in the background, so the main agent keeps
+working while claims are checked; this needs the long-running app process (see `main.py`).
+"""
 
 from __future__ import annotations
 
 import json
+import logging
 import os
 import threading
-from collections.abc import Callable
-from typing import Any
+import time
+from collections.abc import Callable, Sequence
+from typing import Any, cast
 
+from pricing_agent.knowledge import SEARCH_TOOL_SCHEMA, search_tool
+from pricing_agent.limits import TIME_LIMIT, RunBudget
+from pricing_agent.llm_chain import LLMChain, SwitchSink
 from pricing_agent.providers import LLMConfig
+
+log = logging.getLogger(__name__)
 
 TOOLSET = "pricing"
 
@@ -38,29 +51,139 @@ RECORD_CLAIM_SCHEMA: dict[str, Any] = {
     },
 }
 
+CHECK_SUPPORT_SCHEMA: dict[str, Any] = {
+    "name": "check_support",
+    "description": (
+        "Evaluator agent only. Run the support check on one claim: code confirms its quote is on the saved "
+        "page, then an NLI model confirms the quote supports the claim. Returns the label and reason."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {"claim_id": {"type": "integer", "description": "The claim to check."}},
+        "required": ["claim_id"],
+    },
+}
+
 SYSTEM_PROMPT = (
     "You extract pricing facts from one saved web page for a founder comparing competitors. "
     "Use only the page text you are given. For each price, and for each thing a plan includes, call "
     "record_claim once, with the exact quote from the page. Never guess a value that is not on the page. "
-    "Never suggest a price for the founder's own product."
+    "Never suggest a price for the founder's own product. Each claim you record is checked by the "
+    "evaluator agent; you do not check claims yourself."
 )
 
 
-ClaimSink = Callable[[dict[str, Any]], None]
-"""Called once per recorded claim, at once, so the claim is stored while the agent is still working."""
+def evaluator_task(claim_id: int, claim: dict[str, Any]) -> dict[str, str]:
+    """The evaluator agent's task. It sees only this, not the main agent's conversation."""
+    return {
+        "goal": (
+            f"Support check for claim_id {claim_id}. Call check_support with claim_id {claim_id} once, "
+            "then reply with the label and reason it returns, in one line. Do not change the result."
+        ),
+        "context": "The claim, as the main agent recorded it:\n" + json.dumps(claim, ensure_ascii=False),
+    }
 
-_sinks: dict[str, ClaimSink] = {}
+
+RecordClaim = Callable[[dict[str, Any]], int]
+"""Stores one recorded claim, not yet checked, and returns its id."""
+CheckClaim = Callable[[int], dict[str, Any]]
+"""Runs the support check on one claim, stores the result, and returns it for the evaluator agent."""
+
+
+class _Run:
+    def __init__(self, agent: Any, record: RecordClaim, check: CheckClaim, budget: RunBudget) -> None:
+        self.agent = agent
+        self.record = record
+        self.check = check
+        self.budget = budget
+
+
+def _refused(reason: str) -> str:
+    return json.dumps({"error": f"{reason}: the run has stopped. Do not call any more tools."})
+
+
+_runs: dict[str, _Run] = {}  # main agent's session id -> its run, while the main agent works
+# claim id -> its run, until the evaluator agent runs the claim's support check
+_pending: dict[int, _Run] = {}
 _lock = threading.Lock()
+# Hermes builds child agents on the calling thread, and building them is not thread-safe.
+_spawn_lock = threading.Lock()
 _registered = False
 
 
 def _record_claim(args: dict[str, Any], session_id: str | None = None, **_: Any) -> str:
     with _lock:
-        sink = _sinks.get(session_id or "")
-    if sink is None:
+        run = _runs.get(session_id or "")
+    if run is None:
         return json.dumps({"error": "No run is collecting claims for this session."})
-    sink(dict(args))
-    return json.dumps({"ok": True})
+    if reason := run.budget.use_tool_call():
+        return _refused(reason)
+    claim = dict(args)
+    claim_id = run.record(claim)
+    if reason := _spawn_evaluator(run, claim_id, claim):
+        return _refused(reason)  # stored but never checked, so it ends unknown with the reason
+    return json.dumps({"ok": True, "claim_id": claim_id, "status": "handed to the evaluator agent"})
+
+
+def _spawn_evaluator(run: _Run, claim_id: int, claim: dict[str, Any]) -> str | None:
+    """Start the evaluator agent on one claim, in the background. A claim it never checks ends unknown.
+
+    The spawn counts as one tool call of the run (spec #1: the counter counts each `spawn`, `steer` and
+    `continue`). Code only ever spawns: the agents' models never see `delegate_task`, since their toolset is
+    `pricing` alone, so no `steer` or `continue` happens. Returns why the spawn was refused, or None."""
+    from tools.delegate_tool import delegate_task
+
+    if reason := run.budget.use_tool_call():
+        return reason
+    with _lock:
+        _pending[claim_id] = run
+    with _spawn_lock:
+        result = delegate_task(
+            tasks=[evaluator_task(claim_id, claim)], background=True, parent_agent=run.agent
+        )
+    try:
+        status = json.loads(result).get("status")
+    except ValueError:
+        status = None
+    if status != "dispatched":
+        log.warning("evaluator agent for claim %s was not dispatched in the background: %s", claim_id, result)
+    return None
+
+
+def _check_support(args: dict[str, Any], session_id: str | None = None, **_: Any) -> str:
+    with _lock:
+        main_run = _runs.get(session_id or "")
+    if main_run is not None:
+        if reason := main_run.budget.use_tool_call():
+            return _refused(reason)
+        return json.dumps({"error": "Only the evaluator agent runs the support check."})
+    try:
+        claim_id = int(args.get("claim_id"))  # pyright: ignore[reportArgumentType]
+    except (TypeError, ValueError):
+        return json.dumps({"error": "claim_id must be a number."})
+    with _lock:
+        run = _pending.get(claim_id)
+    if run is None:
+        return json.dumps({"error": f"Claim {claim_id} is not waiting for a support check."})
+    if reason := run.budget.use_tool_call():
+        return _refused(reason)  # the claim stays unchecked, so it ends unknown with the reason
+    with _lock:
+        if _pending.pop(claim_id, None) is None:
+            return json.dumps({"error": f"Claim {claim_id} is not waiting for a support check."})
+    return json.dumps(run.check(claim_id))
+
+
+def _search_knowledge_base(args: dict[str, Any], session_id: str | None = None, **kwargs: Any) -> str:
+    """The knowledge base search, counted as one tool call of the main agent's run. An evaluator agent's
+    session is not tied to a run Hermes lets us look up, so its calls are refused without being counted
+    (bounded by Hermes' own per-agent budget); its task never needs the knowledge base."""
+    with _lock:
+        run = _runs.get(session_id or "")
+    if run is None:
+        return json.dumps({"error": "Only the main agent of a run searches the knowledge base."})
+    if reason := run.budget.use_tool_call():
+        return _refused(reason)
+    return search_tool(args, **kwargs)
 
 
 def _ensure_hermes(hermes_home: str) -> None:
@@ -71,38 +194,116 @@ def _ensure_hermes(hermes_home: str) -> None:
     os.environ.setdefault("HERMES_HOME", hermes_home)
     os.environ.setdefault("HERMES_DISABLE_PLUGINS", "1")
     os.makedirs(os.environ["HERMES_HOME"], exist_ok=True)
+    import tools.delegate_tool  # noqa: F401  (registers delegate_task)
     from tools.registry import registry
 
     registry.register(name="record_claim", toolset=TOOLSET, schema=RECORD_CLAIM_SCHEMA, handler=_record_claim)
+    registry.register(
+        name="check_support", toolset=TOOLSET, schema=CHECK_SUPPORT_SCHEMA, handler=_check_support
+    )
+    # Read only: the knowledge base's own connection refuses writes.
+    registry.register(
+        name="search_knowledge_base",
+        toolset=TOOLSET,
+        schema=SEARCH_TOOL_SCHEMA,
+        handler=_search_knowledge_base,
+    )
     _registered = True
 
 
-def extract_claims(
-    *, run_id: str, page_url: str, page_text: str, llm: LLMConfig, hermes_home: str, on_claim: ClaimSink
-) -> None:
-    """Run the main agent on one saved page; each claim it records goes to `on_claim` straight away."""
+def _wait_for_evaluators(session: str, budget: RunBudget) -> None:
+    from tools.async_delegation import has_live_for_session
+
+    while has_live_for_session(parent_session_id=session) and not budget.limit_reached():
+        time.sleep(0.1)
+
+
+def _stop_agents(agent: Any, session: str, reason: str) -> None:
+    """Interrupt the main agent and its evaluator agents. Their late tool calls are refused anyway."""
+    from tools.async_delegation import interrupt_for_session
+
+    try:
+        agent.interrupt(reason)
+        interrupt_for_session(parent_session_id=session, reason=reason)
+    except Exception:  # stopping must never fail the run, which returns what it has
+        log.exception("could not interrupt the agents of %s", session)
+
+
+def find_and_check_claims(
+    *,
+    run_id: str,
+    page_url: str,
+    page_text: str,
+    llm: LLMConfig,
+    hermes_home: str,
+    record: RecordClaim,
+    check: CheckClaim,
+    budget: RunBudget,
+    fallbacks: Sequence[LLMConfig] = (),
+    on_switch: SwitchSink | None = None,
+) -> str | None:
+    """Run the main agent on one saved page. Each claim it records goes to `record` straight away and then to
+    the evaluator agent, which calls `check`. Returns once every evaluator agent has finished, or when the
+    run reaches a limit in `budget`; claims left without a label are the caller's to settle.
+
+    Hermes moves down `fallbacks` in order when a provider errors or runs out of quota; each switch of the
+    main agent goes to `on_switch`. Evaluator agents inherit the same chain (Hermes gives an unpinned
+    delegated child its parent's fallback chain), but their switches are not recorded. Returns None, or why
+    every LLM provider failed (for the server log, not for visitors)."""
     _ensure_hermes(hermes_home)
     from run_agent import AIAgent
 
     session = f"run-{run_id}"
+    chain = LLMChain(llm, fallbacks, on_switch)
+    agent = AIAgent(
+        # Typed as one dict, but Hermes takes an ordered list too (agent_init_fallback.py).
+        fallback_model=cast(Any, chain.hermes_fallbacks()),
+        status_callback=chain.on_status,
+        base_url=llm.base_url,
+        api_key=llm.api_key,
+        provider="custom",
+        model=llm.model,
+        enabled_toolsets=[TOOLSET],
+        quiet_mode=True,
+        skip_memory=True,
+        skip_context_files=True,
+        skip_background_review=True,
+        max_iterations=20,
+        session_id=session,
+        ephemeral_system_prompt=SYSTEM_PROMPT,
+    )
+    run = _Run(agent, record, check, budget)
+    budget.on_stop(lambda: _stop_agents(agent, session, budget.stopped_reason or TIME_LIMIT))
+    # Interrupts the agents at the deadline, so a main agent waiting on its model stops then, not later.
+    deadline = threading.Timer(budget.remaining(), budget.stop, args=(TIME_LIMIT,))
+    deadline.daemon = True
+    deadline.start()
     with _lock:
-        _sinks[session] = on_claim
+        _runs[session] = run
+
+    results: list[dict[str, Any]] = []
+    crashed: list[BaseException] = []
+
+    def converse() -> None:
+        try:
+            results.append(agent.run_conversation(f"Saved page from {page_url}:\n\n{page_text}"))
+        except BaseException as exc:  # raised again on the run's thread below
+            crashed.append(exc)
+
+    # On its own thread, so the run ends at its time limit even if an interrupt does not stop the agent.
+    main = threading.Thread(target=converse, daemon=True)
+    main.start()
+    while main.is_alive() and not budget.limit_reached():
+        main.join(timeout=0.1)
     try:
-        agent = AIAgent(
-            base_url=llm.base_url,
-            api_key=llm.api_key,
-            provider="custom",
-            model=llm.model,
-            enabled_toolsets=[TOOLSET],
-            quiet_mode=True,
-            skip_memory=True,
-            skip_context_files=True,
-            skip_background_review=True,
-            max_iterations=20,
-            session_id=session,
-            ephemeral_system_prompt=SYSTEM_PROMPT,
-        )
-        agent.run_conversation(f"Saved page from {page_url}:\n\n{page_text}")
-    finally:
         with _lock:
-            _sinks.pop(session, None)
+            _runs.pop(session, None)
+        if crashed and not budget.limit_reached():
+            raise crashed[0]
+        _wait_for_evaluators(session, budget)
+    finally:
+        deadline.cancel()
+        with _lock:
+            for cid in [cid for cid, owner in _pending.items() if owner is run]:
+                _pending.pop(cid)
+    return chain.failure(results[0]) if results else None

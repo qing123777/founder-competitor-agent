@@ -1,16 +1,40 @@
 export type Label = "verified" | "company-claimed" | "outdated" | "conflicting" | "unknown";
 export type ClaimKind = "price" | "included" | "basic";
 
+/** What the evaluator agent's support check found. */
+export interface SupportCheckResult {
+  quote_found: boolean;
+  numbers_match: boolean | null;
+  nli_score: number | null;
+}
+
+export type SourceType = "official" | "third-party" | "archived copy";
+export type AccessState = "readable" | "javascript only" | "blocked" | "contact sales" | "unreachable";
+
+/** The page a claim's citation points to. */
+export interface Source {
+  id: number;
+  url: string;
+  source_type: SourceType;
+  access_state: AccessState;
+  /** ISO time the agent read the page. */
+  read_at: string;
+  has_saved_page: boolean;
+}
+
 export interface Claim {
   id: string;
   company: string;
   plan: string;
   kind: ClaimKind;
   value_text: string;
-  label: Label;
-  reason: string;
+  quote: string;
+  /** Empty while the evaluator agent is still checking the claim. */
+  label: Label | null;
+  reason: string | null;
   citation: number;
-  source_url: string;
+  support_check: SupportCheckResult | null;
+  source: Source;
 }
 
 export interface Run {
@@ -31,8 +55,62 @@ export async function startRun(productDescription: string, competitorUrl: string
   return (await res.json()).id;
 }
 
+/** The cleaned text of a source's saved page. */
+export async function getSavedPage(runId: string, sourceId: number): Promise<string> {
+  const res = await fetch(`/api/runs/${runId}/sources/${sourceId}/page`);
+  if (!res.ok) throw new Error(`Could not load the saved page (${res.status}).`);
+  return (await res.json()).text;
+}
+
 export async function getRun(id: string): Promise<Run> {
   const res = await fetch(`/api/runs/${id}`);
   if (!res.ok) throw new Error(`Could not load the run (${res.status}).`);
+  return res.json();
+}
+
+/** The human checkpoint: the founder reviewed the run, with or without a typed decision. */
+export interface CheckIn {
+  decision: string | null;
+  reviewed_at: string;
+}
+
+export interface FollowUp {
+  id: string;
+  question: string;
+  /** answer: from the evidence; new_run: needs new search; no_price: asked for a price, pointed to the evidence. */
+  kind: "answer" | "new_run" | "off_topic" | "no_price";
+  answer: string;
+  citations: number[];
+  new_run_id: string | null;
+}
+
+export interface Review {
+  checkpoint: CheckIn | null;
+  followups: FollowUp[];
+}
+
+export async function getReview(runId: string): Promise<Review> {
+  const res = await fetch(`/api/runs/${runId}/review`);
+  if (!res.ok) throw new Error(`Could not load the review (${res.status}).`);
+  return res.json();
+}
+
+export async function checkIn(runId: string, decision: string | null): Promise<CheckIn> {
+  const res = await fetch(`/api/runs/${runId}/checkpoint`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ decision }),
+  });
+  if (!res.ok) throw new Error(`Could not save your review (${res.status}).`);
+  return res.json();
+}
+
+export async function askFollowUp(runId: string, message: string): Promise<FollowUp> {
+  const res = await fetch(`/api/runs/${runId}/followups`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message }),
+  });
+  if (!res.ok) throw new Error(`Could not send your question (${res.status}).`);
   return res.json();
 }
