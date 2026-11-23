@@ -149,6 +149,11 @@ CREATE TABLE IF NOT EXISTS progress_events (
     at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS progress_events_run ON progress_events (run_id, id);
+
+-- What a plan includes (ticket #7): which kind of inclusion an `included` claim is. A number (usage included
+-- in a paid plan, a free quota, a seat limit) has an amount and unit; a feature is one line of text.
+ALTER TABLE claims ADD COLUMN IF NOT EXISTS inclusion TEXT
+    CHECK (inclusion IN ('usage', 'free quota', 'seats', 'feature'));
 """
 
 
