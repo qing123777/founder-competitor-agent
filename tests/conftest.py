@@ -465,6 +465,30 @@ def confirm(client: TestClient, run_id: str, competitors: list[dict]) -> dict:
     return client.get(f"/api/runs/{run_id}").json()
 
 
+def read_progress(
+    client: TestClient, run_id: str, last_event_id: int | None = None
+) -> tuple[list[dict], dict | None]:
+    """Read a finished run's progress stream to its end. Returns the progress events and the end event."""
+    headers = {"Last-Event-ID": str(last_event_id)} if last_event_id is not None else {}
+    events: list[dict] = []
+    end = None
+    with client.stream("GET", f"/api/runs/{run_id}/progress", headers=headers) as res:
+        assert res.status_code == 200
+        kind, data = "message", ""
+        for line in res.iter_lines():
+            if line.startswith("event:"):
+                kind = line.removeprefix("event:").strip()
+            elif line.startswith("data:"):
+                data += line.removeprefix("data:").strip()
+            elif not line and data:
+                if kind == "progress":
+                    events.append(json.loads(data))
+                elif kind == "end":
+                    end = json.loads(data)
+                kind, data = "message", ""
+    return events, end
+
+
 # ---- the standard example: one competitor's pricing page and a model that reads it ----
 
 PRICING_URL = "https://fernly.example/pricing"

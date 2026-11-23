@@ -38,3 +38,4 @@ Code tries each chain in order and moves on after an error or a used-up quota. E
 | Beautiful Soup 4 | MIT | Saved pages: drop scripts, styles and images before cleaning |
 | htmldate (Adrien Barbaresi) | Apache-2.0 | The date a page says it was updated, from its markup only, for the outdated and conflicting rules |
 | price-parser (Zyte) | BSD-3-Clause | Amount and currency read from a claim's value exactly as shown, never converted |
+| sse-starlette | BSD-3-Clause | Streams the live progress of a run to the browser over SSE, with keepalive pings |

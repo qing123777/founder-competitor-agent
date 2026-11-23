@@ -8,11 +8,12 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi import FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from sse_starlette import EventSourceResponse
 
-from pricing_agent import knowledge
+from pricing_agent import knowledge, progress
 from pricing_agent.checkpoint import CheckpointService, RunNotFinished
 from pricing_agent.checkpoint import NotFound as RunNotFound
 from pricing_agent.citations import saved_page_text
@@ -163,6 +164,22 @@ def create_app(settings: Settings) -> FastAPI:
                 status_code=409, detail="The run is not waiting for its competitors."
             ) from None
         return runs.get(session_id=sid, run_id=run_id) or {}
+
+    @app.get("/api/runs/{run_id}/progress")
+    def stream_progress(
+        run_id: str, request: Request, last_event_id: Annotated[str | None, Header()] = None
+    ) -> EventSourceResponse:
+        """What the two agents do with each claim, over SSE. A new connection (a page reload) first gets the
+        progress so far from Postgres; a reconnecting EventSource resumes after its Last-Event-ID."""
+        if progress.run_status(db, session_id=request.state.session_id, run_id=run_id) is None:
+            raise HTTPException(status_code=404, detail="Run not found.")
+        after = int(last_event_id) if last_event_id and last_event_id.isdigit() else 0
+        return EventSourceResponse(
+            progress.stream(db, request.state.session_id, run_id, after),
+            ping=progress.KEEPALIVE_SECONDS,
+            # Tell proxies (nginx and others) not to buffer the stream.
+            headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+        )
 
     @app.get("/api/companies")
     def list_companies(q: str = "", tag: Annotated[list[str] | None, Query()] = None) -> dict:

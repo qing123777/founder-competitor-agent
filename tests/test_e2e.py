@@ -20,6 +20,7 @@ from tests.conftest import (
     PRICING_QUOTE,
     PRICING_URL,
     FakeLLM,
+    FakeNLI,
     FakeWeb,
     Pages,
     _free_port,
@@ -60,7 +61,7 @@ def live_app(settings: Settings, fake_web: FakeWeb) -> Iterator[str]:
 
 
 def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evidence_matrix(
-    live_app: str, page: Page, fake_llm: FakeLLM, pages: Pages, fake_web: FakeWeb
+    live_app: str, page: Page, fake_llm: FakeLLM, fake_nli: FakeNLI, pages: Pages, fake_web: FakeWeb
 ) -> None:
     pricing_page_and_model(pages, fake_llm)
     # The main agent reads the knowledge base and searches the web, then proposes Fernly, found by search.
@@ -80,6 +81,9 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
             [("propose_competitors", {"product_tags": ["does:customer support"], "competitors": [fernly]})],
         ),
     )
+    # The support check waits until the test lets it go, so the run is caught mid-way.
+    release = threading.Event()
+    fake_nli.before_answer = lambda: None if release.wait(60) else None
 
     page.goto(live_app)
     page.get_by_label("Your product and customers").fill("An AI support agent for SaaS companies")
@@ -96,6 +100,21 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
         proposal.get_by_role("button", name=f"Remove {other}").click()
     expect(proposal.get_by_role("listitem")).to_have_count(1)
     proposal.get_by_role("button", name="Confirm competitors").click()
+
+    # Live progress streams in while the run goes on, and a reload mid-run shows where it is.
+    progress = page.get_by_role("region", name="Live progress")
+    claim = progress.get_by_role("listitem").filter(has_text="Checking the quote on the saved page…")
+    expect(claim).to_be_visible(timeout=30_000)
+    expect(claim.get_by_text("Evaluator agent")).to_be_visible()
+    page.reload()
+    expect(claim).to_be_visible(timeout=10_000)
+    claim.get_by_role("button").click()
+    details = progress.get_by_role("region", name=re.compile("^Details of"))
+    expect(details.get_by_text("Found a price: $49 per seat / month")).to_be_visible()
+    expect(details.get_by_text("→ Handed to the evaluator agent")).to_be_visible()
+
+    release.set()
+    expect(progress.get_by_role("listitem").filter(has_text="Verified").first).to_be_visible(timeout=30_000)
 
     matrix = page.get_by_role("region", name="Evidence matrix")
     expect(matrix).to_be_visible(timeout=30_000)

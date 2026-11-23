@@ -146,6 +146,8 @@ CheckClaim = Callable[[int], dict[str, Any]]
 """Runs the support check on one claim, stores the result, and returns it for the evaluator agent."""
 ReadPage = Callable[[str], dict[str, Any]]
 """Fetches and saves one more page for the run, and returns its text or why it could not be read."""
+HandClaim = Callable[[int], None]
+"""Notes that a claim is being handed to the evaluator agent, for the live progress view."""
 
 
 WebSearch = Callable[[str], list[dict[str, str]]]
@@ -170,13 +172,20 @@ class _Proposal:
 
 class _Run:
     def __init__(
-        self, agent: Any, record: RecordClaim, check: CheckClaim, read: ReadPage, budget: RunBudget
+        self,
+        agent: Any,
+        record: RecordClaim,
+        check: CheckClaim,
+        read: ReadPage,
+        budget: RunBudget,
+        hand: HandClaim,
     ) -> None:
         self.agent = agent
         self.record = record
         self.check = check
         self.read = read
         self.budget = budget
+        self.hand = hand
 
 
 def _refused(reason: str) -> str:
@@ -222,6 +231,7 @@ def _spawn_evaluator(run: _Run, claim_id: int, claim: dict[str, Any]) -> str | N
         return reason
     with _lock:
         _pending[claim_id] = run
+    run.hand(claim_id)  # before the spawn, so it comes before the evaluator agent's check
     with _spawn_lock:
         result = delegate_task(
             tasks=[evaluator_task(claim_id, claim)], background=True, parent_agent=run.agent
@@ -443,6 +453,7 @@ def find_and_check_claims(
     fallbacks: Sequence[LLMConfig] = (),
     on_switch: SwitchSink | None = None,
     part: int = 0,
+    on_hand: HandClaim = lambda claim_id: None,
 ) -> str | None:
     """Run the main agent on one saved page. Each claim it records goes to `record` straight away and then to
     the evaluator agent, which calls `check`. Returns once every evaluator agent has finished, or when the
@@ -457,7 +468,7 @@ def find_and_check_claims(
     session = f"run-{run_id}" if part == 0 else f"run-{run_id}-{part}"
     chain = LLMChain(llm, fallbacks, on_switch)
     agent = _main_agent(llm, chain, session, SYSTEM_PROMPT, [TOOLSET, KNOWLEDGE_TOOLSET], 20)
-    run = _Run(agent, record, check, read, budget)
+    run = _Run(agent, record, check, read, budget, on_hand)
     with _lock:
         _runs[session] = run
     try:

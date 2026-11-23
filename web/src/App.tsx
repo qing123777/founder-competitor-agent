@@ -3,11 +3,15 @@ import { type CompetitorChoice, confirmCompetitors, getRun, type Run, startRun }
 import { CompetitorProposal } from "./CompetitorProposal";
 import { Directory } from "./Directory";
 import { EvidenceMatrix } from "./EvidenceMatrix";
+import { RunProgress } from "./RunProgress";
 import { RunReview } from "./RunReview";
+import { useRunProgress } from "./useRunProgress";
 
+// While the main agent proposes competitors there are no progress events yet, so the page polls the run.
 const POLL_MS = 1000;
 
 const DIRECTORY = "#/directory";
+const RUN_PREFIX = "#/runs/";
 
 function useHash(): string {
   const [hash, setHash] = useState(window.location.hash);
@@ -32,62 +36,79 @@ export function App() {
           Company directory
         </a>
       </nav>
-      {hash === DIRECTORY ? <Directory /> : <RunPage />}
+      {hash === DIRECTORY ? <Directory /> : <RunPage hash={hash} />}
     </main>
   );
 }
 
-function RunPage() {
+function RunPage({ hash }: { hash: string }) {
   const [description, setDescription] = useState("");
-  // The run being followed; a new object starts polling again (after the founder confirms competitors).
-  const [watch, setWatch] = useState<{ id: string } | null>(null);
-  const setRunId = (id: string) => setWatch({ id });
+  // The run is in the address, so a reload during a run shows it again.
+  const runId = hash.startsWith(RUN_PREFIX) ? hash.slice(RUN_PREFIX.length) : null;
+  const openRun = (id: string) => {
+    window.location.hash = RUN_PREFIX + id;
+  };
   const [run, setRun] = useState<Run | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const current = run?.id === runId ? run : null;
+  const status = current?.status;
+  const running = status === "running";
+  const finished = status === "done" || status === "failed";
+  // Claims exist only once the founder has confirmed the competitors, so the progress stream opens then.
+  const searching = running || finished;
+  const { events, ended } = useRunProgress(searching ? runId : null);
+  // The matrix fills in as claims are labelled, and a found claim's details can be opened: fetch the run
+  // again after each found or labelled claim, and when the run ends.
+  const changes = events.filter((e) => e.step === "found" || e.step === "labelled").length;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `changes` and `ended` are refetch triggers.
   useEffect(() => {
-    if (!watch) return;
+    if (!runId) {
+      setRun(null);
+      return;
+    }
     let stop = false;
-    const tick = async () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = async () => {
       try {
-        const r = await getRun(watch.id);
+        const r = await getRun(runId);
         if (stop) return;
         setRun(r);
-        if (r.status === "running" || r.status === "proposing") setTimeout(tick, POLL_MS);
+        if (r.status === "proposing") timer = setTimeout(load, POLL_MS);
       } catch (e) {
         if (!stop) setError((e as Error).message);
       }
     };
-    tick();
+    load();
     return () => {
       stop = true;
+      clearTimeout(timer);
     };
-  }, [watch]);
+  }, [runId, changes, ended]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
     setRun(null);
     try {
-      setRunId(await startRun(description));
+      openRun(await startRun(description));
     } catch (err) {
       setError((err as Error).message);
     }
   };
 
   const confirm = async (competitors: CompetitorChoice[]) => {
-    if (!run) return;
+    if (!current) return;
     setError(null);
     try {
-      await confirmCompetitors(run.id, competitors);
-      setRun({ ...run, status: "running" });
-      setRunId(run.id); // follow the price search
+      await confirmCompetitors(current.id, competitors);
+      setRun({ ...current, status: "running" }); // opens the progress stream of the price search
     } catch (err) {
       setError((err as Error).message);
     }
   };
-  const busy = run?.status === "running" || run?.status === "proposing";
-  const finished = run?.status === "done" || run?.status === "failed";
+  const busy = running || status === "proposing";
+  const labelledClaims = current?.claims.filter((c) => c.label !== null) ?? [];
 
   return (
     <>
@@ -107,27 +128,20 @@ function RunPage() {
       </form>
 
       {error ? <p role="alert">{error}</p> : null}
-      {run?.status === "proposing" ? <output>Finding competitors…</output> : null}
-      {run?.status === "awaiting_confirmation" && run.proposal ? (
-        <CompetitorProposal key={run.id} proposal={run.proposal} onConfirm={confirm} />
+      {status === "proposing" ? <output>Finding competitors…</output> : null}
+      {status === "awaiting_confirmation" && current?.proposal ? (
+        <CompetitorProposal key={current.id} proposal={current.proposal} onConfirm={confirm} />
       ) : null}
-      {run?.status === "running" ? <output>Checking the pages…</output> : null}
-      {run?.status === "failed" ? <p role="alert">The run failed: {run.error}</p> : null}
-      {run && finished ? (
+      {running ? <output>Checking the pages…</output> : null}
+      {status === "failed" ? <p role="alert">The run failed: {current?.error}</p> : null}
+      {running || events.length > 0 ? <RunProgress events={events} claims={current?.claims ?? []} /> : null}
+      {current && searching && (!running || labelledClaims.length > 0) ? (
         <section aria-label="Evidence matrix">
           <h2>Evidence matrix</h2>
-          <EvidenceMatrix runId={run.id} claims={run.claims} />
+          <EvidenceMatrix runId={current.id} claims={running ? labelledClaims : current.claims} />
         </section>
       ) : null}
-      {run && finished ? (
-        <RunReview
-          runId={run.id}
-          onOpenRun={(id) => {
-            setRun(null);
-            setRunId(id);
-          }}
-        />
-      ) : null}
+      {current && finished ? <RunReview runId={current.id} onOpenRun={openRun} /> : null}
     </>
   );
 }

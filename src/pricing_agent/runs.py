@@ -14,6 +14,7 @@ from typing import Any
 
 from psycopg.types.json import Jsonb
 
+from pricing_agent import progress
 from pricing_agent.agent import UnknownSource, find_and_check_claims, find_competitors
 from pricing_agent.db import Database
 from pricing_agent.evaluator import support_check
@@ -404,13 +405,25 @@ class RunService:
             with claims_lock, self.db.connect() as conn:
                 late = closed[0] if closed else None
                 claim_id = self._add_claim(conn, run_id, source.id, fields, "unknown" if late else None, late)
+                progress.found(conn, run_id, claim_id, fields)
+                if late:
+                    progress.labelled(conn, run_id, claim_id, "unknown", late)
                 budget.use_round(claim_id)  # reading this page was the claim's first search round
                 claims[claim_id] = fields
                 claim_source[claim_id] = source
             return claim_id
 
+        def hand(claim_id: int) -> None:
+            with self.db.connect() as conn:
+                progress.handed(conn, run_id, claim_id)
+
         def check(claim_id: int) -> dict[str, Any]:
             claim, source = claims[claim_id], claim_source[claim_id]
+            with claims_lock:
+                late = bool(closed)
+            if not late:
+                with self.db.connect() as conn:
+                    progress.checking(conn, run_id, claim_id)
             value = claim.get("value_text", "")
             try:
                 result, problem = support_check(claim, source.text or "", self.nli)
@@ -447,6 +460,8 @@ class RunService:
                         claim_id,
                     ),
                 ).rowcount
+                if updated:  # the same transaction, so the matrix and the progress view agree
+                    progress.labelled(conn, run_id, claim_id, label, reason)
             if updated and problem is None:
                 with claims_lock:
                     supported.add(claim_id)
@@ -463,6 +478,7 @@ class RunService:
             read=read,
             fallbacks=self.llm_fallbacks,
             on_switch=lambda switch: record_switches(self.db, run_id, (switch,)),
+            on_hand=hand,
             budget=budget,
             part=part,
         )
@@ -471,10 +487,13 @@ class RunService:
             closed.append(stopped or NOT_CHECKED)
             # Every claim still without a label, including one whose check was cut off mid-way. A check that
             # lands later changes nothing: it only writes to claims with no label.
-            conn.execute(
-                "UPDATE claims SET label = 'unknown', reason = %s WHERE run_id = %s AND label IS NULL",
+            unchecked = conn.execute(
+                "UPDATE claims SET label = 'unknown', reason = %s WHERE run_id = %s AND label IS NULL "
+                "RETURNING id",
                 (closed[0], run_id),
-            )
+            ).fetchall()
+            for claim_id in sorted(r["id"] for r in unchecked):
+                progress.labelled(conn, run_id, claim_id, "unknown", closed[0])
             with conn.cursor() as cur:
                 cur.executemany(
                     "UPDATE claims SET rounds_used = %s WHERE id = %s",
@@ -558,6 +577,10 @@ class RunService:
             for r in rows
         ]
         settled = settle(evidence, official_failure)
+        for e in evidence:  # a label that changed once claims were compared, such as conflicting or outdated
+            s = settled[e.id]
+            if (s.label, s.reason) != (e.label, e.reason):
+                progress.labelled(conn, run_id, e.id, s.label, s.reason)
         with conn.cursor() as cur:
             cur.executemany(
                 "UPDATE claims SET label = %s, reason = %s, replaced_by_id = %s WHERE id = %s",
@@ -568,7 +591,8 @@ class RunService:
         self, conn: Any, run_id: str, source_id: int, company: str, reason: str, kb_id: str | None = None
     ) -> None:
         claim = {"company": company, "company_id": kb_id, "kind": "price", "value_text": UNKNOWN_VALUE}
-        self._add_claim(conn, run_id, source_id, claim, "unknown", reason)
+        claim_id = self._add_claim(conn, run_id, source_id, claim, "unknown", reason)
+        progress.labelled(conn, run_id, claim_id, "unknown", reason)
 
     @staticmethod
     def _add_source(

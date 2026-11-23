@@ -398,3 +398,33 @@ a {
   opacity: 0.5;
   cursor: default;
 }
+
+/* Live progress (ticket #13): plain on purpose; the UI redesign restyles it. */
+.progress-lanes {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+}
+.progress-claims {
+  list-style: none;
+  padding: 0;
+}
+.progress-claims > li > button {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  background: var(--surface);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  padding: 0.5rem 0.75rem;
+  cursor: pointer;
+}
+.progress-claims > li[data-agent="evaluator"] > button {
+  justify-content: flex-end;
+}
+.progress-agent {
+  color: var(--muted);
+  min-width: 8rem;
+}

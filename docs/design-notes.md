@@ -47,6 +47,13 @@ As built in ticket #5 (2026-11-23, not yet reviewed by the user):
 - Amount and currency are read by code from the value as shown (`price-parser`), so a model that converts a currency changes nothing.
 - UI: an outdated claim shows "Replaced by [n]", which opens that citation, and sorts after the current value; the side panel shows the page date.
 
+As built in ticket #13 (2026-11-23, not yet reviewed by the user):
+- Progress events live in `progress_events` (`progress.py`), written in the same transaction as the claim change they describe: found when `record_claim` stores a claim, handed just before the evaluator agent is spawned, checking when `check_support` starts, labelled when a label is stored (by the check, at the run's close for unchecked claims, for a price code adds, and when `settle` changes a label or reason). Sent back (`progress.sent_back`) exists for ticket #6 but nothing emits it yet.
+- `GET /api/runs/{id}/progress` streams them over SSE (`sse-starlette`, keepalive ping every 15 s, `X-Accel-Buffering: no`). It polls Postgres every 0.3 s, replays everything on a new connection (a reload), resumes after `Last-Event-ID`, and ends with an `end` event carrying the run status. The browser uses native EventSource (`useRunProgress`).
+- The run's id is in the address (`#/runs/<id>`), so a reload during a run shows it again. The evidence matrix shows labelled claims while the run goes on: the page fetches the run again after each labelled event and when the stream ends (it no longer polls every second).
+- `RunProgress.tsx` is plain on purpose; the "two agents" visual comes with the UI redesign.
+- With ticket #11 (merged 2026-11-23): events fire for every confirmed competitor's claims, including the unknown price of a competitor reached after a limit. The stream stays open while a run is `proposing` or `running` and ends with the status otherwise; the page opens it only once the founder has confirmed the competitors, and polls the run while it proposes. The proposal phase has no progress events: each event belongs to a claim (`claim_id` is required), and proposing makes none. Left open: show the main agent's knowledge base and web searches while it proposes.
+
 It checks every claim, not only conflicting ones. After the main agent finds a claim, the evaluator agent does two jobs:
 
 1. **Support check**: code confirms the quote is really on the page. Then an NLI model (natural language inference: does this quote support this claim?) checks the meaning, so the same fact in different words still counts. Open-weight, from Hugging Face; the code is built for `cross-encoder/nli-deberta-v3-small` (see As built in ticket #4).

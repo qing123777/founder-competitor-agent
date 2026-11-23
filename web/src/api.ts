@@ -86,6 +86,26 @@ export interface Run {
   proposal?: Proposal | null;
 }
 
+/** A step an agent takes with a claim: found by the main agent, handed to the evaluator agent, checked,
+ * sent back to the main agent, labelled. */
+export type ProgressStep = "found" | "handed" | "checking" | "sentback" | "labelled";
+
+/** One live progress event, streamed from `/api/runs/{id}/progress`. */
+export interface ProgressEvent {
+  id: number;
+  claim_id: string;
+  step: ProgressStep;
+  /** Which agent holds the claim after this step; null once it is labelled. */
+  agent: "main" | "evaluator" | null;
+  /** A plain sentence for the founder, such as "Found a price: $49 / seat". */
+  caption: string;
+  /** Set on a labelled event. */
+  label: Label | null;
+  at: string;
+}
+
+export const progressUrl = (runId: string) => `/api/runs/${runId}/progress`;
+
 /** Start a run from the founder's description; the main agent proposes competitors first. */
 export async function startRun(productDescription: string): Promise<string> {
   const res = await fetch("/api/runs", {
