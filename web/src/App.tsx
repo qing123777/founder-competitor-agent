@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { getRun, type Run, startRun } from "./api";
 import { Directory } from "./Directory";
 import { EvidenceMatrix } from "./EvidenceMatrix";
+import { isPrototypeHash, PrototypeRoute } from "./prototype/PrototypeRoute";
 import { RunReview } from "./RunReview";
 
 const POLL_MS = 1000;
@@ -31,7 +32,13 @@ export function App() {
           Company directory
         </a>
       </nav>
-      {hash === DIRECTORY ? <Directory /> : <RunPage />}
+      {isPrototypeHash(hash) ? (
+        <PrototypeRoute hash={hash} />
+      ) : hash === DIRECTORY ? (
+        <Directory />
+      ) : (
+        <RunPage />
+      )}
     </main>
   );
 }
