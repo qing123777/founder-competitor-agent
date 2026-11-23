@@ -106,6 +106,10 @@ _Avoid_: Persona, simulated buyer
 What the typical customer would pay one competitor per month, worked out from that competitor's public prices. It describes the market and does not suggest a price.
 _Avoid_: Normalized price, estimate, recommended price
 
+**Inclusion**:
+One thing a plan includes, stored as its own claim: included usage (in a paid plan), a free quota, or a seat limit, each with an amount and unit; or a key feature, one line of text with no amount. At most 5 key features per plan, picked for their overlap with the founder's product (ticket #7).
+_Avoid_: Plan details, entitlement
+
 ## Review
 
 **Evidence matrix**:
@@ -115,6 +119,10 @@ _Avoid_: Dashboard, knowledge graph
 **Run**:
 One request from the founder and the search and checks it starts, ending with an evidence matrix. A follow-up answered from the evidence already collected stays in the same run. A request that needs new search, such as adding a competitor, starts a new run with fresh limits (decided 2026-11-21).
 _Avoid_: Session, job
+
+**Progress event**:
+One step an agent takes with a claim during a run, with a plain caption for the founder: found (main agent), handed to the evaluator agent, checking, sent back to the main agent, labelled. Stored in Postgres and streamed to the live progress view (ticket #13).
+_Avoid_: Log, trace
 
 **Direction question**:
 A question the agent asks the founder during a run, only when the answer changes what gets searched. It offers a few options to pick from. Confirming the competitor list counts as one. The agent decides how many, at most 3 per run.

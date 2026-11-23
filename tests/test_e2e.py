@@ -17,26 +17,36 @@ from playwright.sync_api import Page, expect
 from pricing_agent.app import create_app
 from pricing_agent.settings import Settings
 from tests.conftest import (
+    PRICING_HTML,
     PRICING_QUOTE,
     PRICING_URL,
     FakeLLM,
+    FakeNLI,
+    FakeWeb,
     Pages,
     _free_port,
     follow_up_model,
-    pricing_page_and_model,
+    main_and_evaluator,
+    tavily_answers,
+    tool_steps,
+    tool_turns,
+    with_fake_tavily,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB_DIST = ROOT / "web" / "dist"
 KNOWLEDGE_SEED = ROOT / "data" / "knowledge_base" / "seed.json"
+FEATURE = "Slack handoff to a human agent"
 
 
 @pytest.fixture
-def live_app(settings: Settings) -> Iterator[str]:
+def live_app(settings: Settings, fake_web: FakeWeb) -> Iterator[str]:
+    """The app on a real port, with the real knowledge base seed and a fake Tavily on `fake_web`."""
     if not (WEB_DIST / "index.html").exists():
         pytest.fail("Build the frontend first (npm run build in web/); the check command does this.")
     port = _free_port()
-    app = create_app(replace(settings, web_dist=WEB_DIST, knowledge_seed=KNOWLEDGE_SEED))
+    searching = with_fake_tavily(settings, fake_web)
+    app = create_app(replace(searching, web_dist=WEB_DIST, knowledge_seed=KNOWLEDGE_SEED))
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
@@ -53,14 +63,83 @@ def live_app(settings: Settings) -> Iterator[str]:
 
 
 def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evidence_matrix(
-    live_app: str, page: Page, fake_llm: FakeLLM, pages: Pages
+    live_app: str, page: Page, fake_llm: FakeLLM, fake_nli: FakeNLI, pages: Pages, fake_web: FakeWeb
 ) -> None:
-    pricing_page_and_model(pages, fake_llm)
+    # The main agent records the Pro price and one key feature of the plan (ticket #7).
+    pages.add(PRICING_URL, PRICING_HTML.replace("</div>", f"<ul><li>{FEATURE}</li></ul></div>"))
+    feature = {"company": "Fernly", "plan": "Pro", "kind": "included", "inclusion": "feature"}
+    fake_llm.script = main_and_evaluator(
+        tool_steps(
+            (
+                "record_claim",
+                {
+                    "company": "Fernly",
+                    "plan": "Pro",
+                    "kind": "price",
+                    "value_text": "$49 per seat / month",
+                    "quote": PRICING_QUOTE,
+                },
+            ),
+            ("record_claim", {**feature, "value_text": FEATURE, "quote": FEATURE}),
+        )
+    )
+    # The main agent reads the knowledge base and searches the web, then proposes Fernly, found by search.
+    hit = {"title": "Fernly: AI support agent", "url": "https://fernly.example/", "content": "Support"}
+    tavily_answers(fake_web, [hit])
+    fernly = {
+        "name": "Fernly",
+        "website": "https://fernly.example/",
+        "pricing_url": PRICING_URL,
+        "what_it_does": "AI support agent for SaaS",
+        "tags": ["does:customer support", "pricing_unit:seat"],
+    }
+    fake_llm.script = main_and_evaluator(
+        fake_llm.script,
+        proposal=tool_turns(
+            [("search_knowledge_base", {"query": "support"}), ("search_web", {"query": "AI support agent"})],
+            [("propose_competitors", {"product_tags": ["does:customer support"], "competitors": [fernly]})],
+        ),
+    )
+    # The support check waits until the test lets it go, so the run is caught mid-way.
+    release = threading.Event()
+
+    def entailment(premise: str, hypothesis: str) -> float:
+        if premise == PRICING_QUOTE:  # only the price's check waits; the feature's goes through
+            release.wait(60)
+        return 0.97
+
+    fake_nli.entailment = entailment
 
     page.goto(live_app)
     page.get_by_label("Your product and customers").fill("An AI support agent for SaaS companies")
-    page.get_by_label("Competitor pricing page").fill(PRICING_URL)
     page.get_by_role("button", name="Start run").click()
+
+    # Before any price search, the founder confirms the proposed competitors: here Fernly only.
+    proposal = page.get_by_role("region", name="Competitor proposal")
+    expect(proposal).to_be_visible(timeout=60_000)
+    chip = proposal.get_by_role("listitem", name="Fernly")
+    expect(chip.get_by_text("Found by web search", exact=False)).to_be_visible()
+    expect(chip.get_by_text("Why: shares what it does: customer support")).to_be_visible()
+    expect(proposal.get_by_role("listitem", name="Tidio")).to_be_visible()  # from the company directory
+    for other in ("Tidio", "YourGPT"):
+        proposal.get_by_role("button", name=f"Remove {other}").click()
+    expect(proposal.get_by_role("listitem")).to_have_count(1)
+    proposal.get_by_role("button", name="Confirm competitors").click()
+
+    # Live progress streams in while the run goes on, and a reload mid-run shows where it is.
+    progress = page.get_by_role("region", name="Live progress")
+    claim = progress.get_by_role("listitem").filter(has_text="Checking the quote on the saved page…")
+    expect(claim).to_be_visible(timeout=30_000)
+    expect(claim.get_by_text("Evaluator agent")).to_be_visible()
+    page.reload()
+    expect(claim).to_be_visible(timeout=10_000)
+    claim.get_by_role("button").click()
+    details = progress.get_by_role("region", name=re.compile("^Details of"))
+    expect(details.get_by_text("Found a price: $49 per seat / month")).to_be_visible()
+    expect(details.get_by_text("→ Handed to the evaluator agent")).to_be_visible()
+
+    release.set()
+    expect(progress.get_by_role("listitem").filter(has_text="Verified").first).to_be_visible(timeout=30_000)
 
     matrix = page.get_by_role("region", name="Evidence matrix")
     expect(matrix).to_be_visible(timeout=30_000)
@@ -68,6 +147,11 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     cell = matrix.get_by_role("cell", name="$49 per seat / month")
     expect(cell.get_by_text("verified")).to_be_visible()
     expect(cell.get_by_role("button", name="Citation 1")).to_be_visible()
+    expect(matrix.get_by_role("columnheader")).to_have_count(1)  # only the confirmed competitor
+    # What the plan includes is its own checked claim, in its own row.
+    features = matrix.get_by_role("row", name=re.compile("^Key features"))
+    expect(features.get_by_text(FEATURE)).to_be_visible()
+    expect(features.get_by_text("verified")).to_be_visible()
 
     # The citation opens a side panel: our saved page with the quote highlighted, a live link to the quote,
     # the source details and what the evaluator agent did.

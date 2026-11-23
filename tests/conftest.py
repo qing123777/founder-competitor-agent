@@ -13,7 +13,7 @@ import threading
 import time
 import uuid
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -148,13 +148,76 @@ def follow_up_model(name: str, args: dict | None = None) -> Script:
     return script
 
 
-def main_and_evaluator(main: Script, evaluator: Script = evaluator_runs_the_support_check) -> Script:
-    """One fake model serves both agents, as in the app: each request goes to its sender's script."""
+def is_proposal_request(body: dict) -> bool:
+    """The main agent proposing competitors, before any price search; its task says so."""
+    return "Propose competitors" in str(body.get("messages", []))
+
+
+def main_and_evaluator(
+    main: Script, evaluator: Script = evaluator_runs_the_support_check, proposal: Script | None = None
+) -> Script:
+    """One fake model serves every agent, as in the app: each request goes to its sender's script."""
 
     def script(body: dict) -> dict:
+        if proposal is not None and is_proposal_request(body):
+            return proposal(body)
         return evaluator(body) if is_evaluator_request(body) else main(body)
 
     return script
+
+
+def tool_turns(*turns: list[tuple[str, dict]]) -> Script:
+    """A main agent that makes each turn's tool calls together (Hermes may run them in parallel), one turn
+    after another, then ends its turn."""
+
+    def script(body: dict) -> dict:
+        messages = body.get("messages", [])
+        done = sum(1 for m in messages if m.get("role") == "assistant" and m.get("tool_calls"))
+        if done >= len(turns):
+            return {"content": "Done."}
+        calls = [
+            {
+                "id": f"call_{done}_{i}",
+                "type": "function",
+                "function": {"name": n, "arguments": json.dumps(a)},
+            }
+            for i, (n, a) in enumerate(turns[done])
+        ]
+        return {"tool_calls": calls}
+
+    return script
+
+
+# ---- knowledge base seeds ----
+
+KB_READ = "2026-11-20"
+
+
+def kb_company(
+    company_id: str, name: str, tags: list[str], *, what: str = "", site: str | None = None
+) -> dict:
+    """A knowledge base company with tags given as kind:value, every fact sourced from its pricing page."""
+    site = site or f"https://{company_id}.example"
+    pricing = f"{site}/pricing"
+
+    def item(key: str, field: str, value: str) -> dict:
+        return {key: field, "value": value, "source_url": pricing, "source_date": KB_READ, "quote": value}
+
+    facts = [item("field", "website", site + "/"), item("field", "pricing_page", pricing)]
+    if what:
+        facts.append(item("field", "what_it_does", what))
+    return {
+        "id": company_id,
+        "name": name,
+        "facts": facts,
+        "tags": [item("kind", *t.split(":", 1)) for t in tags],
+    }
+
+
+def write_seed(tmp_path: Path, companies: list[dict]) -> Path:
+    seed = tmp_path / "seed.json"
+    seed.write_text(json.dumps({"datasets": [], "companies": companies}))
+    return seed
 
 
 @dataclass
@@ -385,6 +448,47 @@ def start_run(client: TestClient, url: str = "https://fernly.example/pricing") -
     return client.get(f"/api/runs/{run_id}").json()
 
 
+def propose(client: TestClient, description: str = "AI support agent for SaaS") -> dict:
+    """Start a run from a description alone, wait for the main agent's competitor proposal, return the run."""
+    res = client.post("/api/runs", json={"product_description": description})
+    assert res.status_code == 201, res.text
+    run_id = res.json()["id"]
+    wait_for(lambda: client.get(f"/api/runs/{run_id}").json()["status"] != "proposing")
+    return client.get(f"/api/runs/{run_id}").json()
+
+
+def confirm(client: TestClient, run_id: str, competitors: list[dict]) -> dict:
+    """Confirm the competitor list, wait for the price search to end, and return the run."""
+    res = client.post(f"/api/runs/{run_id}/competitors", json={"competitors": competitors})
+    assert res.status_code == 200, res.text
+    wait_for(lambda: client.get(f"/api/runs/{run_id}").json()["status"] != "running")
+    return client.get(f"/api/runs/{run_id}").json()
+
+
+def read_progress(
+    client: TestClient, run_id: str, last_event_id: int | None = None
+) -> tuple[list[dict], dict | None]:
+    """Read a finished run's progress stream to its end. Returns the progress events and the end event."""
+    headers = {"Last-Event-ID": str(last_event_id)} if last_event_id is not None else {}
+    events: list[dict] = []
+    end = None
+    with client.stream("GET", f"/api/runs/{run_id}/progress", headers=headers) as res:
+        assert res.status_code == 200
+        kind, data = "message", ""
+        for line in res.iter_lines():
+            if line.startswith("event:"):
+                kind = line.removeprefix("event:").strip()
+            elif line.startswith("data:"):
+                data += line.removeprefix("data:").strip()
+            elif not line and data:
+                if kind == "progress":
+                    events.append(json.loads(data))
+                elif kind == "end":
+                    end = json.loads(data)
+                kind, data = "message", ""
+    return events, end
+
+
 # ---- the standard example: one competitor's pricing page and a model that reads it ----
 
 PRICING_URL = "https://fernly.example/pricing"
@@ -475,6 +579,18 @@ def _web_handler(web: FakeWeb) -> type[BaseHTTPRequestHandler]:
             self._serve("POST")
 
     return Handler
+
+
+def with_fake_tavily(settings: Settings, web: FakeWeb, hits: list[dict] | None = None) -> Settings:
+    """Settings whose web search is a fake Tavily on `web`, answering `hits` (Tavily's result format: title,
+    url, content). Without hits it answers nothing until `tavily_answers` sets them."""
+    if hits is not None:
+        tavily_answers(web, hits)
+    return replace(settings, tavily_api_key="tvly-test-key", tavily_url=web.base_url + "/search")
+
+
+def tavily_answers(web: FakeWeb, hits: list[dict]) -> None:
+    web.add("/search", json.dumps({"results": hits}), content_type="application/json")
 
 
 @pytest.fixture

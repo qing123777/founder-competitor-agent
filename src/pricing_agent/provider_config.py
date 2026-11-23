@@ -14,7 +14,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from pricing_agent.providers import LLMConfig
-from pricing_agent.search import HermesKeylessSearch, SearchChain, Searcher, TavilySearch
+from pricing_agent.search import TAVILY_ENDPOINT, HermesKeylessSearch, SearchChain, Searcher, TavilySearch
 
 
 @dataclass(frozen=True)
@@ -38,8 +38,20 @@ OPENROUTER = _Hosted(
 
 def search_chain_from_env(env: Mapping[str, str]) -> SearchChain:
     """Tavily when TAVILY_API_KEY is set, then Hermes' keyless search, which needs no key."""
-    providers: list[Searcher] = [TavilySearch(env["TAVILY_API_KEY"])] if env.get("TAVILY_API_KEY") else []
-    return SearchChain([*providers, HermesKeylessSearch()])
+    chain = search_chain(env.get("TAVILY_API_KEY") or None, keyless=True)
+    if chain is None:  # cannot happen: keyless search is always on here
+        raise RuntimeError("No search provider")
+    return chain
+
+
+def search_chain(
+    tavily_key: str | None, tavily_url: str = TAVILY_ENDPOINT, *, keyless: bool
+) -> SearchChain | None:
+    """Tavily when its key is set, then Hermes' keyless search when on; None when neither is."""
+    providers: list[Searcher] = [TavilySearch(tavily_key, tavily_url)] if tavily_key else []
+    if keyless:
+        providers.append(HermesKeylessSearch())
+    return SearchChain(providers) if providers else None
 
 
 def llm_chain_from_env(env: Mapping[str, str]) -> list[LLMConfig]:

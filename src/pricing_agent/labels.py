@@ -107,6 +107,7 @@ class Evidence:
     source_type: str
     source_url: str
     source_date: date | None
+    inclusion: str | None = None  # for an included claim: usage, free quota or seats (ticket #7)
 
 
 @dataclass(frozen=True)
@@ -152,10 +153,12 @@ def label_claim(
 
 def _fact(c: Evidence) -> tuple[str, ...]:
     """Company, kind and plan ("Pro plan" and "Pro" are one plan). A price's unit is not part of it, since
-    models name units loosely; an included amount's is."""
+    models name units loosely; an included amount's unit and inclusion are, so a free quota is never compared
+    with a paid plan's usage."""
     unit = (c.unit or "").casefold().strip().removeprefix("per ").rstrip("s") if c.kind == "included" else ""
+    inclusion = (c.inclusion or "") if c.kind == "included" else ""
     plan = c.plan.casefold().strip().removesuffix(" plan").strip()
-    return (c.company.casefold().strip(), c.kind, plan, unit)
+    return (c.company.casefold().strip(), c.kind, plan, unit, inclusion)
 
 
 def _group(claims: Iterable[Evidence]) -> list[list[Evidence]]:

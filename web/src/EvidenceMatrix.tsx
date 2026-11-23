@@ -1,21 +1,30 @@
 import { useCallback, useRef, useState } from "react";
 import { LabelTag } from "@/components/LabelTag";
 import { cn } from "@/lib/utils";
-import { type Claim, type ClaimKind, getSavedPage } from "./api";
+import { type Claim, getSavedPage } from "./api";
 import { CitationPanel } from "./CitationPanel";
 
-const ROW_NAMES: Record<ClaimKind, string> = {
+type Row = "price" | "usage" | "free quota" | "feature" | "basic";
+const ROW_NAMES: Record<Row, string> = {
   price: "Plan price",
-  included: "Included in the plan",
+  usage: "Included usage",
+  "free quota": "Free quota",
+  feature: "Key features",
   basic: "Company facts",
 };
-const ROW_ORDER: ClaimKind[] = ["price", "included", "basic"];
+const ROW_ORDER: Row[] = ["price", "usage", "free quota", "feature", "basic"];
+/** Which row a claim goes in. What a plan includes splits by kind of inclusion; a seat limit is usage. */
+function rowOf(c: Claim): Row {
+  if (c.kind !== "included") return c.kind;
+  if (c.inclusion === "free quota" || c.inclusion === "feature") return c.inclusion;
+  return "usage";
+}
 const SHOW_REASON = new Set(["unknown", "outdated", "conflicting"]);
 // In a cell, the current value comes first and an outdated one after it, as a note.
 const notesLast = (a: Claim, b: Claim) => Number(a.label === "outdated") - Number(b.label === "outdated");
 
 const citeButton =
-  "ml-1.5 rounded-sm px-1 font-mono text-xs tabular-nums text-muted-foreground underline decoration-line-strong underline-offset-2 transition-colors hover:bg-secondary hover:text-foreground hover:decoration-foreground aria-expanded:bg-ink-strong aria-expanded:text-primary-foreground aria-expanded:no-underline cursor-pointer";
+  "ml-1.5 rounded-sm px-1 font-mono text-xs tabular-nums text-muted-foreground underline decoration-line-strong underline-offset-2 transition-colors hover:bg-secondary hover:text-foreground hover:decoration-foreground aria-expanded:bg-brand aria-expanded:text-brand-foreground aria-expanded:no-underline cursor-pointer";
 
 interface Props {
   runId: string;
@@ -38,7 +47,7 @@ export function EvidenceMatrix({ runId, claims, loadSavedPage: load }: Props) {
     opener.current?.focus();
   }, []);
   const companies = [...new Set(claims.map((c) => c.company))];
-  const rows = ROW_ORDER.filter((k) => claims.some((c) => c.kind === k));
+  const rows = ROW_ORDER.filter((r) => claims.some((c) => rowOf(c) === r));
 
   return (
     <>
@@ -68,7 +77,7 @@ export function EvidenceMatrix({ runId, claims, loadSavedPage: load }: Props) {
                 </th>
                 {companies.map((company) => {
                   const inCell = claims
-                    .filter((c) => c.kind === kind && c.company === company)
+                    .filter((c) => rowOf(c) === kind && c.company === company)
                     .sort(notesLast);
                   return (
                     <td key={company} className="px-4 py-4 align-top">
@@ -79,6 +88,9 @@ export function EvidenceMatrix({ runId, claims, loadSavedPage: load }: Props) {
                         {inCell.map((c) => (
                           <div key={c.id} className="grid justify-items-start gap-1.5 animate-drop-in">
                             <div>
+                              {c.plan ? (
+                                <span className="text-xs text-muted-foreground">{c.plan}: </span>
+                              ) : null}
                               <span
                                 className={cn(
                                   "value font-semibold text-ink-strong",

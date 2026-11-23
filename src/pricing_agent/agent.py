@@ -16,14 +16,24 @@ import time
 from collections.abc import Callable, Sequence
 from typing import Any, cast
 
+from pricing_agent.includes import INCLUSIONS, MAX_FEATURES
 from pricing_agent.knowledge import SEARCH_TOOL_SCHEMA, search_tool
 from pricing_agent.limits import TIME_LIMIT, RunBudget
 from pricing_agent.llm_chain import LLMChain, SwitchSink
+from pricing_agent.proposal import PROPOSE_TOOL_SCHEMA
 from pricing_agent.providers import LLMConfig
+from pricing_agent.search import SearchError
 
 log = logging.getLogger(__name__)
 
-TOOLSET = "pricing"
+TOOLSET = "pricing"  # the price search: record_claim, read_page, check_support
+KNOWLEDGE_TOOLSET = "knowledge"  # search_knowledge_base, for the price search and the proposal
+PROPOSAL_TOOLSET = "proposal"  # search_web, propose_competitors
+# Read-only tools that Hermes may run several at a time when the model calls them in one turn. Hermes runs
+# only the tools in its own `_PARALLEL_SAFE_TOOLS` set in parallel, so `_ensure_hermes` adds these to it.
+# `read_page` is safe because the run saves each page once under a per-address lock (runs.py) and the run
+# budget counts under its own lock.
+PARALLEL_SAFE = frozenset({"search_knowledge_base", "search_web", "read_page"})
 
 RECORD_CLAIM_SCHEMA: dict[str, Any] = {
     "name": "record_claim",
@@ -46,6 +56,13 @@ RECORD_CLAIM_SCHEMA: dict[str, Any] = {
                 "description": "What the price is charged per: seat, minute, credit...",
             },
             "billing": {"type": "string", "enum": ["monthly", "annual", "one-off"]},
+            "inclusion": {
+                "type": "string",
+                "enum": list(INCLUSIONS),
+                "description": "For kind included: usage included in a paid plan, a free plan's or trial's "
+                "free quota, a seat limit (each with its number and unit), or a key feature with no number "
+                "(one line of text).",
+            },
             "source_url": {
                 "type": "string",
                 "description": "The page the quote is from, if not the first page you were given. "
@@ -85,12 +102,41 @@ CHECK_SUPPORT_SCHEMA: dict[str, Any] = {
 SYSTEM_PROMPT = (
     "You extract pricing facts from one saved web page for a founder comparing competitors. "
     "Use only the page text you are given. For each price, and for each thing a plan includes, call "
-    "record_claim once, with the exact quote from the page. Never guess a value that is not on the page: "
-    "when the page says to contact sales, record that as the value. You may open other pages that state "
-    "the competitor's prices with read_page. "
+    "record_claim once, with the exact quote from the page. What a plan includes: each number (usage "
+    "included in a paid plan, a free quota, a seat limit) with its amount and unit, and at most "
+    f"{MAX_FEATURES} key features per plan, one line each, picking those closest to the founder's product. "
+    "Never guess a value that is not on the page: when the page says to contact sales, record that as the "
+    "value. You may open other pages that state the competitor's prices with read_page. The knowledge "
+    "base (search_knowledge_base) holds known companies' pricing and About page addresses, what each does "
+    "and its pricing unit, never prices: read it to find pages worth opening. Several read_page or "
+    "search_knowledge_base calls in one turn run at the same time. "
     "Never suggest a price for the founder's own product. Each claim you record is checked by the "
     "evaluator agent; you do not check claims yourself."
 )
+
+PROPOSAL_TASK = "Propose competitors for this product."
+PROPOSAL_PROMPT = (
+    "Before any price search, you propose the founder's closest competitors. First read the knowledge base "
+    "of AI agent companies with search_knowledge_base, then use search_web to find competitors it lacks. "
+    "Several calls in one turn run at the same time. Then call propose_competitors once: the product's tags "
+    "(what it does, customer type, pricing unit) in the knowledge base's own words where one fits, and up "
+    "to 8 candidates: a knowledge base company by its id, a company found by web search with its site. "
+    "Never invent a company. Never suggest a price for the founder's product. Code ranks the candidates by "
+    "shared tags, and the founder confirms or edits the list."
+)
+
+SEARCH_WEB_SCHEMA: dict[str, Any] = {
+    "name": "search_web",
+    "description": (
+        "Search the web for companies that compete with the founder's product. Returns titles, addresses "
+        "and snippets. Read only."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {"query": {"type": "string", "description": "What to search for."}},
+        "required": ["query"],
+    },
+}
 
 
 def evaluator_task(claim_id: int, claim: dict[str, Any]) -> dict[str, str]:
@@ -110,21 +156,50 @@ CheckClaim = Callable[[int], dict[str, Any]]
 """Runs the support check on one claim, stores the result, and returns it for the evaluator agent."""
 ReadPage = Callable[[str], dict[str, Any]]
 """Fetches and saves one more page for the run, and returns its text or why it could not be read."""
+HandClaim = Callable[[int], None]
+"""Notes that a claim is being handed to the evaluator agent, for the live progress view."""
 
 
-class UnknownSource(ValueError):
+WebSearch = Callable[[str], list[dict[str, str]]]
+"""Searches the web for one query and returns its hits (title, url, snippet); raises SearchError."""
+Propose = Callable[[dict[str, Any]], int]
+"""Ranks and stores the main agent's proposal, and returns how many competitors the founder is shown."""
+
+
+class ClaimRefused(ValueError):
+    """A claim the run does not store; the message tells the main agent why."""
+
+
+class UnknownSource(ClaimRefused):
     """A claim names a page the run has not read."""
+
+
+class _Proposal:
+    """The main agent proposing competitors: its budget, its web search and where the proposal goes."""
+
+    def __init__(self, budget: RunBudget, search: WebSearch, propose: Propose) -> None:
+        self.budget = budget
+        self.search = search
+        self.propose = propose
+        self.done = False
 
 
 class _Run:
     def __init__(
-        self, agent: Any, record: RecordClaim, check: CheckClaim, read: ReadPage, budget: RunBudget
+        self,
+        agent: Any,
+        record: RecordClaim,
+        check: CheckClaim,
+        read: ReadPage,
+        budget: RunBudget,
+        hand: HandClaim,
     ) -> None:
         self.agent = agent
         self.record = record
         self.check = check
         self.read = read
         self.budget = budget
+        self.hand = hand
 
 
 def _refused(reason: str) -> str:
@@ -132,6 +207,7 @@ def _refused(reason: str) -> str:
 
 
 _runs: dict[str, _Run] = {}  # main agent's session id -> its run, while the main agent works
+_proposals: dict[str, _Proposal] = {}  # main agent's session id -> its proposal, while it proposes
 # claim id -> its run, until the evaluator agent runs the claim's support check
 _pending: dict[int, _Run] = {}
 _lock = threading.Lock()
@@ -150,7 +226,7 @@ def _record_claim(args: dict[str, Any], session_id: str | None = None, **_: Any)
     claim = dict(args)
     try:
         claim_id = run.record(claim)
-    except UnknownSource as exc:
+    except ClaimRefused as exc:
         return json.dumps({"error": str(exc)})
     if reason := _spawn_evaluator(run, claim_id, claim):
         return _refused(reason)  # stored but never checked, so it ends unknown with the reason
@@ -169,6 +245,7 @@ def _spawn_evaluator(run: _Run, claim_id: int, claim: dict[str, Any]) -> str | N
         return reason
     with _lock:
         _pending[claim_id] = run
+    run.hand(claim_id)  # before the spawn, so it comes before the evaluator agent's check
     with _spawn_lock:
         result = delegate_task(
             tasks=[evaluator_task(claim_id, claim)], background=True, parent_agent=run.agent
@@ -225,12 +302,46 @@ def _search_knowledge_base(args: dict[str, Any], session_id: str | None = None, 
     session is not tied to a run Hermes lets us look up, so its calls are refused without being counted
     (bounded by Hermes' own per-agent budget); its task never needs the knowledge base."""
     with _lock:
-        run = _runs.get(session_id or "")
-    if run is None:
+        owner = _runs.get(session_id or "") or _proposals.get(session_id or "")
+    if owner is None:
         return json.dumps({"error": "Only the main agent of a run searches the knowledge base."})
-    if reason := run.budget.use_tool_call():
+    if reason := owner.budget.use_tool_call():
         return _refused(reason)
     return search_tool(args, **kwargs)
+
+
+def _search_web(args: dict[str, Any], session_id: str | None = None, **_: Any) -> str:
+    """Web search while proposing competitors, one tool call each. Hits only point to companies: the sites
+    they return are the only ones a candidate not in the knowledge base may come from."""
+    with _lock:
+        proposal = _proposals.get(session_id or "")
+    if proposal is None:
+        return json.dumps({"error": "Only the main agent proposing competitors searches the web."})
+    if reason := proposal.budget.use_tool_call():
+        return _refused(reason)
+    query = str(args.get("query") or "").strip()
+    if not query:
+        return json.dumps({"error": "query must not be empty."})
+    try:
+        hits = proposal.search(query)
+    except SearchError as exc:
+        return json.dumps({"error": exc.reason})
+    return json.dumps({"results": hits}, ensure_ascii=False)
+
+
+def _propose_competitors(args: dict[str, Any], session_id: str | None = None, **_: Any) -> str:
+    with _lock:
+        proposal = _proposals.get(session_id or "")
+    if proposal is None:
+        return json.dumps({"error": "Only the main agent proposing competitors proposes them."})
+    if reason := proposal.budget.use_tool_call():
+        return _refused(reason)
+    with _lock:
+        if proposal.done:
+            return json.dumps({"error": "The competitors are already proposed. End your turn."})
+        proposal.done = True
+    shown = proposal.propose(dict(args))
+    return json.dumps({"ok": True, "shown_to_founder": shown, "next": "End your turn."})
 
 
 def _ensure_hermes(hermes_home: str) -> None:
@@ -241,9 +352,12 @@ def _ensure_hermes(hermes_home: str) -> None:
     os.environ.setdefault("HERMES_HOME", hermes_home)
     os.environ.setdefault("HERMES_DISABLE_PLUGINS", "1")
     os.makedirs(os.environ["HERMES_HOME"], exist_ok=True)
+    import agent.tool_dispatch_helpers as dispatch
     import tools.delegate_tool  # noqa: F401  (registers delegate_task)
     from tools.registry import registry
 
+    # Rebinding the module attribute is enough: Hermes reads the set only inside that module.
+    dispatch._PARALLEL_SAFE_TOOLS = frozenset(dispatch._PARALLEL_SAFE_TOOLS | PARALLEL_SAFE)  # pyright: ignore[reportPrivateUsage]
     registry.register(name="record_claim", toolset=TOOLSET, schema=RECORD_CLAIM_SCHEMA, handler=_record_claim)
     registry.register(name="read_page", toolset=TOOLSET, schema=READ_PAGE_SCHEMA, handler=_read_page)
     registry.register(
@@ -252,9 +366,18 @@ def _ensure_hermes(hermes_home: str) -> None:
     # Read only: the knowledge base's own connection refuses writes.
     registry.register(
         name="search_knowledge_base",
-        toolset=TOOLSET,
+        toolset=KNOWLEDGE_TOOLSET,
         schema=SEARCH_TOOL_SCHEMA,
         handler=_search_knowledge_base,
+    )
+    registry.register(
+        name="search_web", toolset=PROPOSAL_TOOLSET, schema=SEARCH_WEB_SCHEMA, handler=_search_web
+    )
+    registry.register(
+        name="propose_competitors",
+        toolset=PROPOSAL_TOOLSET,
+        schema=PROPOSE_TOOL_SCHEMA,
+        handler=_propose_competitors,
     )
     _registered = True
 
@@ -277,6 +400,59 @@ def _stop_agents(agent: Any, session: str, reason: str) -> None:
         log.exception("could not interrupt the agents of %s", session)
 
 
+def _main_agent(
+    llm: LLMConfig, chain: LLMChain, session: str, prompt: str, toolsets: list[str], max_iterations: int
+) -> Any:
+    from run_agent import AIAgent
+
+    return AIAgent(
+        # Typed as one dict, but Hermes takes an ordered list too (agent_init_fallback.py).
+        fallback_model=cast(Any, chain.hermes_fallbacks()),
+        status_callback=chain.on_status,
+        base_url=llm.base_url,
+        api_key=llm.api_key,
+        provider="custom",
+        model=llm.model,
+        enabled_toolsets=toolsets,
+        quiet_mode=True,
+        skip_memory=True,
+        skip_context_files=True,
+        skip_background_review=True,
+        max_iterations=max_iterations,
+        session_id=session,
+        ephemeral_system_prompt=prompt,
+    )
+
+
+def _converse(agent: Any, session: str, message: str, budget: RunBudget) -> list[dict[str, Any]]:
+    """Run the main agent's turn on its own thread, so the run ends at its time limit even if an interrupt
+    does not stop the agent. Returns its result (empty if it was cut off); raises what it raised."""
+    budget.on_stop(lambda: _stop_agents(agent, session, budget.stopped_reason or TIME_LIMIT))
+    # Interrupts the agents at the deadline, so a main agent waiting on its model stops then, not later.
+    deadline = threading.Timer(budget.remaining(), budget.stop, args=(TIME_LIMIT,))
+    deadline.daemon = True
+    deadline.start()
+    results: list[dict[str, Any]] = []
+    crashed: list[BaseException] = []
+
+    def converse() -> None:
+        try:
+            results.append(agent.run_conversation(message))
+        except BaseException as exc:  # raised again on the run's thread below
+            crashed.append(exc)
+
+    main = threading.Thread(target=converse, daemon=True)
+    main.start()
+    try:
+        while main.is_alive() and not budget.limit_reached():
+            main.join(timeout=0.1)
+    finally:
+        deadline.cancel()
+    if crashed and not budget.limit_reached():
+        raise crashed[0]
+    return results
+
+
 def find_and_check_claims(
     *,
     run_id: str,
@@ -290,69 +466,71 @@ def find_and_check_claims(
     budget: RunBudget,
     fallbacks: Sequence[LLMConfig] = (),
     on_switch: SwitchSink | None = None,
+    part: int = 0,
+    on_hand: HandClaim = lambda claim_id: None,
 ) -> str | None:
     """Run the main agent on one saved page. Each claim it records goes to `record` straight away and then to
     the evaluator agent, which calls `check`. Returns once every evaluator agent has finished, or when the
-    run reaches a limit in `budget`; claims left without a label are the caller's to settle.
+    run reaches a limit in `budget`; claims left without a label are the caller's to settle. `part` numbers
+    the competitor within the run, so each competitor's main agent has its own session.
 
     Hermes moves down `fallbacks` in order when a provider errors or runs out of quota; each switch of the
     main agent goes to `on_switch`. Evaluator agents inherit the same chain (Hermes gives an unpinned
     delegated child its parent's fallback chain), but their switches are not recorded. Returns None, or why
     every LLM provider failed (for the server log, not for visitors)."""
     _ensure_hermes(hermes_home)
-    from run_agent import AIAgent
-
-    session = f"run-{run_id}"
+    session = f"run-{run_id}" if part == 0 else f"run-{run_id}-{part}"
     chain = LLMChain(llm, fallbacks, on_switch)
-    agent = AIAgent(
-        # Typed as one dict, but Hermes takes an ordered list too (agent_init_fallback.py).
-        fallback_model=cast(Any, chain.hermes_fallbacks()),
-        status_callback=chain.on_status,
-        base_url=llm.base_url,
-        api_key=llm.api_key,
-        provider="custom",
-        model=llm.model,
-        enabled_toolsets=[TOOLSET],
-        quiet_mode=True,
-        skip_memory=True,
-        skip_context_files=True,
-        skip_background_review=True,
-        max_iterations=20,
-        session_id=session,
-        ephemeral_system_prompt=SYSTEM_PROMPT,
-    )
-    run = _Run(agent, record, check, read, budget)
-    budget.on_stop(lambda: _stop_agents(agent, session, budget.stopped_reason or TIME_LIMIT))
-    # Interrupts the agents at the deadline, so a main agent waiting on its model stops then, not later.
-    deadline = threading.Timer(budget.remaining(), budget.stop, args=(TIME_LIMIT,))
-    deadline.daemon = True
-    deadline.start()
+    agent = _main_agent(llm, chain, session, SYSTEM_PROMPT, [TOOLSET, KNOWLEDGE_TOOLSET], 20)
+    run = _Run(agent, record, check, read, budget, on_hand)
     with _lock:
         _runs[session] = run
-
-    results: list[dict[str, Any]] = []
-    crashed: list[BaseException] = []
-
-    def converse() -> None:
-        try:
-            results.append(agent.run_conversation(f"{page_intro}:\n\n{page_text}"))
-        except BaseException as exc:  # raised again on the run's thread below
-            crashed.append(exc)
-
-    # On its own thread, so the run ends at its time limit even if an interrupt does not stop the agent.
-    main = threading.Thread(target=converse, daemon=True)
-    main.start()
-    while main.is_alive() and not budget.limit_reached():
-        main.join(timeout=0.1)
     try:
-        with _lock:
-            _runs.pop(session, None)
-        if crashed and not budget.limit_reached():
-            raise crashed[0]
+        try:
+            results = _converse(agent, session, f"{page_intro}:\n\n{page_text}", budget)
+        finally:
+            with _lock:
+                _runs.pop(session, None)
         _wait_for_evaluators(session, budget)
     finally:
-        deadline.cancel()
         with _lock:
             for cid in [cid for cid, owner in _pending.items() if owner is run]:
                 _pending.pop(cid)
+    return chain.failure(results[0]) if results else None
+
+
+def find_competitors(
+    *,
+    run_id: str,
+    product_description: str,
+    tag_values: Sequence[tuple[str, str]],
+    llm: LLMConfig,
+    hermes_home: str,
+    search: WebSearch,
+    propose: Propose,
+    budget: RunBudget,
+    fallbacks: Sequence[LLMConfig] = (),
+    on_switch: SwitchSink | None = None,
+) -> str | None:
+    """Run the main agent on the founder's description, before any price search. It reads the knowledge
+    base, searches the web through `search`, and hands its candidates to `propose` once. `tag_values` are
+    the knowledge base's tags, so the product's tags can match them. Returns None, or why every LLM provider
+    failed (for the server log)."""
+    _ensure_hermes(hermes_home)
+    session = f"proposal-{run_id}"
+    chain = LLMChain(llm, fallbacks, on_switch)
+    agent = _main_agent(llm, chain, session, PROPOSAL_PROMPT, [PROPOSAL_TOOLSET, KNOWLEDGE_TOOLSET], 12)
+    kinds = dict.fromkeys(k for k, _ in tag_values)
+    vocabulary = "\n".join(f"- {kind}: " + ", ".join(v for k, v in tag_values if k == kind) for kind in kinds)
+    message = (
+        f"{PROPOSAL_TASK}\n\nThe founder's description of their product and customers:\n"
+        f"{product_description}\n\nTag values in the knowledge base:\n{vocabulary or '- none yet'}"
+    )
+    with _lock:
+        _proposals[session] = _Proposal(budget, search, propose)
+    try:
+        results = _converse(agent, session, message, budget)
+    finally:
+        with _lock:
+            _proposals.pop(session, None)
     return chain.failure(results[0]) if results else None
