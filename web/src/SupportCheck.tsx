@@ -1,3 +1,4 @@
+import { Check, Minus, X } from "lucide-react";
 import type { SupportCheckResult } from "./api";
 
 const yesNo = (value: boolean) => (value ? "yes" : "no");
@@ -6,21 +7,47 @@ interface Props {
   check: SupportCheckResult | null;
 }
 
+function Mark({ ok }: { ok: boolean | null }) {
+  const Icon = ok === null ? Minus : ok ? Check : X;
+  return (
+    <Icon
+      aria-hidden="true"
+      className={ok === false ? "size-3.5 text-destructive" : "size-3.5 text-ink-strong"}
+      strokeWidth={2.5}
+    />
+  );
+}
+
+const row = "flex items-center gap-2";
+
 /** What the evaluator agent did for one claim. Shown in the citation side panel. */
 export function SupportCheck({ check }: Props) {
   return (
-    <section className="support" aria-labelledby="support-heading">
-      <h3 id="support-heading">What the evaluator agent did</h3>
+    <section className="grid gap-2" aria-labelledby="support-heading">
+      <h3 id="support-heading" className="text-[0.8125rem] font-semibold">
+        What the evaluator agent did
+      </h3>
       {check ? (
-        <ul>
-          <li>Quote on the saved page: {yesNo(check.quote_found)}</li>
+        <ul className="grid gap-1 text-[0.8125rem]">
+          <li className={row}>
+            <Mark ok={check.quote_found} />
+            <span>Quote on the saved page: {yesNo(check.quote_found)}</span>
+          </li>
           {check.numbers_match !== null ? (
-            <li>Numbers match the quote: {yesNo(check.numbers_match)}</li>
+            <li className={row}>
+              <Mark ok={check.numbers_match} />
+              <span>Numbers match the quote: {yesNo(check.numbers_match)}</span>
+            </li>
           ) : null}
-          {check.nli_score !== null ? <li>NLI support score: {check.nli_score.toFixed(2)}</li> : null}
+          {check.nli_score !== null ? (
+            <li className={row}>
+              <Mark ok={null} />
+              <span>NLI support score: {check.nli_score.toFixed(2)}</span>
+            </li>
+          ) : null}
         </ul>
       ) : (
-        <p className="muted">Not checked by the evaluator agent</p>
+        <p className="text-xs text-muted-foreground">Not checked by the evaluator agent</p>
       )}
     </section>
   );

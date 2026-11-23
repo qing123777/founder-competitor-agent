@@ -1,4 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
+import { Composer } from "@/components/Composer";
+import { Shell } from "@/components/Shell";
+import { DesignPreview } from "@/design-preview/DesignPreview";
 import { type CompetitorChoice, confirmCompetitors, getRun, type Run, startRun } from "./api";
 import { CompetitorProposal } from "./CompetitorProposal";
 import { Directory } from "./Directory";
@@ -11,6 +14,7 @@ import { useRunProgress } from "./useRunProgress";
 const POLL_MS = 1000;
 
 const DIRECTORY = "#/directory";
+const PREVIEW = "#/design-preview";
 const RUN_PREFIX = "#/runs/";
 
 function useHash(): string {
@@ -25,19 +29,22 @@ function useHash(): string {
 
 export function App() {
   const hash = useHash();
+  const page = hash === DIRECTORY ? "directory" : hash.startsWith(PREVIEW) ? "preview" : "run";
   return (
-    <main className="page">
-      <h1>Pricing Evidence</h1>
-      <nav aria-label="Pages" className="nav">
-        <a href="#/" aria-current={hash === DIRECTORY ? undefined : "page"}>
-          New run
-        </a>
-        <a href={DIRECTORY} aria-current={hash === DIRECTORY ? "page" : undefined}>
-          Company directory
-        </a>
-      </nav>
-      {hash === DIRECTORY ? <Directory /> : <RunPage hash={hash} />}
-    </main>
+    <Shell
+      nav={[
+        { href: "#/", label: "New run", current: page !== "directory" },
+        { href: DIRECTORY, label: "Company directory", current: page === "directory" },
+      ]}
+    >
+      {page === "directory" ? (
+        <Directory />
+      ) : page === "preview" ? (
+        <DesignPreview hash={hash} />
+      ) : (
+        <RunPage hash={hash} />
+      )}
+    </Shell>
   );
 }
 
@@ -107,41 +114,67 @@ function RunPage({ hash }: { hash: string }) {
       setError((err as Error).message);
     }
   };
-  const busy = running || status === "proposing";
   const labelledClaims = current?.claims.filter((c) => c.label !== null) ?? [];
 
   return (
-    <>
-      <form className="start" onSubmit={submit}>
-        <label htmlFor="description">Your product and customers</label>
-        <textarea
-          id="description"
-          required
-          rows={3}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder="An AI support agent for SaaS companies with 20-200 staff"
-        />
-        <button type="submit" disabled={busy}>
-          Start run
-        </button>
-      </form>
+    <div className="flex flex-1 flex-col gap-8">
+      {runId ? (
+        <div className="grid gap-1">
+          <h1 className="text-xl font-semibold tracking-tight text-ink-strong">Evidence for your pricing</h1>
+          {current ? (
+            <p className="max-w-[70ch] text-[0.8125rem] text-muted-foreground">
+              {current.product_description}
+            </p>
+          ) : null}
+        </div>
+      ) : (
+        <div className="mx-auto grid w-full max-w-3xl flex-1 content-center gap-2 py-10 text-center">
+          <h1 className="text-2xl font-semibold tracking-tight text-ink-strong">What are you pricing?</h1>
+          <p className="mx-auto max-w-[52ch] text-muted-foreground">
+            Describe your product. The agent finds the competitors closest to it, reads their pricing pages
+            and labels every claim with its source. It never suggests a price.
+          </p>
+        </div>
+      )}
 
-      {error ? <p role="alert">{error}</p> : null}
-      {status === "proposing" ? <output>Finding competitors…</output> : null}
+      {error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+      {status === "proposing" ? (
+        <output className="flex items-center gap-2 text-[0.8125rem] text-muted-foreground">
+          <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-brand" />
+          Finding competitors…
+        </output>
+      ) : null}
       {status === "awaiting_confirmation" && current?.proposal ? (
         <CompetitorProposal key={current.id} proposal={current.proposal} onConfirm={confirm} />
       ) : null}
-      {running ? <output>Checking the pages…</output> : null}
-      {status === "failed" ? <p role="alert">The run failed: {current?.error}</p> : null}
-      {running || events.length > 0 ? <RunProgress events={events} claims={current?.claims ?? []} /> : null}
+      {status === "failed" ? (
+        <p role="alert" className="text-sm text-destructive">
+          The run failed: {current?.error}
+        </p>
+      ) : null}
+      {running || events.length > 0 ? (
+        <RunProgress events={events} claims={current?.claims ?? []} done={finished} />
+      ) : null}
       {current && searching && (!running || labelledClaims.length > 0) ? (
-        <section aria-label="Evidence matrix">
-          <h2>Evidence matrix</h2>
+        <section aria-label="Evidence matrix" className="grid gap-3">
+          <h2 className="text-base font-semibold text-ink-strong">Evidence matrix</h2>
           <EvidenceMatrix runId={current.id} claims={running ? labelledClaims : current.claims} />
         </section>
       ) : null}
       {current && finished ? <RunReview runId={current.id} onOpenRun={openRun} /> : null}
-    </>
+
+      {runId ? null : (
+        <Composer
+          description={description}
+          onDescription={setDescription}
+          onSubmit={submit}
+          submitLabel="Find competitors"
+        />
+      )}
+    </div>
   );
 }

@@ -1,4 +1,8 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { ArrowRight, CircleCheck, UserRound } from "lucide-react";
+import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { askFollowUp, type CheckIn, checkIn, type FollowUp, getReview, type Review } from "./api";
 
 export interface ReviewApi {
@@ -36,26 +40,37 @@ export function RunReview({ runId, onOpenRun, api = realApi }: Props) {
     };
   }, [runId, api]);
 
-  if (!review) return error ? <p role="alert">{error}</p> : null;
+  if (!review)
+    return error ? (
+      <p role="alert" className="text-sm text-destructive">
+        {error}
+      </p>
+    ) : null;
 
   return (
-    <>
-      <FollowUps
-        followups={review.followups}
-        onAsk={async (message) => {
-          const f = await api.askFollowUp(runId, message);
-          setReview((r) => (r ? { ...r, followups: [...r.followups, f] } : r));
-        }}
-        onOpenRun={onOpenRun}
-      />
-      <Checkpoint
-        checkpoint={review.checkpoint}
-        onCheckIn={async (decision) => {
-          const c = await api.checkIn(runId, decision);
-          setReview((r) => (r ? { ...r, checkpoint: c } : r));
-        }}
-      />
-    </>
+    // Follow-ups on the left, the checkpoint in a side column that stays in view; stacked on a phone, the
+    // checkpoint first.
+    <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_380px] xl:gap-16">
+      <div className="order-2 lg:order-1">
+        <FollowUps
+          followups={review.followups}
+          onAsk={async (message) => {
+            const f = await api.askFollowUp(runId, message);
+            setReview((r) => (r ? { ...r, followups: [...r.followups, f] } : r));
+          }}
+          onOpenRun={onOpenRun}
+        />
+      </div>
+      <aside className="order-1 lg:sticky lg:top-24 lg:order-2">
+        <Checkpoint
+          checkpoint={review.checkpoint}
+          onCheckIn={async (decision) => {
+            const c = await api.checkIn(runId, decision);
+            setReview((r) => (r ? { ...r, checkpoint: c } : r));
+          }}
+        />
+      </aside>
+    </div>
   );
 }
 
@@ -88,53 +103,92 @@ function FollowUps({
   };
 
   return (
-    <section aria-label="Follow-up questions" className="followups">
-      <h2>Follow-up questions</h2>
-      <p className="muted">
-        Answers come from the evidence above. Asking to add a competitor starts a new run.
-      </p>
+    <section aria-label="Follow-up questions" className="grid gap-4">
+      <div className="grid gap-1">
+        <h2 className="text-base font-semibold text-ink-strong">Follow-up questions</h2>
+        <p className="text-xs text-muted-foreground">
+          Answers come from the evidence above. Asking to add a competitor starts a new run.
+        </p>
+      </div>
       {followups.length > 0 ? (
-        <ol className="thread">
+        <ol className="grid divide-y divide-border border-y border-border">
           {followups.map((f) => (
-            <li key={f.id}>
-              <p className="question">{f.question}</p>
-              <p className="answer">
+            <li key={f.id} className="grid justify-items-start gap-1.5 py-4 animate-drop-in">
+              <p className="flex items-start gap-2 font-medium text-ink-strong">
+                <UserRound aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                {f.question}
+              </p>
+              <p className="max-w-[70ch] pl-6 text-foreground">
                 {f.answer}
                 {f.citations.map((c) => (
-                  <span key={c} className="cite-ref">
+                  <span key={c} className="ml-1 font-mono text-xs tabular-nums text-muted-foreground">
                     [{c}]
                   </span>
                 ))}
               </p>
               {f.new_run_id ? (
-                <button type="button" className="secondary" onClick={() => onOpenRun(f.new_run_id as string)}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="ml-6"
+                  onClick={() => onOpenRun(f.new_run_id as string)}
+                >
                   Open the new run
-                </button>
+                  <ArrowRight aria-hidden="true" />
+                </Button>
               ) : null}
             </li>
           ))}
         </ol>
       ) : null}
-      <form className="ask" onSubmit={submit}>
-        <label htmlFor="followup">Ask about the evidence</label>
-        <div className="ask-row">
-          <input
+      <form className="grid gap-1.5" onSubmit={submit}>
+        <label htmlFor="followup" className="text-xs font-medium text-muted-foreground">
+          Ask about the evidence
+        </label>
+        <div className="flex gap-2">
+          <Input
             id="followup"
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder="Which competitors charge per seat?"
             maxLength={2000}
+            className="flex-1"
           />
-          <button type="submit" className="secondary" disabled={busy || !message.trim()}>
+          <Button type="submit" variant="outline" disabled={busy || !message.trim()}>
             {busy ? "Thinking…" : "Ask"}
-          </button>
+          </Button>
         </div>
       </form>
-      {error ? <p role="alert">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      ) : null}
     </section>
   );
 }
 
+const scrollToMatrix = () =>
+  document.querySelector('[aria-label="Evidence matrix"]')?.scrollIntoView({ behavior: "smooth" });
+
+const when = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+/** A numbered step in the open checkpoint. */
+function Step({ n, children }: { n: number; children: ReactNode }) {
+  return (
+    <span className="flex gap-3">
+      <span className="grid size-6 shrink-0 place-items-center rounded-full border border-white/45 font-mono text-xs">
+        {n}
+      </span>
+      <span className="pt-0.5">{children}</span>
+    </span>
+  );
+}
+
+/** The human checkpoint. Open, it is the only cobalt panel in the app, so it cannot be missed; signed off,
+ * it turns into a white receipt with a stamp. */
 function Checkpoint({
   checkpoint,
   onCheckIn,
@@ -161,63 +215,122 @@ function Checkpoint({
   };
 
   const done = checkpoint && !editing;
-  return (
-    <section aria-label="Human checkpoint" className={`checkpoint ${done ? "checkpoint-done" : ""}`}>
-      <h2>Human checkpoint: your review</h2>
-      {done ? (
-        <div>
-          <p className="checkpoint-state">
-            Reviewed {new Date(checkpoint.reviewed_at).toLocaleString()}. The run has ended.
-          </p>
-          {checkpoint.decision ? (
-            <p>
-              Your decision: <q>{checkpoint.decision}</q>
-            </p>
-          ) : (
-            <p className="muted">You reviewed the evidence without recording a decision.</p>
-          )}
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => {
-              setDecision(checkpoint.decision ?? "");
-              setEditing(true);
-            }}
-          >
-            Change my decision
-          </button>
+  if (done) {
+    return (
+      <section
+        aria-label="Human checkpoint"
+        className="relative grid animate-drop-in gap-4 overflow-hidden rounded-xl border border-line-strong bg-card p-6"
+      >
+        <div
+          aria-hidden="true"
+          className="absolute top-4 right-4 grid size-16 rotate-[-12deg] place-items-center rounded-full border-2 border-brand text-center font-mono text-[9px] leading-tight font-bold tracking-wider text-brand-ink"
+        >
+          SIGNED
+          <br />
+          OFF
         </div>
-      ) : (
-        <>
-          <p>
-            The run ends here. Check the evidence matrix, then press <strong>I've reviewed this</strong> or
-            type your decision. The agent never suggests a price: the decision is yours.
+        <div className="grid gap-1 pr-20">
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-ink-strong">
+            <CircleCheck aria-hidden="true" className="size-5 text-brand" strokeWidth={2.25} />
+            Human checkpoint
+          </h2>
+          <p className="text-[0.8125rem] text-muted-foreground">
+            Reviewed{" "}
+            <time dateTime={checkpoint.reviewed_at} className="font-mono text-xs">
+              {when(checkpoint.reviewed_at)}
+            </time>
+            . The run has ended.
           </p>
-          <label htmlFor="decision">Your decision (optional)</label>
-          <textarea
+        </div>
+        <div className="grid gap-1 border-t border-border pt-4">
+          <p className="text-xs text-muted-foreground">Your decision</p>
+          {checkpoint.decision ? (
+            <p className="font-semibold text-ink-strong">{checkpoint.decision}</p>
+          ) : (
+            <p className="text-muted-foreground">You reviewed the evidence without recording a decision.</p>
+          )}
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="w-fit"
+          onClick={() => {
+            setDecision(checkpoint.decision ?? "");
+            setEditing(true);
+          }}
+        >
+          Change my decision
+        </Button>
+      </section>
+    );
+  }
+
+  return (
+    <section
+      aria-label="Human checkpoint"
+      className="grid gap-5 rounded-xl bg-brand p-6 text-brand-foreground shadow-[0_16px_40px_-16px_color-mix(in_oklch,var(--brand)_70%,transparent)] [&_*:focus-visible]:outline-white"
+    >
+      <h2 className="flex items-center gap-2 text-lg font-semibold">
+        <UserRound aria-hidden="true" className="size-5" strokeWidth={2.25} />
+        Human checkpoint: your sign-off
+      </h2>
+      <ol className="grid gap-4">
+        <li>
+          <Step n={1}>
+            Check the evidence matrix.{" "}
+            <button
+              type="button"
+              onClick={scrollToMatrix}
+              className="cursor-pointer text-brand-foreground underline decoration-current underline-offset-4"
+            >
+              Go to it
+            </button>
+          </Step>
+        </li>
+        <li className="grid gap-2">
+          <Step n={2}>
+            <label htmlFor="decision">Your decision (optional)</label>
+          </Step>
+          <Textarea
             id="decision"
-            rows={2}
+            rows={3}
             maxLength={4000}
             value={decision}
             onChange={(e) => setDecision(e.target.value)}
             placeholder="Price per resolved ticket, because…"
+            className="border-white/30 bg-white/[0.08] text-brand-foreground placeholder:text-brand-foreground/70 focus-visible:border-white/70 focus-visible:ring-white/25"
           />
-          <div className="checkpoint-actions">
-            <button type="button" disabled={busy} onClick={() => save(null)}>
-              I've reviewed this
-            </button>
-            <button
+        </li>
+        <li className="grid gap-2">
+          <Step n={3}>Sign off. The run ends here; the agent never suggests a price.</Step>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+            <Button
               type="button"
-              className="secondary"
+              disabled={busy}
+              onClick={() => save(null)}
+              className="h-10 bg-brand-foreground text-brand hover:bg-brand-foreground/90"
+            >
+              <CircleCheck aria-hidden="true" />
+              I've reviewed this
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
               disabled={busy || !decision.trim()}
               onClick={() => save(decision)}
+              className="h-10 border-white/50 bg-transparent text-brand-foreground hover:bg-white/10 hover:text-brand-foreground disabled:opacity-60"
             >
               Save my decision
-            </button>
+            </Button>
           </div>
-          {error ? <p role="alert">{error}</p> : null}
-        </>
-      )}
+        </li>
+      </ol>
+      {error ? (
+        <p role="alert" className="text-xs text-red-100">
+          {error}
+        </p>
+      ) : null}
     </section>
   );
 }
