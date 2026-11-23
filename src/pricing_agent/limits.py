@@ -25,6 +25,9 @@ class RunLimits:
     max_seconds: float = 600
     max_tool_calls: int = 100
     max_rounds_per_claim: int = 3
+    max_direction_questions: int = 3
+    # How long a question waits for the founder before the agent goes on without an answer. Untested number.
+    max_question_wait_seconds: float = 300
 
 
 class RunBudget:
@@ -47,6 +50,8 @@ class RunBudget:
         self._tool_calls = spent_tool_calls
         self._rounds: dict[int, int] = {}
         self._sent_back: set[int] = set()
+        self._waiting = 0  # questions waiting for the founder: the run's clock stands still meanwhile
+        self._paused_at = 0.0
         self._stopped: str | None = None
         self._on_stop: list[Callable[[], None]] = []
 
@@ -55,7 +60,22 @@ class RunBudget:
         return self._tool_calls
 
     def elapsed(self) -> float:
-        return self._clock() - self._started
+        with self._lock:
+            now = self._paused_at if self._waiting else self._clock()
+            return now - self._started
+
+    def begin_wait(self) -> None:
+        """A question waits for the founder: the founder's time is not the run's time, so the clock stops."""
+        with self._lock:
+            if self._waiting == 0:
+                self._paused_at = self._clock()
+            self._waiting += 1
+
+    def end_wait(self) -> None:
+        with self._lock:
+            self._waiting -= 1
+            if self._waiting == 0:
+                self._started += self._clock() - self._paused_at
 
     def remaining(self) -> float:
         return max(0.0, self.limits.max_seconds - self.elapsed())

@@ -11,9 +11,11 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import threading
 import time
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from typing import Any, cast
 
 from pricing_agent.includes import INCLUSIONS, MAX_FEATURES
@@ -99,6 +101,46 @@ CHECK_SUPPORT_SCHEMA: dict[str, Any] = {
     },
 }
 
+ASK_FOUNDER_SCHEMA: dict[str, Any] = {
+    "name": "ask_founder",
+    "description": (
+        "Ask the founder one direction question, only when the answer changes what you search for next. "
+        "Give 2 to 4 options; the founder can also type another answer. At most 3 per run, the competitor "
+        "list counted: when code refuses, decide yourself. Returns the founder's answer."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "question": {"type": "string", "description": "One short question for the founder."},
+            "options": {"type": "array", "items": {"type": "string"}, "description": "2 to 4 choices."},
+            "default_option": {
+                "type": "string",
+                "description": "The option you would take without asking. Never shown to the founder.",
+            },
+        },
+        "required": ["question", "options"],
+    },
+}
+
+RELAY_QUESTION_SCHEMA: dict[str, Any] = {
+    "name": "relay_question",
+    "description": (
+        "Evaluator agent only. When a claim can be read in several ways and the answer changes what the main "
+        "agent should search for, pass one question to the founder, in this fixed form. Code shows it to the "
+        "founder word for word and returns the answer. At most 3 questions per run; skip it when unsure."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "claim_id": {"type": "integer", "description": "The claim the question is about."},
+            "question": {"type": "string"},
+            "options": {"type": "array", "items": {"type": "string"}, "description": "2 to 4 choices."},
+            "default_option": {"type": "string", "description": "The option you would go on with."},
+        },
+        "required": ["claim_id", "question", "options"],
+    },
+}
+
 SYSTEM_PROMPT = (
     "You extract pricing facts from one saved web page for a founder comparing competitors. "
     "Use only the page text you are given. For each price, and for each thing a plan includes, call "
@@ -110,6 +152,8 @@ SYSTEM_PROMPT = (
     "base (search_knowledge_base) holds known companies' pricing and About page addresses, what each does "
     "and its pricing unit, never prices: read it to find pages worth opening. Several read_page or "
     "search_knowledge_base calls in one turn run at the same time. "
+    "Ask the founder a direction question with ask_founder only when the answer changes what you search "
+    "for next, such as which of several products they mean; never to ask for a price. "
     "Never suggest a price for the founder's own product. Each claim you record is checked by the "
     "evaluator agent; you do not check claims yourself."
 )
@@ -144,7 +188,9 @@ def evaluator_task(claim_id: int, claim: dict[str, Any]) -> dict[str, str]:
     return {
         "goal": (
             f"Support check for claim_id {claim_id}. Call check_support with claim_id {claim_id} once, "
-            "then reply with the label and reason it returns, in one line. Do not change the result."
+            "then reply with the label and reason it returns, in one line. Do not change the result. "
+            "Only if the claim can be read in several ways and the answer changes what should be searched "
+            f"next, call relay_question with claim_id {claim_id} first; otherwise do not."
         ),
         "context": "The claim, as the main agent recorded it:\n" + json.dumps(claim, ensure_ascii=False),
     }
@@ -158,6 +204,28 @@ ReadPage = Callable[[str], dict[str, Any]]
 """Fetches and saves one more page for the run, and returns its text or why it could not be read."""
 HandClaim = Callable[[int], None]
 """Notes that a claim is being handed to the evaluator agent, for the live progress view."""
+
+
+@dataclass(frozen=True)
+class Question:
+    """A direction question for the founder, from the main agent or relayed from an evaluator agent."""
+
+    asked_by: str  # "main agent" or "evaluator agent"
+    question: str
+    options: tuple[str, ...]
+    default_option: str | None = None
+    claim_id: int | None = None
+
+
+AskFounder = Callable[[Question], dict[str, Any]]
+"""Shows the question to the founder, waits for the answer, and returns what the agent is told: the
+`answer` and whether it was typed (`other`), or an `error`."""
+
+NO_QUESTIONS = "The founder cannot be asked here."
+
+
+def _no_questions(question: Question) -> dict[str, Any]:
+    return {"error": NO_QUESTIONS}
 
 
 WebSearch = Callable[[str], list[dict[str, str]]]
@@ -193,6 +261,7 @@ class _Run:
         read: ReadPage,
         budget: RunBudget,
         hand: HandClaim,
+        ask: AskFounder,
     ) -> None:
         self.agent = agent
         self.record = record
@@ -200,6 +269,7 @@ class _Run:
         self.read = read
         self.budget = budget
         self.hand = hand
+        self.ask = ask
 
 
 def _refused(reason: str) -> str:
@@ -283,6 +353,61 @@ def _check_support(args: dict[str, Any], session_id: str | None = None, **_: Any
     return json.dumps(run.check(claim_id))
 
 
+def _untagged(option: str) -> str:
+    """An option without a trailing "(Recommended)" tag: every option is equal."""
+    return re.sub(r"\s*\((?:recommended)\)\s*$", "", option.strip(), flags=re.IGNORECASE).strip()
+
+
+def _question_from(asked_by: str, args: dict[str, Any], claim_id: int | None = None) -> Question | str:
+    """The question as the agent gave it, or why it is refused. Wording is kept as it is."""
+    text = str(args.get("question") or "").strip()
+    raw = args.get("options")
+    options = [_untagged(str(o)) for o in raw] if isinstance(raw, list) else []
+    options = [o for o in options if o]
+    if not text:
+        return "question must not be empty."
+    if not 2 <= len(options) <= 4 or len(set(options)) != len(options):
+        return "Give 2 to 4 different options (the founder can type another answer)."
+    default = _untagged(str(args.get("default_option") or "")) or None
+    return Question(asked_by, text, tuple(options), default if default in options else None, claim_id)
+
+
+def _ask_founder(args: dict[str, Any], session_id: str | None = None, **_: Any) -> str:
+    with _lock:
+        run = _runs.get(session_id or "")
+    if run is None:
+        return json.dumps(
+            {"error": "Only the main agent asks the founder; an evaluator uses relay_question."}
+        )
+    if reason := run.budget.use_tool_call():
+        return _refused(reason)
+    question = _question_from("main agent", args)
+    if isinstance(question, str):
+        return json.dumps({"error": question})
+    return json.dumps(run.ask(question), ensure_ascii=False)
+
+
+def _relay_question(args: dict[str, Any], session_id: str | None = None, **_: Any) -> str:
+    with _lock:
+        main_run = _runs.get(session_id or "")
+    if main_run is not None:
+        return json.dumps({"error": "Only the evaluator agent relays questions; ask with ask_founder."})
+    try:
+        claim_id = int(args.get("claim_id"))  # pyright: ignore[reportArgumentType]
+    except (TypeError, ValueError):
+        return json.dumps({"error": "claim_id must be a number."})
+    with _lock:
+        run = _pending.get(claim_id)
+    if run is None:
+        return json.dumps({"error": f"Claim {claim_id} is not waiting for a support check."})
+    if reason := run.budget.use_tool_call():
+        return _refused(reason)
+    question = _question_from("evaluator agent", args, claim_id)
+    if isinstance(question, str):
+        return json.dumps({"error": question})
+    return json.dumps(run.ask(question), ensure_ascii=False)
+
+
 def _read_page(args: dict[str, Any], session_id: str | None = None, **_: Any) -> str:
     """Open one more page, counted as one tool call of the main agent's run. Only the main agent reads
     pages; an evaluator agent checks the page its claim came from."""
@@ -361,6 +486,10 @@ def _ensure_hermes(hermes_home: str) -> None:
     dispatch._PARALLEL_SAFE_TOOLS = frozenset(dispatch._PARALLEL_SAFE_TOOLS | PARALLEL_SAFE)  # pyright: ignore[reportPrivateUsage]
     registry.register(name="record_claim", toolset=TOOLSET, schema=RECORD_CLAIM_SCHEMA, handler=_record_claim)
     registry.register(name="read_page", toolset=TOOLSET, schema=READ_PAGE_SCHEMA, handler=_read_page)
+    registry.register(name="ask_founder", toolset=TOOLSET, schema=ASK_FOUNDER_SCHEMA, handler=_ask_founder)
+    registry.register(
+        name="relay_question", toolset=TOOLSET, schema=RELAY_QUESTION_SCHEMA, handler=_relay_question
+    )
     registry.register(
         name="check_support", toolset=TOOLSET, schema=CHECK_SUPPORT_SCHEMA, handler=_check_support
     )
@@ -430,7 +559,8 @@ def _converse(agent: Any, session: str, message: str, budget: RunBudget) -> list
     does not stop the agent. Returns its result (empty if it was cut off); raises what it raised."""
     budget.on_stop(lambda: _stop_agents(agent, session, budget.stopped_reason or TIME_LIMIT))
     # Interrupts the agents at the deadline, so a main agent waiting on its model stops then, not later.
-    deadline = threading.Timer(budget.remaining(), budget.stop, args=(TIME_LIMIT,))
+    # The founder's waiting time is not the run's, so the deadline moves: this only checks it when it comes.
+    deadline = threading.Timer(budget.remaining(), budget.limit_reached)
     deadline.daemon = True
     deadline.start()
     results: list[dict[str, Any]] = []
@@ -469,6 +599,7 @@ def find_and_check_claims(
     on_switch: SwitchSink | None = None,
     part: int = 0,
     on_hand: HandClaim = lambda claim_id: None,
+    ask: AskFounder = _no_questions,
 ) -> str | None:
     """Run the main agent on one saved page. Each claim it records goes to `record` straight away and then to
     the evaluator agent, which calls `check`. Returns once every evaluator agent has finished, or when the
@@ -483,7 +614,7 @@ def find_and_check_claims(
     session = f"run-{run_id}" if part == 0 else f"run-{run_id}-{part}"
     chain = LLMChain(llm, fallbacks, on_switch)
     agent = _main_agent(llm, chain, session, SYSTEM_PROMPT, [TOOLSET, KNOWLEDGE_TOOLSET], 20)
-    run = _Run(agent, record, check, read, budget, on_hand)
+    run = _Run(agent, record, check, read, budget, on_hand, ask)
     with _lock:
         _runs[session] = run
     try:

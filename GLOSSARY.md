@@ -125,7 +125,7 @@ One step an agent takes with a claim during a run, with a plain caption for the 
 _Avoid_: Log, trace
 
 **Direction question**:
-A question the agent asks the founder during a run, only when the answer changes what gets searched. It offers a few options to pick from. Confirming the competitor list counts as one. The agent decides how many, at most 3 per run.
+A question the agent asks the founder during a run, only when the answer changes what gets searched. It offers 2-4 options to click, all equal (none marked recommended), plus "Other" to type. Confirming the competitor list counts as one. The agent decides how many, at most 3 per run; code refuses the next one. A question an evaluator agent raises reaches the founder word for word. Each one records whether the answer changed the search (the answer differs from what the agent would have done without asking), and the founder's waiting time is not counted in the run's time (decided 2026-11-23).
 _Avoid_: Clarifying question
 
 **Human in the loop**:

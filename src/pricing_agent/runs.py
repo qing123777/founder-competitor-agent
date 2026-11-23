@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 import uuid
 from collections import Counter
 from collections.abc import Sequence
@@ -15,7 +16,13 @@ from typing import Any
 from psycopg.types.json import Jsonb
 
 from pricing_agent import progress
-from pricing_agent.agent import ClaimRefused, UnknownSource, find_and_check_claims, find_competitors
+from pricing_agent.agent import (
+    ClaimRefused,
+    Question,
+    UnknownSource,
+    find_and_check_claims,
+    find_competitors,
+)
 from pricing_agent.crosscheck import (
     AGAINST,
     NEWER_SOURCE,
@@ -76,6 +83,40 @@ class NotFound(Exception):
     pass
 
 
+class NotAwaitingAnswer(Exception):
+    """The question is not waiting for the founder: it was answered already, or its agent stopped waiting."""
+
+
+class InvalidAnswer(ValueError):
+    """The answer is not one of the options, and not typed as "Other"."""
+
+
+DIRECTION_KIND = "direction"
+MAX_ANSWER_CHARS = 500
+
+
+def limit_reached_message(limit: int) -> str:
+    return (
+        f"The run has already asked {limit} direction questions (the competitor list counted as one). "
+        "Decide yourself and go on."
+    )
+
+
+NO_ANSWER = "The founder did not answer. Decide yourself and go on."
+
+
+@dataclass
+class _Waiting:
+    """A question an agent waits on, until the founder answers it."""
+
+    run_id: str
+    options: tuple[str, ...]
+    default_option: str | None
+    answered: threading.Event
+    answer: str | None = None
+    other: bool = False
+
+
 class NotAwaitingConfirmation(Exception):
     """The run is not waiting for the founder to confirm its competitors (already confirmed, or still
     proposing)."""
@@ -127,6 +168,9 @@ class RunService:
         self.archive = archive or NoArchive()
         self.search = search
         self.kb = KnowledgeBase(db)
+        self._waiting: dict[int, _Waiting] = {}  # question id -> the question an agent waits on
+        self._asking = threading.Lock()  # guards `_waiting` and `_ask_locks`, never held during a query
+        self._ask_locks: dict[str, threading.Lock] = {}  # run id -> its lock for counting questions
 
     def fail_interrupted_runs(self) -> None:
         """Run threads do not survive a restart, so a run still searching or proposing at startup was cut
@@ -286,6 +330,115 @@ class RunService:
         )
         threading.Thread(target=self._execute, args=(run_id, chosen, budget), daemon=True).start()
 
+    # ---- direction questions ----
+
+    def _ask(self, run_id: str, budget: RunBudget, question: Question) -> dict[str, Any]:
+        """Show one direction question to the founder and wait for the answer. Returns what the agent is told.
+
+        At most `max_direction_questions` per run, the competitor confirmation counted: code refuses the
+        next one. The founder's waiting time is not the run's time (`RunBudget.begin_wait`)."""
+        stored = self._store_question(run_id, budget.limits.max_direction_questions, question)
+        if isinstance(stored, str):
+            return {"error": stored}
+        question_id, waiting = stored
+        budget.begin_wait()
+        try:
+            end = time.monotonic() + budget.limits.max_question_wait_seconds
+            while not waiting.answered.is_set() and not budget.stopped_reason and time.monotonic() < end:
+                waiting.answered.wait(0.1)
+        finally:
+            budget.end_wait()
+        with self._asking:  # an answer that came in just now wins over the timeout
+            self._waiting.pop(question_id, None)
+            answer, other = waiting.answer, waiting.other
+        if answer is None:  # nobody answered in time, or the run stopped
+            with self.db.connect() as conn:
+                conn.execute(
+                    "UPDATE direction_questions SET changed_search = false, answered_at = now() "
+                    "WHERE id = %s AND answered_at IS NULL",
+                    (question_id,),
+                )
+            return {"error": NO_ANSWER}
+        return {"answer": answer, "other": other}
+
+    def _store_question(self, run_id: str, limit: int, question: Question) -> tuple[int, _Waiting] | str:
+        """Count, store and register one question, or return why code refuses it. One lock per run keeps
+        the count and the insert together without holding up other runs."""
+        with self._asking:
+            run_lock = self._ask_locks.setdefault(run_id, threading.Lock())
+        with run_lock, self.db.connect() as conn:
+            row = conn.execute(
+                "SELECT count(*) AS n FROM direction_questions WHERE run_id = %s", (run_id,)
+            ).fetchone()
+            asked = row["n"] if row else 0
+            if asked >= limit:
+                return limit_reached_message(limit)
+            inserted = conn.execute(
+                "INSERT INTO direction_questions (run_id, kind, question, options, asked_by, claim_id, "
+                "default_option) VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id",
+                (
+                    run_id,
+                    DIRECTION_KIND,
+                    question.question,
+                    Jsonb(list(question.options)),
+                    question.asked_by,
+                    question.claim_id,
+                    question.default_option,
+                ),
+            ).fetchone()
+            question_id = inserted["id"] if inserted else 0
+            conn.execute("UPDATE runs SET direction_questions = %s WHERE id = %s", (asked + 1, run_id))
+        waiting = _Waiting(run_id, question.options, question.default_option, threading.Event())
+        with self._asking:
+            self._waiting[question_id] = waiting
+        return question_id, waiting
+
+    def answer_question(
+        self, *, session_id: str, run_id: str, question_id: int, answer: str, other: bool
+    ) -> None:
+        """The founder's answer to a waiting question: one of its options, or typed text ("Other")."""
+        try:
+            uuid.UUID(run_id)
+        except ValueError:
+            raise NotFound from None
+        text = answer.strip()
+        with self.db.connect() as conn:
+            row = conn.execute(
+                "SELECT q.id FROM direction_questions q JOIN runs r ON r.id = q.run_id "
+                "WHERE q.id = %s AND q.run_id = %s AND r.session_id = %s AND q.kind = %s",
+                (question_id, run_id, session_id, DIRECTION_KIND),
+            ).fetchone()
+        if row is None:
+            raise NotFound
+        with self._asking:
+            waiting = self._waiting.get(question_id)
+            if waiting is None or waiting.answer is not None:
+                raise NotAwaitingAnswer
+            if not text or len(text) > MAX_ANSWER_CHARS or (not other and text not in waiting.options):
+                raise InvalidAnswer
+            waiting.answer, waiting.other = text, other  # claimed: a timeout now returns this answer
+        changed = other or text != waiting.default_option
+        with self.db.connect() as conn:
+            conn.execute(
+                "UPDATE direction_questions SET answer = %s, other = %s, changed_search = %s, "
+                "answered_at = now() WHERE id = %s",
+                (Jsonb(text), other, changed, question_id),
+            )
+        waiting.answered.set()
+
+    def _founders_answers(self, run_id: str) -> str:
+        """What the founder answered so far, for an agent that starts on a later page."""
+        with self.db.connect() as conn:
+            rows = conn.execute(
+                "SELECT question, answer FROM direction_questions "
+                "WHERE run_id = %s AND kind = %s AND answer IS NOT NULL ORDER BY id",
+                (run_id, DIRECTION_KIND),
+            ).fetchall()
+        if not rows:
+            return ""
+        lines = "\n".join(f"- {r['question']} {r['answer']}" for r in rows)
+        return f"\n\nThe founder's answers to your direction questions so far:\n{lines}"
+
     # ---- the price search ----
 
     def _execute(self, run_id: str, competitors: Sequence[Competitor], budget: RunBudget) -> None:
@@ -293,7 +446,8 @@ class RunService:
             product = self._founders_product(run_id)
             # One competitor after another, all within the run's limits.
             for part, competitor in enumerate(competitors):
-                self._search_and_check(run_id, competitor, budget, part, product)
+                known = product + self._founders_answers(run_id)
+                self._search_and_check(run_id, competitor, budget, part, known)
             status, error = "done", None
         except Exception as exc:  # the run must always end, with the reason recorded
             log.exception("run %s failed", run_id)
@@ -355,6 +509,14 @@ class RunService:
         record_switches(self.db, run_id, page.switches)
         day = archived_date(url) if source_type == "archived copy" else page_date(page.html)
         return self._save_page(run_id, url, source_type, page.html, day)
+
+    def _pending_question(self, questions: Sequence[dict[str, Any]]) -> dict[str, Any] | None:
+        with self._asking:
+            waiting = [q for q in questions if q["id"] in self._waiting and q["answer"] is None]
+        if not waiting:
+            return None
+        q = waiting[0]
+        return {k: q[k] for k in ("id", "question", "options", "asked_by")}
 
     def _first_page(self, run_id: str, url: str) -> tuple[_Source, _Source | None, str]:
         """The competitor's own page, or when it cannot be read (and the site does not ask agents to stay
@@ -514,6 +676,7 @@ class RunService:
                 on_hand=hand,
                 budget=budget,
                 part=agents_part,
+                ask=lambda question: self._ask(run_id, budget, question),
             )
 
         official_failure = official.reason if first is not official else None
@@ -798,8 +961,8 @@ class RunService:
                 (run_id,),
             ).fetchall()
             questions = conn.execute(
-                "SELECT kind, question, options, answer, changed_search FROM direction_questions "
-                "WHERE run_id = %s ORDER BY id",
+                "SELECT id, kind, question, options, answer, changed_search, asked_by, other "
+                "FROM direction_questions WHERE run_id = %s ORDER BY id",
                 (run_id,),
             ).fetchall()
         return {
@@ -819,6 +982,8 @@ class RunService:
             "proposal": dict(proposal) if proposal else None,
             "competitors": [dict(c) for c in confirmed],
             "direction_questions": [dict(q) for q in questions],
+            # The question an agent waits on right now, with the options to click (and "Other" to type).
+            "pending_question": self._pending_question(questions),
             "claims": [_claim_out(c, i) for i, c in enumerate(claims, start=1)],
             "provider_switches": list_switches(self.db, run_id),
         }
