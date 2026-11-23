@@ -46,8 +46,26 @@ RECORD_CLAIM_SCHEMA: dict[str, Any] = {
                 "description": "What the price is charged per: seat, minute, credit...",
             },
             "billing": {"type": "string", "enum": ["monthly", "annual", "one-off"]},
+            "source_url": {
+                "type": "string",
+                "description": "The page the quote is from, if not the first page you were given. "
+                "Read it with read_page first.",
+            },
         },
         "required": ["company", "kind", "value_text", "quote"],
+    },
+}
+
+READ_PAGE_SCHEMA: dict[str, Any] = {
+    "name": "read_page",
+    "description": (
+        "Open one more page about this competitor's prices, such as its FAQ, a review site, or an archived "
+        "copy, and return its saved text. Record claims from it with its address as source_url."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {"url": {"type": "string", "description": "The page's full web address."}},
+        "required": ["url"],
     },
 }
 
@@ -67,7 +85,9 @@ CHECK_SUPPORT_SCHEMA: dict[str, Any] = {
 SYSTEM_PROMPT = (
     "You extract pricing facts from one saved web page for a founder comparing competitors. "
     "Use only the page text you are given. For each price, and for each thing a plan includes, call "
-    "record_claim once, with the exact quote from the page. Never guess a value that is not on the page. "
+    "record_claim once, with the exact quote from the page. Never guess a value that is not on the page: "
+    "when the page says to contact sales, record that as the value. You may open other pages that state "
+    "the competitor's prices with read_page. "
     "Never suggest a price for the founder's own product. Each claim you record is checked by the "
     "evaluator agent; you do not check claims yourself."
 )
@@ -88,13 +108,22 @@ RecordClaim = Callable[[dict[str, Any]], int]
 """Stores one recorded claim, not yet checked, and returns its id."""
 CheckClaim = Callable[[int], dict[str, Any]]
 """Runs the support check on one claim, stores the result, and returns it for the evaluator agent."""
+ReadPage = Callable[[str], dict[str, Any]]
+"""Fetches and saves one more page for the run, and returns its text or why it could not be read."""
+
+
+class UnknownSource(ValueError):
+    """A claim names a page the run has not read."""
 
 
 class _Run:
-    def __init__(self, agent: Any, record: RecordClaim, check: CheckClaim, budget: RunBudget) -> None:
+    def __init__(
+        self, agent: Any, record: RecordClaim, check: CheckClaim, read: ReadPage, budget: RunBudget
+    ) -> None:
         self.agent = agent
         self.record = record
         self.check = check
+        self.read = read
         self.budget = budget
 
 
@@ -119,7 +148,10 @@ def _record_claim(args: dict[str, Any], session_id: str | None = None, **_: Any)
     if reason := run.budget.use_tool_call():
         return _refused(reason)
     claim = dict(args)
-    claim_id = run.record(claim)
+    try:
+        claim_id = run.record(claim)
+    except UnknownSource as exc:
+        return json.dumps({"error": str(exc)})
     if reason := _spawn_evaluator(run, claim_id, claim):
         return _refused(reason)  # stored but never checked, so it ends unknown with the reason
     return json.dumps({"ok": True, "claim_id": claim_id, "status": "handed to the evaluator agent"})
@@ -173,6 +205,21 @@ def _check_support(args: dict[str, Any], session_id: str | None = None, **_: Any
     return json.dumps(run.check(claim_id))
 
 
+def _read_page(args: dict[str, Any], session_id: str | None = None, **_: Any) -> str:
+    """Open one more page, counted as one tool call of the main agent's run. Only the main agent reads
+    pages; an evaluator agent checks the page its claim came from."""
+    with _lock:
+        run = _runs.get(session_id or "")
+    if run is None:
+        return json.dumps({"error": "Only the main agent of a run reads pages."})
+    if reason := run.budget.use_tool_call():
+        return _refused(reason)
+    url = str(args.get("url") or "")
+    if not url.startswith(("http://", "https://")):
+        return json.dumps({"error": "url must be a full web address."})
+    return json.dumps(run.read(url), ensure_ascii=False)
+
+
 def _search_knowledge_base(args: dict[str, Any], session_id: str | None = None, **kwargs: Any) -> str:
     """The knowledge base search, counted as one tool call of the main agent's run. An evaluator agent's
     session is not tied to a run Hermes lets us look up, so its calls are refused without being counted
@@ -198,6 +245,7 @@ def _ensure_hermes(hermes_home: str) -> None:
     from tools.registry import registry
 
     registry.register(name="record_claim", toolset=TOOLSET, schema=RECORD_CLAIM_SCHEMA, handler=_record_claim)
+    registry.register(name="read_page", toolset=TOOLSET, schema=READ_PAGE_SCHEMA, handler=_read_page)
     registry.register(
         name="check_support", toolset=TOOLSET, schema=CHECK_SUPPORT_SCHEMA, handler=_check_support
     )
@@ -232,12 +280,13 @@ def _stop_agents(agent: Any, session: str, reason: str) -> None:
 def find_and_check_claims(
     *,
     run_id: str,
-    page_url: str,
+    page_intro: str,
     page_text: str,
     llm: LLMConfig,
     hermes_home: str,
     record: RecordClaim,
     check: CheckClaim,
+    read: ReadPage,
     budget: RunBudget,
     fallbacks: Sequence[LLMConfig] = (),
     on_switch: SwitchSink | None = None,
@@ -272,7 +321,7 @@ def find_and_check_claims(
         session_id=session,
         ephemeral_system_prompt=SYSTEM_PROMPT,
     )
-    run = _Run(agent, record, check, budget)
+    run = _Run(agent, record, check, read, budget)
     budget.on_stop(lambda: _stop_agents(agent, session, budget.stopped_reason or TIME_LIMIT))
     # Interrupts the agents at the deadline, so a main agent waiting on its model stops then, not later.
     deadline = threading.Timer(budget.remaining(), budget.stop, args=(TIME_LIMIT,))
@@ -286,7 +335,7 @@ def find_and_check_claims(
 
     def converse() -> None:
         try:
-            results.append(agent.run_conversation(f"Saved page from {page_url}:\n\n{page_text}"))
+            results.append(agent.run_conversation(f"{page_intro}:\n\n{page_text}"))
         except BaseException as exc:  # raised again on the run's thread below
             crashed.append(exc)
 

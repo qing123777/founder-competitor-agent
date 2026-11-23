@@ -97,6 +97,8 @@ export function CitationPanel({ claim, loadSavedPage, onClose }: Props) {
         <dd>{source.source_type}</dd>
         <dt>Access state</dt>
         <dd>{source.access_state}</dd>
+        <dt>Page date</dt>
+        <dd>{source.page_date ?? "No date on the page"}</dd>
         <dt>Read</dt>
         <dd>
           <time dateTime={source.read_at}>{formatReadTime(source.read_at)}</time>

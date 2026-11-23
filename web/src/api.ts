@@ -19,6 +19,8 @@ export interface Source {
   access_state: AccessState;
   /** ISO time the agent read the page. */
   read_at: string;
+  /** The date the page says it was updated (an archived copy: the day it was taken); null when none. */
+  page_date?: string | null;
   has_saved_page: boolean;
 }
 
@@ -33,6 +35,8 @@ export interface Claim {
   label: Label | null;
   reason: string | null;
   citation: number;
+  /** On an outdated claim: the id of the claim that replaces it. */
+  replaced_by?: string | null;
   support_check: SupportCheckResult | null;
   source: Source;
 }

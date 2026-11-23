@@ -6,7 +6,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from pricing_agent.fetching import SCRAPFLY_ENDPOINT
+from pricing_agent.fetching import SCRAPFLY_ENDPOINT, WAYBACK_ENDPOINT
 from pricing_agent.limits import RunLimits
 from pricing_agent.provider_config import llm_chain_from_env
 from pricing_agent.providers import LLMConfig
@@ -34,6 +34,9 @@ class Settings:
     llm_fallbacks: tuple[LLMConfig, ...] = ()
     scrapfly_api_key: str | None = field(default=None, repr=False)
     scrapfly_url: str = SCRAPFLY_ENDPOINT
+    # Wayback Machine availability API, for an archived copy when a competitor's page cannot be read.
+    # None: no archive lookup (tests). From the environment it is on unless WAYBACK_URL=off.
+    wayback_url: str | None = None
     # Fixed in code (10 minutes, 100 tool calls, 3 search rounds per claim); tests pass smaller ones.
     run_limits: RunLimits = RunLimits()
 
@@ -49,6 +52,7 @@ class Settings:
         dist = os.environ.get("WEB_DIST", "web/dist")
         seed = Path(os.environ.get("KNOWLEDGE_SEED", "data/knowledge_base/seed.json"))
         first, *fallbacks = llm_chain_from_env(os.environ)
+        wayback = os.environ.get("WAYBACK_URL") or WAYBACK_ENDPOINT
         return cls(
             database_url=need("DATABASE_URL"),
             llm_base_url=first.base_url,
@@ -57,6 +61,7 @@ class Settings:
             llm_name=first.name,
             llm_fallbacks=tuple(fallbacks),
             scrapfly_api_key=os.environ.get("SCRAPFLY_API_KEY") or None,
+            wayback_url=None if wayback == "off" else wayback,
             hermes_home=Path(os.environ.get("HERMES_HOME", ".hermes-home")),
             fetch_fixture_dir=Path(fixtures) if fixtures else None,
             web_dist=Path(dist) if Path(dist).is_dir() else None,

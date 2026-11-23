@@ -48,6 +48,16 @@ describe("CitationPanel", () => {
     expect(load).toHaveBeenCalledWith(7);
   });
 
+  it("shows the date the page states, or that it states none", () => {
+    const dated = claim({ source: { ...claim().source, page_date: "2026-10-01" } });
+    const { rerender } = render(
+      <CitationPanel claim={dated} loadSavedPage={async () => PAGE} onClose={() => {}} />,
+    );
+    expect(screen.getByText("Page date").nextElementSibling?.textContent).toBe("2026-10-01");
+    rerender(<CitationPanel claim={claim()} loadSavedPage={async () => PAGE} onClose={() => {}} />);
+    expect(screen.getByText("Page date").nextElementSibling?.textContent).toBe("No date on the page");
+  });
+
   it("shows the page without a highlight and says so when the quote is not on it", async () => {
     render(
       <CitationPanel

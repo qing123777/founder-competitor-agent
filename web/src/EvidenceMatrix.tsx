@@ -9,6 +9,8 @@ const ROW_NAMES: Record<ClaimKind, string> = {
 };
 const ROW_ORDER: ClaimKind[] = ["price", "included", "basic"];
 const SHOW_REASON = new Set(["unknown", "outdated", "conflicting"]);
+// In a cell, the current value comes first and an outdated one after it, as a note.
+const notesLast = (a: Claim, b: Claim) => Number(a.label === "outdated") - Number(b.label === "outdated");
 
 interface Props {
   runId: string;
@@ -20,6 +22,7 @@ export function EvidenceMatrix({ runId, claims }: Props) {
   const opener = useRef<HTMLButtonElement | null>(null);
   const open = claims.find((c) => c.id === openId);
   const loadSavedPage = useCallback((sourceId: number) => getSavedPage(runId, sourceId), [runId]);
+  const byId = new Map(claims.map((c) => [c.id, c]));
   const close = useCallback(() => {
     setOpenId(null);
     opener.current?.focus();
@@ -46,7 +49,9 @@ export function EvidenceMatrix({ runId, claims }: Props) {
               <tr key={kind}>
                 <th scope="row">{ROW_NAMES[kind]}</th>
                 {companies.map((company) => {
-                  const inCell = claims.filter((c) => c.kind === kind && c.company === company);
+                  const inCell = claims
+                    .filter((c) => c.kind === kind && c.company === company)
+                    .sort(notesLast);
                   return (
                     <td key={company}>
                       {inCell.length === 0 ? <span className="muted">Not found</span> : null}
@@ -74,6 +79,22 @@ export function EvidenceMatrix({ runId, claims }: Props) {
                           )}
                           {c.label && SHOW_REASON.has(c.label) ? (
                             <div className="muted">{c.reason}</div>
+                          ) : null}
+                          {c.replaced_by && byId.has(c.replaced_by) ? (
+                            <div className="muted">
+                              Replaced by{" "}
+                              <button
+                                type="button"
+                                className="cite"
+                                aria-label={`Replaced by citation ${byId.get(c.replaced_by)?.citation}`}
+                                onClick={(e) => {
+                                  opener.current = e.currentTarget;
+                                  setOpenId(c.replaced_by ?? null);
+                                }}
+                              >
+                                [{byId.get(c.replaced_by)?.citation}]
+                              </button>
+                            </div>
                           ) : null}
                         </div>
                       ))}

@@ -1,12 +1,17 @@
-"""Saved pages: clean fetched HTML to Markdown (tables kept, images dropped), and check a quote is on it."""
+"""Saved pages: clean fetched HTML to Markdown (tables kept, images dropped), check a quote is on it, and
+read what the label rules need from a page: its date, and whether it shows a price at all."""
 
 from __future__ import annotations
 
 import re
 import unicodedata
+from datetime import date
 
 from bs4 import BeautifulSoup
+from bs4.element import Tag
+from htmldate import find_date
 from markdownify import markdownify
+from price_parser import Price
 
 # Not page text: dropped with their contents. Images are never kept (prices only in images are out of scope).
 _DROP = [
@@ -68,3 +73,46 @@ def quote_on_page(quote: str, page_text: str) -> bool:
     spaces, curly quotes, dash styles and table cell borders."""
     q = _normalise(quote)
     return bool(q) and q in _normalise(page_text)
+
+
+def page_date(html: str) -> date | None:
+    """The date the page says it was last updated, from its markup only (meta tags, `<time>`, structured
+    data). The page's own text is not searched: a copyright year or a date in a plan's text is not the
+    page's date. None when the page states no date."""
+    try:
+        found = find_date(html, original_date=False, extensive_search=False)
+    except Exception:  # htmldate fails on some broken markup; an undated page is the safe answer
+        return None
+    return date.fromisoformat(found) if found else None
+
+
+_CURRENCY = r"(?:[$€£¥₹]|\b(?:USD|EUR|GBP|CAD|AUD|CHF|JPY|INR)\b)"
+_MONEY = re.compile(rf"{_CURRENCY}\s?\d|\d(?:[.,]\d+)*\s?{_CURRENCY}")
+_PRICE_HINT = re.compile(r"pric|plan|tier|per[ -_](?:month|seat|user)|[$€£]", re.IGNORECASE)
+
+
+def shows_a_price(text: str) -> bool:
+    """True when the page text states at least one amount of money."""
+    return bool(_MONEY.search(text))
+
+
+def price_only_in_image(html: str, text: str) -> bool:
+    """True when the page text states no amount but an image looks like it shows the prices (its alt text,
+    file name, title or class mentions prices or plans). The image is never read."""
+    if shows_a_price(text):
+        return False
+    for img in BeautifulSoup(html, "html.parser").find_all(["img", "source"]):
+        if not isinstance(img, Tag):
+            continue
+        hints = " ".join(str(img.get(a) or "") for a in ("alt", "src", "srcset", "title", "class"))
+        if _PRICE_HINT.search(hints):
+            return True
+    return False
+
+
+def amount_and_currency(value_text: str) -> tuple[str | None, str | None]:
+    """The amount and currency exactly as the value shows them, such as ("39", "€"): never converted."""
+    price = Price.fromstring(value_text)
+    if price.amount is None:
+        return None, None
+    return str(price.amount), price.currency

@@ -16,7 +16,9 @@ from urllib.robotparser import RobotFileParser
 import httpx
 
 from pricing_agent.fallback import NONE_LEFT, ProviderSwitch, log_switch
-from pricing_agent.providers import FetchedPage, FetchError
+from pricing_agent.providers import ArchivedCopy, FetchedPage, FetchError, wayback_day
+
+log = logging.getLogger(__name__)
 
 AGENT_NAME = "PricingEvidenceAgent"
 # httpx logs each request URL at INFO, and Scrapfly takes its key in the URL: keep those lines out of the log.
@@ -26,6 +28,7 @@ USER_AGENT = f"Mozilla/5.0 (compatible; {AGENT_NAME}/0.1)"
 PLAIN = "plain fetch"
 SCRAPFLY = "Scrapfly"
 SCRAPFLY_ENDPOINT = "https://api.scrapfly.io/scrape"
+WAYBACK_ENDPOINT = "https://archive.org/wayback/available"
 
 BOT_CHECK = "Blocked by a bot check"
 NEEDS_LOGIN = "Needs login"
@@ -178,3 +181,36 @@ class LiveFetcher:
         if error is not None:
             raise FetchError(error.reason, error.access_state, switches)
         return FetchedPage(url=url, html=retried.html, switches=switches)
+
+
+class WaybackArchive:
+    """The Internet Archive's Wayback Machine availability API (free, no key): the newest archived copy of a
+    page, fetched as the page was (the `id_` address leaves out the archive's own toolbar). Any failure
+    means no copy: the claim then stays unknown with the official page's reason."""
+
+    def __init__(self, endpoint: str = WAYBACK_ENDPOINT, timeout: float = 15) -> None:
+        self.endpoint = endpoint
+        self.timeout = timeout
+
+    def latest(self, url: str) -> ArchivedCopy | None:
+        headers = {"User-Agent": USER_AGENT}
+        try:
+            res = httpx.get(self.endpoint, params={"url": url}, headers=headers, timeout=self.timeout)
+            closest = res.json()["archived_snapshots"].get("closest") or {}
+            if not closest.get("available") or str(closest.get("status")) != "200":
+                return None
+            stamp = str(closest["timestamp"])
+            copy_url = str(closest["url"])
+            raw = httpx.get(
+                copy_url.replace(f"/{stamp}/", f"/{stamp}id_/", 1),
+                headers=headers,
+                timeout=self.timeout,
+                follow_redirects=True,
+            )
+            if raw.status_code != 200:
+                return None
+            captured = wayback_day(stamp)
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
+            log.warning("no archived copy of %s: the Wayback Machine could not be read", url)
+            return None
+        return ArchivedCopy(url=copy_url, html=raw.text, captured=captured)

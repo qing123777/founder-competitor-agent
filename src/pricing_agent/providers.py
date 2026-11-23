@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 from typing import Protocol
 
@@ -37,19 +38,68 @@ class Fetcher(Protocol):
     def fetch(self, url: str) -> FetchedPage: ...
 
 
+def _read_index(path: Path) -> dict:
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
 class SavedPageFetcher:
-    """Reads pages from a folder of saved pages; `index.json` maps each URL to a file."""
+    """Reads pages from a folder of saved pages; `index.json` maps each URL to a file, or to a refusal
+    (`{"access_state": "blocked", "reason": "Needs login"}`) saved from a fetch that was turned away."""
 
     def __init__(self, root: Path) -> None:
         self.root = root
 
     def fetch(self, url: str) -> FetchedPage:
-        index_file = self.root / "index.json"
-        index = json.loads(index_file.read_text()) if index_file.exists() else {}
-        name = index.get(url)
-        if not name:
+        entry = _read_index(self.root / "index.json").get(url)
+        if isinstance(entry, dict):
+            raise FetchError(str(entry["reason"]), str(entry.get("access_state", "blocked")))
+        if not entry:
             raise FetchError(NO_SAVED_COPY)
-        return FetchedPage(url=url, html=(self.root / name).read_text(encoding="utf-8"))
+        return FetchedPage(url=url, html=(self.root / entry).read_text(encoding="utf-8"))
+
+
+def wayback_day(stamp: str) -> date:
+    """The day in a Wayback Machine timestamp, such as 20250503120000. Raises ValueError if it is not one."""
+    return date(int(stamp[:4]), int(stamp[4:6]), int(stamp[6:8]))
+
+
+@dataclass(frozen=True)
+class ArchivedCopy:
+    """An archived copy of a page, kept by a web archive. `url` is the copy's own address."""
+
+    url: str
+    html: str
+    captured: date
+
+
+class Archive(Protocol):
+    def latest(self, url: str) -> ArchivedCopy | None:
+        """The newest archived copy of `url`, or None when there is none or the archive cannot be reached."""
+        ...
+
+
+class NoArchive:
+    def latest(self, url: str) -> ArchivedCopy | None:
+        return None
+
+
+class SavedArchive:
+    """Archived copies from the saved-pages folder: `archive.json` maps a page's URL to a file and the
+    Wayback-style time it was taken (`{"file": "old.html", "timestamp": "20250503120000"}`)."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+
+    def latest(self, url: str) -> ArchivedCopy | None:
+        entry = _read_index(self.root / "archive.json").get(url)
+        if not entry:
+            return None
+        stamp = str(entry["timestamp"])
+        return ArchivedCopy(
+            url=f"https://web.archive.org/web/{stamp}/{url}",
+            html=(self.root / entry["file"]).read_text(encoding="utf-8"),
+            captured=wayback_day(stamp),
+        )
 
 
 @dataclass(frozen=True)
