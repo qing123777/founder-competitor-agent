@@ -42,7 +42,7 @@ function Steps({ current }: { current: ScreenId }) {
                 className={cn(
                   "grid size-5 place-items-center rounded-full border font-mono text-[10px]",
                   s.id === current
-                    ? "border-ink-strong bg-ink-strong text-primary-foreground"
+                    ? "border-brand bg-brand text-brand-foreground"
                     : i < at
                       ? "border-ink-strong"
                       : "border-line-strong",
@@ -103,7 +103,7 @@ function Evidence() {
 function Review() {
   const api = useMemo(stubReviewApi, []);
   return (
-    <div className="grid max-w-3xl gap-8">
+    <div className="grid gap-8">
       <div className="grid gap-1">
         <h2 className="text-xl font-semibold tracking-tight text-ink-strong">Your review</h2>
         <p className="text-[0.8125rem] text-muted-foreground">{PRODUCT_DESCRIPTION}</p>
