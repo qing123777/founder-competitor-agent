@@ -7,6 +7,7 @@ import { EvidenceMatrix } from "@/EvidenceMatrix";
 import { RunProgress } from "@/RunProgress";
 import { loadStubPage, MATRIX_CLAIMS } from "./previewData";
 import { CLAIMS, clock, useRunClock } from "./progressScript";
+import { PrototypeSwitcher, QuestionCard, variantFromUrl } from "./QuestionPlacementPrototype";
 
 const AGENT: Record<ProgressStep, ProgressEvent["agent"]> = {
   found: "main",
@@ -58,6 +59,7 @@ function claimsAt(t: number): Claim[] {
 
 export function LiveProgress() {
   const c = useRunClock();
+  const variant = variantFromUrl();
   const events = eventsAt(c.t);
   const claims = claimsAt(c.t);
   const labelled = claims.filter((x) => x.label !== null);
@@ -77,7 +79,10 @@ export function LiveProgress() {
           Replay
         </Button>
       </div>
+      {variant === "A" ? <QuestionCard /> : null}
       <RunProgress events={events} claims={claims} done={c.done} />
+      {variant === "B" ? <QuestionCard /> : null}
+      {variant ? <PrototypeSwitcher current={variant} /> : null}
       {labelled.length ? (
         <section aria-label="Evidence matrix" className="grid gap-3">
           <h2 className="text-base font-semibold text-ink-strong">Evidence matrix</h2>
