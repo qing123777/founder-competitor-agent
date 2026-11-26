@@ -85,7 +85,7 @@ Two usable sources disagree and neither clearly replaces the other.
 _Avoid_: Contradiction
 
 **Unknown**:
-No source could settle the claim: for example none could be read, none supports it, only third-party sources or an old archived copy exist, the price is shown only as an image, the search hit its 3-round cap, or the run hit its time limit. The reason is shown next to the label, with any third-party figure or old value found. It is a valid answer, not a failure. The founder cannot fill it in; there is no paste box (decided 2026-11-21).
+No source could settle the claim: for example none could be read, none supports it, only third-party sources or an old archived copy exist, the price is shown only as an image, the search hit its 3-round cap, or the run hit its time or tool call limit. The reason is shown next to the label, with any third-party figure or old value found. It is a valid answer, not a failure. The founder cannot fill it in; there is no paste box (decided 2026-11-21).
 _Avoid_: Missing, N/A
 
 ## Pricing

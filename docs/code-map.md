@@ -1,0 +1,48 @@
+# Code map
+
+Where things live, so you can open the right file first. Each module's first docstring line says what it is
+for; this page adds the run's path through them, the tests, and the Hermes code we depend on.
+
+## One run, in order
+
+1. `app.py`: HTTP routes call `RunService` in `runs.py`.
+2. `runs.py` `RunService.start` → `_propose` → `agent.find_competitors` (main agent proposes, `proposal.py`
+   ranks). The founder confirms: `RunService.confirm` → `_execute`.
+3. `_execute` → `_search_and_check` per competitor. That one method holds the run's core as nested functions:
+   `read` (fetch and save a page: `fetching.py`, `pages.py`), `record` (store a claim), `hand` / `check`
+   (evaluator agent: `evaluator.py` support check), `run_agents` (calls `agent.find_and_check_claims`),
+   `cross_check` (`crosscheck.py`). Then `_settle`, `_evidence` and the labels (`labels.py`).
+4. Direction questions: `agent._ask_founder` / `_relay_question` → `RunService._ask` → `_store_question`;
+   the founder's answer comes in through `RunService.answer_question`.
+5. Limits (`limits.py` `RunBudget`) wrap all of it; `progress.py` writes the live events; `checkpoint.py` and
+   `followup.py` run after the run ends.
+
+`runs.py` is about 1,000 lines: search it for the method name above instead of reading it top to bottom.
+
+## Tests
+
+- Fakes and helpers are in `tests/conftest.py`: `fake_llm` (a scripted OpenAI-style server; build scripts with
+  `tool_steps`, `tool_turns`, `main_and_evaluator`, `record_claim_then_stop`), `fake_nli`, `pages` (saved
+  fixture pages), `settings`, and the API helpers `start_run`, `propose`, `confirm`, `read_progress`.
+- One test file per feature, named after it: `test_run.py` (the main flow), `test_proposal.py`,
+  `test_direction_questions.py`, `test_crosscheck.py`, `test_plan_includes.py`, `test_progress.py`,
+  `test_checkpoint.py`, `test_limits.py`, `test_run_providers.py`, `test_e2e.py` (Playwright).
+- Frontend: each `web/src/X.tsx` has `X.test.tsx` beside it. `web/src/design-preview/` is the stub-data preview
+  at `#/design-preview/<screen>`, useful for screenshots without a backend.
+
+## Hermes
+
+Hermes is fetched into `vendor/hermes-agent` by `scripts/fetch_hermes.py`. That folder is git-ignored, so Grep
+from the repo root skips it, and a new worktree has no copy until you run the fetch script. To search it,
+point Grep's `path` at a subfolder (`vendor/hermes-agent/agent`, `.../tools`); the whole folder is too big.
+
+All our Hermes calls are in `src/pricing_agent/agent.py` (and `llm_chain.py` for the fallback list):
+
+| We use | In Hermes | For |
+|---|---|---|
+| `AIAgent(fallback_model=..., status_callback=...)` | `run_agent.py` | The agents; the LLM fallback chain |
+| `registry.register(...)` | `tools/registry.py` | Our tools: `record_claim`, `read_page`, `ask_founder`, ... |
+| `delegate_task` | `tools/delegate_tool.py` | Spawning an evaluator agent |
+| `has_live_for_session`, `interrupt_for_session` | `tools/async_delegation.py` | Waiting for and stopping evaluator agents |
+| `_PARALLEL_SAFE_TOOLS` | `agent/tool_dispatch_helpers.py` | Letting our tools run in parallel |
+| `try_activate_fallback` | `agent/chat_completion_helpers.py` | How Hermes switches to the next model |

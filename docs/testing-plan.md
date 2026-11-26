@@ -30,7 +30,7 @@ Branches that pass their own tests can still break once merged: each branch only
 ### CI
 
 9. Add `.github/workflows/ci.yml` in the first commit, even with a single test. It runs the check command on every `pull_request` and every push to `main`.
-10. Protect `main` on GitHub: the CI check must pass, and the branch must be up to date with `main` before merging ("Require branches to be up to date before merging"). This closes the gap where `main` moves after a PR's CI already passed.
+10. Protect `main` on GitHub: the CI check must pass, and the branch must be up to date with `main` before merging ("Require branches to be up to date before merging"). This closes the gap where `main` moves after a PR's CI already passed. Set up 2026-11-23: required check `check`, branches up to date, 1 approval from a code owner (`.github/CODEOWNERS`); admins are not enforced, so the owner can merge their own PRs.
 
 ### Batching tickets (decided 2026-11-22)
 
@@ -50,4 +50,3 @@ Branches that pass their own tests can still break once merged: each branch only
 
 ## Open: ask the user when you reach these
 - **LLM as a judge**: if the product returns AI-generated answers, whether CI scores a fixed question set with a judge model and fails below a pass rate.
-- **Branch protection availability**: if the repo is private on a free GitHub plan, branch protection may be unavailable. Ask how to proceed before falling back.

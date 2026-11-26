@@ -6,7 +6,7 @@ works in). Source of truth for values: `web/src/styles.css`. Screenshots: `docs/
 ## Direction
 
 A near-white page and dark ink, like a printed evidence file, with one cobalt accent for what the founder acts
-on: buttons, links, the current step, the selected competitor, a claim handed to the evaluator, and the open
+on: buttons, links, the current step, the selected competitor, a claim handed to the evaluator agent, and the open
 checkpoint. Other colour appears only where it means something: amber for a conflict, a yellow highlighter on
 the quoted text, red for an error. Every value carries a bracketed citation number set in mono, which is the
 product's signature: you can always see where a number came from.

@@ -20,6 +20,9 @@ Do these later, while building or after results exist. Re-check the official rul
 - [ ] Keep API keys and credentials out of the repo, demo video and workflow export
 - [ ] One separate key per service just for the demo, kept on the server only, with no card attached. If the provider lets a key expire, set it to expire after judging ends (2027-01-08); otherwise revoke it by hand then (decided 2026-11-21)
 
+- [ ] Knowledge base check: 20 randomly picked rows against their source pages, once before the contest (`docs/problem-statement.md`)
+- [ ] Time saved: a team member times one manual check of 5 competitors' prices (`docs/problem-statement.md`)
+
 ## After results exist
 
 - [ ] Time-Saved Report: the task before and after, with a measured or reasonably estimated saving
