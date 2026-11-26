@@ -137,6 +137,11 @@ CREATE TABLE IF NOT EXISTS direction_questions (
     answered_at TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS direction_questions_run ON direction_questions (run_id);
+-- Ticket #12: who asked, what they would have done without asking, whether the answer was typed.
+ALTER TABLE direction_questions ADD COLUMN IF NOT EXISTS asked_by TEXT NOT NULL DEFAULT 'main agent';
+ALTER TABLE direction_questions ADD COLUMN IF NOT EXISTS claim_id BIGINT;
+ALTER TABLE direction_questions ADD COLUMN IF NOT EXISTS default_option TEXT;
+ALTER TABLE direction_questions ADD COLUMN IF NOT EXISTS other BOOLEAN NOT NULL DEFAULT false;
 
 -- Live progress (ticket #13): one row per step an agent takes with a claim, with its plain caption.
 CREATE TABLE IF NOT EXISTS progress_events (

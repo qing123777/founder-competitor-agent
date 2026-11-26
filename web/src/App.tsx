@@ -2,8 +2,9 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Composer } from "@/components/Composer";
 import { Shell } from "@/components/Shell";
 import { DesignPreview } from "@/design-preview/DesignPreview";
-import { type CompetitorChoice, confirmCompetitors, getRun, type Run, startRun } from "./api";
+import { answerQuestion, type CompetitorChoice, confirmCompetitors, getRun, type Run, startRun } from "./api";
 import { CompetitorProposal } from "./CompetitorProposal";
+import { DirectionQuestion } from "./DirectionQuestion";
 import { Directory } from "./Directory";
 import { EvidenceMatrix } from "./EvidenceMatrix";
 import { RunProgress } from "./RunProgress";
@@ -81,7 +82,8 @@ function RunPage({ hash }: { hash: string }) {
         const r = await getRun(runId);
         if (stop) return;
         setRun(r);
-        if (r.status === "proposing") timer = setTimeout(load, POLL_MS);
+        // While the run goes on, an agent may ask a question: look for it every second.
+        if (r.status === "proposing" || r.status === "running") timer = setTimeout(load, POLL_MS);
       } catch (e) {
         if (!stop) setError((e as Error).message);
       }
@@ -110,6 +112,17 @@ function RunPage({ hash }: { hash: string }) {
     try {
       await confirmCompetitors(current.id, competitors);
       setRun({ ...current, status: "running" }); // opens the progress stream of the price search
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+  const answer = async (answerText: string, other: boolean) => {
+    const question = current?.pending_question;
+    if (!current || !question) return;
+    setError(null);
+    try {
+      await answerQuestion(current.id, question.id, answerText, other);
+      setRun({ ...current, pending_question: null });
     } catch (err) {
       setError((err as Error).message);
     }
@@ -158,6 +171,13 @@ function RunPage({ hash }: { hash: string }) {
       ) : null}
       {running || events.length > 0 ? (
         <RunProgress events={events} claims={current?.claims ?? []} done={finished} />
+      ) : null}
+      {running && current?.pending_question ? (
+        <DirectionQuestion
+          key={current.pending_question.id}
+          question={current.pending_question}
+          onAnswer={answer}
+        />
       ) : null}
       {current && searching && (!running || labelledClaims.length > 0) ? (
         <section aria-label="Evidence matrix" className="grid gap-3">

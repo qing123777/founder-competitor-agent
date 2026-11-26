@@ -82,6 +82,14 @@ export interface CompetitorChoice {
   pricing_url: string;
 }
 
+/** A direction question an agent waits on: click an option, or type another answer ("Other"). */
+export interface PendingQuestion {
+  id: number;
+  question: string;
+  options: string[];
+  asked_by: "main agent" | "evaluator agent";
+}
+
 export interface Run {
   id: string;
   /** proposing: the main agent is choosing competitors. awaiting_confirmation: the founder confirms them. */
@@ -90,6 +98,8 @@ export interface Run {
   error: string | null;
   claims: Claim[];
   proposal?: Proposal | null;
+  /** Set while an agent waits for the founder's answer. */
+  pending_question?: PendingQuestion | null;
 }
 
 /** A step an agent takes with a claim: found by the main agent, handed to the evaluator agent, checked,
@@ -131,6 +141,21 @@ export async function confirmCompetitors(runId: string, competitors: CompetitorC
     body: JSON.stringify({ competitors }),
   });
   if (!res.ok) throw new Error(`Could not confirm the competitors (${res.status}).`);
+}
+
+/** Answer the direction question an agent waits on; `other` is true for typed text. */
+export async function answerQuestion(
+  runId: string,
+  questionId: number,
+  answer: string,
+  other: boolean,
+): Promise<void> {
+  const res = await fetch(`/api/runs/${runId}/questions/${questionId}/answer`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ answer, other }),
+  });
+  if (!res.ok) throw new Error(`Could not send your answer (${res.status}).`);
 }
 
 /** The cleaned text of a source's saved page. */

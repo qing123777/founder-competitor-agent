@@ -94,7 +94,9 @@ Product components: `Shell` (wordmark slot + nav), `Composer` (screen 1 text box
    one "Confirm competitors" button.
 3. **Run (#13)**: two line-drawn agents joined by a line; claims travel along it; one plain caption under
    them; a list of claims with the agent holding each; labelled claims drop into the matrix below; any claim
-   opens a pop-up with its timeline.
+   opens a pop-up with its timeline. A direction question (#12) appears below the progress view as a white
+   panel with a cobalt outline and left rule, a pulsing cobalt dot, the question, one outline button per
+   option and "Other" in cobalt text.
 4. **Evidence (#3)**: the matrix (sticky row headers, scrolls sideways on a phone) and the citation side
    panel.
 5. **Your review (#14)**: follow-up questions as a plain Q&A list on the left; the checkpoint in a side

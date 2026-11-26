@@ -33,7 +33,14 @@ from pricing_agent.providers import (
     SavedArchive,
     SavedPageFetcher,
 )
-from pricing_agent.runs import NotAwaitingConfirmation, NotFound, RunService
+from pricing_agent.runs import (
+    MAX_ANSWER_CHARS,
+    InvalidAnswer,
+    NotAwaitingAnswer,
+    NotAwaitingConfirmation,
+    NotFound,
+    RunService,
+)
 from pricing_agent.settings import Settings
 
 SESSION_COOKIE = "sid"
@@ -53,6 +60,13 @@ class ConfirmedCompetitor(BaseModel):
 
 class ConfirmCompetitors(BaseModel):
     competitors: list[ConfirmedCompetitor] = Field(min_length=1, max_length=MAX_COMPETITORS)
+
+
+class Answer(BaseModel):
+    """The founder's answer to a direction question: an option, or typed text when `other` is true."""
+
+    answer: str = Field(max_length=MAX_ANSWER_CHARS)
+    other: bool = False
 
 
 class CheckIn(BaseModel):
@@ -162,6 +176,26 @@ def create_app(settings: Settings) -> FastAPI:
         except NotAwaitingConfirmation:
             raise HTTPException(
                 status_code=409, detail="The run is not waiting for its competitors."
+            ) from None
+        return runs.get(session_id=sid, run_id=run_id) or {}
+
+    @app.post("/api/runs/{run_id}/questions/{question_id}/answer")
+    def answer_question(run_id: str, question_id: int, body: Answer, request: Request) -> dict:
+        """The founder answers a direction question an agent waits on; the run goes on."""
+        sid = request.state.session_id
+        try:
+            runs.answer_question(
+                session_id=sid, run_id=run_id, question_id=question_id, answer=body.answer, other=body.other
+            )
+        except NotFound:
+            raise HTTPException(status_code=404, detail="Question not found.") from None
+        except NotAwaitingAnswer:
+            raise HTTPException(
+                status_code=409, detail="The question is not waiting for an answer."
+            ) from None
+        except InvalidAnswer:
+            raise HTTPException(
+                status_code=422, detail="Pick one of the options, or type your own answer."
             ) from None
         return runs.get(session_id=sid, run_id=run_id) or {}
 
