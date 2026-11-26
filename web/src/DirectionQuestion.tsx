@@ -30,15 +30,22 @@ export function DirectionQuestion({ question, onAnswer }: Props) {
   };
 
   return (
-    <section aria-labelledby="direction-heading" className="grid gap-3 rounded-lg border border-border p-4">
-      <div className="grid gap-1">
-        <h2 id="direction-heading" className="text-base font-semibold text-ink-strong">
-          {question.question}
-        </h2>
-        <p className="text-xs text-muted-foreground">
+    <section
+      aria-labelledby="direction-heading"
+      className="grid gap-4 rounded-lg border border-l-4 border-brand bg-background p-5 shadow-sm"
+    >
+      <div className="grid gap-1.5">
+        <p className="flex items-center gap-2 text-[0.8125rem] font-medium text-brand-ink">
+          <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-brand" />
           {question.asked_by === "evaluator agent" ? "Asked by the evaluator agent. " : ""}
           The search waits for your answer.
         </p>
+        <h2
+          id="direction-heading"
+          className="max-w-[70ch] text-lg font-semibold tracking-tight text-ink-strong"
+        >
+          {question.question}
+        </h2>
       </div>
       <div className="flex flex-wrap gap-2">
         {question.options.map((option) => (
@@ -48,16 +55,23 @@ export function DirectionQuestion({ question, onAnswer }: Props) {
             variant="outline"
             disabled={sending}
             onClick={() => send(option, false)}
+            className="hover:border-brand hover:bg-brand-soft hover:text-ink-strong"
           >
             {option}
           </Button>
         ))}
-        <Button type="button" variant="ghost" disabled={sending} onClick={() => setTyping(true)}>
+        <Button
+          type="button"
+          variant="ghost"
+          disabled={sending}
+          onClick={() => setTyping(true)}
+          className="text-brand-ink hover:bg-brand-soft"
+        >
           Other
         </Button>
       </div>
       {typing ? (
-        <form onSubmit={submit} className="flex gap-2">
+        <form onSubmit={submit} className="flex max-w-xl gap-2">
           <Input
             aria-label="Your answer"
             value={text}

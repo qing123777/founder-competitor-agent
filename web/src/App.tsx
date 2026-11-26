@@ -164,13 +164,6 @@ function RunPage({ hash }: { hash: string }) {
       {status === "awaiting_confirmation" && current?.proposal ? (
         <CompetitorProposal key={current.id} proposal={current.proposal} onConfirm={confirm} />
       ) : null}
-      {running && current?.pending_question ? (
-        <DirectionQuestion
-          key={current.pending_question.id}
-          question={current.pending_question}
-          onAnswer={answer}
-        />
-      ) : null}
       {status === "failed" ? (
         <p role="alert" className="text-sm text-destructive">
           The run failed: {current?.error}
@@ -178,6 +171,13 @@ function RunPage({ hash }: { hash: string }) {
       ) : null}
       {running || events.length > 0 ? (
         <RunProgress events={events} claims={current?.claims ?? []} done={finished} />
+      ) : null}
+      {running && current?.pending_question ? (
+        <DirectionQuestion
+          key={current.pending_question.id}
+          question={current.pending_question}
+          onAnswer={answer}
+        />
       ) : null}
       {current && searching && (!running || labelledClaims.length > 0) ? (
         <section aria-label="Evidence matrix" className="grid gap-3">
