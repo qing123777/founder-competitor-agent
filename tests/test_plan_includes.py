@@ -1,5 +1,5 @@
 """Run seam (ticket #7): what each plan includes. Numbers a plan includes (free quota, usage included in a
-paid plan, seat limits) and up to 5 key features per plan are their own claims, checked by the evaluator agent
+paid plan, seat limits) and up to 2 key features per plan are their own claims, checked by the evaluator agent
 and labelled like prices."""
 
 from __future__ import annotations
@@ -105,34 +105,29 @@ def test_a_plan_with_a_price_an_included_quota_and_features_gives_separate_check
     ]
 
 
-def test_a_plan_keeps_at_most_five_features_and_the_main_agent_is_told_when_it_records_a_sixth(
+def test_a_plan_keeps_at_most_two_features_and_the_main_agent_is_told_when_it_records_a_third(
     settings: Settings, fake_llm: FakeLLM, pages: Pages
 ) -> None:
+    """Five features per plan gave 28 claims for one company on a real run (#30), each costing model
+    requests on a free tier; two per plan still lets the founder compare plans."""
     pages.add(PRICING_URL, PLANS_HTML)
-    features = [
-        "Email and live chat channels",
-        "Help center article suggestions",
-        "Slack handoff to a human agent",
-        "Custom branding",
-        "Shopify order lookups",
-        "Weekly analytics report",
-    ]
-    # "Pro plan" is the same plan as "Pro", so the sixth is refused whatever the model calls the plan.
-    sixth = _claim("Pro plan", "included", features[5], features[5], inclusion="feature")
-    fake_llm.script = main_and_evaluator(tool_steps(*map(_feature, features[:5]), sixth, USAGE))
+    features = ["Email and live chat channels", "Help center article suggestions", "Custom branding"]
+    # "Pro plan" is the same plan as "Pro", so the third is refused whatever the model calls the plan.
+    third = _claim("Pro plan", "included", features[2], features[2], inclusion="feature")
+    fake_llm.script = main_and_evaluator(tool_steps(*map(_feature, features[:2]), third, USAGE))
     with TestClient(create_app(settings)) as client:
         run = start_run(client)
 
     kept = [c["value_text"] for c in run["claims"] if c["inclusion"] == "feature"]
-    assert kept == features[:5]
+    assert kept == features[:2]
     # A number the plan includes is not a feature, so it is still kept after the cap.
     assert "2,000 conversations / month" in _by_value(run)
     main_requests = [r for r in fake_llm.requests if "Support check for claim_id" not in str(r["messages"])]
     tool_results = [m["content"] for m in main_requests[-1]["messages"] if m.get("role") == "tool"]
-    assert "already has 5 key features" in tool_results[5]
-    # The refused call still counts toward the run's tool call limit: 7 record_claim calls and 6 checked
+    assert "already has 2 key features" in tool_results[2]
+    # The refused call still counts toward the run's tool call limit: 4 record_claim calls and 3 checked
     # claims (a spawn and a check each).
-    assert run["records"]["tool_calls"] == 7 + 6 * 2
+    assert run["records"]["tool_calls"] == 4 + 3 * 2
 
 
 def test_the_main_agent_reads_the_founders_product_so_it_picks_the_features_closest_to_it(
@@ -145,7 +140,7 @@ def test_the_main_agent_reads_the_founders_product_so_it_picks_the_features_clos
 
     first_prompt = str(fake_llm.requests[0]["messages"])
     assert "AI support agent for SaaS" in first_prompt
-    assert "at most 5" in first_prompt
+    assert "at most 2" in first_prompt
 
 
 def test_each_inclusion_shows_its_steps_in_the_live_progress_with_a_plain_caption(
@@ -313,23 +308,17 @@ def test_two_numbers_one_plan_includes_with_no_unit_given_are_two_facts_not_a_co
     assert [c["label"] for c in run["claims"]] == ["verified"] * 3
 
 
-def test_a_feature_whose_check_fails_does_not_take_one_of_the_five_places(
+def test_a_feature_whose_check_fails_does_not_take_one_of_the_two_places(
     settings: Settings, fake_llm: FakeLLM, pages: Pages
 ) -> None:
     pages.add(PRICING_URL, PLANS_HTML)
     # A real sentence that does not hold the claim's number, so the number check fails it.
     made_up = _claim("Pro", "included", "50 AI agents", "Weekly analytics report", inclusion="feature")
-    features = [
-        "Email and live chat channels",
-        "Help center article suggestions",
-        "Slack handoff to a human agent",
-        "Custom branding",
-        "Shopify order lookups",
-    ]
+    features = ["Email and live chat channels", "Help center article suggestions"]
     steps = tool_steps(made_up, *map(_feature, features))
 
     def main(body: dict) -> dict:
-        if sum(1 for m in body["messages"] if m.get("role") == "tool") == 5:  # before the last feature
+        if sum(1 for m in body["messages"] if m.get("role") == "tool") == 2:  # before the last feature
             wait_for(lambda: "Source does not support the claim" in str(fake_llm.requests), timeout=30)
         return steps(body)
 
