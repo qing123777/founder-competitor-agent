@@ -7,6 +7,7 @@ import threading
 import time
 from dataclasses import replace
 
+import pytest
 from fastapi.testclient import TestClient
 
 from pricing_agent.app import create_app
@@ -127,3 +128,53 @@ def test_no_more_evaluator_agents_run_at_once_than_the_cap(
 
     assert {c["label"] for c in run["claims"]} == {"verified"}, run["claims"]
     assert most[0] <= 2
+
+
+def test_no_model_request_asks_for_a_reasoning_effort(
+    settings: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    """Groq's free gpt-oss-120b answers HTTP 400 to `reasoning_effort: medium`, which costs every agent one
+    wasted request before Hermes retries without it. So no request asks for a reasoning level at all."""
+    pricing_page_and_model(pages, fake_llm)
+    with TestClient(create_app(settings)) as client:
+        run = start_run(client)
+
+    assert run["status"] == "done", run
+    asked = [
+        {key: body[key] for key in ("reasoning_effort", "reasoning") if key in body}
+        for body in fake_llm.requests
+    ]
+    assert fake_llm.requests and asked == [{}] * len(fake_llm.requests), asked
+
+
+def test_a_429_wait_is_printed_to_the_server_log(
+    settings: Settings, fake_llm: FakeLLM, pages: Pages, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A real run spent most of its time waiting out 429s with nothing on screen, so it looked stuck. Each
+    wait is printed to the server's stderr, where uvicorn's own lines go."""
+    pricing_page_and_model(pages, fake_llm)
+    fake_llm.rate_limit = first_requests_limited(1, retry_after=1, which=is_evaluator_request)
+    with TestClient(create_app(settings)) as client:
+        start_run(client)
+
+    assert re.search(r"HTTP 429; waiting \d+\.\ds", capsys.readouterr().err)
+
+
+def test_each_model_request_carries_only_what_its_agent_needs(
+    settings: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    """A free model allows few tokens a minute, and every request resends its system prompt and tools. Hermes'
+    generic blocks (its identity, steering, runtime notes) and this repo's CLAUDE.md made up most of it, and
+    the evaluator agent got tools it never calls."""
+    pricing_page_and_model(pages, fake_llm)
+    with TestClient(create_app(settings)) as client:
+        run = start_run(client)
+
+    assert run["status"] == "done", run
+    evaluator = [body for body in fake_llm.requests if is_evaluator_request(body)]
+    assert evaluator and len(evaluator) < len(fake_llm.requests)
+    for body in fake_llm.requests:
+        system = "\n".join(m["content"] for m in body["messages"] if m["role"] == "system")
+        assert "Hermes" not in system and "CLAUDE.md" not in system, system[:300]
+    for body in evaluator:
+        assert sorted(t["function"]["name"] for t in body["tools"]) == ["check_support", "relay_question"]

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import secrets
+import sys
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Annotated
@@ -84,7 +85,30 @@ class FollowUp(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
 
 
+class _StderrHandler(logging.Handler):
+    """Writes to whatever `sys.stderr` is when a line is logged (uvicorn's stream, or a test's capture)."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            sys.stderr.write(self.format(record) + "\n")
+        except Exception:
+            self.handleError(record)
+
+
+def _print_our_log() -> None:
+    """Print the `pricing_agent` loggers (such as each 429 wait in `llm_pace`) to stderr. Uvicorn sets up
+    only its own loggers, and Hermes puts a handler on the root logger, which stops Python's fallback
+    printer, so without this a run waiting out 429s prints nothing and looks stuck."""
+    ours = logging.getLogger("pricing_agent")
+    if not any(isinstance(h, _StderrHandler) for h in ours.handlers):
+        handler = _StderrHandler()
+        handler.setFormatter(logging.Formatter("%(levelname)s:     %(name)s: %(message)s"))
+        ours.addHandler(handler)
+        ours.setLevel(logging.INFO)
+
+
 def create_app(settings: Settings) -> FastAPI:
+    _print_our_log()
     db = Database(settings.database_url)
     fetcher: Fetcher = (
         SavedPageFetcher(settings.fetch_fixture_dir)
