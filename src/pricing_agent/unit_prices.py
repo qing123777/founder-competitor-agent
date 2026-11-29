@@ -15,6 +15,7 @@ the API shows them. The rules:
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -218,3 +219,49 @@ def _merged(entries: list[tuple[str, dict[str, Any]]]) -> list[tuple[str, dict[s
             },
         )
     return [(u, {k: v for k, v in e.items() if k != "_conflicting"}) for u, e in [*known.values(), *unknown]]
+
+
+def market_ranges(groups: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The market price range of each pricing unit (ticket #24): the lowest low and the highest high among
+    the known unit prices, "known for N of M" where M counts every competitor with a price in that unit, and
+    each plan left out of the range listed apart with its reason, so no gap hides inside the range. Unit
+    prices in another currency than the one most competitors use are left out until they can be converted.
+    The "unit not stated" group is no pricing unit, so it has no range. It describes the market and does not
+    suggest a price."""
+    out: list[dict[str, Any]] = []
+    for group in groups:
+        if group["unit"] == UNMATCHED:
+            continue
+        prices = group["prices"]
+        # One vote per competitor; a tie goes to the currency seen first.
+        voters = list(dict.fromkeys((p["company"], p["currency"]) for p in prices if not p["unknown"]))
+        votes = Counter(currency for _, currency in voters)
+        currency = votes.most_common(1)[0][0] if votes else None
+        known = [p for p in prices if not p["unknown"] and p["currency"] == currency]
+        left_out = [
+            {
+                "company": p["company"],
+                "plan": p["plan"],
+                "reason": p["unknown"] or _other_currency(p, currency),
+            }
+            for p in prices
+            if p not in known
+        ]
+        out.append(
+            {
+                "unit": group["unit"],
+                "currency": currency,
+                "low": _text(min(Decimal(p["low"]) for p in known)) if known else None,
+                "high": _text(max(Decimal(p["high"]) for p in known)) if known else None,
+                "known": len({p["company"] for p in known}),
+                "total": len({p["company"] for p in prices}),
+                "unknown": left_out,
+            }
+        )
+    return out
+
+
+def _other_currency(price: dict[str, Any], currency: Any) -> str:
+    if price["currency"] is None:
+        return "currency not stated"
+    return f"price in {price['currency']}, not {currency}"

@@ -53,7 +53,7 @@ export function RunReview({ runId, onOpenRun, api = realApi }: Props) {
     // checkpoint first.
     <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_380px] xl:gap-16">
       <div className="order-2 grid gap-10 lg:order-1">
-        <UnitPrices groups={review.unit_prices} />
+        <UnitPrices groups={review.unit_prices} ranges={review.ranges} />
         <FollowUps
           followups={review.followups}
           onAsk={async (message) => {
