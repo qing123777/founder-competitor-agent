@@ -1,5 +1,6 @@
-"""Saved pages: clean fetched HTML to Markdown (tables kept, images dropped), check a quote is on it, and
-read what the label rules need from a page: its date, and whether it shows a price at all."""
+"""Saved pages: clean fetched HTML to Markdown (tables kept, images dropped), number its sentences for the
+main agent and copy a claim's quote from them, check a quote is on it, and read what the label rules need
+from a page: its date, and whether it shows a price at all."""
 
 from __future__ import annotations
 
@@ -46,6 +47,64 @@ def html_to_markdown(html: str) -> str:
     )
     lines = (re.sub(r"[ \t\r\f\v]+", " ", line).strip() for line in markdown.split("\n"))
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+
+
+# A sentence ends at . ! or ? followed by a space, so "$49.00" stays whole. An abbreviation such as "e.g. "
+# also ends one: the agent then names one more sentence, which costs nothing.
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+_TABLE_RULE = re.compile(r"^\|?[\s:|-]+\|?$")  # a Markdown table's header rule, such as | --- | --- |
+MAX_QUOTE_SENTENCES = 5  # the NLI model reads the quote and the claim within 512 tokens
+
+
+class NoSuchSentences(ValueError):
+    """The sentence numbers a claim names are not a run of sentences on its page."""
+
+
+def sentences(text: str) -> list[tuple[int, int]]:
+    """Where each sentence of the saved page text starts and ends. Each line is split on its own, so a
+    heading, a list item or a table row is never joined to the next; a table row stays one sentence."""
+    spans: list[tuple[int, int]] = []
+    start = 0
+    for line in text.split("\n"):
+        end = start + len(line)
+        if line.strip() and not _TABLE_RULE.match(line.strip()):
+            at = start
+            for gap in _SENTENCE_END.finditer(line):
+                spans.append((at, start + gap.start()))
+                at = start + gap.end()
+            if at < end:
+                spans.append((at, end))
+        start = end + 1
+    return spans
+
+
+def numbered(text: str) -> str:
+    """The saved page as the main agent reads it: one sentence per line, numbered, as `[3] ...`."""
+    return "\n".join(f"[{n}] {text[a:b]}" for n, (a, b) in enumerate(sentences(text), 1))
+
+
+def quote_from(text: str, numbers: object) -> str:
+    """The quote a claim's sentence numbers name, copied word for word from the saved page text, from the
+    first sentence to the last. Raises NoSuchSentences, with the reason for the main agent."""
+    spans = sentences(text)
+    if isinstance(numbers, int) and not isinstance(numbers, bool):
+        numbers = [numbers]
+    if not isinstance(numbers, list) or not numbers:
+        raise NoSuchSentences("Give the numbers of the sentences that state the value, such as [3].")
+    if not all(isinstance(n, int) and not isinstance(n, bool) for n in numbers):
+        raise NoSuchSentences("Sentence numbers must be whole numbers, such as [3, 4].")
+    picked = sorted(set(numbers))
+    missing = [n for n in picked if not 1 <= n <= len(spans)]
+    if missing:
+        raise NoSuchSentences(
+            f"Sentence {', '.join(map(str, missing))} is not on that page, which has sentences 1 to "
+            f"{len(spans)}."
+        )
+    if picked[-1] - picked[0] + 1 != len(picked):
+        raise NoSuchSentences("Give sentences next to each other, such as [3, 4], or record two claims.")
+    if len(picked) > MAX_QUOTE_SENTENCES:
+        raise NoSuchSentences(f"Give at most {MAX_QUOTE_SENTENCES} sentences, those that state the value.")
+    return text[spans[picked[0] - 1][0] : spans[picked[-1] - 1][1]]
 
 
 def _chars(*code_points: int) -> str:

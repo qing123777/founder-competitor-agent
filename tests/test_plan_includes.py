@@ -317,7 +317,8 @@ def test_a_feature_whose_check_fails_does_not_take_one_of_the_five_places(
     settings: Settings, fake_llm: FakeLLM, pages: Pages
 ) -> None:
     pages.add(PRICING_URL, PLANS_HTML)
-    made_up = _feature("Unlimited AI agents")  # not on the page: its quote is not found
+    # A real sentence that does not hold the claim's number, so the number check fails it.
+    made_up = _claim("Pro", "included", "50 AI agents", "Weekly analytics report", inclusion="feature")
     features = [
         "Email and live chat channels",
         "Help center article suggestions",
@@ -329,7 +330,7 @@ def test_a_feature_whose_check_fails_does_not_take_one_of_the_five_places(
 
     def main(body: dict) -> dict:
         if sum(1 for m in body["messages"] if m.get("role") == "tool") == 5:  # before the last feature
-            wait_for(lambda: "Quote not found" in str(fake_llm.requests), timeout=30)
+            wait_for(lambda: "Source does not support the claim" in str(fake_llm.requests), timeout=30)
         return steps(body)
 
     fake_llm.script = main_and_evaluator(main)

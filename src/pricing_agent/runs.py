@@ -49,10 +49,13 @@ from pricing_agent.labels import (
 )
 from pricing_agent.limits import ROUND_CAP, RunBudget, RunLimits
 from pricing_agent.pages import (
+    NoSuchSentences,
     amount_and_currency,
     html_to_markdown,
+    numbered,
     page_date,
     price_only_in_image,
+    quote_from,
     shows_a_price,
 )
 from pricing_agent.proposal import Candidate, host, parse_tags, rank
@@ -581,7 +584,7 @@ class RunService:
                         sources[page_url] = source
             if source.text is None:
                 return {"error": f"The page could not be read: {source.reason}", "url": page_url}
-            return {"url": page_url, "source_type": source.source_type, "text": source.text}
+            return {"url": page_url, "source_type": source.source_type, "text": numbered(source.text)}
 
         def record(fields: dict[str, Any]) -> int:
             source_url = str(fields.pop("source_url", None) or reading[0].url)
@@ -589,6 +592,12 @@ class RunService:
                 source = sources.get(source_url)
             if source is None or source.text is None:
                 raise UnknownSource(NOT_READ)
+            # The quote is the page's own sentences, never text the model retyped. Set on the caller's dict,
+            # which the evaluator agent's task shows.
+            try:
+                fields["quote"] = quote_from(source.text, fields.pop("sentences", None))
+            except NoSuchSentences as exc:
+                raise ClaimRefused(str(exc)) from None
             fields = _as_shown(fields)
             if competitor.name:  # the founder confirmed this name, so every claim lands in its column
                 fields["company"] = competitor.name
@@ -680,7 +689,7 @@ class RunService:
             )
 
         official_failure = official.reason if first is not official else None
-        failure = run_agents(intro, first.text, part)
+        failure = run_agents(intro, numbered(first.text), part)
 
         def cross_check() -> set[int]:
             """The evaluator agent's cross-check. For each claim the rules pick, look for another source: one
@@ -755,7 +764,7 @@ class RunService:
                     )
                     reading[0] = page
                     try:
-                        run_agents(task, page.text, (part + 1) * 1000 + sent)
+                        run_agents(task, numbered(page.text), (part + 1) * 1000 + sent)
                     finally:
                         reading[0] = first
             return capped

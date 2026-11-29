@@ -23,6 +23,8 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg import sql
 
+from pricing_agent.llm_pace import LLMPace
+from pricing_agent.pages import MAX_QUOTE_SENTENCES
 from pricing_agent.settings import Settings
 
 
@@ -96,6 +98,61 @@ def tool_call(name: str, args: dict) -> dict:
     return {"id": "call_1", "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}
 
 
+_NUMBERED = re.compile(r"^\[(\d+)\] (.*)$", re.MULTILINE)
+
+
+def _page_shown(body: dict, source_url: str | None) -> dict[int, str]:
+    """The numbered sentences of a page as the main agent was shown it: the first page in its task, or a
+    page it opened with read_page."""
+    task, opened = "", {}
+    for m in body.get("messages", []):
+        content = m.get("content")
+        if not isinstance(content, str):
+            continue
+        if m.get("role") == "user" and not task:
+            task = content
+        elif m.get("role") == "tool":
+            try:
+                result = json.loads(content)
+            except ValueError:
+                continue
+            if isinstance(result, dict) and "url" in result:
+                opened[result["url"]] = str(result.get("text", ""))
+    page = opened.get(source_url, task) if source_url else task
+    return {int(n): s for n, s in _NUMBERED.findall(page)}
+
+
+def _squash(text: str) -> str:
+    return re.sub(r"\s+", " ", text.replace("|", " ")).strip()
+
+
+def cite(body: dict, quote: str, source_url: str | None = None) -> list[int]:
+    """The sentence numbers a model reading the page would name for `quote`: the fewest sentences next to
+    each other that hold it. Fails the test when the page has no such sentences."""
+    shown = _page_shown(body, source_url)
+    want = _squash(quote)
+    for size in range(1, MAX_QUOTE_SENTENCES + 1):
+        for first in sorted(shown):
+            run = [shown.get(first + i) for i in range(size)]
+            if None not in run and want in _squash(" ".join(run)):  # type: ignore[arg-type]
+                return list(range(first, first + size))
+    raise AssertionError(f"No sentences on the page hold the quote {quote!r}")
+
+
+def cited(spec: dict, body: dict) -> dict:
+    """The model's reply with each record_claim written by sentence numbers, as the main agent sends it. A
+    script may write a claim's `quote` instead: the fake model then names the sentences of the page it was
+    shown that hold it. A quote no sentences hold fails the test: name wrong sentences with `sentences`."""
+    calls = []
+    for call in spec.get("tool_calls") or []:
+        args = json.loads(call["function"]["arguments"])
+        if call["function"]["name"] == "record_claim" and "quote" in args and "sentences" not in args:
+            args["sentences"] = cite(body, args.pop("quote"), args.get("source_url"))
+            call = {**call, "function": {**call["function"], "arguments": json.dumps(args)}}
+        calls.append(call)
+    return {**spec, "tool_calls": calls} if calls else spec
+
+
 def _has_tool_result(body: dict) -> bool:
     return any(m.get("role") == "tool" for m in body.get("messages", []))
 
@@ -105,7 +162,7 @@ def is_evaluator_request(body: dict) -> bool:
     return "Support check for claim_id" in str(body.get("messages", []))
 
 
-def record_claim_then_stop(**claim: str) -> Script:
+def record_claim_then_stop(**claim: object) -> Script:
     """A model that records one claim with the given fields, then ends its turn."""
 
     def script(body: dict) -> dict:
@@ -220,12 +277,51 @@ def write_seed(tmp_path: Path, companies: list[dict]) -> Path:
     return seed
 
 
+RateLimit = Callable[[dict], float | None]
+"""Decides whether a chat request is answered with HTTP 429: the Retry-After seconds, or None to answer it."""
+
+
 @dataclass
 class FakeLLM:
     base_url: str
     script: Script
     requests: list[dict] = field(default_factory=list)
     fail_status: int | None = None
+    rate_limit: RateLimit | None = None
+    rate_limited: list[dict] = field(default_factory=list)  # the chat requests answered with 429
+
+
+def per_window_quota(requests: int, seconds: float) -> RateLimit:
+    """A free provider's per-minute limit: at most `requests` chat requests in any `seconds`, else 429."""
+    answered: list[float] = []
+    lock = threading.Lock()
+
+    def limit(body: dict) -> float | None:
+        with lock:
+            now = time.monotonic()
+            answered[:] = [t for t in answered if t > now - seconds]
+            if len(answered) >= requests:
+                return answered[0] + seconds - now
+            answered.append(now)
+            return None
+
+    return limit
+
+
+def first_requests_limited(count: int, retry_after: float, which: Callable[[dict], bool]) -> RateLimit:
+    """HTTP 429 for the first `count` chat requests that `which` picks, as when another client of the same
+    account used up the minute."""
+    left = [count]
+    lock = threading.Lock()
+
+    def limit(body: dict) -> float | None:
+        with lock:
+            if which(body) and left[0] > 0:
+                left[0] -= 1
+                return retry_after
+            return None
+
+    return limit
 
 
 def _handler_for(llm: FakeLLM) -> type[BaseHTTPRequestHandler]:
@@ -250,16 +346,22 @@ def _handler_for(llm: FakeLLM) -> type[BaseHTTPRequestHandler]:
             if "messages" not in body:  # Hermes probes the endpoint first; not a chat request
                 self._send("application/json", b"{}")
                 return
-            llm.requests.append(body)
-            if llm.fail_status:  # a provider that is down or out of quota
-                self.send_response(llm.fail_status)
+            retry_after = llm.rate_limit(body) if llm.rate_limit else None
+            if retry_after is not None:
+                llm.rate_limited.append(body)
+            else:
+                llm.requests.append(body)
+            if llm.fail_status or retry_after is not None:  # a provider that is down or out of quota
+                self.send_response(llm.fail_status or 429)
                 payload = json.dumps({"error": {"message": "quota exceeded", "type": "rate_limit"}}).encode()
                 self.send_header("Content-Type", "application/json")
+                if retry_after is not None:
+                    self.send_header("Retry-After", str(max(1, round(retry_after))))
                 self.send_header("Content-Length", str(len(payload)))
                 self.end_headers()
                 self.wfile.write(payload)
                 return
-            spec = llm.script(body)
+            spec = cited(llm.script(body), body)
             msg: dict = {"role": "assistant", "content": spec.get("content")}
             finish = "stop"
             if spec.get("tool_calls"):
@@ -425,6 +527,8 @@ def settings(
         fetch_fixture_dir=pages.root,
         hermes_home=tmp_path / "hermes",
         nli_url=fake_nli.url,
+        # Fake providers have no per-minute limit; tests that pace requests set their own (test_llm_pace.py).
+        llm_pace=LLMPace(requests_per_window=10_000),
     )
 
 

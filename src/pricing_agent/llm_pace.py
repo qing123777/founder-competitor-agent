@@ -1,0 +1,172 @@
+"""LLM pace: keeps every model request of the process under a free provider's per-minute limit.
+
+A free tier counts requests per account (OpenRouter's free models: 20 a minute), and every agent of every run
+shares that account. So the pace is process-wide, one window per provider address: a request waits until
+its provider's window has room. An HTTP 429 that still comes back (another client of the account, a provider
+that counts differently) is waited out and sent again when the provider says how long to wait. A 429 that
+says nothing, or asks for longer than `max_wait_seconds` in all (a used-up daily quota), is passed on to
+Hermes, which retries a few times and then moves to the next provider in the chain.
+
+`agent.py` installs `paced_client_builder` in place of Hermes' HTTP client builder, so the main agent, its
+evaluator agents and their fallbacks all go through it. `max_evaluators` caps the evaluator agents that run
+at once (`agent._spawn_evaluator`).
+"""
+
+from __future__ import annotations
+
+import logging
+import math
+import threading
+import time
+from collections import deque
+from collections.abc import Callable
+from dataclasses import dataclass
+from email.utils import parsedate_to_datetime
+from typing import Any
+
+import httpx
+
+log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class LLMPace:
+    """Defaults suit OpenRouter's free tier, the slowest free provider we use (20 requests a minute)."""
+
+    requests_per_window: int = 20
+    window_seconds: float = 60
+    max_evaluators: int = 3
+    max_retries: int = 5  # times one request is sent again after HTTP 429
+    max_wait_seconds: float = 120  # most one request waits out 429s; a longer cooldown goes to Hermes
+
+    def __post_init__(self) -> None:
+        if self.requests_per_window < 1 or self.max_evaluators < 1 or self.window_seconds <= 0:
+            raise ValueError("The LLM pace needs at least 1 request per window and 1 evaluator agent.")
+
+
+_pace = LLMPace()
+
+
+def configure(pace: LLMPace) -> None:
+    """Set the pace for the whole process (the app does this at start)."""
+    global _pace
+    _pace = pace
+
+
+def current() -> LLMPace:
+    return _pace
+
+
+class _Window:
+    """The requests sent to one provider in the last window, and any cooldown it asked for."""
+
+    def __init__(self) -> None:
+        self.sent: deque[float] = deque()
+        self.blocked_until = 0.0
+
+
+_windows: dict[str, _Window] = {}
+_lock = threading.Lock()
+
+
+def _take_turn(provider: str) -> None:
+    """Wait until `provider` may get one more request, and count it."""
+    while True:
+        pace = _pace
+        with _lock:
+            window = _windows.setdefault(provider, _Window())
+            now = time.monotonic()
+            while window.sent and window.sent[0] <= now - pace.window_seconds:
+                window.sent.popleft()
+            start = window.blocked_until
+            if len(window.sent) >= pace.requests_per_window:
+                start = max(start, window.sent[0] + pace.window_seconds)
+            if start <= now:
+                window.sent.append(now)
+                return
+        time.sleep(min(start - now, 0.5))
+
+
+def _cool_down(provider: str, seconds: float) -> None:
+    with _lock:
+        window = _windows.setdefault(provider, _Window())
+        window.blocked_until = max(window.blocked_until, time.monotonic() + seconds)
+
+
+def cooldown_seconds(headers: httpx.Headers) -> float | None:
+    """How long the provider asks to wait: Retry-After (seconds or a date), else X-RateLimit-Reset (an epoch
+    time; OpenRouter sends milliseconds). None when it says neither."""
+    wait = None
+    if value := headers.get("retry-after"):
+        try:
+            wait = float(value)
+        except ValueError:
+            try:
+                wait = parsedate_to_datetime(value).timestamp() - time.time()
+            except (TypeError, ValueError):
+                pass
+    elif value := headers.get("x-ratelimit-reset"):
+        try:
+            reset = float(value)
+            wait = (reset / 1000 if reset > 1e11 else reset) - time.time()
+        except ValueError:
+            pass
+    if wait is None or not math.isfinite(wait):
+        return None
+    return max(wait, 1.0)
+
+
+class PacedTransport(httpx.BaseTransport):
+    """Sends each request in its provider's turn, and waits out HTTP 429 before sending it again."""
+
+    def __init__(self, inner: httpx.BaseTransport) -> None:
+        self.inner = inner
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        provider = f"{request.url.host}:{request.url.port or ''}"
+        attempt, waited = 0, 0.0
+        while True:
+            _take_turn(provider)
+            response = self.inner.handle_request(request)
+            pace = _pace
+            if response.status_code != 429 or attempt >= pace.max_retries:
+                return response
+            wait = cooldown_seconds(response.headers)
+            if wait is None or waited + wait > pace.max_wait_seconds:
+                return response
+            response.read()
+            response.close()
+            attempt, waited = attempt + 1, waited + wait
+            log.warning("%s answered HTTP 429; waiting %.1fs, then retry %d", provider, wait, attempt)
+            _cool_down(provider, wait)
+
+    def close(self) -> None:
+        pass  # the inner transport's connection pool is shared by every client
+
+
+_inner: dict[Any, httpx.HTTPTransport] = {}
+
+
+def _shared_inner(verify: Any) -> httpx.HTTPTransport:
+    key = verify if isinstance(verify, (bool, str)) else id(verify)
+    with _lock:
+        if key not in _inner:
+            limits = httpx.Limits(max_keepalive_connections=50, max_connections=1000, keepalive_expiry=20.0)
+            _inner[key] = httpx.HTTPTransport(verify=verify, limits=limits)
+        return _inner[key]
+
+
+ClientBuilder = Callable[..., Any]
+
+
+def paced_client_builder(original: ClientBuilder) -> ClientBuilder:
+    """Hermes' `build_keepalive_http_client`, with every sync client paced. Async clients (Hermes uses none
+    for our agents) keep the original."""
+
+    def build(base_url: str = "", *, async_mode: bool = False, verify: Any = True) -> Any:
+        if async_mode:
+            return original(base_url, async_mode=True, verify=verify)
+        timeout = httpx.Timeout(connect=15.0, read=None, write=15.0, pool=10.0)  # read=None for streaming
+        return httpx.Client(transport=PacedTransport(_shared_inner(verify)), timeout=timeout)
+
+    return build

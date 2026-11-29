@@ -169,7 +169,8 @@ def test_confirming_in_one_click_searches_the_proposed_competitors_and_counts_on
 def test_the_founder_can_remove_add_and_replace_competitors_before_the_search(
     two_competitors: Settings, pages: Pages
 ) -> None:
-    pages.add("https://helpwave.example/pricing", "<p>Team: $19 per agent / month</p>")
+    # The scripted model records the same quote on every page, so Helpwave's page states it too.
+    pages.add("https://helpwave.example/pricing", f"<p>{PRICING_QUOTE}</p>")
     with TestClient(create_app(two_competitors)) as client:
         proposed = propose(client)
         _tidio, fernly = _as_proposed(proposed)

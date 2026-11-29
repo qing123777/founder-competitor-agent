@@ -229,45 +229,21 @@ def test_the_same_amount_written_differently_still_matches(
     assert claim["support_check"]["numbers_match"] is True
 
 
-def test_a_made_up_quote_is_unknown_and_never_reaches_the_nli_model(
+def test_a_claim_citing_a_sentence_the_page_lacks_is_refused_and_never_reaches_the_nli_model(
     settings: Settings, fake_llm: FakeLLM, fake_nli: FakeNLI, pages: Pages
 ) -> None:
-    pricing_page_and_model(
-        pages, fake_llm, value_text="$49 per seat / month", quote="Only $49 per seat, forever"
-    )
-    with TestClient(create_app(settings)) as client:
-        run = _run(client)
-
-    [claim] = run["claims"]
-    assert claim["label"] == "unknown"
-    assert claim["reason"] == "Quote not found on the saved page"
-    assert claim["support_check"] == {"quote_found": False, "numbers_match": None, "nli_score": None}
-    assert fake_nli.requests == []
-
-
-def test_a_quote_is_found_despite_typographic_differences_and_table_cells(
-    settings: Settings, fake_llm: FakeLLM, pages: Pages
-) -> None:
-    """Pages use non-breaking spaces, curly quotes and table cells; the model copies plain text."""
-    pages.add(
-        PRICING_URL,
-        "<table><tr><td>Pro</td><td>$49&nbsp;per seat</td><td>“Best for teams” – monthly</td></tr></table>",
-    )
+    """A made-up quote has no sentence number on the page; more cases in test_quotes.py."""
+    pages.add(PRICING_URL, PRICING_HTML)
     fake_llm.script = main_and_evaluator(
         record_claim_then_stop(
-            company="Fernly",
-            plan="Pro",
-            kind="price",
-            value_text="$49 per seat",
-            quote='Pro $49 per seat "Best for teams" - monthly',
+            company="Fernly", plan="Pro", kind="price", value_text="$49 per seat / month", sentences=[42]
         )
     )
     with TestClient(create_app(settings)) as client:
         run = _run(client)
 
-    [claim] = run["claims"]
-    assert claim["label"] == "verified", claim
-    assert claim["support_check"]["quote_found"] is True
+    assert run["claims"] == []
+    assert fake_nli.requests == []
 
 
 def test_when_the_nli_provider_fails_the_claim_is_unknown_with_the_reason(
