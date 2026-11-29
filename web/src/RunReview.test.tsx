@@ -160,7 +160,7 @@ describe("market price range on the review", () => {
           high: "49",
           known: 2,
           total: 3,
-          unknown: [{ company: "Gorgias", reasons: ["contact sales: no price on the page"] }],
+          unknown: [{ company: "Gorgias", plan: "Pro", reason: "contact sales: no price on the page" }],
         },
       ],
     });

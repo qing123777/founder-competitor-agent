@@ -1,6 +1,7 @@
 import type { MarketRange, UnitPrice, UnitPriceGroup } from "./api";
 
-const shown = (p: UnitPrice, value: string) => `${p.currency ?? ""}${value}`;
+const money = (currency: string | null, value: string) => `${currency ?? ""}${value}`;
+const shown = (p: UnitPrice, value: string) => money(p.currency, value);
 
 const amount = (p: UnitPrice) =>
   p.low === null || p.high === null
@@ -68,14 +69,13 @@ export function UnitPrices({ groups, ranges }: { groups: UnitPriceGroup[]; range
 
 /** The market price range of one pricing unit, next to its table. It describes the market only. */
 function Range({ range }: { range: MarketRange | undefined }) {
-  if (!range || range.unit === "unit not stated") return null;
-  const money = (v: string) => `${range.currency ?? ""}${v}`;
+  if (!range) return null;
   const span =
     range.low === null || range.high === null
       ? null
       : range.low === range.high
-        ? money(range.low)
-        : `${money(range.low)} to ${money(range.high)}`;
+        ? money(range.currency, range.low)
+        : `${money(range.currency, range.low)} to ${money(range.currency, range.high)}`;
   return (
     <section
       aria-label={`Market price range per ${range.unit}`}
@@ -96,9 +96,13 @@ function Range({ range }: { range: MarketRange | undefined }) {
       {range.unknown.length > 0 ? (
         <ul className="text-xs text-muted-foreground">
           {range.unknown.map((u) => (
-            <li key={u.company}>
-              Not in the range: <span className="font-medium text-foreground">{u.company}</span>,{" "}
-              {u.reasons.join("; ")}
+            <li key={`${u.company}/${u.plan}`}>
+              Not in the range:{" "}
+              <span className="font-medium text-foreground">
+                {u.company}
+                {u.plan ? ` · ${u.plan}` : ""}
+              </span>
+              , {u.reason}
             </li>
           ))}
         </ul>

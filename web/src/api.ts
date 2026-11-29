@@ -207,7 +207,7 @@ export interface UnitPriceGroup {
 }
 
 /** One pricing unit's market price range: the lowest and highest known unit prices, how many competitors
- * those are, and the competitors whose unit price is unknown, with the reasons. */
+ * those are, and each plan left out of the range, with the reason. */
 export interface MarketRange {
   unit: string;
   currency: string | null;
@@ -215,7 +215,7 @@ export interface MarketRange {
   high: string | null;
   known: number;
   total: number;
-  unknown: { company: string; reasons: string[] }[];
+  unknown: { company: string; plan: string; reason: string }[];
 }
 
 export interface Review {

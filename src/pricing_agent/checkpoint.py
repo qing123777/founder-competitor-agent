@@ -17,7 +17,7 @@ from pricing_agent.db import Database
 from pricing_agent.provider_records import record_switches
 from pricing_agent.providers import LLMConfig
 from pricing_agent.runs import RunService
-from pricing_agent.unit_prices import ranges, unit_prices
+from pricing_agent.unit_prices import market_ranges, unit_prices
 
 log = logging.getLogger(__name__)
 
@@ -104,7 +104,7 @@ class CheckpointService:
             "checkpoint": _checkpoint_out(checkpoint) if checkpoint else None,
             "followups": [_followup_out(r) for r in rows],
             "unit_prices": groups,
-            "ranges": ranges(groups),
+            "ranges": market_ranges(groups),
         }
 
     def check_in(self, *, session_id: str, run_id: str, decision: str | None) -> dict[str, Any]:

@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from pricing_agent.app import create_app
 from pricing_agent.no_price import suggests_a_price
 from pricing_agent.settings import Settings
-from pricing_agent.unit_prices import ranges, unit_prices
+from pricing_agent.unit_prices import market_ranges, unit_prices
 from tests.conftest import PRICING_URL, FakeLLM, FakeNLI, Pages, main_and_evaluator, start_run, tool_steps
 from tests.test_unit_prices import price
 
@@ -20,7 +20,7 @@ def by(company: str, *claims: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def range_of(claims: list[dict[str, Any]], unit: str) -> dict[str, Any]:
-    return next(r for r in ranges(unit_prices(claims)) if r["unit"] == unit)
+    return next(r for r in market_ranges(unit_prices(claims)) if r["unit"] == unit)
 
 
 def test_the_range_says_how_many_competitors_it_covers_and_lists_the_unknown_ones_apart() -> None:
@@ -31,7 +31,9 @@ def test_the_range_says_how_many_competitors_it_covers_and_lists_the_unknown_one
     ]
     got = range_of(claims, "seat")
     assert (got["low"], got["high"], got["known"], got["total"]) == ("29", "49", 2, 3)
-    assert got["unknown"] == [{"company": "Gorgias", "reasons": ["contact sales: no price on the page"]}]
+    assert got["unknown"] == [
+        {"company": "Gorgias", "plan": "Pro", "reason": "contact sales: no price on the page"}
+    ]
 
 
 def test_a_unit_only_one_competitor_uses_has_a_range_of_one() -> None:
@@ -50,16 +52,19 @@ def test_a_conflicting_unit_price_widens_the_range() -> None:
 
 def test_units_are_compared_only_with_the_same_unit() -> None:
     claims = [*by("Fernly", price("49", "seat")), *by("Helpwise", price("0.5", "conversation"))]
-    assert {r["unit"]: (r["low"], r["known"]) for r in ranges(unit_prices(claims))} == {
+    assert {r["unit"]: (r["low"], r["known"]) for r in market_ranges(unit_prices(claims))} == {
         "seat": ("49", 1),
         "conversation": ("0.5", 1),
     }
 
 
-def test_a_competitor_with_one_known_plan_is_known_even_if_another_plan_is_unknown() -> None:
+def test_a_competitor_with_one_known_plan_is_known_and_its_unknown_plan_is_still_listed_apart() -> None:
     claims = by("Fernly", price("49", "seat"), price(None, "seat", plan="Enterprise"))
     got = range_of(claims, "seat")
-    assert (got["known"], got["total"], got["unknown"]) == (1, 1, [])
+    assert (got["known"], got["total"]) == (1, 1)
+    assert [(u["plan"], u["reason"]) for u in got["unknown"]] == [
+        ("Enterprise", "contact sales: no price on the page")
+    ]
 
 
 def test_a_price_in_another_currency_counts_as_unknown_until_it_can_be_converted() -> None:
@@ -70,7 +75,26 @@ def test_a_price_in_another_currency_counts_as_unknown_until_it_can_be_converted
     ]
     got = range_of(claims, "seat")
     assert (got["currency"], got["known"], got["total"]) == ("$", 2, 3)
-    assert "€" in got["unknown"][0]["reasons"][0]
+    assert got["unknown"][0]["reason"] == "price in €, not $"
+
+
+def test_the_range_currency_is_the_one_most_competitors_use_not_most_plans() -> None:
+    euro_plans = [price(n, "seat", plan=f"P{n}", currency="€") for n in ("10", "20", "30")]
+    claims = [
+        *by("Kundo", *euro_plans),
+        *by("Fernly", price("49", "seat")),
+        *by("Helpwise", price("39", "seat")),
+    ]
+    assert range_of(claims, "seat")["currency"] == "$"
+
+
+def test_a_price_with_no_currency_stated_is_left_out_with_that_reason() -> None:
+    claims = [*by("Fernly", price("49", "seat")), *by("Kundo", price("45", "seat", currency=None))]
+    assert range_of(claims, "seat")["unknown"][0]["reason"] == "currency not stated"
+
+
+def test_the_group_with_no_unit_stated_has_no_range() -> None:
+    assert market_ranges(unit_prices(by("Fernly", price("49", None)))) == []
 
 
 def test_a_range_with_no_known_unit_price_has_no_low_or_high() -> None:
@@ -80,10 +104,9 @@ def test_a_range_with_no_known_unit_price_has_no_low_or_high() -> None:
 
 def test_nothing_shown_with_a_range_suggests_a_price() -> None:
     claims = [*by("Fernly", price("49", "seat")), *by("Gorgias", price(None, "seat"))]
-    for r in ranges(unit_prices(claims)):
+    for r in market_ranges(unit_prices(claims)):
         for u in r["unknown"]:
-            for reason in u["reasons"]:
-                assert not suggests_a_price(reason, ["$49 per seat"])
+            assert not suggests_a_price(u["reason"], ["$49 per seat"])
 
 
 def test_a_run_review_includes_the_ranges(
