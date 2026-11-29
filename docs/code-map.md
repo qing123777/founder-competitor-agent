@@ -14,7 +14,8 @@ for; this page adds the run's path through them, the tests, and the Hermes code 
    `cross_check` (`crosscheck.py`). Then `_settle`, `_evidence` and the labels (`labels.py`).
 4. Direction questions: `agent._ask_founder` / `_relay_question` → `RunService._ask` → `_store_question`;
    the founder's answer comes in through `RunService.answer_question`.
-5. Limits (`limits.py` `RunBudget`) wrap all of it; `progress.py` writes the live events; `checkpoint.py` and
+5. Limits (`limits.py` `RunBudget`) wrap all of it; `llm_pace.py` keeps every model request under the
+   provider's per-minute limit and caps evaluator agents running at once; `progress.py` writes the live events; `checkpoint.py` and
    `followup.py` run after the run ends.
 
 `runs.py` is about 1,000 lines: search it for the method name above instead of reading it top to bottom.
@@ -26,7 +27,7 @@ for; this page adds the run's path through them, the tests, and the Hermes code 
   fixture pages), `settings`, and the API helpers `start_run`, `propose`, `confirm`, `read_progress`.
 - One test file per feature, named after it: `test_run.py` (the main flow), `test_proposal.py`,
   `test_direction_questions.py`, `test_crosscheck.py`, `test_plan_includes.py`, `test_progress.py`,
-  `test_checkpoint.py`, `test_limits.py`, `test_run_providers.py`, `test_e2e.py` (Playwright).
+  `test_checkpoint.py`, `test_limits.py`, `test_llm_pace.py`, `test_run_providers.py`, `test_e2e.py` (Playwright).
 - Frontend: each `web/src/X.tsx` has `X.test.tsx` beside it. `web/src/design-preview/` is the stub-data preview
   at `#/design-preview/<screen>`, useful for screenshots without a backend.
 
@@ -46,3 +47,5 @@ All our Hermes calls are in `src/pricing_agent/agent.py` (and `llm_chain.py` for
 | `has_live_for_session`, `interrupt_for_session` | `tools/async_delegation.py` | Waiting for and stopping evaluator agents |
 | `_PARALLEL_SAFE_TOOLS` | `agent/tool_dispatch_helpers.py` | Letting our tools run in parallel |
 | `try_activate_fallback` | `agent/chat_completion_helpers.py` | How Hermes switches to the next model |
+| `build_keepalive_http_client` (rebound) | `agent/process_bootstrap.py` | Pacing every model request (`llm_pace.py`) |
+| `active_count` | `tools/async_delegation.py` | Capping evaluator agents running at once |

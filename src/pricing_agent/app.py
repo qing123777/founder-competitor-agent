@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sse_starlette import EventSourceResponse
 
-from pricing_agent import knowledge, progress
+from pricing_agent import knowledge, llm_pace, progress
 from pricing_agent.checkpoint import CheckpointService, RunNotFinished
 from pricing_agent.checkpoint import NotFound as RunNotFound
 from pricing_agent.citations import saved_page_text
@@ -99,6 +99,7 @@ def create_app(settings: Settings) -> FastAPI:
     )
     nli: NLI = HttpNLI(settings.nli_url, settings.nli_api_key) if settings.nli_url else NoNLI()
     llm = LLMConfig(settings.llm_base_url, settings.llm_api_key, settings.llm_model, settings.llm_name)
+    llm_pace.configure(settings.llm_pace)
     runs = RunService(
         db,
         fetcher,

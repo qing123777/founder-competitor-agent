@@ -1,0 +1,129 @@
+"""Run seam: a run stays under a free model provider's per-minute limit, and waits out an HTTP 429."""
+
+from __future__ import annotations
+
+import re
+import threading
+import time
+from dataclasses import replace
+
+from fastapi.testclient import TestClient
+
+from pricing_agent.app import create_app
+from pricing_agent.llm_pace import LLMPace
+from pricing_agent.settings import Settings
+from tests.conftest import (
+    PRICING_URL,
+    FakeLLM,
+    Pages,
+    evaluator_runs_the_support_check,
+    first_requests_limited,
+    is_evaluator_request,
+    main_and_evaluator,
+    per_window_quota,
+    pricing_page_and_model,
+    start_run,
+    tool_steps,
+)
+
+PLANS = ("Starter", "Pro", "Team", "Business", "Scale")
+PAGE = (
+    "<html><body><h1>Pricing</h1>"
+    + "".join(
+        f"<h2>{plan}</h2><p>{plan}: ${10 * (i + 1)} per seat / month</p>" for i, plan in enumerate(PLANS)
+    )
+    + "</body></html>"
+)
+
+
+def five_price_claims(pages: Pages) -> tuple[tuple[str, dict], ...]:
+    pages.add(PRICING_URL, PAGE)
+    return tuple(
+        (
+            "record_claim",
+            {
+                "company": "Fernly",
+                "plan": plan,
+                "kind": "price",
+                "value_text": f"${10 * (i + 1)} per seat / month",
+                "quote": f"{plan}: ${10 * (i + 1)} per seat / month",
+            },
+        )
+        for i, plan in enumerate(PLANS)
+    )
+
+
+def test_a_run_stays_under_the_providers_per_minute_limit_and_checks_every_claim(
+    settings: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    """Five claims at once would need a dozen model requests in a few seconds; the provider allows 6 per
+    2 seconds, and the run's pace is set just under it."""
+    fake_llm.script = main_and_evaluator(tool_steps(*five_price_claims(pages)))
+    fake_llm.rate_limit = per_window_quota(6, 2.0)
+    paced = replace(settings, llm_pace=LLMPace(requests_per_window=5, window_seconds=2.0, max_evaluators=2))
+    with TestClient(create_app(paced)) as client:
+        run = start_run(client)
+
+    assert run["status"] == "done", run
+    assert sorted(c["plan"] for c in run["claims"]) == sorted(PLANS)
+    assert {c["label"] for c in run["claims"]} == {"verified"}, run["claims"]
+    assert fake_llm.rate_limited == []
+
+
+def test_a_provider_that_counts_stricter_than_the_pace_gets_its_429s_waited_out(
+    settings: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    """The pace is set above what the provider allows (4 per 2 seconds), so some requests get 429 with a
+    Retry-After; each is waited out and sent again, and every claim is still checked."""
+    fake_llm.script = main_and_evaluator(tool_steps(*five_price_claims(pages)))
+    fake_llm.rate_limit = per_window_quota(4, 2.0)
+    paced = replace(settings, llm_pace=LLMPace(requests_per_window=20, window_seconds=2.0, max_evaluators=3))
+    with TestClient(create_app(paced)) as client:
+        run = start_run(client)
+
+    assert {c["label"] for c in run["claims"]} == {"verified"}, run["claims"]
+    assert len(run["claims"]) == len(PLANS)
+    assert fake_llm.rate_limited != []
+
+
+def test_an_evaluator_agent_that_gets_http_429_waits_and_retries_instead_of_leaving_the_claim_unchecked(
+    settings: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    """Another client of the same account used up the minute: the evaluator agent's first requests get 429,
+    more times than Hermes retries on its own."""
+    pricing_page_and_model(pages, fake_llm)
+    fake_llm.rate_limit = first_requests_limited(4, retry_after=1, which=is_evaluator_request)
+    with TestClient(create_app(settings)) as client:
+        run = start_run(client)
+
+    [claim] = run["claims"]
+    assert claim["label"] == "verified", claim
+    assert len(fake_llm.rate_limited) == 4
+
+
+def test_no_more_evaluator_agents_run_at_once_than_the_cap(
+    settings: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    running: set[int] = set()
+    most = [0]
+    lock = threading.Lock()
+
+    def evaluator(body: dict) -> dict:
+        claim_id = int(re.findall(r"claim_id (\d+)", str(body["messages"]))[0])
+        reply = evaluator_runs_the_support_check(body)
+        with lock:
+            if "tool_calls" in reply:
+                running.add(claim_id)
+                most[0] = max(most[0], len(running))
+            else:
+                running.discard(claim_id)
+        time.sleep(0.2)  # each evaluator agent takes a moment, so they would overlap without the cap
+        return reply
+
+    fake_llm.script = main_and_evaluator(tool_steps(*five_price_claims(pages)), evaluator)
+    capped = replace(settings, llm_pace=replace(settings.llm_pace, max_evaluators=2))
+    with TestClient(create_app(capped)) as client:
+        run = start_run(client)
+
+    assert {c["label"] for c in run["claims"]} == {"verified"}, run["claims"]
+    assert most[0] <= 2

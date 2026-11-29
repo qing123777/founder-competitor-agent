@@ -23,6 +23,7 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg import sql
 
+from pricing_agent.llm_pace import LLMPace
 from pricing_agent.settings import Settings
 
 
@@ -220,12 +221,51 @@ def write_seed(tmp_path: Path, companies: list[dict]) -> Path:
     return seed
 
 
+RateLimit = Callable[[dict], float | None]
+"""Decides whether a chat request is answered with HTTP 429: the Retry-After seconds, or None to answer it."""
+
+
 @dataclass
 class FakeLLM:
     base_url: str
     script: Script
     requests: list[dict] = field(default_factory=list)
     fail_status: int | None = None
+    rate_limit: RateLimit | None = None
+    rate_limited: list[dict] = field(default_factory=list)  # the chat requests answered with 429
+
+
+def per_window_quota(requests: int, seconds: float) -> RateLimit:
+    """A free provider's per-minute limit: at most `requests` chat requests in any `seconds`, else 429."""
+    answered: list[float] = []
+    lock = threading.Lock()
+
+    def limit(body: dict) -> float | None:
+        with lock:
+            now = time.monotonic()
+            answered[:] = [t for t in answered if t > now - seconds]
+            if len(answered) >= requests:
+                return answered[0] + seconds - now
+            answered.append(now)
+            return None
+
+    return limit
+
+
+def first_requests_limited(count: int, retry_after: float, which: Callable[[dict], bool]) -> RateLimit:
+    """HTTP 429 for the first `count` chat requests that `which` picks, as when another client of the same
+    account used up the minute."""
+    left = [count]
+    lock = threading.Lock()
+
+    def limit(body: dict) -> float | None:
+        with lock:
+            if which(body) and left[0] > 0:
+                left[0] -= 1
+                return retry_after
+            return None
+
+    return limit
 
 
 def _handler_for(llm: FakeLLM) -> type[BaseHTTPRequestHandler]:
@@ -250,11 +290,17 @@ def _handler_for(llm: FakeLLM) -> type[BaseHTTPRequestHandler]:
             if "messages" not in body:  # Hermes probes the endpoint first; not a chat request
                 self._send("application/json", b"{}")
                 return
-            llm.requests.append(body)
-            if llm.fail_status:  # a provider that is down or out of quota
-                self.send_response(llm.fail_status)
+            retry_after = llm.rate_limit(body) if llm.rate_limit else None
+            if retry_after is not None:
+                llm.rate_limited.append(body)
+            else:
+                llm.requests.append(body)
+            if llm.fail_status or retry_after is not None:  # a provider that is down or out of quota
+                self.send_response(llm.fail_status or 429)
                 payload = json.dumps({"error": {"message": "quota exceeded", "type": "rate_limit"}}).encode()
                 self.send_header("Content-Type", "application/json")
+                if retry_after is not None:
+                    self.send_header("Retry-After", str(max(1, round(retry_after))))
                 self.send_header("Content-Length", str(len(payload)))
                 self.end_headers()
                 self.wfile.write(payload)
@@ -425,6 +471,8 @@ def settings(
         fetch_fixture_dir=pages.root,
         hermes_home=tmp_path / "hermes",
         nli_url=fake_nli.url,
+        # Fake providers have no per-minute limit; tests that pace requests set their own (test_llm_pace.py).
+        llm_pace=LLMPace(requests_per_window=10_000),
     )
 
 

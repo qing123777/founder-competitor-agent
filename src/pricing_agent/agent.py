@@ -18,6 +18,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, cast
 
+from pricing_agent import llm_pace
 from pricing_agent.includes import INCLUSIONS, MAX_FEATURES
 from pricing_agent.knowledge import SEARCH_TOOL_SCHEMA, search_tool
 from pricing_agent.limits import TIME_LIMIT, RunBudget
@@ -36,6 +37,7 @@ PROPOSAL_TOOLSET = "proposal"  # search_web, propose_competitors
 # `read_page` is safe because the run saves each page once under a per-address lock (runs.py) and the run
 # budget counts under its own lock.
 PARALLEL_SAFE = frozenset({"search_knowledge_base", "search_web", "read_page"})
+HERMES_MAX_CHILDREN = 100
 
 RECORD_CLAIM_SCHEMA: dict[str, Any] = {
     "name": "record_claim",
@@ -310,6 +312,7 @@ def _spawn_evaluator(run: _Run, claim_id: int, claim: dict[str, Any]) -> str | N
     `delegate_task`, since their toolset is `pricing` alone, so no `steer` or `continue` happens (which is
     why send-backs are counted per claim in code, `RunBudget.send_back`). Returns why the spawn was refused,
     or None."""
+    from tools.async_delegation import active_count
     from tools.delegate_tool import delegate_task
 
     if reason := run.budget.use_tool_call():
@@ -318,6 +321,14 @@ def _spawn_evaluator(run: _Run, claim_id: int, claim: dict[str, Any]) -> str | N
         _pending[claim_id] = run
     run.hand(claim_id)  # before the spawn, so it comes before the evaluator agent's check
     with _spawn_lock:
+        # At most `max_evaluators` evaluator agents at once, across every run: they share the model
+        # provider's per-minute limit. The main agent waits here for a free place.
+        while active_count() >= llm_pace.current().max_evaluators:
+            if reason := run.budget.limit_reached():
+                with _lock:
+                    _pending.pop(claim_id, None)
+                return reason  # the claim ends unknown with this reason
+            time.sleep(0.05)
         result = delegate_task(
             tasks=[evaluator_task(claim_id, claim)], background=True, parent_agent=run.agent
         )
@@ -480,14 +491,24 @@ def _ensure_hermes(hermes_home: str) -> None:
     os.makedirs(os.environ["HERMES_HOME"], exist_ok=True)
     # Hermes otherwise hides tools it does not know behind tool_search / tool_call, where the model must
     # pass each call as a JSON string; a free model got that wrong on the first real run. This home is ours.
+    # Hermes refuses a background delegation beyond its own cap (10); ours (`LLMPace.max_evaluators`) is the
+    # one that counts, so Hermes' is set out of its way.
     with open(os.path.join(os.environ["HERMES_HOME"], "config.yaml"), "w", encoding="utf-8") as f:
-        f.write('tools:\n  tool_search:\n    enabled: "off"\n')
+        f.write(
+            'tools:\n  tool_search:\n    enabled: "off"\n'
+            f"delegation:\n  max_concurrent_children: {HERMES_MAX_CHILDREN}\n"
+        )
+    import agent.process_bootstrap as bootstrap
     import agent.tool_dispatch_helpers as dispatch
     import tools.delegate_tool  # noqa: F401  (registers delegate_task)
     from tools.registry import registry
 
     # Rebinding the module attribute is enough: Hermes reads the set only inside that module.
     dispatch._PARALLEL_SAFE_TOOLS = frozenset(dispatch._PARALLEL_SAFE_TOOLS | PARALLEL_SAFE)  # pyright: ignore[reportPrivateUsage]
+    # Every model client Hermes builds (main agent, evaluator agents, fallbacks) imports this builder when it
+    # builds one, so rebinding it paces them all (llm_pace.py).
+    builder = bootstrap.build_keepalive_http_client
+    bootstrap.build_keepalive_http_client = llm_pace.paced_client_builder(builder)
     registry.register(name="record_claim", toolset=TOOLSET, schema=RECORD_CLAIM_SCHEMA, handler=_record_claim)
     registry.register(name="read_page", toolset=TOOLSET, schema=READ_PAGE_SCHEMA, handler=_read_page)
     registry.register(name="ask_founder", toolset=TOOLSET, schema=ASK_FOUNDER_SCHEMA, handler=_ask_founder)

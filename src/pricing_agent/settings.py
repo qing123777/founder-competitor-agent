@@ -8,6 +8,7 @@ from pathlib import Path
 
 from pricing_agent.fetching import SCRAPFLY_ENDPOINT, WAYBACK_ENDPOINT
 from pricing_agent.limits import RunLimits
+from pricing_agent.llm_pace import LLMPace
 from pricing_agent.provider_config import llm_chain_from_env
 from pricing_agent.providers import LLMConfig
 from pricing_agent.search import TAVILY_ENDPOINT
@@ -45,6 +46,9 @@ class Settings:
     keyless_search: bool = False
     # Fixed in code (10 minutes, 100 tool calls, 3 search rounds per claim); tests pass smaller ones.
     run_limits: RunLimits = RunLimits()
+    # How fast model requests go and how many evaluator agents run at once (llm_pace.py). From the
+    # environment: LLM_REQUESTS_PER_MINUTE and MAX_EVALUATORS.
+    llm_pace: LLMPace = LLMPace()
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -59,6 +63,11 @@ class Settings:
         seed = Path(os.environ.get("KNOWLEDGE_SEED", "data/knowledge_base/seed.json"))
         first, *fallbacks = llm_chain_from_env(os.environ)
         wayback = os.environ.get("WAYBACK_URL") or WAYBACK_ENDPOINT
+        default = LLMPace()
+        pace = LLMPace(
+            requests_per_window=int(os.environ.get("LLM_REQUESTS_PER_MINUTE") or default.requests_per_window),
+            max_evaluators=int(os.environ.get("MAX_EVALUATORS") or default.max_evaluators),
+        )
         return cls(
             database_url=need("DATABASE_URL"),
             llm_base_url=first.base_url,
@@ -77,4 +86,5 @@ class Settings:
             nli_url=os.environ.get("NLI_URL") or None,
             nli_api_key=os.environ.get("NLI_API_KEY") or None,
             knowledge_seed=seed if seed.is_file() else None,
+            llm_pace=pace,
         )
