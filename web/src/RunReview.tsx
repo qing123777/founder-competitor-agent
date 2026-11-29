@@ -17,10 +17,13 @@ interface Props {
   runId: string;
   onOpenRun: (runId: string) => void;
   api?: ReviewApi;
+  /** PROTOTYPE: review cards above the follow-ups, and a reason the sign-off is locked. */
+  cards?: ReactNode;
+  locked?: string | null;
 }
 
 /** After a run: follow-up questions about its evidence, then the human checkpoint that ends it. */
-export function RunReview({ runId, onOpenRun, api = realApi }: Props) {
+export function RunReview({ runId, onOpenRun, api = realApi, cards, locked = null }: Props) {
   const [review, setReview] = useState<Review | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,7 +54,8 @@ export function RunReview({ runId, onOpenRun, api = realApi }: Props) {
     // Follow-ups on the left, the checkpoint in a side column that stays in view; stacked on a phone, the
     // checkpoint first.
     <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_380px] xl:gap-16">
-      <div className="order-2 lg:order-1">
+      <div className="order-2 grid gap-10 lg:order-1">
+        {cards}
         <FollowUps
           followups={review.followups}
           onAsk={async (message) => {
@@ -64,6 +68,7 @@ export function RunReview({ runId, onOpenRun, api = realApi }: Props) {
       <aside className="order-1 lg:sticky lg:top-24 lg:order-2">
         <Checkpoint
           checkpoint={review.checkpoint}
+          locked={locked}
           onCheckIn={async (decision) => {
             const c = await api.checkIn(runId, decision);
             setReview((r) => (r ? { ...r, checkpoint: c } : r));
@@ -191,9 +196,11 @@ function Step({ n, children }: { n: number; children: ReactNode }) {
  * it turns into a white receipt with a stamp. */
 function Checkpoint({
   checkpoint,
+  locked,
   onCheckIn,
 }: {
   checkpoint: CheckIn | null;
+  locked: string | null;
   onCheckIn: (decision: string | null) => Promise<void>;
 }) {
   const [decision, setDecision] = useState("");
@@ -307,7 +314,7 @@ function Checkpoint({
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
             <Button
               type="button"
-              disabled={busy}
+              disabled={busy || !!locked}
               onClick={() => save(null)}
               className="h-10 bg-brand-foreground text-brand hover:bg-brand-foreground/90"
             >
@@ -317,13 +324,14 @@ function Checkpoint({
             <Button
               type="button"
               variant="outline"
-              disabled={busy || !decision.trim()}
+              disabled={busy || !!locked || !decision.trim()}
               onClick={() => save(decision)}
               className="h-10 border-white/50 bg-transparent text-brand-foreground hover:bg-white/10 hover:text-brand-foreground disabled:opacity-60"
             >
               Save my decision
             </Button>
           </div>
+          {locked ? <p className="text-xs text-brand-foreground/85">{locked}</p> : null}
         </li>
       </ol>
       {error ? (

@@ -14,6 +14,7 @@ import {
   stubApiProposal,
   stubReviewApi,
 } from "./previewData";
+import { PrototypeSwitcher, useReviewCards, variantFromUrl } from "./ReviewCardsPrototype";
 
 const SCREENS = [
   { id: "describe", label: "Describe" },
@@ -107,6 +108,26 @@ function Evidence() {
 }
 
 function Review() {
+  const variant = variantFromUrl();
+  return variant ? <ReviewWithCards variant={variant} /> : <PlainReview />;
+}
+
+function ReviewWithCards({ variant }: { variant: "A" | "B" }) {
+  const api = useMemo(stubReviewApi, []);
+  const { cards, locked } = useReviewCards(variant);
+  return (
+    <div className="grid gap-8">
+      <div className="grid gap-1">
+        <h2 className="text-xl font-semibold tracking-tight text-ink-strong">Your review</h2>
+        <p className="text-[0.8125rem] text-muted-foreground">{PRODUCT_DESCRIPTION}</p>
+      </div>
+      <RunReview runId="preview" onOpenRun={() => {}} api={api} cards={cards} locked={locked} />
+      <PrototypeSwitcher current={variant} />
+    </div>
+  );
+}
+
+function PlainReview() {
   const api = useMemo(stubReviewApi, []);
   return (
     <div className="grid gap-8">
