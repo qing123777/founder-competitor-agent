@@ -17,6 +17,7 @@ from playwright.sync_api import Page, expect
 from pricing_agent.app import create_app
 from pricing_agent.settings import Settings
 from tests.conftest import (
+    FAQ_URL,
     PRICING_HTML,
     PRICING_QUOTE,
     PRICING_URL,
@@ -38,7 +39,6 @@ WEB_DIST = ROOT / "web" / "dist"
 KNOWLEDGE_SEED = ROOT / "data" / "knowledge_base" / "seed.json"
 FEATURE = "Slack handoff to a human agent"
 # Two official pages with no date disagree on what Pro includes, so the founder gets one review card.
-FAQ_URL = "https://fernly.example/faq"
 USAGE_QUOTE = "2,000 conversations / month included"
 FAQ_USAGE_QUOTE = "The Pro plan includes 2,500 conversations / month."
 

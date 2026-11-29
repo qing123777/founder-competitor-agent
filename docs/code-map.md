@@ -18,7 +18,9 @@ for; this page adds the run's path through them, the tests, and the Hermes code 
    provider's per-minute limit and caps evaluator agents running at once; `progress.py` writes the live
    events; `checkpoint.py` and `followup.py` run after the run ends. `checkpoint.review` adds `unit_prices`
    and their market price `ranges`
-   (`unit_prices.py`, pure code over the labelled claims) to the review response.
+   (`unit_prices.py`, pure code over the labelled claims) and the review `cards` (`review_cards.py`: one per
+   conflicting fact) to the review response. `checkpoint.answer_card` stores the founder's pick on the card's
+   claims (`founder_pick`, a source id) until sign-off.
 
 `runs.py` is about 1,000 lines: search it for the method name above instead of reading it top to bottom.
 

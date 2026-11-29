@@ -1,28 +1,27 @@
 """Review cards (spec #21, ticket #25): one card for each fact that official pages disagree on.
 
-Claims labelled `conflicting` about the same fact (company, plan, kind, inclusion and unit, billing) make one
-card, with one side per source. The founder's answer is the source they trust, stored as `founder_pick` on
-every claim of the card, or None to leave it in doubt (the default). A pick never changes a label: the
+Claims labelled `conflicting` about the same fact make one card, with one side per source. The fact is the
+one the label rules compared (`labels.settle`): those claims share their reason, which names every value,
+so the cards group them the same way the labels did (a claim with no billing included). The founder's
+answer is the source they trust, stored as `founder_pick` on every claim of the card, or None to leave it in
+doubt (the default). A pick never changes a label: the
 claims stay conflicting, since the agent did not verify the founder's choice.
 """
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, NamedTuple
 
 from pricing_agent.includes import plan_key
-from pricing_agent.unit_prices import normal_unit
+
+
+class CardClaims(NamedTuple):
+    claim_ids: list[int]  # database ids of the card's claims
+    source_ids: set[int]  # the sources the founder can pick from
 
 
 def _fact(claim: dict[str, Any]) -> tuple[Any, ...]:
-    included = claim.get("kind") == "included"
-    return (
-        *plan_key(claim),
-        claim.get("kind"),
-        claim.get("inclusion") if included else None,
-        normal_unit(claim.get("unit")) if included else None,
-        str(claim.get("billing") or "").casefold(),
-    )
+    return (*plan_key(claim), claim.get("kind"), claim.get("reason") or "")
 
 
 def cards(claims: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -66,10 +65,11 @@ def cards(claims: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
-def card_claims(claims: list[dict[str, Any]], card_id: str) -> tuple[list[int], set[int]] | None:
-    """The database ids of the card's claims and its source ids, or None when the run has no such card."""
+def card_claims(claims: list[dict[str, Any]], card_id: str) -> CardClaims | None:
+    """The card's claims and sources, or None when the run has no such card. Claim ids are "c" and the
+    database id, as `runs.get` shows them."""
     for card in cards(claims):
         if card["id"] == card_id:
             ids = [int(i.removeprefix("c")) for side in card["sides"] for i in side["claim_ids"]]
-            return ids, {side["source_id"] for side in card["sides"]}
+            return CardClaims(ids, {side["source_id"] for side in card["sides"]})
     return None

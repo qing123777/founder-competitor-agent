@@ -3,19 +3,16 @@ import { CiteNumber, LabelTag } from "@/components/LabelTag";
 import { cn } from "@/lib/utils";
 import type { ReviewCard } from "./api";
 
-const WHAT: Record<string, string> = {
-  price: "price",
-  included: "included",
-  basic: "detail",
-};
-
-const what = (card: ReviewCard) => {
+/** What the card is about, such as "Pro plan, price per seat". */
+const factName = (card: ReviewCard) => {
   const plan = card.plan ? `${card.plan} plan` : "Plan";
   if (card.kind === "included") return `${plan}, ${card.unit ?? "usage"} included`;
-  return `${plan}, ${WHAT[card.kind] ?? card.kind}${card.unit ? ` per ${card.unit}` : ""}`;
+  const kind = card.kind === "price" ? "price" : "detail";
+  return `${plan}, ${kind}${card.unit ? ` per ${card.unit}` : ""}`;
 };
 
-const host = (url: string) => {
+/** The page's address without the scheme, such as "fernly.example/faq". */
+const pageName = (url: string) => {
   try {
     const u = new URL(url);
     return `${u.hostname.replace(/^www\./, "")}${u.pathname === "/" ? "" : u.pathname}`;
@@ -69,12 +66,12 @@ export function ReviewCards({
         {cards.map((card) => (
           <li
             key={card.id}
-            aria-label={`Review card: ${card.company}, ${what(card)}`}
+            aria-label={`Review card: ${card.company}, ${factName(card)}`}
             className="grid gap-3 rounded-lg border border-border bg-background p-4"
           >
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold text-ink-strong">{card.company}</span>
-              <span className="text-[0.8125rem] text-muted-foreground">· {what(card)}</span>
+              <span className="text-[0.8125rem] text-muted-foreground">· {factName(card)}</span>
               <LabelTag label="conflicting" className="ml-auto" />
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
@@ -91,7 +88,7 @@ export function ReviewCards({
                     <mark className="bg-highlight/60 px-0.5">“{side.quote}”</mark>
                   </span>
                   <span className="font-mono text-xs text-muted-foreground">
-                    {host(side.url)} · {side.page_date ?? "no date"} <CiteNumber n={side.citation} />
+                    {pageName(side.url)} · {side.page_date ?? "no date"} <CiteNumber n={side.citation} />
                   </span>
                 </Choice>
               ))}

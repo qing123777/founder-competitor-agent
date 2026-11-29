@@ -133,7 +133,7 @@ A point where the founder reviews, challenges or validates the agent's output be
 _Avoid_: Approval step
 
 **Review card**:
-A prompt that shows the founder one claim needing judgment, with its sources side by side, and asks which source they trust or whether to leave it in doubt.
+A prompt that shows the founder one fact that official pages disagree on, with one side per source, and asks which source they trust or whether to leave it in doubt (the default). Only conflicting claims get a card; the answer can change until sign-off (decided 2026-11-29).
 _Avoid_: Alert, notification
 
 **Debate**:

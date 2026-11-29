@@ -123,9 +123,9 @@ class CheckpointService:
         founder signed off, so the decision record keeps the answers it was signed with."""
         run = self._finished_run(session_id, run_id)
         found = card_claims(run["claims"], card_id)
-        if found is None or (source_id is not None and source_id not in found[1]):
+        if found is None or (source_id is not None and source_id not in found.source_ids):
             raise NoSuchAnswer
-        claim_ids = found[0]
+        claim_ids = found.claim_ids
         with self.db.connect() as conn:
             if conn.execute("SELECT 1 FROM checkpoints WHERE run_id = %s", (run_id,)).fetchone():
                 raise SignedOff

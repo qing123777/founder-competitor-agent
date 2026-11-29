@@ -10,10 +10,8 @@ from fastapi.testclient import TestClient
 
 from pricing_agent.app import create_app
 from pricing_agent.settings import Settings
-from tests.conftest import PRICING_URL, FakeLLM, Pages, main_and_evaluator, tool_steps
+from tests.conftest import FAQ_URL, PRICING_URL, FakeLLM, Pages, main_and_evaluator, tool_steps
 from tests.conftest import start_run as _run
-
-FAQ_URL = "https://fernly.example/faq"
 
 
 def _price(value_text: str, quote: str, source_url: str | None = None) -> tuple:
@@ -144,3 +142,26 @@ def test_sign_off_works_with_cards_in_doubt_and_then_keeps_the_answers(
     # The decision record (the review) still shows the card as it was signed: left in doubt.
     assert review["checkpoint"] is not None
     assert review["cards"][0]["answer"] is None
+
+
+def test_a_price_with_no_billing_and_a_monthly_price_that_conflict_make_one_card_with_both_sides(
+    settings: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    pages.add(PRICING_URL, "<p>Pro: $59 per seat.</p>")
+    pages.add(FAQ_URL, "<p>The Pro plan is $49 per seat / month.</p>")
+    no_billing = _price("$59 per seat", "Pro: $59 per seat.")
+    del no_billing[1]["billing"]
+    fake_llm.script = main_and_evaluator(
+        tool_steps(
+            no_billing,
+            ("read_page", {"url": FAQ_URL}),
+            _price("$49 per seat / month", "The Pro plan is $49 per seat / month.", FAQ_URL),
+        )
+    )
+    with TestClient(create_app(settings)) as client:
+        run = _run(client)
+        review = _review(client, run)
+
+    assert {c["label"] for c in run["claims"]} == {"conflicting"}
+    [card] = review["cards"]
+    assert len(card["sides"]) == 2
