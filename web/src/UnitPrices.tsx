@@ -1,27 +1,51 @@
-import type { MarketRange, UnitPrice, UnitPriceGroup } from "./api";
+import { ChevronDown } from "lucide-react";
+import type { MarketRange, ShownCurrency, UnitPrice, UnitPriceGroup } from "./api";
 
-const money = (currency: string | null, value: string) => `${currency ?? ""}${value}`;
-const shown = (p: UnitPrice, value: string) => money(p.currency, value);
+/** A figure with its currency: a code goes after it ("0.2156 MYR"), a symbol from the page before it
+ * ("$0.049"). Not rounded here: the value is what code worked out (a converted one to 6 significant digits). */
+const money = (currency: string | null, value: string) =>
+  currency && /^[A-Z]{3}$/.test(currency) ? `${value} ${currency}` : `${currency ?? ""}${value}`;
+const priceText = (p: UnitPrice, value: string) => money(p.currency, value);
 
 const amount = (p: UnitPrice) =>
   p.low === null || p.high === null
     ? null
     : p.low === p.high
-      ? shown(p, p.low)
-      : `${shown(p, p.low)} to ${shown(p, p.high)}`;
+      ? priceText(p, p.low)
+      : `${priceText(p, p.low)} to ${priceText(p, p.high)}`;
 
 /** Unit prices, one table per pricing unit. Each row shows how it was worked out and the citations it
  * came from. A unit price that could not be worked out says why. It describes the market only. */
-export function UnitPrices({ groups, ranges }: { groups: UnitPriceGroup[]; ranges: MarketRange[] }) {
+export function UnitPrices({
+  groups,
+  ranges,
+  inCurrency = null,
+  currencies = [],
+  onCurrency,
+}: {
+  groups: UnitPriceGroup[];
+  ranges: MarketRange[];
+  inCurrency?: ShownCurrency | null;
+  currencies?: string[];
+  onCurrency?: (code: string | null) => void;
+}) {
   if (groups.length === 0) return null;
   return (
     <section aria-label="Unit prices" className="grid gap-4">
-      <div className="grid gap-1">
-        <h2 className="text-base font-semibold text-ink-strong">Unit prices</h2>
-        <p className="text-xs text-muted-foreground">
-          What one unit costs on each plan, worked out by code from the claims in the evidence matrix. A unit
-          price is compared only with others of the same pricing unit.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="grid gap-1">
+          <h2 className="text-base font-semibold text-ink-strong">Unit prices</h2>
+          <p className="max-w-[70ch] text-xs text-muted-foreground">
+            What one unit costs on each plan, worked out by code from the claims in the evidence matrix. A
+            unit price is compared only with others of the same pricing unit.
+          </p>
+        </div>
+        {onCurrency && currencies.length > 0 ? (
+          <div className="grid justify-items-end gap-1">
+            <CurrencySelect value={inCurrency?.code ?? null} currencies={currencies} onChange={onCurrency} />
+            <RateLine inCurrency={inCurrency} />
+          </div>
+        ) : null}
       </div>
       {groups.map((g) => (
         <div key={g.unit} className="grid gap-2">
@@ -50,6 +74,7 @@ export function UnitPrices({ groups, ranges }: { groups: UnitPriceGroup[]; range
                     </td>
                     <td className="py-2 text-foreground">
                       {p.unknown ?? p.working}
+                      {p.note ? <span className="block text-xs text-muted-foreground">{p.note}</span> : null}
                       {p.citations.map((c) => (
                         <span key={c} className="ml-1 font-mono text-xs tabular-nums text-muted-foreground">
                           [{c}]
@@ -64,6 +89,65 @@ export function UnitPrices({ groups, ranges }: { groups: UnitPriceGroup[]; range
         </div>
       ))}
     </section>
+  );
+}
+
+/** One dropdown for every unit price and range (prototype variant A, decided 2026-11-29). */
+function CurrencySelect({
+  value,
+  currencies,
+  onChange,
+}: {
+  value: string | null;
+  currencies: string[];
+  onChange: (code: string | null) => void;
+}) {
+  return (
+    <label className="relative inline-flex items-center">
+      <span className="sr-only">Show prices in</span>
+      <select
+        aria-label="Show prices in"
+        value={value ?? ""}
+        onChange={(e) => onChange(e.target.value || null)}
+        className="h-9 cursor-pointer appearance-none rounded-md border border-input bg-background pr-8 pl-3 text-[0.8125rem] text-ink-strong hover:border-line-strong focus-visible:border-brand focus-visible:outline-none"
+      >
+        <option value="">As on the pages</option>
+        {currencies.map((c) => (
+          <option key={c} value={c}>
+            {c}
+          </option>
+        ))}
+      </select>
+      <ChevronDown
+        aria-hidden="true"
+        className="pointer-events-none absolute right-2.5 size-4 text-muted-foreground"
+      />
+    </label>
+  );
+}
+
+/** Where the converted figures come from, under the dropdown: the source, the day and each rate used. */
+function RateLine({ inCurrency }: { inCurrency: ShownCurrency | null }) {
+  const line = "max-w-[48ch] text-right text-xs text-muted-foreground";
+  if (!inCurrency) return <p className={line}>Prices as shown on the pages.</p>;
+  // The rate service failed: a red warning right under the dropdown the founder just used.
+  if (inCurrency.note)
+    return (
+      <p role="alert" className="max-w-[48ch] text-right text-xs text-destructive">
+        {inCurrency.note}
+      </p>
+    );
+  const used = Object.entries(inCurrency.rates);
+  if (used.length === 0) return <p className={line}>Prices as shown on the pages ({inCurrency.code}).</p>;
+  return (
+    <p className={line}>
+      Converted from {used.map(([code]) => code).join(", ")}. Rates from {inCurrency.source},{" "}
+      <span className="font-mono">{inCurrency.date}</span>:{" "}
+      <span className="font-mono">
+        {used.map(([code, rate]) => `1 ${code} = ${rate} ${inCurrency.code}`).join("; ")}
+      </span>
+      . A reference rate, not a live quote.
+    </p>
   );
 }
 

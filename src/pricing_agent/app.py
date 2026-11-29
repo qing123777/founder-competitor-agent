@@ -17,6 +17,7 @@ from pricing_agent import knowledge, llm_pace, progress
 from pricing_agent.checkpoint import CheckpointService, NoSuchAnswer, RunNotFinished, SignedOff
 from pricing_agent.checkpoint import NotFound as RunNotFound
 from pricing_agent.citations import saved_page_text
+from pricing_agent.currency import Rates, UnknownCurrency
 from pricing_agent.db import Database
 from pricing_agent.fetching import LiveFetcher, Scrapfly, WaybackArchive
 from pricing_agent.knowledge import KnowledgeBase
@@ -117,7 +118,12 @@ def create_app(settings: Settings) -> FastAPI:
         search=search_chain(settings.tavily_api_key, settings.tavily_url, keyless=settings.keyless_search),
     )
     checkpoints = CheckpointService(
-        db, runs, llm, hermes_home=str(settings.hermes_home), llm_fallbacks=settings.llm_fallbacks
+        db,
+        runs,
+        llm,
+        hermes_home=str(settings.hermes_home),
+        llm_fallbacks=settings.llm_fallbacks,
+        rates=Rates(db, settings.rates_url),
     )
     kb = KnowledgeBase(db)
 
@@ -242,8 +248,14 @@ def create_app(settings: Settings) -> FastAPI:
             raise HTTPException(status_code=409, detail="The run has not finished yet.") from None
 
     @app.get("/api/runs/{run_id}/review")
-    def get_review(run_id: str, request: Request) -> dict:
-        return _after_run(lambda: checkpoints.review(session_id=request.state.session_id, run_id=run_id))
+    def get_review(run_id: str, request: Request, currency: str | None = None) -> dict:
+        sid = request.state.session_id
+        try:
+            return _after_run(
+                lambda: checkpoints.review(session_id=sid, run_id=run_id, currency=currency or None)
+            )
+        except UnknownCurrency:
+            raise HTTPException(status_code=400, detail="No exchange rate for that currency.") from None
 
     @app.post("/api/runs/{run_id}/checkpoint", status_code=201)
     def check_in(run_id: str, body: CheckIn, request: Request) -> dict:

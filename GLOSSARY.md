@@ -95,7 +95,7 @@ What a price is charged per, such as seat, minute or credit.
 _Avoid_: Pricing model, when only the unit is meant
 
 **Unit price**:
-What one unit of a pricing unit costs on one plan: the plan's monthly price divided by the usage it includes (a $49 plan with 1,000 conversations is $0.049 per conversation), or a pay-as-you-go price as listed. Worked out by code, never by a model, only from claims in the evidence matrix. A conflicting price gives a low and a high unit price unless the founder picked a source on its review card; an unknown price gives an unknown unit price, with the reason. It describes the market and does not suggest a price. Replaces the comparable bill: the founder gives no usage (decided 2026-11-29).
+What one unit of a pricing unit costs on one plan: the plan's monthly price divided by the usage it includes (a $49 plan with 1,000 conversations is $0.049 per conversation), or a pay-as-you-go price as listed. Worked out by code, never by a model, only from claims in the evidence matrix. A conflicting price gives a low and a high unit price unless the founder picked a source on its review card; an unknown price gives an unknown unit price, with the reason. It describes the market and does not suggest a price. Replaces the comparable bill: the founder gives no usage (decided 2026-11-29). The founder can read unit prices and ranges in another currency, converted at the run day's reference rate and shown with it; the evidence matrix is never converted (decided 2026-11-29, ADR 0006).
 _Avoid_: Comparable bill, normalized price, estimate, recommended price
 
 **Market price range**:

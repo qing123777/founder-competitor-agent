@@ -201,6 +201,10 @@ export interface UnitPrice {
   claim_ids: string[];
   citations: number[];
   unknown: string | null;
+  /** Read in another currency: the unit price as worked out from the page, before conversion. */
+  original?: { currency: string | null; low: string | null; high: string | null };
+  /** Read in another currency: why this unit price stayed in its own currency. */
+  note?: string;
 }
 
 export interface UnitPriceGroup {
@@ -243,16 +247,31 @@ export interface ReviewCard {
   answer: number | null;
 }
 
+/** The currency unit prices and ranges are shown in: the rates used (source code -> rate), their day and
+ * their source. `note` says why nothing was converted, when the rate service failed. */
+export interface ShownCurrency {
+  code: string;
+  date: string | null;
+  source: string;
+  rates: Record<string, string>;
+  note: string | null;
+}
+
 export interface Review {
   checkpoint: CheckIn | null;
   followups: FollowUp[];
   unit_prices: UnitPriceGroup[];
   ranges: MarketRange[];
   cards: ReviewCard[];
+  /** Null: prices as the pages show them. */
+  currency: ShownCurrency | null;
+  /** The currencies the founder can pick. */
+  currencies: string[];
 }
 
-export async function getReview(runId: string): Promise<Review> {
-  const res = await fetch(`/api/runs/${runId}/review`);
+export async function getReview(runId: string, currency?: string | null): Promise<Review> {
+  const query = currency ? `?currency=${encodeURIComponent(currency)}` : "";
+  const res = await fetch(`/api/runs/${runId}/review${query}`);
   if (!res.ok) throw new Error(`Could not load the review (${res.status}).`);
   return res.json();
 }

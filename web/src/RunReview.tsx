@@ -16,8 +16,12 @@ import {
 import { ReviewCards } from "./ReviewCards";
 import { UnitPrices } from "./UnitPrices";
 
+/** Unit prices open in US dollars (decided 2026-11-29). When the rates cannot be fetched they stay as the
+ * pages show them, with a red warning under the dropdown. */
+const DEFAULT_CURRENCY = "USD";
+
 export interface ReviewApi {
-  getReview: (runId: string) => Promise<Review>;
+  getReview: (runId: string, currency?: string | null) => Promise<Review>;
   checkIn: (runId: string, decision: string | null) => Promise<CheckIn>;
   askFollowUp: (runId: string, message: string) => Promise<FollowUp>;
   answerCard: (runId: string, cardId: string, sourceId: number | null) => Promise<ReviewCard>;
@@ -37,12 +41,19 @@ interface Props {
 export function RunReview({ runId, onOpenRun, onCardAnswered, api = realApi }: Props) {
   const [review, setReview] = useState<Review | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The currency unit prices and ranges are shown in; null: as the pages show them.
+  const [currency, setCurrency] = useState<string | null>(DEFAULT_CURRENCY);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another run starts empty, in the default currency.
+  useEffect(() => {
+    setReview(null);
+    setCurrency(DEFAULT_CURRENCY);
+  }, [runId]);
 
   useEffect(() => {
     let stop = false;
-    setReview(null);
     api
-      .getReview(runId)
+      .getReview(runId, currency)
       .then((r) => {
         if (!stop) setReview(r);
       })
@@ -52,7 +63,7 @@ export function RunReview({ runId, onOpenRun, onCardAnswered, api = realApi }: P
     return () => {
       stop = true;
     };
-  }, [runId, api]);
+  }, [runId, api, currency]);
 
   if (!review)
     return error ? (
@@ -72,12 +83,18 @@ export function RunReview({ runId, onOpenRun, onCardAnswered, api = realApi }: P
           onAnswer={async (card, sourceId) => {
             const saved = await api.answerCard(runId, card.id, sourceId);
             // The unit prices follow the pick, so read the review again.
-            const fresh = await api.getReview(runId);
+            const fresh = await api.getReview(runId, currency);
             setReview(fresh);
             onCardAnswered?.(saved);
           }}
         />
-        <UnitPrices groups={review.unit_prices} ranges={review.ranges} />
+        <UnitPrices
+          groups={review.unit_prices}
+          ranges={review.ranges}
+          inCurrency={review.currency}
+          currencies={review.currencies}
+          onCurrency={setCurrency}
+        />
         <FollowUps
           followups={review.followups}
           onAsk={async (message) => {

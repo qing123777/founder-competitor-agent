@@ -20,7 +20,8 @@ for; this page adds the run's path through them, the tests, and the Hermes code 
    and their market price `ranges`
    (`unit_prices.py`, pure code over the labelled claims) and the review `cards` (`review_cards.py`: one per
    conflicting fact) to the review response. `checkpoint.answer_card` stores the founder's pick on the card's
-   claims (`founder_pick`, a source id) until sign-off.
+   claims (`founder_pick`, a source id) until sign-off. `GET /review?currency=XXX` converts unit prices and ranges
+   (`currency.py`: Frankfurter rates, stored once per run in `run_rates`); the matrix never converts.
 
 `runs.py` is about 1,000 lines: search it for the method name above instead of reading it top to bottom.
 

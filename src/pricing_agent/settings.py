@@ -6,6 +6,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from pricing_agent.currency import FRANKFURTER_ENDPOINT
 from pricing_agent.fetching import SCRAPFLY_ENDPOINT, WAYBACK_ENDPOINT
 from pricing_agent.limits import RunLimits
 from pricing_agent.llm_pace import LLMPace
@@ -44,6 +45,9 @@ class Settings:
     tavily_api_key: str | None = field(default=None, repr=False)
     tavily_url: str = TAVILY_ENDPOINT
     keyless_search: bool = False
+    # Exchange rates for unit prices in another currency (Frankfurter, no key). None: no conversion
+    # (tests). From the environment it is on unless RATES_URL=off.
+    rates_url: str | None = None
     # Fixed in code (10 minutes, 100 tool calls, 3 search rounds per claim); tests pass smaller ones.
     run_limits: RunLimits = RunLimits()
     # How fast model requests go and how many evaluator agents run at once (llm_pace.py). From the
@@ -63,6 +67,7 @@ class Settings:
         seed = Path(os.environ.get("KNOWLEDGE_SEED", "data/knowledge_base/seed.json"))
         first, *fallbacks = llm_chain_from_env(os.environ)
         wayback = os.environ.get("WAYBACK_URL") or WAYBACK_ENDPOINT
+        rates = os.environ.get("RATES_URL") or FRANKFURTER_ENDPOINT
         default = LLMPace()
         pace = LLMPace(
             requests_per_window=int(os.environ.get("LLM_REQUESTS_PER_MINUTE") or default.requests_per_window),
@@ -79,6 +84,7 @@ class Settings:
             tavily_api_key=os.environ.get("TAVILY_API_KEY") or None,
             keyless_search=os.environ.get("KEYLESS_SEARCH") != "off",
             wayback_url=None if wayback == "off" else wayback,
+            rates_url=None if rates == "off" else rates,
             hermes_home=Path(os.environ.get("HERMES_HOME", ".hermes-home")),
             fetch_fixture_dir=Path(fixtures) if fixtures else None,
             web_dist=Path(dist) if Path(dist).is_dir() else None,

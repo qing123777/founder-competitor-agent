@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FollowUp, Review, ReviewCard, UnitPrice } from "./api";
 import { type ReviewApi, RunReview } from "./RunReview";
@@ -13,10 +13,12 @@ const followUp = (over: Partial<FollowUp>): FollowUp => ({
   ...over,
 });
 
-function fakeApi(start: Omit<Review, "cards"> & { cards?: ReviewCard[] }, reply = followUp({})): ReviewApi {
-  let review: Review = { cards: [], ...start };
+type Start = Omit<Review, "cards" | "currency" | "currencies"> & Partial<Review>;
+
+function fakeApi(start: Start, reply = followUp({})): ReviewApi {
+  let review: Review = { cards: [], currency: null, currencies: [], ...start };
   return {
-    getReview: vi.fn(async () => review),
+    getReview: vi.fn(async (_id: string, _currency?: string | null) => review),
     answerCard: vi.fn(async (_id: string, cardId: string, sourceId: number | null) => {
       review = {
         ...review,
@@ -269,5 +271,104 @@ describe("review cards", () => {
     expect(picked.checked).toBe(true);
     expect(picked.disabled).toBe(true);
     expect(screen.getByText(/answers are kept/)).toBeTruthy();
+  });
+});
+
+describe("unit prices in another currency", () => {
+  afterEach(cleanup);
+
+  it("reads the review again in the picked currency and shows the rate, its day and its source", async () => {
+    const asShown: Review = {
+      checkpoint: null,
+      followups: [],
+      cards: [],
+      unit_prices: [{ unit: "conversation", prices: [unitPrice({})] }],
+      ranges: [],
+      currency: null,
+      currencies: ["MYR", "USD"],
+    };
+    const inMyr: Review = {
+      ...asShown,
+      unit_prices: [
+        {
+          unit: "conversation",
+          prices: [
+            unitPrice({
+              currency: "MYR",
+              low: "0.2156",
+              high: "0.2156",
+              original: { currency: "$", low: "0.049", high: "0.049" },
+            }),
+          ],
+        },
+      ],
+      currency: {
+        code: "MYR",
+        date: "2026-11-27",
+        source: "Frankfurter (European Central Bank reference rates)",
+        rates: { USD: "4.4" },
+        note: null,
+      },
+    };
+    const api = fakeApi(asShown);
+    api.getReview = vi.fn(async (_id: string, currency?: string | null) =>
+      currency === "MYR" ? inMyr : asShown,
+    );
+    render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
+
+    const table = await screen.findByRole("region", { name: "Unit prices" });
+    expect(within(table).getByText("$0.049")).toBeTruthy();
+    expect(within(table).getByText("Prices as shown on the pages.")).toBeTruthy();
+    fireEvent.change(within(table).getByLabelText("Show prices in"), { target: { value: "MYR" } });
+
+    expect(await within(table).findByText("0.2156 MYR")).toBeTruthy();
+    expect(api.getReview).toHaveBeenLastCalledWith("r1", "MYR");
+    // The rate line under the dropdown, with the day and the rate as data.
+    const rateLine = within(table).getByText(
+      (_, el) => el?.tagName === "P" && (el.textContent ?? "").startsWith("Converted from USD"),
+    );
+    expect(rateLine.textContent).toMatch(/Rates from Frankfurter .*, 2026-11-27: 1 USD = 4\.4 MYR\./);
+  });
+
+  it("opens with unit prices in US dollars, and the founder can still pick them as on the pages", async () => {
+    const api = fakeApi({
+      checkpoint: null,
+      followups: [],
+      unit_prices: [{ unit: "conversation", prices: [unitPrice({})] }],
+      ranges: [],
+      currencies: ["MYR", "USD"],
+    });
+    render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
+
+    const table = await screen.findByRole("region", { name: "Unit prices" });
+    expect(api.getReview).toHaveBeenCalledWith("r1", "USD");
+    expect(api.getReview).not.toHaveBeenCalledWith("r1", null);
+    fireEvent.change(within(table).getByLabelText("Show prices in"), { target: { value: "" } });
+    await waitFor(() => expect(api.getReview).toHaveBeenLastCalledWith("r1", null));
+  });
+
+  it("says why figures stayed in their own currency when the rate service failed", async () => {
+    const api = fakeApi({
+      checkpoint: null,
+      followups: [],
+      unit_prices: [{ unit: "conversation", prices: [unitPrice({})] }],
+      ranges: [],
+      currency: {
+        code: "MYR",
+        date: null,
+        source: "Frankfurter",
+        rates: {},
+        note: "Exchange rates could not be fetched, so prices stay in the currency the pages show.",
+      },
+      currencies: ["MYR"],
+    });
+    render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
+
+    const table = await screen.findByRole("region", { name: "Unit prices" });
+    // A warning, in red, right where the founder picked the currency.
+    const warning = within(table).getByRole("alert");
+    expect(warning.textContent).toMatch(/Exchange rates could not be fetched/);
+    expect(warning.className).toContain("text-destructive");
+    expect(within(table).getByText("$0.049")).toBeTruthy();
   });
 });
