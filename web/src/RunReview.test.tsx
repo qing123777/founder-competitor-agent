@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { FollowUp, Review } from "./api";
+import type { FollowUp, Review, UnitPrice } from "./api";
 import { type ReviewApi, RunReview } from "./RunReview";
 
 const followUp = (over: Partial<FollowUp>): FollowUp => ({
@@ -24,11 +24,24 @@ function fakeApi(review: Review, reply: FollowUp = followUp({})): ReviewApi {
   };
 }
 
+const unitPrice = (over: Partial<UnitPrice>): UnitPrice => ({
+  company: "Fernly",
+  plan: "Pro",
+  currency: "$",
+  low: "0.049",
+  high: "0.049",
+  working: "monthly price $49 ÷ 1000 conversation included = $0.049 per conversation",
+  claim_ids: ["c1", "c2"],
+  citations: [1, 2],
+  unknown: null,
+  ...over,
+});
+
 describe("RunReview", () => {
   afterEach(cleanup);
 
   it("waits at the human checkpoint until the founder presses I've reviewed this", async () => {
-    const api = fakeApi({ checkpoint: null, followups: [] });
+    const api = fakeApi({ checkpoint: null, followups: [], unit_prices: [] });
     render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
 
     const checkpoint = await screen.findByRole("region", { name: "Human checkpoint" });
@@ -40,7 +53,7 @@ describe("RunReview", () => {
   });
 
   it("stores a typed decision", async () => {
-    const api = fakeApi({ checkpoint: null, followups: [] });
+    const api = fakeApi({ checkpoint: null, followups: [], unit_prices: [] });
     render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
 
     const checkpoint = await screen.findByRole("region", { name: "Human checkpoint" });
@@ -59,6 +72,7 @@ describe("RunReview", () => {
     const api = fakeApi({
       checkpoint: { decision: null, reviewed_at: "2026-11-22T10:00:00Z" },
       followups: [],
+      unit_prices: [],
     });
     render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
 
@@ -66,7 +80,7 @@ describe("RunReview", () => {
   });
 
   it("answers a follow-up with its citations", async () => {
-    const api = fakeApi({ checkpoint: null, followups: [] });
+    const api = fakeApi({ checkpoint: null, followups: [], unit_prices: [] });
     render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
 
     const box = await screen.findByRole("region", { name: "Follow-up questions" });
@@ -87,10 +101,42 @@ describe("RunReview", () => {
       followups: [
         followUp({ kind: "new_run", answer: "Started a new run.", citations: [], new_run_id: "r2" }),
       ],
+      unit_prices: [],
     });
     render(<RunReview runId="r1" onOpenRun={onOpenRun} api={api} />);
 
     fireEvent.click(await screen.findByRole("button", { name: "Open the new run" }));
     expect(onOpenRun).toHaveBeenCalledWith("r2");
+  });
+});
+
+describe("unit prices on the review", () => {
+  afterEach(cleanup);
+
+  it("shows each unit price with its working and citations, grouped by pricing unit", async () => {
+    const api = fakeApi({
+      checkpoint: null,
+      followups: [],
+      unit_prices: [
+        {
+          unit: "conversation",
+          prices: [
+            unitPrice({}),
+            unitPrice({ plan: "Team", low: "0.04", high: "0.06", working: "two prices", citations: [3] }),
+            unitPrice({ plan: "Free", low: null, high: null, working: null, unknown: "annual price only" }),
+          ],
+        },
+      ],
+    });
+    render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
+
+    const table = await screen.findByRole("region", { name: "Unit prices" });
+    expect(within(table).getByText("Per conversation")).toBeTruthy();
+    expect(within(table).getByText("$0.049")).toBeTruthy();
+    expect(within(table).getByText(/÷ 1000 conversation/)).toBeTruthy();
+    expect(within(table).getAllByText("[2]").length).toBeGreaterThan(0);
+    expect(within(table).getByText("$0.04 to $0.06")).toBeTruthy();
+    expect(within(table).getByText("Unknown")).toBeTruthy();
+    expect(within(table).getByText("annual price only")).toBeTruthy();
   });
 });

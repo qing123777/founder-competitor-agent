@@ -17,6 +17,7 @@ from pricing_agent.db import Database
 from pricing_agent.provider_records import record_switches
 from pricing_agent.providers import LLMConfig
 from pricing_agent.runs import RunService
+from pricing_agent.unit_prices import unit_prices
 
 log = logging.getLogger(__name__)
 
@@ -86,7 +87,8 @@ class CheckpointService:
         return run
 
     def review(self, *, session_id: str, run_id: str) -> dict[str, Any]:
-        if self.runs.get(session_id=session_id, run_id=run_id) is None:
+        run = self.runs.get(session_id=session_id, run_id=run_id)
+        if run is None:
             raise NotFound
         with self.db.connect() as conn:
             checkpoint = conn.execute(
@@ -100,6 +102,7 @@ class CheckpointService:
         return {
             "checkpoint": _checkpoint_out(checkpoint) if checkpoint else None,
             "followups": [_followup_out(r) for r in rows],
+            "unit_prices": unit_prices(run["claims"]),
         }
 
     def check_in(self, *, session_id: str, run_id: str, decision: str | None) -> dict[str, Any]:
