@@ -17,6 +17,7 @@ from playwright.sync_api import Page, expect
 from pricing_agent.app import create_app
 from pricing_agent.settings import Settings
 from tests.conftest import (
+    FAQ_URL,
     PRICING_HTML,
     PRICING_QUOTE,
     PRICING_URL,
@@ -37,6 +38,9 @@ ROOT = Path(__file__).resolve().parents[1]
 WEB_DIST = ROOT / "web" / "dist"
 KNOWLEDGE_SEED = ROOT / "data" / "knowledge_base" / "seed.json"
 FEATURE = "Slack handoff to a human agent"
+# Two official pages with no date disagree on what Pro includes, so the founder gets one review card.
+USAGE_QUOTE = "2,000 conversations / month included"
+FAQ_USAGE_QUOTE = "The Pro plan includes 2,500 conversations / month."
 
 
 @pytest.fixture
@@ -66,8 +70,19 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     live_app: str, page: Page, fake_llm: FakeLLM, fake_nli: FakeNLI, pages: Pages, fake_web: FakeWeb
 ) -> None:
     # The main agent records the Pro price and one key feature of the plan (ticket #7).
-    pages.add(PRICING_URL, PRICING_HTML.replace("</div>", f"<ul><li>{FEATURE}</li></ul></div>"))
+    pages.add(
+        PRICING_URL,
+        PRICING_HTML.replace("</div>", f"<ul><li>{FEATURE}</li><li>{USAGE_QUOTE}</li></ul></div>"),
+    )
+    pages.add(FAQ_URL, f"<html><body><p>{FAQ_USAGE_QUOTE}</p></body></html>")
     feature = {"company": "Fernly", "plan": "Pro", "kind": "included", "inclusion": "feature"}
+    usage = {
+        "company": "Fernly",
+        "plan": "Pro",
+        "kind": "included",
+        "inclusion": "usage",
+        "unit": "conversation",
+    }
     fake_llm.script = main_and_evaluator(
         tool_steps(
             (
@@ -81,6 +96,17 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
                 },
             ),
             ("record_claim", {**feature, "value_text": FEATURE, "quote": FEATURE}),
+            ("record_claim", {**usage, "value_text": "2,000 conversations / month", "quote": USAGE_QUOTE}),
+            ("read_page", {"url": FAQ_URL}),
+            (
+                "record_claim",
+                {
+                    **usage,
+                    "value_text": "2,500 conversations / month",
+                    "quote": FAQ_USAGE_QUOTE,
+                    "source_url": FAQ_URL,
+                },
+            ),
         )
     )
     # The main agent reads the knowledge base and searches the web, then proposes Fernly, found by search.
@@ -104,7 +130,7 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     release = threading.Event()
 
     def entailment(premise: str, hypothesis: str) -> float:
-        if premise == PRICING_QUOTE:  # only the price's check waits; the feature's goes through
+        if FEATURE not in premise:  # only the feature's check goes through; the others wait
             release.wait(60)
         return 0.97
 
@@ -128,9 +154,10 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
 
     # Live progress streams in while the run goes on, and a reload mid-run shows where it is.
     progress = page.get_by_role("region", name="Live progress")
-    # The feature's check goes through; wait for it, so only the price is still being checked.
+    # The feature's check goes through; wait for it, so the price (and the plan's usage) are still checked.
     expect(progress.get_by_role("listitem").filter(has_text="Verified")).to_have_count(1, timeout=30_000)
-    claim = progress.get_by_role("listitem").filter(has_text="Checking the quote on the saved page…")
+    # Rows keep the order claims were found in, so the first one still being checked is the price.
+    claim = progress.get_by_role("listitem").filter(has_text="Checking the quote on the saved page…").first
     expect(claim).to_be_visible(timeout=30_000)
     expect(claim.get_by_text("Evaluator agent")).to_be_visible()
     page.reload()
@@ -184,6 +211,15 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     followups.get_by_label("Ask about the evidence").fill("What should I charge?")
     followups.get_by_role("button", name="Ask").click()
     expect(followups.get_by_text("I don't suggest a price for your product", exact=False)).to_be_visible()
+
+    # The two pages that disagree make one review card, left in doubt; the founder trusts the FAQ page. The
+    # matrix keeps both claims conflicting, with the founder's pick noted.
+    card = page.get_by_role("listitem", name=re.compile("^Review card: Fernly"))
+    expect(card.get_by_role("radio", name=re.compile("Leave in doubt"))).to_be_checked(timeout=30_000)
+    card.get_by_role("radio", name=re.compile("2,500 conversations")).click()  # checked once it is saved
+    expect(card.get_by_role("radio", name=re.compile("2,500 conversations"))).to_be_checked()
+    expect(matrix.get_by_text("Your pick on its review card; not verified by the agent")).to_be_visible()
+    expect(matrix.get_by_text("Not your pick on its review card")).to_be_visible()
 
     # The run ends at the human checkpoint.
     checkpoint = page.get_by_role("region", name="Human checkpoint")

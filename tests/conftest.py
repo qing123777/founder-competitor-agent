@@ -596,6 +596,7 @@ def read_progress(
 # ---- the standard example: one competitor's pricing page and a model that reads it ----
 
 PRICING_URL = "https://fernly.example/pricing"
+FAQ_URL = "https://fernly.example/faq"  # a second official page
 PRICING_HTML = """<html><body><h1>Pricing</h1>
 <div class="plan"><h2>Pro</h2><p>$49 per seat / month, billed monthly</p></div>
 </body></html>"""
