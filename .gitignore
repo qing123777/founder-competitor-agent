@@ -3,6 +3,7 @@ __pycache__/
 *.pyc
 .env
 .env.*
+!.env.example
 .hermes-home/
 web/node_modules/
 web/dist/
