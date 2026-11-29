@@ -83,6 +83,56 @@ def numbered(text: str) -> str:
     return "\n".join(f"[{n}] {text[a:b]}" for n, (a, b) in enumerate(sentences(text), 1))
 
 
+# What the agent is shown of one page, at most: about 3,000 tokens. Groq's free tier caps a model at 8,000
+# tokens per minute, and one request also carries the prompt, the tools and the conversation so far (#36).
+PAGE_CHARS = 12_000
+_MARK = 40  # the most a "... (N sentences left out)" line takes, with its line break
+_AROUND = 2  # sentences kept before and after each one that states a price: the plan name, the unit
+_PRICE_WORDS = re.compile(
+    r"pric|plan|tier|free|trial|month|year|annual|seat|user|per |billed|contact sales|enterprise|includ",
+    re.IGNORECASE,
+)
+
+
+def excerpt(text: str, limit: int = PAGE_CHARS) -> str:
+    """The saved page as the main agent reads it, numbered like `numbered`, cut to fit `limit` characters
+    when it is longer. The cut keeps headings, every sentence that states an amount of money and its
+    neighbours, then sentences with pricing words, in page order; each keeps its own number, so a claim
+    cites it as usual. A line marks each run of sentences left out."""
+    lines = numbered(text).split("\n")
+    if len("\n".join(lines)) <= limit:
+        return "\n".join(lines)
+    body = [line.split("] ", 1)[1] if "] " in line else line for line in lines]
+    keep: set[int] = set()
+    size = _MARK  # room for the marker after the last kept line
+
+    def add(indexes: list[int]) -> None:
+        nonlocal size
+        for i in indexes:
+            cost = len(lines[i]) + 1 + _MARK  # the line, and at most one marker before it
+            if i not in keep and size + cost <= limit:
+                keep.add(i)
+                size += cost
+
+    money = [i for i, b in enumerate(body) if _MONEY.search(b)]
+    add([j for i in money for j in range(max(0, i - _AROUND), min(len(lines), i + _AROUND + 1))])
+    add([i for i, b in enumerate(body) if b.startswith("#")])
+    add([i for i, b in enumerate(body) if _PRICE_WORDS.search(b)])
+    out: list[str] = []
+    gap = 0
+    for i, line in enumerate(lines):
+        if i in keep:
+            if gap:
+                out.append(f"... ({gap} sentences left out)")
+                gap = 0
+            out.append(line)
+        else:
+            gap += 1
+    if gap:
+        out.append(f"... ({gap} sentences left out)")
+    return "\n".join(out)
+
+
 def quote_from(text: str, numbers: object) -> str:
     """The quote a claim's sentence numbers name, copied word for word from the saved page text, from the
     first sentence to the last. Raises NoSuchSentences, with the reason for the main agent."""

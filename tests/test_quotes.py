@@ -7,6 +7,7 @@ from collections.abc import Callable
 from fastapi.testclient import TestClient
 
 from pricing_agent.app import create_app
+from pricing_agent.pages import PAGE_CHARS, excerpt
 from pricing_agent.settings import Settings
 from tests.conftest import (
     PRICING_URL,
@@ -152,6 +153,62 @@ def test_a_quote_of_several_sentences_is_on_the_saved_page_the_citation_panel_sh
     assert claim["quote"] == f"| Plan | Price |\n| --- | --- |\n{PRO_ROW}"
     assert claim["quote"] in page
     assert claim["label"] == "verified", claim
+
+
+def _long_page() -> str:
+    """A pricing page far longer than the agent is shown: filler around one price, deep in the page."""
+    filler = "".join(
+        f"<p>Our story, chapter {n}: we love helping support teams every day.</p>" for n in range(600)
+    )
+    return f"<html><body><h1>Pricing</h1>{filler}<p>Growth costs $79 per month.</p>{filler}</body></html>"
+
+
+def test_a_long_page_is_cut_to_its_price_sentences_and_keeps_their_numbers(
+    settings: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    """A free model tier caps tokens per minute, so a whole long page is never sent (#36). The sentences
+    that state a price, with their neighbours, keep their own numbers, so a claim still cites them."""
+    pages.add(PRICING_URL, _long_page())
+    price_number = 602  # [1] is the heading, then 600 filler sentences
+    main = Records(
+        company="Fernly", plan="Growth", kind="price", value_text="$79 per month", sentences=[price_number]
+    )
+    run = _run(settings, fake_llm, main)
+
+    [shown] = main.shown
+    assert len(shown) < PAGE_CHARS + 2_000  # the task's own words come on top of the page
+    assert f"[{price_number}] Growth costs $79 per month." in shown
+    assert "[1] # Pricing" in shown
+    assert "sentences left out" in shown  # the agent is told the page was cut
+    [claim] = run["claims"]
+    assert claim["quote"] == "Growth costs $79 per month."
+    assert claim["label"] == "verified", claim
+
+
+def test_a_cut_page_never_passes_the_limit_even_with_many_gaps() -> None:
+    """Every other sentence states a price, so the cut leaves a gap marker between most kept lines."""
+    text = "\n".join(
+        f"Plan {n} costs ${n} per month." if n % 3 == 0 else f"Story line {n} about the team."
+        for n in range(3_000)
+    )
+    shown = excerpt(text, 4_000)
+    assert len(shown) <= 4_000
+    assert "[4] Plan 3 costs $3 per month." in shown
+    assert "sentences left out" in shown
+
+
+def test_a_long_page_opened_with_read_page_is_cut_too(
+    settings: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    faq = pages.add("https://fernly.example/faq", _long_page())
+    pages.add(PRICING_URL, PAGE)
+    fake_llm.script = main_and_evaluator(tool_steps(("read_page", {"url": faq})))
+    with TestClient(create_app(settings)) as client:
+        start_run(client)
+
+    [opened] = [t for t in _told(fake_llm) if faq in t]
+    assert len(opened) < PAGE_CHARS + 1_000
+    assert "[602] Growth costs $79 per month." in opened
 
 
 def test_a_page_opened_with_read_page_is_numbered_and_a_claim_from_it_is_quoted_from_it(

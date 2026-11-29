@@ -51,8 +51,8 @@ from pricing_agent.limits import ROUND_CAP, RunBudget, RunLimits
 from pricing_agent.pages import (
     NoSuchSentences,
     amount_and_currency,
+    excerpt,
     html_to_markdown,
-    numbered,
     page_date,
     price_only_in_image,
     quote_from,
@@ -584,7 +584,7 @@ class RunService:
                         sources[page_url] = source
             if source.text is None:
                 return {"error": f"The page could not be read: {source.reason}", "url": page_url}
-            return {"url": page_url, "source_type": source.source_type, "text": numbered(source.text)}
+            return {"url": page_url, "source_type": source.source_type, "text": excerpt(source.text)}
 
         def record(fields: dict[str, Any]) -> int:
             source_url = str(fields.pop("source_url", None) or reading[0].url)
@@ -689,7 +689,7 @@ class RunService:
             )
 
         official_failure = official.reason if first is not official else None
-        failure = run_agents(intro, numbered(first.text), part)
+        failure = run_agents(intro, excerpt(first.text), part)
 
         def cross_check() -> set[int]:
             """The evaluator agent's cross-check. For each claim the rules pick, look for another source: one
@@ -764,7 +764,7 @@ class RunService:
                     )
                     reading[0] = page
                     try:
-                        run_agents(task, numbered(page.text), (part + 1) * 1000 + sent)
+                        run_agents(task, excerpt(page.text), (part + 1) * 1000 + sent)
                     finally:
                         reading[0] = first
             return capped
