@@ -7,6 +7,7 @@ import { EvidenceMatrix } from "@/EvidenceMatrix";
 import { cn } from "@/lib/utils";
 import { RunReview } from "@/RunReview";
 import { LiveProgress } from "./LiveProgress";
+import { CurrencyPrototype, ProgressPrototype, param, Switcher } from "./PrototypeCurrencyProgress";
 import {
   loadStubPage,
   MATRIX_CLAIMS,
@@ -108,19 +109,23 @@ function Evidence() {
 
 function Review() {
   const api = useMemo(stubReviewApi, []);
+  const currencyVariant = param("currency");
   return (
     <div className="grid gap-8">
       <div className="grid gap-1">
         <h2 className="text-xl font-semibold tracking-tight text-ink-strong">Your review</h2>
         <p className="text-[0.8125rem] text-muted-foreground">{PRODUCT_DESCRIPTION}</p>
       </div>
+      {currencyVariant ? <CurrencyPrototype variant={currencyVariant} /> : null}
       <RunReview runId="preview" onOpenRun={() => {}} api={api} />
+      {currencyVariant ? <Switcher name="currency" current={currencyVariant} /> : null}
     </div>
   );
 }
 
 export function DesignPreview({ hash }: { hash: string }) {
   const id = (SCREENS.find((s) => hash === href(s.id))?.id ?? "describe") as ScreenId;
+  const progressVariant = param("progress");
   return (
     <div className="flex flex-1 flex-col gap-8">
       <div className="grid gap-4 border-b border-border pb-5">
@@ -130,7 +135,13 @@ export function DesignPreview({ hash }: { hash: string }) {
         <Steps current={id} />
       </div>
       {id === "describe" ? <Describe /> : null}
-      {id === "competitors" ? (
+      {id === "competitors" && progressVariant ? (
+        <>
+          <ProgressPrototype variant={progressVariant} />
+          <Switcher name="progress" current={progressVariant} />
+        </>
+      ) : null}
+      {id === "competitors" && !progressVariant ? (
         <CompetitorProposal
           proposal={stubApiProposal()}
           onConfirm={() => {
