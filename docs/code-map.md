@@ -15,8 +15,9 @@ for; this page adds the run's path through them, the tests, and the Hermes code 
 4. Direction questions: `agent._ask_founder` / `_relay_question` → `RunService._ask` → `_store_question`;
    the founder's answer comes in through `RunService.answer_question`.
 5. Limits (`limits.py` `RunBudget`) wrap all of it; `llm_pace.py` keeps every model request under the
-   provider's per-minute limit and caps evaluator agents running at once; `progress.py` writes the live events; `checkpoint.py` and
-   `followup.py` run after the run ends.
+   provider's per-minute limit and caps evaluator agents running at once; `progress.py` writes the live
+   events; `checkpoint.py` and `followup.py` run after the run ends. `checkpoint.review` adds `unit_prices`
+   (`unit_prices.py`, pure code over the labelled claims) to the review response.
 
 `runs.py` is about 1,000 lines: search it for the method name above instead of reading it top to bottom.
 

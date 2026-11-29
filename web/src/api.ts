@@ -187,9 +187,29 @@ export interface FollowUp {
   new_run_id: string | null;
 }
 
+/** What one unit costs on one plan, worked out by code. `low` and `high` differ when sources conflict; both
+ * are null, with the reason in `unknown`, when it cannot be worked out. */
+export interface UnitPrice {
+  company: string;
+  plan: string;
+  currency: string | null;
+  low: string | null;
+  high: string | null;
+  working: string | null;
+  claim_ids: string[];
+  citations: number[];
+  unknown: string | null;
+}
+
+export interface UnitPriceGroup {
+  unit: string;
+  prices: UnitPrice[];
+}
+
 export interface Review {
   checkpoint: CheckIn | null;
   followups: FollowUp[];
+  unit_prices: UnitPriceGroup[];
 }
 
 export async function getReview(runId: string): Promise<Review> {
