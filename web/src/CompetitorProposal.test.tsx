@@ -88,7 +88,7 @@ describe("CompetitorProposal", () => {
     ]);
   });
 
-  it("asks for a web address and allows at most five competitors", () => {
+  it("asks for a web address and allows at most three competitors", () => {
     const { region } = setup({ ...proposal, competitors: [], note: "No competitors could be proposed." });
     expect(within(region).getByText("No competitors could be proposed.")).toBeTruthy();
     const confirmButton = within(region).getByRole("button", {
@@ -100,14 +100,15 @@ describe("CompetitorProposal", () => {
     fireEvent.click(within(region).getByRole("button", { name: "Add competitor" }));
     expect(within(region).getByRole("alert").textContent).toMatch(/https:\/\//);
 
-    for (const n of [1, 2, 3, 4, 5]) {
+    for (const n of [1, 2, 3, 4]) {
       add(region, `C${n}`, `https://c${n}.example/pricing`);
       fireEvent.click(within(region).getByRole("button", { name: "Add competitor" }));
     }
-    expect(within(region).getAllByRole("listitem")).toHaveLength(5);
+    expect(within(region).getAllByRole("listitem")).toHaveLength(3);
     expect(
       (within(region).getByRole("button", { name: "Add competitor" }) as HTMLButtonElement).disabled,
     ).toBe(true);
+    expect(within(region).getByText("3 is the most per run.")).toBeTruthy();
     expect(confirmButton.disabled).toBe(false);
   });
 });
