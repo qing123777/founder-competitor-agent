@@ -103,7 +103,7 @@ For one pricing unit, the lowest and highest unit prices among the competitors t
 _Avoid_: Recommended range
 
 **Inclusion**:
-One thing a plan includes, stored as its own claim: included usage (in a paid plan), a free quota, or a seat limit, each with an amount and unit; or a key feature, one line of text with no amount. At most 5 key features per plan, picked for their overlap with the founder's product (ticket #7).
+One thing a plan includes, stored as its own claim: included usage (in a paid plan), a free quota, or a seat limit, each with an amount and unit; or a key feature, one line of text with no amount. At most 2 key features per plan, picked for their overlap with the founder's product (ticket #7; 5 until #30).
 _Avoid_: Plan details, entitlement
 
 ## Review

@@ -52,8 +52,16 @@ RECORD_CLAIM_SCHEMA: dict[str, Any] = {
         "properties": {
             "company": {"type": "string", "description": "Company name."},
             "plan": {"type": "string", "description": "Plan name, such as Pro. Empty if none."},
-            "kind": {"type": "string", "enum": ["price", "included", "basic"]},
-            "value_text": {"type": "string", "description": "The value as the page states it."},
+            "kind": {
+                "type": "string",
+                "enum": ["price", "included", "basic"],
+                "description": "An add-on or overage price (extra credits, extra seats) is kind price with "
+                "its unit, never kind included.",
+            },
+            "value_text": {
+                "type": "string",
+                "description": "The value as the page states it, in only the page's words.",
+            },
             "sentences": {
                 "type": "array",
                 "items": {"type": "integer"},
