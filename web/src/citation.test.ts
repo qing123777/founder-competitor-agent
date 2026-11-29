@@ -84,6 +84,12 @@ describe("liveQuoteUrl from the saved page", () => {
     expect(fragment("Team | $99 | $950", busy)).toBe("%24990-,Team,%24950");
   });
 
+  it("splits only table rows into cells, not a line that has a | in its text", () => {
+    expect(fragment("Team plans from $49", "Compare Pro | Team plans from $49")).toBe(
+      "Team%20plans%20from%20%2449",
+    );
+  });
+
   it("percent-encodes dashes, commas and ampersands", () => {
     const saved = "Teams & agencies - $29/mo, billed annually";
     expect(fragment("Teams & agencies - $29/mo, billed annually", saved)).toBe(

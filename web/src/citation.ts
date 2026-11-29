@@ -1,4 +1,4 @@
-﻿/** Helpers for the citation side panel: where a quote sits in the saved page, and a live link to it. */
+/** Helpers for the citation side panel: where a quote sits in the saved page, and a live link to it. */
 
 const TYPOGRAPHY: Record<string, string> = {
   "‘": "'",
@@ -60,7 +60,8 @@ interface Directive {
   suffix?: string;
 }
 
-/** Percent-encode a text fragment term. `-`, `,` and `&` have a meaning in fragment syntax. */
+/** Percent-encode a text fragment term. `-`, `,` and `&` have a meaning in fragment syntax; the URI encoder
+ * already escapes `,` and `&`, but not `-`. */
 const encodeTerm = (term: string) => encodeURIComponent(term).replace(/-/g, "%2D");
 
 const directiveText = (d: Directive) =>
@@ -80,13 +81,15 @@ interface Block {
 const MARKER = /^(?:#{1,6}\s+|[-*+]\s+|\d+[.)]\s+|>\s*)+/;
 const TABLE_RULE = /^:?-{3,}:?$/;
 
-/** The saved page (Markdown, `pages.html_to_markdown`) as blocks: one per line, one per table cell. */
+/** The saved page (Markdown, `pages.html_to_markdown`) as blocks: one per line, one per cell of a table row
+ * (a line starting with `|`). This approximates the live page's blocks: hidden text, or text the live page
+ * draws with JavaScript, is not told apart. */
 function blocksOf(saved: string): Block[] {
   const out: Block[] = [];
   let lineAt = 0;
   for (const line of saved.split("\n")) {
     let cellAt = lineAt;
-    for (const cell of line.split("|")) {
+    for (const cell of line.trimStart().startsWith("|") ? line.split("|") : [line]) {
       let at = cellAt + cell.length - cell.trimStart().length;
       let text = cell.trim();
       const marker = MARKER.exec(text);
@@ -102,9 +105,10 @@ function blocksOf(saved: string): Block[] {
   return out;
 }
 
-const collapse = (s: string) => s.replace(/\s+/g, " ").trim();
+const oneSpace = (s: string) => s.replace(/\s+/g, " ");
+const collapse = (s: string) => oneSpace(s).trim();
 /** How the browser compares text: any case, a run of whitespace as one space. */
-const fold = (s: string) => s.replace(/\s+/g, " ").toLowerCase();
+const fold = (s: string) => oneSpace(s).toLowerCase();
 const isWordChar = (c: string | undefined) => c !== undefined && /[\p{L}\p{N}]/u.test(c);
 /** A word boundary sits at `i` unless letters or digits are on both sides of it. */
 const boundaryAt = (s: string, i: number) => !isWordChar(s[i - 1]) || !isWordChar(s[i]);
@@ -119,6 +123,7 @@ interface Match {
 }
 
 const samePoint = (a: Point, b: Point) => a.block === b.block && a.at === b.at;
+const sameMatch = (a: Match, b: Match) => samePoint(a.from, b.from) && samePoint(a.to, b.to);
 
 /** Where the browser would highlight a directive on these (folded) blocks: its first match, found the way
  * the text fragment spec does (terms start on a word boundary, and end on one unless an end term follows;
@@ -129,12 +134,12 @@ function firstMatch(folded: string[], d: Directive): Match | null {
   const end = d.end ? fold(d.end) : null;
   const prefix = d.prefix ? fold(d.prefix) : null;
   const suffix = d.suffix ? fold(d.suffix) : null;
-  const before = (b: number, at: number, term: string) => {
+  const endsBefore = (b: number, at: number, term: string) => {
     let text = folded[b].slice(0, at).trimEnd();
     if (!text && b > 0) text = folded[b - 1];
     return text.endsWith(term) && boundaryAt(text, text.length - term.length);
   };
-  const after = (b: number, at: number, term: string) => {
+  const startsAfter = (b: number, at: number, term: string) => {
     let text = folded[b].slice(at).trimStart();
     if (!text && b + 1 < folded.length) text = folded[b + 1];
     return text.startsWith(term) && boundaryAt(text, term.length);
@@ -150,16 +155,16 @@ function firstMatch(folded: string[], d: Directive): Match | null {
 
   for (let b = 0; b < folded.length; b++) {
     for (const i of hits(b, start, 0, end === null)) {
-      if (prefix && !before(b, i, prefix)) continue;
+      if (prefix && !endsBefore(b, i, prefix)) continue;
       const startEnd = i + start.length;
       if (end === null) {
-        if (suffix && !after(b, startEnd, suffix)) continue;
+        if (suffix && !startsAfter(b, startEnd, suffix)) continue;
         return { from: { block: b, at: i }, to: { block: b, at: startEnd } };
       }
-      for (let e = b; e < folded.length; e++) {
-        for (const j of hits(e, end, e === b ? startEnd : 0, true)) {
-          if (suffix && !after(e, j + end.length, suffix)) continue;
-          return { from: { block: b, at: i }, to: { block: e, at: j + end.length } };
+      for (let eb = b; eb < folded.length; eb++) {
+        for (const j of hits(eb, end, eb === b ? startEnd : 0, true)) {
+          if (suffix && !startsAfter(eb, j + end.length, suffix)) continue;
+          return { from: { block: b, at: i }, to: { block: eb, at: j + end.length } };
         }
       }
     }
@@ -199,8 +204,8 @@ function fromSavedPage(saved: string, quote: string): Directive | null {
   // The words around the quote, for a prefix or suffix: from its own block, or else the block next to it.
   const words = (text: string) => (text ? text.split(" ") : []);
   const blockText = (i: number) => collapse(blocks[i]?.text ?? "");
-  const before = words(collapse(head.slice(0, s)) || blockText(first - 1));
-  const after = words(collapse(tail.slice(e)) || blockText(last + 1));
+  const wordsBefore = words(collapse(head.slice(0, s)) || blockText(first - 1));
+  const wordsAfter = words(collapse(tail.slice(e)) || blockText(last + 1));
   const startWords = words(collapse(first === last ? head.slice(s, e) : head.slice(s)));
   const endWords = words(collapse(first === last ? head.slice(s, e) : tail.slice(0, e)));
 
@@ -211,21 +216,32 @@ function fromSavedPage(saved: string, quote: string): Directive | null {
     bare.push({ start: startWords.slice(0, n).join(" "), end: endWords.slice(-n).join(" ") });
   }
   const folded = blocks.map((b) => fold(b.text));
+  const prefixOf = (k: number) => (k <= wordsBefore.length ? wordsBefore.slice(-k).join(" ") : undefined);
+  const suffixOf = (k: number) => (k <= wordsAfter.length ? wordsAfter.slice(0, k).join(" ") : undefined);
   for (const d of bare) {
     const tries: Directive[] = [d];
     for (let k = 1; k <= MAX_CONTEXT_WORDS; k++) {
-      const prefix = k <= before.length ? before.slice(-k).join(" ") : undefined;
-      const suffix = k <= after.length ? after.slice(0, k).join(" ") : undefined;
+      const prefix = prefixOf(k);
+      const suffix = suffixOf(k);
       if (prefix) tries.push({ ...d, prefix });
       if (suffix) tries.push({ ...d, suffix });
       if (prefix && suffix) tries.push({ ...d, prefix, suffix });
     }
     for (const t of tries) {
       const match = firstMatch(folded, t);
-      if (match && samePoint(match.from, target.from) && samePoint(match.to, target.to)) return t;
+      if (match && sameMatch(match, target)) return t;
     }
   }
-  return bare[0] ?? null;
+  // Last resort: the quote's first words alone (in a price quote, the price, with the plan name before it
+  // as prefix), so the link still lands at the quote's start without covering all of it.
+  for (let n = 1; n <= Math.min(startWords.length, MAX_RANGE_WORDS); n++) {
+    const start = startWords.slice(0, n).join(" ");
+    for (const prefix of [undefined, prefixOf(1), prefixOf(2), prefixOf(3)]) {
+      const match = firstMatch(folded, { prefix, start });
+      if (match && samePoint(match.from, target.from)) return { prefix, start };
+    }
+  }
+  return null;
 }
 
 /** A directive from the quote alone, when there is no saved page to build it from: a quote across table

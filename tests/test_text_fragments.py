@@ -6,6 +6,7 @@ The fragment code is the frontend's (`web/src/citation.ts`), run in the browser 
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -15,10 +16,9 @@ from playwright.sync_api import Page, Route
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 from pricing_agent.pages import html_to_markdown
-from tests.conftest import PRICING_HTML, PRICING_QUOTE
+from tests.conftest import PRICING_HTML, PRICING_QUOTE, PRICING_URL
 
 WEB = Path(__file__).resolve().parents[1] / "web"
-URL = "https://fernly.example/pricing"
 
 # Every block, table cells too, is put far below the one before, so a match in the wrong block leaves the
 # quote's block out of view. Chromium scrolls the start of the match to the middle of the window.
@@ -77,7 +77,8 @@ def fragment_code() -> str:
     js = subprocess.run(
         [node, "--input-type=commonjs", "-e", compile_ts], cwd=WEB, capture_output=True, check=True
     ).stdout.decode("utf-8")
-    return js.replace("export function", "function").replace("export {};", "")
+    # A classic script, so its top-level functions are globals the test can call.
+    return re.sub(r"^export (?:\{\};)?", "", js, flags=re.MULTILINE)
 
 
 @pytest.mark.parametrize(("html", "quote"), CASES, ids=range(len(CASES)))
@@ -87,8 +88,8 @@ def test_each_fragment_built_from_the_saved_page_matches_on_the_page_in_chromium
     def serve(route: Route) -> None:
         route.fulfill(status=200, content_type="text/html; charset=utf-8", body=f"{SPREAD}{html}")
 
-    page.route(f"{URL}*", serve)
-    page.goto(URL)
+    page.route(f"{PRICING_URL}*", serve)
+    page.goto(PRICING_URL)
     page.add_script_tag(content=fragment_code)
     saved = html_to_markdown(html)
     link = page.evaluate("([q, saved]) => liveQuoteUrl(location.href, q, saved)", [quote, saved])
