@@ -1,6 +1,6 @@
-"""Competitor proposal: before any price search, the main agent proposes up to 3 competitors, and code ranks
-them by how many knowledge base tags (what it does, customer type, pricing unit) they share with the
-founder's product.
+"""Competitor proposal: before any price search, the main agent proposes competitors, and code ranks them by
+how many knowledge base tags (what it does, customer type, pricing unit) they share with the founder's
+product, keeping the best `MAX_COMPETITORS`.
 
 The main agent reads the founder's description and picks the product's tags, then names candidates from the
 knowledge base and from web search. Code decides the rest: a knowledge base company's tags, website and

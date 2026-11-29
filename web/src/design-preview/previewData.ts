@@ -114,8 +114,6 @@ export const SPARES: Proposal[] = [
   },
 ];
 
-export const MAX_COMPETITORS = 3;
-
 /** The stub proposals in the API's shape, for the real CompetitorProposal component. */
 export function stubApiProposal(): import("@/api").Proposal {
   return {
