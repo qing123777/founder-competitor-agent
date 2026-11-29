@@ -328,3 +328,19 @@ def test_a_feature_whose_check_fails_does_not_take_one_of_the_two_places(
 
     verified = [c["value_text"] for c in run["claims"] if c["label"] == "verified"]
     assert verified == features
+
+
+def test_the_main_agent_is_told_that_an_add_on_price_is_a_price_not_included_usage(
+    settings: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    """A real run recorded "Extra credits $40 / 1,000" as included usage worded "Extra AI credits at $40 per
+    1,000", and the NLI check rightly rejected it (#29): it costs extra, and "AI" is not on the page."""
+    pages.add(PRICING_URL, PLANS_HTML)
+    fake_llm.script = main_and_evaluator(tool_steps(PRICE))
+    with TestClient(create_app(settings)) as client:
+        start_run(client)
+
+    [record_claim] = [t for t in fake_llm.requests[0]["tools"] if t["function"]["name"] == "record_claim"]
+    fields = record_claim["function"]["parameters"]["properties"]
+    assert "add-on" in fields["kind"].get("description", ""), fields["kind"]
+    assert "only the page's words" in fields["value_text"]["description"]
