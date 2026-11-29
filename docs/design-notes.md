@@ -103,7 +103,7 @@ The user's idea: a fast System 1 decision model, like Jev, could be one componen
 - "system-one" (MIT) and the Decision 2.0 family (Apache 2.0): no link yet.
 - [Laya](https://huggingface.co/convaiinnovations/laya) (convaiinnovations, the user's pick to look at): Apache 2.0, English checkpoint 421M parameters, 512-token context. It scores a text or JSON state against yes/no, choice or score questions and returns probabilities. Its card says it is a base to fine-tune, not a zero-shot decision engine; its speed and scores are self-reported. Many other Hugging Face repos share the name, so check the owner.
 
-To read before choosing: [To Jev or Not to Jev: When Can System-1 Decision Models Replace LLM Judges?](https://arxiv.org/pdf/2611.00505) and the [perturbation audit](https://arxiv.org/pdf/2611.12521). Compare against the NLI model on the golden set before adding it.
+To read before choosing: [To Jev or Not to Jev: When Can System-1 Decision Models Replace LLM Judges?](https://arxiv.org/pdf/2611.00505) and the [perturbation audit](https://arxiv.org/pdf/2611.12521). Compare against the NLI model on the golden set before adding it. Decided 2026-11-29: not in the first version; try it only if the NLI model scores poorly on the golden set (#15).
 
 ## Search
 
@@ -273,7 +273,13 @@ As built in ticket #11 (2026-11-23, not yet reviewed by the user):
 
 Applies to every page the agent or the team saves, at runtime and in the golden set. Save only pricing pages and About pages. Pricing pages include third-party pages that state a competitor's price, such as a review site, and archived copies of a pricing page (decided 2026-11-16). Remove people's names and email addresses before saving, because the rules forbid third-party personal data without a legal basis.
 
+## Quotes by sentence number (decided 2026-11-29)
+
+The agent no longer retypes its quote. `read_page` shows the saved page with each sentence numbered; the agent names the sentence numbers that back its claim, and code copies those sentences word for word into the quote. A model can drop or change a character when it copies, which would fail the quote check on a true claim. The quote check then becomes "those sentence numbers exist on that page"; the number check and the NLI check stay as they are and still catch a wrong sentence. Not built yet: needs a ticket.
+
 ## Later, if time allows
+
+- Programmatic tool calling (decided 2026-11-29: not now). Hermes has it (`execute_code` in `tools/code_execution_tool.py`): the model writes a Python script that calls tools, and only the script's output returns to it, so a chain of dependent steps costs one model call. Its allowed tools are a fixed list (`SANDBOX_ALLOWED_TOOLS`, `_TOOL_STUBS`) without ours; we could patch them in at start-up, as `_ensure_hermes` already does for `_PARALLEL_SAFE_TOOLS`. Revisit only if real runs use up the free model quota.
 
 - A line in the comparable bill for what a human doing the same work would cost, since buyers compare AI agents with hiring. Not in the first version.
 

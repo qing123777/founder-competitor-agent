@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted (2026-11-29: Scrapfly is in the runtime chain since #9)
 ---
 
 # Use a scraping API for pages that block bots, and declare it

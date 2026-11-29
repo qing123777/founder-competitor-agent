@@ -35,6 +35,7 @@ Code tries each chain in order and moves on after an error or a used-up quota. E
 | psycopg | LGPL-3.0 | Postgres driver |
 | httpx | BSD-3 | Plain fetch, Scrapfly and Tavily calls |
 | markdownify | MIT | Saved pages: HTML to Markdown with tables kept |
+| Hugging Face Transformers, PyTorch | Apache-2.0, BSD-3 | Run the NLI model on a CPU (`scripts/nli_server.py`; local runs for now) |
 | Beautiful Soup 4 | MIT | Saved pages: drop scripts, styles and images before cleaning |
 | htmldate (Adrien Barbaresi) | Apache-2.0 | The date a page says it was updated, from its markup only, for the outdated and conflicting rules |
 | price-parser (Zyte) | BSD-3-Clause | Amount and currency read from a claim's value exactly as shown, never converted |

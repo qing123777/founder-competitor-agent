@@ -2,6 +2,7 @@
 - Setup (once): `uv run --no-project --python 3.14 python scripts/fetch_hermes.py`, then `uv sync`, then `npm ci` in `web/`, then `uv run playwright install chromium --only-shell`, then `git config core.hooksPath .githooks` (fast pre-commit checks).
 - Check (lint, typecheck, frontend build, all tests, image build; CI runs the same; about 15 min): `uv run python scripts/check.py`. Tests need Postgres binaries: set `PG_BIN` to the folder holding `pg_ctl` and `initdb`.
 - One test file: `uv run pytest tests/test_run.py`.
+- Real keys: each person copies `.env.example` to `.env` (git-ignored, and Claude is denied reading it) and runs with `uv run --env-file .env <command>`.
 - Run locally: `uv run uvicorn --factory pricing_agent.main:build` with `DATABASE_URL` and at least one LLM key set (`GROQ_API_KEY`, `OPENROUTER_API_KEY`, or `LLM_BASE_URL` + `LLM_API_KEY` + `LLM_MODEL`; all variables in `docs/ai-disclosure.md`) (and `FETCH_FIXTURE_DIR` for saved pages, `NLI_URL` for the NLI model); frontend dev server: `npm run dev` in `web/`.
 
 # Conventions

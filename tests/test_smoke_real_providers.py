@@ -57,7 +57,7 @@ def test_hermes_keyless_search() -> None:
 
 def test_plain_fetch_saves_markdown() -> None:
     page = LiveFetcher().fetch(PAGE)
-    assert "Example Domain" in html_to_markdown(page.html)
+    assert "documentation examples" in html_to_markdown(page.html)  # example.com dropped its heading in 2026
 
 
 def test_scrapfly_fetch() -> None:
