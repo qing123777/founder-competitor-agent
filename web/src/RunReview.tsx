@@ -3,25 +3,38 @@ import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { askFollowUp, type CheckIn, checkIn, type FollowUp, getReview, type Review } from "./api";
+import {
+  answerCard,
+  askFollowUp,
+  type CheckIn,
+  checkIn,
+  type FollowUp,
+  getReview,
+  type Review,
+  type ReviewCard,
+} from "./api";
+import { ReviewCards } from "./ReviewCards";
 import { UnitPrices } from "./UnitPrices";
 
 export interface ReviewApi {
   getReview: (runId: string) => Promise<Review>;
   checkIn: (runId: string, decision: string | null) => Promise<CheckIn>;
   askFollowUp: (runId: string, message: string) => Promise<FollowUp>;
+  answerCard: (runId: string, cardId: string, sourceId: number | null) => Promise<ReviewCard>;
 }
 
-const realApi: ReviewApi = { getReview, checkIn, askFollowUp };
+const realApi: ReviewApi = { getReview, checkIn, askFollowUp, answerCard };
 
 interface Props {
   runId: string;
   onOpenRun: (runId: string) => void;
+  /** Told after each card answer, so the evidence matrix can show the founder's pick. */
+  onCardAnswered?: (card: ReviewCard) => void;
   api?: ReviewApi;
 }
 
 /** After a run: follow-up questions about its evidence, then the human checkpoint that ends it. */
-export function RunReview({ runId, onOpenRun, api = realApi }: Props) {
+export function RunReview({ runId, onOpenRun, onCardAnswered, api = realApi }: Props) {
   const [review, setReview] = useState<Review | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,6 +66,17 @@ export function RunReview({ runId, onOpenRun, api = realApi }: Props) {
     // checkpoint first.
     <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_380px] xl:gap-16">
       <div className="order-2 grid gap-10 lg:order-1">
+        <ReviewCards
+          cards={review.cards}
+          signedOff={review.checkpoint !== null}
+          onAnswer={async (card, sourceId) => {
+            const saved = await api.answerCard(runId, card.id, sourceId);
+            // The unit prices follow the pick, so read the review again.
+            const fresh = await api.getReview(runId);
+            setReview(fresh);
+            onCardAnswered?.(saved);
+          }}
+        />
         <UnitPrices groups={review.unit_prices} ranges={review.ranges} />
         <FollowUps
           followups={review.followups}

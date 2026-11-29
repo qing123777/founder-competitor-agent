@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { FollowUp, Review, UnitPrice } from "./api";
+import type { FollowUp, Review, ReviewCard, UnitPrice } from "./api";
 import { type ReviewApi, RunReview } from "./RunReview";
 
 const followUp = (over: Partial<FollowUp>): FollowUp => ({
@@ -13,9 +13,17 @@ const followUp = (over: Partial<FollowUp>): FollowUp => ({
   ...over,
 });
 
-function fakeApi(review: Review, reply: FollowUp = followUp({})): ReviewApi {
+function fakeApi(start: Omit<Review, "cards"> & { cards?: ReviewCard[] }, reply = followUp({})): ReviewApi {
+  let review: Review = { cards: [], ...start };
   return {
     getReview: vi.fn(async () => review),
+    answerCard: vi.fn(async (_id: string, cardId: string, sourceId: number | null) => {
+      review = {
+        ...review,
+        cards: review.cards.map((c) => (c.id === cardId ? { ...c, answer: sourceId } : c)),
+      };
+      return review.cards.find((c) => c.id === cardId) as ReviewCard;
+    }),
     checkIn: vi.fn(async (_id: string, decision: string | null) => ({
       decision,
       reviewed_at: "2026-11-22T10:00:00Z",
@@ -171,5 +179,95 @@ describe("market price range on the review", () => {
     expect(within(range).getByText(/known for 2 of 3/)).toBeTruthy();
     expect(within(range).getByText(/contact sales/)).toBeTruthy();
     expect(within(range).queryByText(/recommend|should|suggest/i)).toBeNull();
+  });
+});
+
+const card = (over: Partial<ReviewCard> = {}): ReviewCard => ({
+  id: "c1",
+  company: "Fernly",
+  plan: "Pro",
+  kind: "price",
+  inclusion: null,
+  unit: "seat",
+  sides: [
+    {
+      source_id: 11,
+      claim_ids: ["c1"],
+      value_text: "$59 per seat / month",
+      quote: "Pro: $59 per seat / month",
+      url: "https://fernly.example/pricing",
+      page_date: null,
+      citation: 1,
+    },
+    {
+      source_id: 12,
+      claim_ids: ["c2"],
+      value_text: "$49 per seat / month",
+      quote: "The Pro plan is $49 per seat / month.",
+      url: "https://fernly.example/faq",
+      page_date: "2026-11-02",
+      citation: 2,
+    },
+  ],
+  answer: null,
+  ...over,
+});
+
+describe("review cards", () => {
+  afterEach(cleanup);
+
+  it("shows every card at once with both sources, each starting as leave in doubt", async () => {
+    const api = fakeApi({
+      checkpoint: null,
+      followups: [],
+      unit_prices: [],
+      ranges: [],
+      cards: [card(), card({ id: "c3", plan: "Team" })],
+    });
+    render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
+
+    expect(await screen.findByText("2 values need your judgment")).toBeTruthy();
+    const first = screen.getByRole("listitem", { name: /Review card: Fernly, Pro plan/ });
+    expect(within(first).getByText("$59 per seat / month")).toBeTruthy();
+    expect(within(first).getByText("“The Pro plan is $49 per seat / month.”")).toBeTruthy();
+    expect(within(first).getByText(/fernly\.example\/faq · 2026-11-02/)).toBeTruthy();
+    const doubt = within(first).getByRole("radio", { name: /Leave in doubt/ }) as HTMLInputElement;
+    expect(doubt.checked).toBe(true);
+    // The sign-off does not wait on the cards.
+    const checkpoint = screen.getByRole("region", { name: "Human checkpoint" });
+    expect(
+      (within(checkpoint).getByRole("button", { name: "I've reviewed this" }) as HTMLButtonElement).disabled,
+    ).toBe(false);
+  });
+
+  it("saves a pick, then tells the run page so the matrix shows it", async () => {
+    const onCardAnswered = vi.fn();
+    const api = fakeApi({ checkpoint: null, followups: [], unit_prices: [], ranges: [], cards: [card()] });
+    render(<RunReview runId="r1" onOpenRun={() => {}} onCardAnswered={onCardAnswered} api={api} />);
+
+    const faq = await screen.findByRole("radio", { name: /\$49 per seat/ });
+    fireEvent.click(faq);
+
+    await vi.waitFor(() => expect(onCardAnswered).toHaveBeenCalled());
+    expect(api.answerCard).toHaveBeenCalledWith("r1", "c1", 12);
+    expect(((await screen.findByRole("radio", { name: /\$49 per seat/ })) as HTMLInputElement).checked).toBe(
+      true,
+    );
+  });
+
+  it("keeps the answers once the founder has signed off", async () => {
+    const api = fakeApi({
+      checkpoint: { decision: null, reviewed_at: "2026-11-22T10:00:00Z" },
+      followups: [],
+      unit_prices: [],
+      ranges: [],
+      cards: [card({ answer: 11 })],
+    });
+    render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
+
+    const picked = (await screen.findByRole("radio", { name: /\$59 per seat/ })) as HTMLInputElement;
+    expect(picked.checked).toBe(true);
+    expect(picked.disabled).toBe(true);
+    expect(screen.getByText(/answers are kept/)).toBeTruthy();
   });
 });

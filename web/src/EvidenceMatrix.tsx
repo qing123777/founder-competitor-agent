@@ -114,6 +114,13 @@ export function EvidenceMatrix({ runId, claims, loadSavedPage: load }: Props) {
                               </button>
                             </div>
                             <LabelTag label={c.label} />
+                            {c.label === "conflicting" && c.founder_pick != null ? (
+                              <div className="max-w-[32ch] text-xs font-medium text-ink-strong">
+                                {c.founder_pick === c.source.id
+                                  ? "Your pick on its review card; not verified by the agent"
+                                  : "Not your pick on its review card"}
+                              </div>
+                            ) : null}
                             {c.label && SHOW_REASON.has(c.label) ? (
                               <div className="max-w-[32ch] text-xs text-muted-foreground">{c.reason}</div>
                             ) : null}

@@ -41,6 +41,8 @@ export interface Claim {
   citation: number;
   /** On an outdated claim: the id of the claim that replaces it. */
   replaced_by?: string | null;
+  /** On a conflicting claim: the source the founder picked on its review card, or null (left in doubt). */
+  founder_pick?: number | null;
   support_check: SupportCheckResult | null;
   /** Search rounds the claim used, the page it came from included. */
   rounds_used?: number;
@@ -218,16 +220,54 @@ export interface MarketRange {
   unknown: { company: string; plan: string; reason: string }[];
 }
 
+/** One source of a review card: what that page says. */
+export interface CardSide {
+  source_id: number;
+  claim_ids: string[];
+  value_text: string;
+  quote: string;
+  url: string;
+  page_date: string | null;
+  citation: number;
+}
+
+/** A fact official pages disagree on. `answer` is the source the founder trusts, or null (left in doubt). */
+export interface ReviewCard {
+  id: string;
+  company: string;
+  plan: string;
+  kind: ClaimKind;
+  inclusion: Inclusion | null;
+  unit: string | null;
+  sides: CardSide[];
+  answer: number | null;
+}
+
 export interface Review {
   checkpoint: CheckIn | null;
   followups: FollowUp[];
   unit_prices: UnitPriceGroup[];
   ranges: MarketRange[];
+  cards: ReviewCard[];
 }
 
 export async function getReview(runId: string): Promise<Review> {
   const res = await fetch(`/api/runs/${runId}/review`);
   if (!res.ok) throw new Error(`Could not load the review (${res.status}).`);
+  return res.json();
+}
+
+export async function answerCard(
+  runId: string,
+  cardId: string,
+  sourceId: number | null,
+): Promise<ReviewCard> {
+  const res = await fetch(`/api/runs/${runId}/cards/${cardId}/answer`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ source_id: sourceId }),
+  });
+  if (!res.ok) throw new Error(`Could not save your answer (${res.status}).`);
   return res.json();
 }
 

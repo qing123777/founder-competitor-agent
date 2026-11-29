@@ -8,7 +8,8 @@ the API shows them. The rules:
 - A per-seat price is a unit price "per seat". A plan with a seat price and included usage appears in both
   groups: the usage group divides the price of one seat by the included usage.
 - Only `verified`, `company-claimed` and `conflicting` claims count. Conflicting claims give a low and a high
-  unit price. An outdated claim is left out: its newer claim stands in its place.
+  unit price, unless the founder picked a source on the review card: then only that source's claim counts.
+  An outdated claim is left out: its newer claim stands in its place.
 - Monthly prices only: an annual-only or one-off price is unknown, and so is "contact sales".
 - Units are matched by a normalised name; a claim with no unit to match goes into its own group.
 """
@@ -57,6 +58,8 @@ def unit_prices(claims: list[dict[str, Any]]) -> list[dict[str, Any]]:
     for claim in claims:
         if claim.get("kind") not in {"price", "included"} or claim.get("label") == "outdated":
             continue
+        if _not_picked(claim):
+            continue
         if claim["kind"] == "included" and claim.get("inclusion") != USAGE:
             continue
         key = plan_key(claim)
@@ -68,6 +71,12 @@ def unit_prices(claims: list[dict[str, Any]]) -> list[dict[str, Any]]:
         for unit, entry in _plan_unit_prices(plan):
             groups.setdefault(unit, []).append(entry)
     return [{"unit": unit, "prices": prices} for unit, prices in groups.items()]
+
+
+def _not_picked(claim: dict[str, Any]) -> bool:
+    """A conflicting claim whose review card the founder answered with another source."""
+    pick = claim.get("founder_pick")
+    return pick is not None and (claim.get("source") or {}).get("id") != pick
 
 
 def _plan_unit_prices(plan: _Plan) -> list[tuple[str, dict[str, Any]]]:
@@ -128,6 +137,8 @@ def _unit_price(value: Decimal) -> Decimal:
 
 
 def _entry(plan: _Plan, low: Decimal, high: Decimal, currency: Any, working: str, claims: list) -> dict:
+    if any(c.get("founder_pick") is not None for c in claims):
+        working = f"{working} (the source you picked on its review card)"
     return {
         "company": plan.company,
         "plan": plan.plan,

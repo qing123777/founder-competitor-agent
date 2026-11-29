@@ -16,6 +16,7 @@ from pricing_agent import followup, no_price
 from pricing_agent.db import Database
 from pricing_agent.provider_records import record_switches
 from pricing_agent.providers import LLMConfig
+from pricing_agent.review_cards import card_claims, cards
 from pricing_agent.runs import RunService
 from pricing_agent.unit_prices import market_ranges, unit_prices
 
@@ -57,6 +58,14 @@ class NotFound(Exception):
 
 class RunNotFinished(Exception):
     pass
+
+
+class SignedOff(Exception):
+    """The founder signed off: review card answers can no longer change."""
+
+
+class NoSuchAnswer(Exception):
+    """The card or the source is not part of this run."""
 
 
 class CheckpointService:
@@ -105,7 +114,28 @@ class CheckpointService:
             "followups": [_followup_out(r) for r in rows],
             "unit_prices": groups,
             "ranges": market_ranges(groups),
+            # The founder's answer on each card: a source id, or None to leave it in doubt.
+            "cards": cards(run["claims"]),
         }
+
+    def answer_card(self, *, session_id: str, run_id: str, card_id: str, source_id: int | None) -> dict:
+        """Save the founder's answer on one review card; answering again replaces it. Refused once the
+        founder signed off, so the decision record keeps the answers it was signed with."""
+        run = self._finished_run(session_id, run_id)
+        found = card_claims(run["claims"], card_id)
+        if found is None or (source_id is not None and source_id not in found[1]):
+            raise NoSuchAnswer
+        claim_ids = found[0]
+        with self.db.connect() as conn:
+            if conn.execute("SELECT 1 FROM checkpoints WHERE run_id = %s", (run_id,)).fetchone():
+                raise SignedOff
+            conn.execute(
+                "UPDATE claims SET founder_pick = %s WHERE run_id = %s AND id = ANY(%s)",
+                (source_id, run_id, claim_ids),
+            )
+        run = self.runs.get(session_id=session_id, run_id=run_id)
+        assert run is not None
+        return next(c for c in cards(run["claims"]) if c["id"] == card_id)
 
     def check_in(self, *, session_id: str, run_id: str, decision: str | None) -> dict[str, Any]:
         """The founder pressed "I've reviewed this" (no decision) or typed one. The latest one counts."""

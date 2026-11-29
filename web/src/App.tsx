@@ -185,7 +185,23 @@ function RunPage({ hash }: { hash: string }) {
           <EvidenceMatrix runId={current.id} claims={running ? labelledClaims : current.claims} />
         </section>
       ) : null}
-      {current && finished ? <RunReview runId={current.id} onOpenRun={openRun} /> : null}
+      {current && finished ? (
+        <RunReview
+          runId={current.id}
+          onOpenRun={openRun}
+          onCardAnswered={(card) => {
+            const ids = new Set(card.sides.flatMap((s) => s.claim_ids));
+            setRun((r) =>
+              r
+                ? {
+                    ...r,
+                    claims: r.claims.map((c) => (ids.has(c.id) ? { ...c, founder_pick: card.answer } : c)),
+                  }
+                : r,
+            );
+          }}
+        />
+      ) : null}
 
       {runId ? null : (
         <Composer

@@ -327,6 +327,37 @@ export function stubReviewApi(): ReviewApi {
   let review: Review = {
     checkpoint: null,
     followups: FOLLOWUPS,
+    cards: [
+      {
+        id: "c1",
+        company: "Fernly",
+        plan: "Pro",
+        kind: "price",
+        inclusion: null,
+        unit: "seat",
+        sides: [
+          {
+            source_id: 1,
+            claim_ids: ["c1"],
+            value_text: "$59 per seat / month",
+            quote: "Pro: $59 per seat / month",
+            url: "https://fernly.example/pricing",
+            page_date: null,
+            citation: 1,
+          },
+          {
+            source_id: 2,
+            claim_ids: ["c2"],
+            value_text: "$49 per seat / month",
+            quote: "The Pro plan is $49 per seat / month.",
+            url: "https://fernly.example/faq",
+            page_date: null,
+            citation: 2,
+          },
+        ],
+        answer: null,
+      },
+    ],
     unit_prices: [
       {
         unit: "conversation",
@@ -370,6 +401,13 @@ export function stubReviewApi(): ReviewApi {
   };
   return {
     getReview: async () => review,
+    answerCard: async (_id, cardId, sourceId) => {
+      review = {
+        ...review,
+        cards: review.cards.map((c) => (c.id === cardId ? { ...c, answer: sourceId } : c)),
+      };
+      return review.cards.find((c) => c.id === cardId) as (typeof review.cards)[number];
+    },
     checkIn: async (_id, decision) => {
       const c = { decision, reviewed_at: new Date().toISOString() };
       review = { ...review, checkpoint: c };

@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from sse_starlette import EventSourceResponse
 
 from pricing_agent import knowledge, llm_pace, progress
-from pricing_agent.checkpoint import CheckpointService, RunNotFinished
+from pricing_agent.checkpoint import CheckpointService, NoSuchAnswer, RunNotFinished, SignedOff
 from pricing_agent.checkpoint import NotFound as RunNotFound
 from pricing_agent.citations import saved_page_text
 from pricing_agent.db import Database
@@ -72,6 +72,11 @@ class Answer(BaseModel):
 class CheckIn(BaseModel):
     # Empty: the founder pressed "I've reviewed this" without typing a decision.
     decision: str | None = Field(default=None, max_length=4000)
+
+
+class CardAnswer(BaseModel):
+    # The source the founder trusts; null leaves the card in doubt.
+    source_id: int | None = None
 
 
 class FollowUp(BaseModel):
@@ -244,6 +249,20 @@ def create_app(settings: Settings) -> FastAPI:
     def check_in(run_id: str, body: CheckIn, request: Request) -> dict:
         sid = request.state.session_id
         return _after_run(lambda: checkpoints.check_in(session_id=sid, run_id=run_id, decision=body.decision))
+
+    @app.post("/api/runs/{run_id}/cards/{card_id}/answer")
+    def answer_card(run_id: str, card_id: str, body: CardAnswer, request: Request) -> dict:
+        sid = request.state.session_id
+        try:
+            return _after_run(
+                lambda: checkpoints.answer_card(
+                    session_id=sid, run_id=run_id, card_id=card_id, source_id=body.source_id
+                )
+            )
+        except SignedOff:
+            raise HTTPException(status_code=409, detail="You signed off: card answers are kept.") from None
+        except NoSuchAnswer:
+            raise HTTPException(status_code=404, detail="No such review card or source.") from None
 
     @app.post("/api/runs/{run_id}/followups", status_code=201)
     def ask(run_id: str, body: FollowUp, request: Request) -> dict:
