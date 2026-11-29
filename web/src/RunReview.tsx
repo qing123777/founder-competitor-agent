@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { askFollowUp, type CheckIn, checkIn, type FollowUp, getReview, type Review } from "./api";
+import { UnitPrices } from "./UnitPrices";
 
 export interface ReviewApi {
   getReview: (runId: string) => Promise<Review>;
@@ -51,7 +52,8 @@ export function RunReview({ runId, onOpenRun, api = realApi }: Props) {
     // Follow-ups on the left, the checkpoint in a side column that stays in view; stacked on a phone, the
     // checkpoint first.
     <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_380px] xl:gap-16">
-      <div className="order-2 lg:order-1">
+      <div className="order-2 grid gap-10 lg:order-1">
+        <UnitPrices groups={review.unit_prices} />
         <FollowUps
           followups={review.followups}
           onAsk={async (message) => {

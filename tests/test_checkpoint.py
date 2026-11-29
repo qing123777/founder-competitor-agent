@@ -45,7 +45,7 @@ def test_a_finished_run_waits_at_the_human_checkpoint(
         run = _finished_run(client, pages, fake_llm)
         review = client.get(f"/api/runs/{run['id']}/review").json()
 
-    assert review == {"checkpoint": None, "followups": []}
+    assert (review["checkpoint"], review["followups"]) == (None, [])
 
 
 def test_the_founder_presses_ive_reviewed_this_and_it_is_stored(
