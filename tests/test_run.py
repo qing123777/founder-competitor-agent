@@ -229,45 +229,18 @@ def test_the_same_amount_written_differently_still_matches(
     assert claim["support_check"]["numbers_match"] is True
 
 
-def test_a_made_up_quote_is_unknown_and_never_reaches_the_nli_model(
+def test_a_made_up_quote_names_no_sentence_so_the_claim_is_refused_and_never_reaches_the_nli_model(
     settings: Settings, fake_llm: FakeLLM, fake_nli: FakeNLI, pages: Pages
 ) -> None:
+    """No sentence on the page says it, so the model has no sentence number to give (test_quotes.py)."""
     pricing_page_and_model(
         pages, fake_llm, value_text="$49 per seat / month", quote="Only $49 per seat, forever"
     )
     with TestClient(create_app(settings)) as client:
         run = _run(client)
 
-    [claim] = run["claims"]
-    assert claim["label"] == "unknown"
-    assert claim["reason"] == "Quote not found on the saved page"
-    assert claim["support_check"] == {"quote_found": False, "numbers_match": None, "nli_score": None}
+    assert run["claims"] == []
     assert fake_nli.requests == []
-
-
-def test_a_quote_is_found_despite_typographic_differences_and_table_cells(
-    settings: Settings, fake_llm: FakeLLM, pages: Pages
-) -> None:
-    """Pages use non-breaking spaces, curly quotes and table cells; the model copies plain text."""
-    pages.add(
-        PRICING_URL,
-        "<table><tr><td>Pro</td><td>$49&nbsp;per seat</td><td>“Best for teams” – monthly</td></tr></table>",
-    )
-    fake_llm.script = main_and_evaluator(
-        record_claim_then_stop(
-            company="Fernly",
-            plan="Pro",
-            kind="price",
-            value_text="$49 per seat",
-            quote='Pro $49 per seat "Best for teams" - monthly',
-        )
-    )
-    with TestClient(create_app(settings)) as client:
-        run = _run(client)
-
-    [claim] = run["claims"]
-    assert claim["label"] == "verified", claim
-    assert claim["support_check"]["quote_found"] is True
 
 
 def test_when_the_nli_provider_fails_the_claim_is_unknown_with_the_reason(

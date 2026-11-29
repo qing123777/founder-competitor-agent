@@ -43,7 +43,8 @@ RECORD_CLAIM_SCHEMA: dict[str, Any] = {
     "name": "record_claim",
     "description": (
         "Record one fact found on the page: one price, or one thing a plan includes. "
-        "Call it once per fact. `quote` must be copied word for word from the page."
+        "Call it once per fact. Name the numbered sentences of the page that state it; code copies them "
+        "as the quote."
     ),
     "parameters": {
         "type": "object",
@@ -52,7 +53,12 @@ RECORD_CLAIM_SCHEMA: dict[str, Any] = {
             "plan": {"type": "string", "description": "Plan name, such as Pro. Empty if none."},
             "kind": {"type": "string", "enum": ["price", "included", "basic"]},
             "value_text": {"type": "string", "description": "The value as the page states it."},
-            "quote": {"type": "string", "description": "Exact text from the page that states the value."},
+            "sentences": {
+                "type": "array",
+                "items": {"type": "integer"},
+                "description": "The numbers of the page's sentences that state the value, as shown in "
+                "[brackets]: one, or a few next to each other, such as [12, 13].",
+            },
             "amount": {"type": "number"},
             "currency": {"type": "string"},
             "unit": {
@@ -73,7 +79,7 @@ RECORD_CLAIM_SCHEMA: dict[str, Any] = {
                 "Read it with read_page first.",
             },
         },
-        "required": ["company", "kind", "value_text", "quote"],
+        "required": ["company", "kind", "value_text", "sentences"],
     },
 }
 
@@ -81,7 +87,8 @@ READ_PAGE_SCHEMA: dict[str, Any] = {
     "name": "read_page",
     "description": (
         "Open one more page about this competitor's prices, such as its FAQ, a review site, or an archived "
-        "copy, and return its saved text. Record claims from it with its address as source_url."
+        "copy, and return its saved text, one numbered sentence per line. Record claims from it with its "
+        "address as source_url."
     ),
     "parameters": {
         "type": "object",
@@ -145,8 +152,9 @@ RELAY_QUESTION_SCHEMA: dict[str, Any] = {
 
 SYSTEM_PROMPT = (
     "You extract pricing facts from one saved web page for a founder comparing competitors. "
-    "Use only the page text you are given. For each price, and for each thing a plan includes, call "
-    "record_claim once, with the exact quote from the page. What a plan includes: each number (usage "
+    "Use only the page text you are given: each of its sentences is on its own line, numbered like [3]. "
+    "For each price, and for each thing a plan includes, call record_claim once, with the numbers of the "
+    "sentences that state it; never retype them. What a plan includes: each number (usage "
     "included in a paid plan, a free quota, a seat limit) with its amount and unit, and at most "
     f"{MAX_FEATURES} key features per plan, one line each, picking those closest to the founder's product. "
     "Never guess a value that is not on the page: when the page says to contact sales, record that as the "

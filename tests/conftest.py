@@ -97,6 +97,65 @@ def tool_call(name: str, args: dict) -> dict:
     return {"id": "call_1", "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}
 
 
+_NUMBERED = re.compile(r"^\[(\d+)\] (.*)$", re.MULTILINE)
+
+
+def _page_shown(body: dict, source_url: str | None) -> dict[int, str]:
+    """The numbered sentences of a page as the main agent was shown it: the first page in its task, or a
+    page it opened with read_page."""
+    task, opened = "", {}
+    for m in body.get("messages", []):
+        content = m.get("content")
+        if not isinstance(content, str):
+            continue
+        if m.get("role") == "user" and not task:
+            task = content
+        elif m.get("role") == "tool":
+            try:
+                result = json.loads(content)
+            except ValueError:
+                continue
+            if isinstance(result, dict) and "url" in result:
+                opened[result["url"]] = str(result.get("text", ""))
+    page = opened.get(source_url, task) if source_url else task
+    return {int(n): s for n, s in _NUMBERED.findall(page)}
+
+
+def _squash(text: str) -> str:
+    return re.sub(r"\s+", " ", text.replace("|", " ")).strip()
+
+
+def cite(body: dict, quote: str, source_url: str | None = None) -> list[int]:
+    """The sentence numbers a model reading the page would name for `quote`: the fewest sentences next to
+    each other that hold it. Fails the test when the page has no such sentences."""
+    shown = _page_shown(body, source_url)
+    want = _squash(quote)
+    for size in range(1, 6):
+        for first in sorted(shown):
+            run = [shown.get(first + i) for i in range(size)]
+            if None not in run and want in _squash(" ".join(run)):  # type: ignore[arg-type]
+                return list(range(first, first + size))
+    raise AssertionError(f"No sentences on the page hold the quote {quote!r}")
+
+
+def cited(spec: dict, body: dict) -> dict:
+    """The model's reply with each record_claim written by sentence numbers, as the main agent sends it. A
+    script may write a claim's `quote` instead: the fake model then names the sentences of the page it was
+    shown that hold it, or none when no sentences do (the claim is then refused)."""
+    calls = []
+    for call in spec.get("tool_calls") or []:
+        args = json.loads(call["function"]["arguments"])
+        if call["function"]["name"] == "record_claim" and "quote" in args and "sentences" not in args:
+            quote = args.pop("quote")
+            try:
+                args["sentences"] = cite(body, quote, args.get("source_url"))
+            except AssertionError:
+                args["sentences"] = []
+            call = {**call, "function": {**call["function"], "arguments": json.dumps(args)}}
+        calls.append(call)
+    return {**spec, "tool_calls": calls} if calls else spec
+
+
 def _has_tool_result(body: dict) -> bool:
     return any(m.get("role") == "tool" for m in body.get("messages", []))
 
@@ -305,7 +364,7 @@ def _handler_for(llm: FakeLLM) -> type[BaseHTTPRequestHandler]:
                 self.end_headers()
                 self.wfile.write(payload)
                 return
-            spec = llm.script(body)
+            spec = cited(llm.script(body), body)
             msg: dict = {"role": "assistant", "content": spec.get("content")}
             finish = "stop"
             if spec.get("tool_calls"):
