@@ -501,10 +501,14 @@ def _ensure_hermes(hermes_home: str) -> None:
     # pass each call as a JSON string; a free model got that wrong on the first real run. This home is ours.
     # Hermes refuses a background delegation beyond its own cap (10); ours (`LLMPace.max_evaluators`) is the
     # one that counts, so Hermes' is set out of its way.
+    # Hermes asks an unknown model for `reasoning_effort: medium`; Groq's gpt-oss-120b answers HTTP 400 to
+    # that, so every agent wasted one request before Hermes retried without it. Marking our models (all
+    # under the "custom" provider) as not taking a reasoning level keeps the field off every request.
     with open(os.path.join(os.environ["HERMES_HOME"], "config.yaml"), "w", encoding="utf-8") as f:
         f.write(
             'tools:\n  tool_search:\n    enabled: "off"\n'
             f"delegation:\n  max_concurrent_children: {HERMES_MAX_CHILDREN}\n"
+            "model_overrides:\n  custom:\n    _default:\n      supports_reasoning: false\n"
         )
     import agent.process_bootstrap as bootstrap
     import agent.tool_dispatch_helpers as dispatch
