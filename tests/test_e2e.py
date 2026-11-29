@@ -128,6 +128,8 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
 
     # Live progress streams in while the run goes on, and a reload mid-run shows where it is.
     progress = page.get_by_role("region", name="Live progress")
+    # The feature's check goes through; wait for it, so only the price is still being checked.
+    expect(progress.get_by_role("listitem").filter(has_text="Verified")).to_have_count(1, timeout=30_000)
     claim = progress.get_by_role("listitem").filter(has_text="Checking the quote on the saved page…")
     expect(claim).to_be_visible(timeout=30_000)
     expect(claim.get_by_text("Evaluator agent")).to_be_visible()

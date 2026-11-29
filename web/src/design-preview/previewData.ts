@@ -69,6 +69,9 @@ export const PROPOSALS: Proposal[] = [
     whatItDoes: "AI receptionist that answers calls and chats",
     tags: t("voice agent", "small businesses", "conversation"),
   },
+];
+
+export const SPARES: Proposal[] = [
   {
     id: "yourgpt",
     name: "YourGPT",
@@ -85,9 +88,6 @@ export const PROPOSALS: Proposal[] = [
     whatItDoes: "AI chat agents for sales and support on messaging apps",
     tags: t("sales and support chat", "agencies", "credit"),
   },
-];
-
-export const SPARES: Proposal[] = [
   {
     id: "helpwave",
     name: "Helpwave",
@@ -113,8 +113,6 @@ export const SPARES: Proposal[] = [
     tags: t("voice agent", null, "interaction"),
   },
 ];
-
-export const MAX_COMPETITORS = 5;
 
 /** The stub proposals in the API's shape, for the real CompetitorProposal component. */
 export function stubApiProposal(): import("@/api").Proposal {
