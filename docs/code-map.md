@@ -28,7 +28,9 @@ for; this page adds the run's path through them, the tests, and the Hermes code 
   fixture pages), `settings`, and the API helpers `start_run`, `propose`, `confirm`, `read_progress`.
 - One test file per feature, named after it: `test_run.py` (the main flow), `test_proposal.py`,
   `test_direction_questions.py`, `test_crosscheck.py`, `test_plan_includes.py`, `test_progress.py`,
-  `test_checkpoint.py`, `test_limits.py`, `test_llm_pace.py`, `test_run_providers.py`, `test_e2e.py` (Playwright).
+  `test_checkpoint.py`, `test_limits.py`, `test_llm_pace.py`, `test_run_providers.py`, `test_e2e.py`
+  (Playwright), `test_text_fragments.py` (Playwright: the live page links from `web/src/citation.ts` match in
+  Chromium).
 - Frontend: each `web/src/X.tsx` has `X.test.tsx` beside it. `web/src/design-preview/` is the stub-data preview
   at `#/design-preview/<screen>`, useful for screenshots without a backend.
 
