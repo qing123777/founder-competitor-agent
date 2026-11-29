@@ -91,7 +91,7 @@ export function RunReview({ runId, onOpenRun, onCardAnswered, api = realApi }: P
         <UnitPrices
           groups={review.unit_prices}
           ranges={review.ranges}
-          shown={review.currency}
+          inCurrency={review.currency}
           currencies={review.currencies}
           onCurrency={setCurrency}
         />

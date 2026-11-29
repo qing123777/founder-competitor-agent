@@ -106,6 +106,10 @@ class CheckpointService:
         if run is None:
             raise NotFound
         groups = unit_prices(run["claims"])
+        # Conversion switched off (RATES_URL=off) is a choice, not a failure: no currency is offered.
+        offered = self.rates.url is not None
+        if not offered:
+            currency = None
         # Rates only when there is something to convert: a run with no unit prices never calls the service.
         shown = convert(groups, currency, self.rates.for_run(run_id) if currency and groups else None)
         with self.db.connect() as conn:
@@ -124,7 +128,7 @@ class CheckpointService:
             "ranges": shown["ranges"],
             # The chosen currency with its rates, their day and their source; None: as the pages show them.
             "currency": shown["currency"],
-            "currencies": list(CURRENCIES),
+            "currencies": list(CURRENCIES) if offered else [],
             # The founder's answer on each card: a source id, or None to leave it in doubt.
             "cards": cards(run["claims"]),
         }

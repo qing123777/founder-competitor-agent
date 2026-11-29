@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -26,6 +27,7 @@ log = logging.getLogger(__name__)
 FRANKFURTER_ENDPOINT = "https://api.frankfurter.dev/v1"  # GET <endpoint>/<YYYY-MM-DD>?base=EUR
 SOURCE = "Frankfurter (European Central Bank reference rates)"
 BASE = "EUR"  # Frankfurter's base; every other rate is worked out from it
+RETRY_AFTER = 600  # seconds: after a failed fetch, a run's reads show the warning at once until then
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS run_rates (
@@ -43,42 +45,9 @@ _CODE = re.compile(r"^[A-Z]{3}$")
 
 # The currencies the European Central Bank publishes a reference rate for, offered in the dropdown. A code
 # missing from the day's rates is still refused when converting.
-CURRENCIES = (
-    *(
-        "AUD",
-        "BGN",
-        "BRL",
-        "CAD",
-        "CHF",
-        "CNY",
-        "CZK",
-        "DKK",
-        "EUR",
-        "GBP",
-        "HKD",
-        "HUF",
-        "IDR",
-        "ILS",
-        "INR",
-    ),
-    *(
-        "ISK",
-        "JPY",
-        "KRW",
-        "MXN",
-        "MYR",
-        "NOK",
-        "NZD",
-        "PHP",
-        "PLN",
-        "RON",
-        "SEK",
-        "SGD",
-        "THB",
-        "TRY",
-        "USD",
-    ),
-    "ZAR",
+CURRENCIES = tuple(
+    "AUD BGN BRL CAD CHF CNY CZK DKK EUR GBP HKD HUF IDR ILS INR "
+    "ISK JPY KRW MXN MYR NOK NZD PHP PLN RON SEK SGD THB TRY USD ZAR".split()
 )
 
 RATES_FAILED = "Exchange rates could not be fetched, so prices stay in the currency the pages show."
@@ -103,6 +72,8 @@ class Rates:
     def __init__(self, db: Database, url: str | None) -> None:
         self.db = db
         self.url = url
+        # run id -> when its fetch failed. Kept in memory, not stored: the service may be back later.
+        self._failed: dict[str, float] = {}
 
     def init_schema(self) -> None:
         with self.db.connect() as conn:
@@ -118,9 +89,14 @@ class Rates:
                 "SELECT created_at::date AS day FROM runs WHERE id = %s", (run_id,)
             ).fetchone()
         if row is None:
+            failed = self._failed.get(run_id)
+            if failed is not None and time.monotonic() - failed < RETRY_AFTER:
+                return None
             fetched = self._fetch(made["day"].isoformat() if made else "latest")
             if fetched is None:
+                self._failed[run_id] = time.monotonic()
                 return None
+            self._failed.pop(run_id, None)
             day, rates = fetched
             with self.db.connect() as conn:
                 # Two first reads at once: the no-op update makes RETURNING give the stored row.
@@ -150,9 +126,15 @@ class Rates:
         return day, rates
 
 
+SIGNIFICANT = 6  # digits kept in a converted figure or a rate: a price per token stays far below a cent
+
+
 def _text(value: Decimal) -> str:
-    text = f"{value.quantize(Decimal('0.000001')).normalize():f}" if value else "0"
-    return text.rstrip("0").rstrip(".") if "." in text else text
+    """The figure to SIGNIFICANT digits, never to a fixed number of decimals, in plain notation."""
+    if not value:
+        return "0"
+    rounded = value.quantize(Decimal(1).scaleb(value.adjusted() - SIGNIFICANT + 1)).normalize()
+    return f"{rounded:f}"
 
 
 def convert(

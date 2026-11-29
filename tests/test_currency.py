@@ -215,3 +215,47 @@ def test_a_currency_as_the_page_shows_it_reads_as_its_code() -> None:
     ]
     assert code_of("") is None
     assert code_of("dollars") is None
+
+
+def test_a_per_token_price_keeps_its_precision_when_converted() -> None:
+    """Never rounded to a fixed number of decimals: a price per token is far below a cent."""
+
+    def row(company: str, low: str) -> dict:
+        return {"company": company, "plan": "Pro", "currency": "$", "low": low, "high": low,
+                "working": "", "claim_ids": [], "citations": [], "unknown": None}  # fmt: skip
+
+    groups = [{"unit": "token", "prices": [row("Fernly", "0.0000025"), row("Kundo", "0.0000001")]}]
+    rates = ("2026-11-27", {"EUR": Decimal(1), "USD": Decimal("1.05"), "MYR": Decimal("4.62")})
+    out = convert(groups, "MYR", rates)
+
+    fernly, kundo = out["unit_prices"][0]["prices"]
+    assert (fernly["low"], kundo["low"]) == ("0.000011", "0.00000044")
+
+
+def test_a_failed_rate_fetch_is_tried_once_per_run_not_on_every_read(
+    settings: Settings, fake_llm: FakeLLM, fake_nli: FakeNLI, pages: Pages, fake_web: FakeWeb
+) -> None:
+    """The review opens in US dollars and is read again after each card answer: a service that is down
+    must not make every read wait for its timeout."""
+    failing = _with_rates(settings, fake_web, {"message": "down"}, status=503)
+    with TestClient(create_app(failing)) as client:
+        run = _run(client, fake_llm, pages)
+        reads = [
+            client.get(f"/api/runs/{run['id']}/review", params={"currency": "USD"}).json() for _ in range(3)
+        ]
+
+    assert _rate_calls(fake_web) == 1
+    assert all(r["currency"]["note"].startswith("Exchange rates could not be fetched") for r in reads)
+
+
+def test_with_conversion_switched_off_no_currency_is_offered_and_no_warning_shown(
+    settings: Settings, fake_llm: FakeLLM, fake_nli: FakeNLI, pages: Pages
+) -> None:
+    """RATES_URL=off is a choice, not a failure: the review shows prices as the pages do, with no dropdown."""
+    off = replace(settings, rates_url=None)
+    with TestClient(create_app(off)) as client:
+        run = _run(client, fake_llm, pages)
+        review = client.get(f"/api/runs/{run['id']}/review", params={"currency": "USD"}).json()
+
+    assert (review["currency"], review["currencies"]) == (None, [])
+    assert (_price(review)["currency"], _price(review)["low"]) == ("$", "0.049")

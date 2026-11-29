@@ -2,30 +2,30 @@ import { ChevronDown } from "lucide-react";
 import type { MarketRange, ShownCurrency, UnitPrice, UnitPriceGroup } from "./api";
 
 /** A figure with its currency: a code goes after it ("0.2156 MYR"), a symbol from the page before it
- * ("$0.049"). Never rounded: the value is what code worked out. */
+ * ("$0.049"). Not rounded here: the value is what code worked out (a converted one to 6 significant digits). */
 const money = (currency: string | null, value: string) =>
   currency && /^[A-Z]{3}$/.test(currency) ? `${value} ${currency}` : `${currency ?? ""}${value}`;
-const shown = (p: UnitPrice, value: string) => money(p.currency, value);
+const priceText = (p: UnitPrice, value: string) => money(p.currency, value);
 
 const amount = (p: UnitPrice) =>
   p.low === null || p.high === null
     ? null
     : p.low === p.high
-      ? shown(p, p.low)
-      : `${shown(p, p.low)} to ${shown(p, p.high)}`;
+      ? priceText(p, p.low)
+      : `${priceText(p, p.low)} to ${priceText(p, p.high)}`;
 
 /** Unit prices, one table per pricing unit. Each row shows how it was worked out and the citations it
  * came from. A unit price that could not be worked out says why. It describes the market only. */
 export function UnitPrices({
   groups,
   ranges,
-  shown: inCurrency = null,
+  inCurrency = null,
   currencies = [],
   onCurrency,
 }: {
   groups: UnitPriceGroup[];
   ranges: MarketRange[];
-  shown?: ShownCurrency | null;
+  inCurrency?: ShownCurrency | null;
   currencies?: string[];
   onCurrency?: (code: string | null) => void;
 }) {
@@ -43,7 +43,7 @@ export function UnitPrices({
         {onCurrency && currencies.length > 0 ? (
           <div className="grid justify-items-end gap-1">
             <CurrencySelect value={inCurrency?.code ?? null} currencies={currencies} onChange={onCurrency} />
-            <RateLine shown={inCurrency} />
+            <RateLine inCurrency={inCurrency} />
           </div>
         ) : null}
       </div>
@@ -127,24 +127,24 @@ function CurrencySelect({
 }
 
 /** Where the converted figures come from, under the dropdown: the source, the day and each rate used. */
-function RateLine({ shown }: { shown: ShownCurrency | null }) {
+function RateLine({ inCurrency }: { inCurrency: ShownCurrency | null }) {
   const line = "max-w-[48ch] text-right text-xs text-muted-foreground";
-  if (!shown) return <p className={line}>Prices as shown on the pages.</p>;
+  if (!inCurrency) return <p className={line}>Prices as shown on the pages.</p>;
   // The rate service failed: a red warning right under the dropdown the founder just used.
-  if (shown.note)
+  if (inCurrency.note)
     return (
       <p role="alert" className="max-w-[48ch] text-right text-xs text-destructive">
-        {shown.note}
+        {inCurrency.note}
       </p>
     );
-  const used = Object.entries(shown.rates);
-  if (used.length === 0) return <p className={line}>Prices as shown on the pages ({shown.code}).</p>;
+  const used = Object.entries(inCurrency.rates);
+  if (used.length === 0) return <p className={line}>Prices as shown on the pages ({inCurrency.code}).</p>;
   return (
     <p className={line}>
-      Converted from {used.map(([code]) => code).join(", ")}. Rates from {shown.source},{" "}
-      <span className="font-mono">{shown.date}</span>:{" "}
+      Converted from {used.map(([code]) => code).join(", ")}. Rates from {inCurrency.source},{" "}
+      <span className="font-mono">{inCurrency.date}</span>:{" "}
       <span className="font-mono">
-        {used.map(([code, rate]) => `1 ${code} = ${rate} ${shown.code}`).join("; ")}
+        {used.map(([code, rate]) => `1 ${code} = ${rate} ${inCurrency.code}`).join("; ")}
       </span>
       . A reference rate, not a live quote.
     </p>
