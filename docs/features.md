@@ -18,7 +18,7 @@ For each competitor's plan, code works out what one unit of its pricing unit cos
 
 - Use only prices from claims in the evidence matrix. A conflicting price gives a low and a high unit price, unless the founder picked one source on its review card; then the unit price uses that value. An unknown price gives an unknown unit price, with the reason. Annual-only prices and "contact sales" are unknown, with the reason. An outdated claim is replaced by its newer claim. A unit that matches no other forms its own group.
 - Show how each unit price was worked out, with links to the claims it came from.
-- Compare at most 3 competitors per run (decided 2026-11-29, was 5: fewer model calls on the free tiers, faster runs). The competitor proposal (#11) still allows 5 and must change.
+- Compare at most 3 competitors per run (decided 2026-11-29, was 5: fewer model calls on the free tiers, faster runs). The competitor proposal and confirmation (#11) keep 3 since #22.
 - A unit price describes the market. It never suggests the founder's price (`docs/adr/0002-no-price-recommendation.md`).
 
 Why it may stand out: AI agent pricing mixes seats, credits and usage, so list prices cannot be compared directly. Evidence is in `docs/problem-statement.md`.

@@ -68,10 +68,11 @@ def _tags(items: list[dict]) -> list[str]:
     return [f"{t['kind']}:{t['value']}" for t in items]
 
 
-def test_a_description_yields_up_to_five_proposals_ranked_by_tag_overlap_each_with_its_overlapping_tags(
+def test_a_description_yields_up_to_three_proposals_ranked_by_tag_overlap_each_with_its_overlapping_tags(
     seeded: Settings, fake_llm: FakeLLM
 ) -> None:
-    # The model names four companies; code ranks every knowledge base company by shared tags and keeps five.
+    # The model names four companies; code ranks every knowledge base company by shared tags and keeps the
+    # 3 best, so Ringo, named but sharing one tag, is dropped.
     fake_llm.script = _proposal_model([{"kb_id": i} for i in ("deskly", "tidio", "fernly", "ringo")])
     with TestClient(create_app(seeded)) as client:
         run = propose(client, "An AI support agent for small SaaS businesses, priced per conversation")
@@ -80,13 +81,14 @@ def test_a_description_yields_up_to_five_proposals_ranked_by_tag_overlap_each_wi
     proposal = run["proposal"]
     assert _tags(proposal["product_tags"]) == SUPPORT_SMB_CONVERSATION
     names = [c["name"] for c in proposal["competitors"]]
-    assert names == ["Deskly", "Tidio", "Fernly", "Ringo", "Chatty"]
+    assert names == ["Deskly", "Tidio", "Fernly"]
     tidio = proposal["competitors"][1]
     assert tidio["origin"] == "knowledge base"
     assert tidio["pricing_url"] == "https://tidio.example/pricing"
     assert tidio["what_it_does"] == "AI customer service chatbot"
     assert _tags(tidio["overlap"]) == SUPPORT_SMB_CONVERSATION
-    assert _tags(proposal["competitors"][3]["overlap"]) == ["pricing_unit:conversation"]
+    fernly = proposal["competitors"][2]
+    assert _tags(fernly["overlap"]) == ["does:customer support", "customer:small businesses"]
     assert run["claims"] == []
 
 
@@ -186,7 +188,7 @@ def test_the_founder_can_remove_add_and_replace_competitors_before_the_search(
     assert run["direction_questions"][0]["changed_search"] is True
 
 
-def test_a_competitor_list_is_confirmed_once_by_its_owner_with_one_to_five_competitors(
+def test_a_competitor_list_is_confirmed_once_by_its_owner_with_one_to_three_competitors(
     two_competitors: Settings,
 ) -> None:
     app = create_app(two_competitors)
@@ -196,7 +198,9 @@ def test_a_competitor_list_is_confirmed_once_by_its_owner_with_one_to_five_compe
         one = {"name": "Fernly", "pricing_url": PRICING_URL}
 
         assert client.post(path, json={"competitors": []}).status_code == 422
-        assert client.post(path, json={"competitors": [one] * 6}).status_code == 422
+        too_many = client.post(path, json={"competitors": [one] * 4})
+        assert too_many.status_code == 422
+        assert "at most 3" in too_many.json()["detail"][0]["msg"]
         assert client.post(path, json={"competitors": [{**one, "pricing_url": "fernly"}]}).status_code == 422
         assert stranger.post(path, json={"competitors": [one]}).status_code == 404
         assert client.post(path, json={"competitors": [one]}).status_code == 200
@@ -293,10 +297,4 @@ def test_a_company_found_by_web_search_but_not_in_the_knowledge_base_can_be_prop
     assert found["pricing_url"] == "https://replydesk.example/pricing"
     assert _tags(found["overlap"]) == ["does:customer support", "customer:small businesses"]
     # Ties go to the companies the model named, so Replydesk comes before Fernly (both share two tags).
-    assert [c["name"] for c in run["proposal"]["competitors"]] == [
-        "Deskly",
-        "Tidio",
-        "Replydesk",
-        "Fernly",
-        "Chatty",
-    ]
+    assert [c["name"] for c in run["proposal"]["competitors"]] == ["Deskly", "Tidio", "Replydesk"]

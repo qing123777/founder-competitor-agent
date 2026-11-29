@@ -52,3 +52,52 @@ describe("liveQuoteUrl", () => {
     expect(liveQuoteUrl("https://fernly.example/pricing", "")).toBe("https://fernly.example/pricing");
   });
 });
+
+describe("liveQuoteUrl from the saved page", () => {
+  const url = "https://fernly.example/pricing";
+  const fragment = (quote: string, saved: string) => liveQuoteUrl(url, quote, saved).split(":~:text=")[1];
+
+  it("uses the quote as it is on the page, not as the model wrote it", () => {
+    const saved = "# Pricing\n\nPro\n\n“Unlimited” seats – $49 per month, billed monthly";
+    expect(fragment('"unlimited" seats - $49 per month', saved)).toBe(
+      "%E2%80%9CUnlimited%E2%80%9D%20seats%20%E2%80%93%20%2449%20per%20month",
+    );
+  });
+
+  it("keeps a quote inside one block whole, and leaves Markdown markers out", () => {
+    const saved = "## Basic\n\n- $19 per seat\n\n## Pro\n\n- $49 per seat";
+    expect(fragment("$49 per seat", saved)).toBe("%2449%20per%20seat");
+  });
+
+  it("spans blocks with a start and an end term, each inside one block", () => {
+    const saved = "## Pro\n\n$49 per seat / month";
+    expect(fragment("Pro $49 per seat / month", saved)).toBe("Pro,month");
+    const table =
+      "| Plan | Monthly | Yearly |\n| --- | --- | --- |\n| Pro | $49 | $470 |\n| Team | $99 | $950 |";
+    expect(fragment("Team | $99 | $950", table)).toBe("Team,%24950");
+  });
+
+  it("adds the words before the quote when its start term matches earlier on the page", () => {
+    const saved = "Team plans\n\n| Team | $99 | $950 |";
+    expect(fragment("Team | $99 | $950", saved)).toBe("plans-,Team,%24950");
+    const busy = "| Team | $99 | $990 |\n| Team | $99 | $950 |";
+    expect(fragment("Team | $99 | $950", busy)).toBe("%24990-,Team,%24950");
+  });
+
+  it("splits only table rows into cells, not a line that has a | in its text", () => {
+    expect(fragment("Team plans from $49", "Compare Pro | Team plans from $49")).toBe(
+      "Team%20plans%20from%20%2449",
+    );
+  });
+
+  it("percent-encodes dashes, commas and ampersands", () => {
+    const saved = "Teams & agencies - $29/mo, billed annually";
+    expect(fragment("Teams & agencies - $29/mo, billed annually", saved)).toBe(
+      "Teams%20%26%20agencies%20%2D%20%2429%2Fmo%2C%20billed%20annually",
+    );
+  });
+
+  it("falls back to the quote itself when the saved page does not hold it", () => {
+    expect(fragment("Pro | $49 | monthly", "Pricing")).toBe("Pro,monthly");
+  });
+});

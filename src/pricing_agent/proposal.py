@@ -1,6 +1,6 @@
-"""Competitor proposal: before any price search, the main agent proposes up to 5 competitors, and code ranks
-them by how many knowledge base tags (what it does, customer type, pricing unit) they share with the
-founder's product.
+"""Competitor proposal: before any price search, the main agent proposes competitors, and code ranks them by
+how many knowledge base tags (what it does, customer type, pricing unit) they share with the founder's
+product, keeping the best `MAX_COMPETITORS`.
 
 The main agent reads the founder's description and picks the product's tags, then names candidates from the
 knowledge base and from web search. Code decides the rest: a knowledge base company's tags, website and
@@ -20,7 +20,7 @@ from urllib.parse import urlparse
 
 from pricing_agent.knowledge import TAG_KINDS
 
-MAX_COMPETITORS = 5
+MAX_COMPETITORS = 3
 KB = "knowledge base"
 WEB = "web search"
 
@@ -130,8 +130,8 @@ def rank(
     kb_companies: Sequence[dict[str, Any]],
     searched_hosts: set[str],
 ) -> list[Candidate]:
-    """Up to 5 candidates, most shared tags first; ties go to the ones the model named, in its order, then
-    by name. `kb_companies` are knowledge base rows as `KnowledgeBase.search` returns them."""
+    """Up to `MAX_COMPETITORS` candidates, most shared tags first; ties go to the ones the model named, in its
+    order, then by name. `kb_companies` are knowledge base rows as `KnowledgeBase.search` returns them."""
     by_id = {c["id"]: c for c in kb_companies}
     by_host = {host(f["value"]): c for c in kb_companies for f in c["facts"] if f["field"] == "website"}
     named: dict[str, int] = {}  # candidate key -> the model's order
