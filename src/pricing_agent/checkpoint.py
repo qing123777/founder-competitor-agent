@@ -13,12 +13,13 @@ from typing import Any
 from urllib.parse import urlparse
 
 from pricing_agent import followup, no_price
+from pricing_agent.currency import CURRENCIES, Rates, convert
 from pricing_agent.db import Database
 from pricing_agent.provider_records import record_switches
 from pricing_agent.providers import LLMConfig
 from pricing_agent.review_cards import card_claims, cards
 from pricing_agent.runs import RunService
-from pricing_agent.unit_prices import market_ranges, unit_prices
+from pricing_agent.unit_prices import unit_prices
 
 log = logging.getLogger(__name__)
 
@@ -76,16 +77,19 @@ class CheckpointService:
         llm: LLMConfig,
         hermes_home: str,
         llm_fallbacks: tuple[LLMConfig, ...] = (),
+        rates: Rates | None = None,
     ) -> None:
         self.db = db
         self.runs = runs
         self.llm = llm
         self.hermes_home = hermes_home
         self.llm_fallbacks = llm_fallbacks
+        self.rates = rates or Rates(db, None)
 
     def init_schema(self) -> None:
         with self.db.connect() as conn:
             conn.execute(SCHEMA)
+        self.rates.init_schema()
 
     def _finished_run(self, session_id: str, run_id: str) -> dict[str, Any]:
         run = self.runs.get(session_id=session_id, run_id=run_id)
@@ -95,11 +99,15 @@ class CheckpointService:
             raise RunNotFinished
         return run
 
-    def review(self, *, session_id: str, run_id: str) -> dict[str, Any]:
+    def review(self, *, session_id: str, run_id: str, currency: str | None = None) -> dict[str, Any]:
+        """The run's review. With `currency`, unit prices and ranges are converted into it (the evidence
+        matrix never is); an unknown currency raises `UnknownCurrency`."""
         run = self.runs.get(session_id=session_id, run_id=run_id)
         if run is None:
             raise NotFound
         groups = unit_prices(run["claims"])
+        # Rates only when there is something to convert: a run with no unit prices never calls the service.
+        shown = convert(groups, currency, self.rates.for_run(run_id) if currency and groups else None)
         with self.db.connect() as conn:
             checkpoint = conn.execute(
                 "SELECT decision, reviewed_at FROM checkpoints WHERE run_id = %s", (run_id,)
@@ -112,8 +120,11 @@ class CheckpointService:
         return {
             "checkpoint": _checkpoint_out(checkpoint) if checkpoint else None,
             "followups": [_followup_out(r) for r in rows],
-            "unit_prices": groups,
-            "ranges": market_ranges(groups),
+            "unit_prices": shown["unit_prices"],
+            "ranges": shown["ranges"],
+            # The chosen currency with its rates, their day and their source; None: as the pages show them.
+            "currency": shown["currency"],
+            "currencies": list(CURRENCIES),
             # The founder's answer on each card: a source id, or None to leave it in doubt.
             "cards": cards(run["claims"]),
         }

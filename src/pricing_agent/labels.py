@@ -17,6 +17,7 @@ from datetime import date
 from decimal import Decimal
 from urllib.parse import urlparse
 
+from pricing_agent.currency import code_of
 from pricing_agent.numbers import numbers_in
 from pricing_agent.providers import wayback_day
 
@@ -180,14 +181,11 @@ def _group(claims: Iterable[Evidence]) -> list[list[Evidence]]:
     return groups
 
 
-_SYMBOLS = {"$": "usd", "us$": "usd", "€": "eur", "£": "gbp", "¥": "jpy", "₹": "inr"}
-
-
 def _currency(c: Evidence) -> str | None:
+    """The claim's currency as an ISO code ("$" is USD), or as the page wrote it when it has no code."""
     if not c.currency:
         return None
-    raw = c.currency.casefold().strip()
-    return _SYMBOLS.get(raw, raw)
+    return code_of(c.currency) or c.currency.casefold().strip()
 
 
 def _same_value(a: Evidence, b: Evidence) -> bool:

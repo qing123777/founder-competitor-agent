@@ -160,7 +160,7 @@ Draft fields, with an example matrix: https://claude.ai/artifact/Y5qM7agTqaeksQo
 Decided 2026-11-22:
 - One fact per claim: a price and what the plan includes are separate claims.
 - What a plan includes is stored two ways: numbers (free quota, usage included in a paid plan, seat limits) as amount and unit, usable in the comparable bill; features without a number as one line of text, at most 5 per plan, picked for their overlap with the founder's product.
-- Currency is kept as shown. The comparable bill is worked out in USD only; a price in another currency is shown, with the bill marked "different currency, not directly comparable". No exchange-rate conversion.
+- Currency is kept as shown in the evidence matrix. ~~No exchange-rate conversion~~ (decided 2026-11-22, reversed 2026-11-29 in spec #21, ticket #26): unit prices and ranges can be shown in a currency the founder picks, converted at the day's reference rate from Frankfurter (ECB), shown with the rate and its date. The rate is fetched once per run and stored with it; a currency with no rate stays as shown, with a note. Unit prices open in USD (decided 2026-11-29); when the rates cannot be fetched they stay as shown, with a red warning under the dropdown. One symbol map (`currency.code_of`) serves both the conversion and the label rules.
 - A claim belongs to one run. Each run searches again, since prices change often; older claims are kept as a record, so the founder can see a change (and Module 4 can compare weeks).
 
 ## App shape (decided 2026-11-22)

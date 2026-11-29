@@ -327,6 +327,8 @@ export function stubReviewApi(): ReviewApi {
   let review: Review = {
     checkpoint: null,
     followups: FOLLOWUPS,
+    currency: null,
+    currencies: ["EUR", "GBP", "MYR", "SGD", "USD"],
     cards: [
       {
         id: "c1",

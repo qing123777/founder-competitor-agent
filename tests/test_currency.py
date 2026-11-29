@@ -1,0 +1,217 @@
+"""Unit prices and ranges in another currency (ticket #26), through the Run seam.
+
+A fake Frankfurter on `fake_web` answers the day's reference rates (base EUR). Each test runs a run with a
+$49 plan that includes 1,000 conversations, then reads the review in a chosen currency."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import replace
+from datetime import UTC, date, datetime
+from decimal import Decimal
+
+from fastapi.testclient import TestClient
+
+from pricing_agent.app import create_app
+from pricing_agent.currency import code_of, convert
+from pricing_agent.settings import Settings
+from tests.conftest import (
+    PRICING_URL,
+    FakeLLM,
+    FakeNLI,
+    FakeWeb,
+    Pages,
+    main_and_evaluator,
+    start_run,
+    tool_steps,
+)
+
+RATES = {"amount": 1.0, "base": "EUR", "date": "2026-11-27", "rates": {"USD": 1.05, "MYR": 4.62}}
+PAGE = "<html><body><p>$49 / month</p><p>1,000 conversations / month included</p></body></html>"
+
+
+def _days() -> set[str]:
+    """The run's day as the database may date it (local or UTC), so the fake answers either."""
+    return {date.today().isoformat(), datetime.now(UTC).date().isoformat()}
+
+
+def _with_rates(settings: Settings, web: FakeWeb, body: dict | None = RATES, status: int = 200) -> Settings:
+    for day in _days():
+        web.add(f"/v1/{day}", json.dumps(body), status=status, content_type="application/json")
+    return replace(settings, rates_url=web.base_url + "/v1")
+
+
+def _rate_calls(web: FakeWeb) -> int:
+    return sum(len(web.calls_to(f"/v1/{day}")) for day in _days())
+
+
+def _run(client: TestClient, fake_llm: FakeLLM, pages: Pages) -> dict:
+    pages.add(PRICING_URL, PAGE)
+    plan = {"company": "Fernly", "plan": "Pro"}
+    fake_llm.script = main_and_evaluator(
+        tool_steps(
+            (
+                "record_claim",
+                {
+                    **plan,
+                    "kind": "price",
+                    "value_text": "$49 / month",
+                    "quote": "$49 / month",
+                    "billing": "monthly",
+                },
+            ),
+            (
+                "record_claim",
+                {
+                    **plan,
+                    "kind": "included",
+                    "inclusion": "usage",
+                    "unit": "conversation",
+                    "value_text": "1,000 conversations / month",
+                    "quote": "1,000 conversations / month included",
+                },
+            ),
+        )
+    )
+    return start_run(client)
+
+
+def _price(review: dict) -> dict:
+    [group] = review["unit_prices"]
+    [price] = group["prices"]
+    return price
+
+
+def test_unit_prices_and_ranges_come_back_converted_with_the_rate_its_day_and_source(
+    settings: Settings, fake_llm: FakeLLM, fake_nli: FakeNLI, pages: Pages, fake_web: FakeWeb
+) -> None:
+    with TestClient(create_app(_with_rates(settings, fake_web))) as client:
+        run = _run(client, fake_llm, pages)
+        review = client.get(f"/api/runs/{run['id']}/review", params={"currency": "MYR"}).json()
+        matrix = client.get(f"/api/runs/{run['id']}").json()
+
+    # 1 USD = 4.62 / 1.05 = 4.4 MYR, so $0.049 per conversation is 0.2156 MYR.
+    price = _price(review)
+    assert (price["currency"], price["low"], price["high"]) == ("MYR", "0.2156", "0.2156")
+    assert price["original"] == {"currency": "$", "low": "0.049", "high": "0.049"}
+    [range_] = review["ranges"]
+    assert (range_["currency"], range_["low"], range_["high"]) == ("MYR", "0.2156", "0.2156")
+    assert review["currency"] == {
+        "code": "MYR",
+        "date": "2026-11-27",
+        "source": "Frankfurter (European Central Bank reference rates)",
+        "rates": {"USD": "4.4"},
+        "note": None,
+    }
+    assert "MYR" in review["currencies"]
+    # The evidence matrix keeps the prices as the page shows them.
+    assert {c["currency"] for c in matrix["claims"] if c["kind"] == "price"} == {"$"}
+
+
+def test_with_no_currency_the_unit_prices_stay_as_the_pages_show_them(
+    settings: Settings, fake_llm: FakeLLM, fake_nli: FakeNLI, pages: Pages, fake_web: FakeWeb
+) -> None:
+    with TestClient(create_app(_with_rates(settings, fake_web))) as client:
+        run = _run(client, fake_llm, pages)
+        review = client.get(f"/api/runs/{run['id']}/review").json()
+
+    assert (_price(review)["currency"], _price(review)["low"], review["currency"]) == ("$", "0.049", None)
+    assert _rate_calls(fake_web) == 0  # no rates fetched when none are needed
+
+
+def test_the_rates_are_fetched_once_and_stored_with_the_run(
+    settings: Settings, fake_llm: FakeLLM, fake_nli: FakeNLI, pages: Pages, fake_web: FakeWeb
+) -> None:
+    with TestClient(create_app(_with_rates(settings, fake_web))) as client:
+        run = _run(client, fake_llm, pages)
+        first = client.get(f"/api/runs/{run['id']}/review", params={"currency": "MYR"}).json()
+        # The service moves on; a reload still shows the stored rate.
+        _with_rates(settings, fake_web, {**RATES, "date": "2026-11-28", "rates": {"USD": 1.0, "MYR": 5.0}})
+        again = client.get(f"/api/runs/{run['id']}/review", params={"currency": "MYR"}).json()
+        in_usd = client.get(f"/api/runs/{run['id']}/review", params={"currency": "USD"}).json()
+
+    assert _rate_calls(fake_web) == 1
+    assert _price(again) == _price(first)
+    assert again["currency"]["date"] == "2026-11-27"
+    assert (_price(in_usd)["currency"], _price(in_usd)["low"]) == ("USD", "0.049")
+
+
+def test_a_run_with_no_unit_prices_fetches_no_rates(
+    settings: Settings, fake_llm: FakeLLM, fake_nli: FakeNLI, pages: Pages, fake_web: FakeWeb
+) -> None:
+    """The review opens in US dollars, so every first look asks for a currency: with nothing to convert,
+    the rate service is not called (and a slow or failing one does not hold up the page)."""
+    pages.add(PRICING_URL, PAGE)
+    fake_llm.script = main_and_evaluator(tool_steps())
+    with TestClient(create_app(_with_rates(settings, fake_web))) as client:
+        run = start_run(client)
+        review = client.get(f"/api/runs/{run['id']}/review", params={"currency": "USD"}).json()
+
+    assert review["unit_prices"] == []
+    assert _rate_calls(fake_web) == 0
+
+
+def test_when_the_rate_service_fails_the_figures_stay_in_their_own_currency_with_a_note(
+    settings: Settings, fake_llm: FakeLLM, fake_nli: FakeNLI, pages: Pages, fake_web: FakeWeb
+) -> None:
+    failing = _with_rates(settings, fake_web, {"message": "down"}, status=503)
+    with TestClient(create_app(failing)) as client:
+        run = _run(client, fake_llm, pages)
+        review = client.get(f"/api/runs/{run['id']}/review", params={"currency": "MYR"}).json()
+
+    assert (_price(review)["currency"], _price(review)["low"]) == ("$", "0.049")
+    assert review["currency"]["note"].startswith("Exchange rates could not be fetched")
+
+
+def test_an_unknown_currency_is_refused(
+    settings: Settings, fake_llm: FakeLLM, fake_nli: FakeNLI, pages: Pages, fake_web: FakeWeb
+) -> None:
+    with TestClient(create_app(_with_rates(settings, fake_web))) as client:
+        run = _run(client, fake_llm, pages)
+        unknown = client.get(f"/api/runs/{run['id']}/review", params={"currency": "XYZ"})
+        malformed = client.get(f"/api/runs/{run['id']}/review", params={"currency": "dollars"})
+
+    assert (unknown.status_code, malformed.status_code) == (400, 400)
+
+
+def test_a_price_whose_currency_has_no_rate_stays_in_it_with_a_note() -> None:
+    def row(company: str, currency: str | None, low: str) -> dict:
+        return {"company": company, "plan": "Pro", "currency": currency, "low": low, "high": low,
+                "working": "", "claim_ids": [], "citations": [], "unknown": None}  # fmt: skip
+
+    groups = [{"unit": "seat", "prices": [row("Fernly", "$", "49"), row("Kundo", "₽", "900")]}]
+    rates = ("2026-11-27", {"EUR": Decimal(1), "USD": Decimal("1.05"), "MYR": Decimal("4.62")})
+    out = convert(groups, "MYR", rates)
+
+    fernly, kundo = out["unit_prices"][0]["prices"]
+    assert (fernly["currency"], fernly["low"]) == ("MYR", "215.6")
+    assert (kundo["currency"], kundo["low"]) == ("₽", "900")
+    assert "no reference rate" in kundo["note"]
+    [range_] = out["ranges"]
+    assert (range_["low"], range_["known"], range_["total"]) == ("215.6", 1, 2)
+
+
+def test_an_unknown_currency_is_refused_even_when_the_rate_service_fails(
+    settings: Settings, fake_llm: FakeLLM, fake_nli: FakeNLI, pages: Pages, fake_web: FakeWeb
+) -> None:
+    failing = _with_rates(settings, fake_web, {"message": "down"}, status=503)
+    with TestClient(create_app(failing)) as client:
+        run = _run(client, fake_llm, pages)
+        unknown = client.get(f"/api/runs/{run['id']}/review", params={"currency": "XYZ"})
+
+    assert unknown.status_code == 400
+
+
+def test_a_currency_as_the_page_shows_it_reads_as_its_code() -> None:
+    """One symbol map for the whole agent: the label rules and the conversion read "$" the same way."""
+    assert [code_of(c) for c in ("$", "us$", "US$", "€", "rm", "usd", " EUR ")] == [
+        "USD",
+        "USD",
+        "USD",
+        "EUR",
+        "MYR",
+        "USD",
+        "EUR",
+    ]
+    assert code_of("") is None
+    assert code_of("dollars") is None

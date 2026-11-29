@@ -13,6 +13,7 @@ import os
 import httpx
 import pytest
 
+from pricing_agent.currency import FRANKFURTER_ENDPOINT
 from pricing_agent.fetching import LiveFetcher, Scrapfly
 from pricing_agent.pages import html_to_markdown
 from pricing_agent.provider_config import llm_chain_from_env
@@ -64,3 +65,10 @@ def test_scrapfly_fetch() -> None:
     key = os.environ.get("SCRAPFLY_API_KEY") or pytest.skip("SCRAPFLY_API_KEY not set")
     res = Scrapfly(key).get(PAGE)
     assert "Example Domain" in res.html
+
+
+def test_frankfurter_rates() -> None:
+    res = httpx.get(f"{FRANKFURTER_ENDPOINT}/latest", params={"base": "EUR"}, timeout=10)
+    res.raise_for_status()
+    body = res.json()
+    assert body["base"] == "EUR" and "USD" in body["rates"] and "MYR" in body["rates"]
