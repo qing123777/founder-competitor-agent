@@ -137,7 +137,7 @@ export function CitationPanel({ claim, loadSavedPage, onClose }: Props) {
           ) : null}
           {live ? (
             <a
-              href={liveQuoteUrl(source.url, claim.quote)}
+              href={liveQuoteUrl(source.url, claim.quote, page.status === "loaded" ? page.text : undefined)}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex w-fit items-center gap-1.5 rounded-md border border-input px-3 py-1.5 text-[0.8125rem] font-medium text-ink-strong no-underline transition-colors hover:bg-secondary"

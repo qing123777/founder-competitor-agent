@@ -79,6 +79,21 @@ describe("CitationPanel", () => {
     expect(link.getAttribute("rel")).toContain("noopener");
   });
 
+  it("builds the live link from the saved page once it has loaded, in the page's own words", async () => {
+    const page = "Plans\n\n| Plan | Monthly |\n| --- | --- |\n| Team plans | from $99 |\n| Team | $99 |";
+    render(
+      <CitationPanel
+        claim={claim({ quote: "team | $99" })}
+        loadSavedPage={async () => page}
+        onClose={() => {}}
+      />,
+    );
+    const link = screen.getByRole("link", { name: /Open the live page/ });
+    expect(link.getAttribute("href")).toBe("https://fernly.example/pricing#:~:text=team,%2499");
+    await screen.findByText("Team | $99", { selector: "mark" });
+    expect(link.getAttribute("href")).toBe("https://fernly.example/pricing#:~:text=%2499-,Team,%2499");
+  });
+
   it("shows the source type, access state and read time", () => {
     render(<CitationPanel claim={claim()} loadSavedPage={async () => PAGE} onClose={() => {}} />);
     expect(screen.getByText("official")).toBeTruthy();
