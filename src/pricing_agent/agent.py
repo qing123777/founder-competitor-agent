@@ -29,7 +29,8 @@ from pricing_agent.search import SearchError
 
 log = logging.getLogger(__name__)
 
-TOOLSET = "pricing"  # the price search: record_claim, read_page, check_support
+TOOLSET = "pricing"  # the price search: record_claim, read_page, ask_founder
+EVALUATOR_TOOLSET = "evaluator"  # check_support, relay_question: all an evaluator agent is given
 KNOWLEDGE_TOOLSET = "knowledge"  # search_knowledge_base, for the price search and the proposal
 PROPOSAL_TOOLSET = "proposal"  # search_web, propose_competitors
 # Read-only tools that Hermes may run several at a time when the model calls them in one turn. Hermes runs
@@ -521,14 +522,18 @@ def _ensure_hermes(hermes_home: str) -> None:
     # builds one, so rebinding it paces them all (llm_pace.py).
     builder = bootstrap.build_keepalive_http_client
     bootstrap.build_keepalive_http_client = llm_pace.paced_client_builder(builder)
+    _trim_hermes_prompts()
     registry.register(name="record_claim", toolset=TOOLSET, schema=RECORD_CLAIM_SCHEMA, handler=_record_claim)
     registry.register(name="read_page", toolset=TOOLSET, schema=READ_PAGE_SCHEMA, handler=_read_page)
     registry.register(name="ask_founder", toolset=TOOLSET, schema=ASK_FOUNDER_SCHEMA, handler=_ask_founder)
     registry.register(
-        name="relay_question", toolset=TOOLSET, schema=RELAY_QUESTION_SCHEMA, handler=_relay_question
+        name="relay_question",
+        toolset=EVALUATOR_TOOLSET,
+        schema=RELAY_QUESTION_SCHEMA,
+        handler=_relay_question,
     )
     registry.register(
-        name="check_support", toolset=TOOLSET, schema=CHECK_SUPPORT_SCHEMA, handler=_check_support
+        name="check_support", toolset=EVALUATOR_TOOLSET, schema=CHECK_SUPPORT_SCHEMA, handler=_check_support
     )
     # Read only: the knowledge base's own connection refuses writes.
     registry.register(
@@ -547,6 +552,40 @@ def _ensure_hermes(hermes_home: str) -> None:
         handler=_propose_competitors,
     )
     _registered = True
+
+
+def _trim_hermes_prompts() -> None:
+    """Keep each agent's system prompt to our own prompt. A free model allows few tokens a minute and every
+    request resends the system prompt, which Hermes filled with about 2k tokens of its own: its identity,
+    mid-turn steering, runtime notes, coding advice. Only its note on batching tool calls is kept, since our
+    agents batch `record_claim` and `read_page`. Our prompt is the `ephemeral_system_prompt`, which Hermes
+    adds on top of this at request time.
+
+    An evaluator agent's prompt (Hermes' child prompt) also loaded the project files of the process' working
+    directory (this repo's CLAUDE.md, about 1.2k tokens): it is now built without a workspace, and with the
+    evaluator tools only."""
+    import tools.delegate_tool as delegate
+    from agent.prompt_builder import PARALLEL_TOOL_CALL_GUIDANCE
+    from run_agent import AIAgent
+
+    AIAgent._build_system_prompt = lambda self, system_message=None: PARALLEL_TOOL_CALL_GUIDANCE  # pyright: ignore[reportAttributeAccessIssue]
+    child_prompt = delegate._build_child_system_prompt  # pyright: ignore[reportPrivateUsage]
+
+    def without_workspace(**kwargs: Any) -> str:
+        return child_prompt(**{**kwargs, "workspace_path": None})
+
+    delegate._build_child_system_prompt = without_workspace  # pyright: ignore[reportPrivateUsage]
+
+    # Hermes gives a child agent all of its parent's toolsets (there is no per-task choice), so a price
+    # search's evaluator agent got record_claim, read_page and the rest too: ~860 tokens it never used.
+    child_toolsets = delegate._resolve_child_toolsets  # pyright: ignore[reportPrivateUsage]
+
+    def evaluator_tools_only(parent_agent: Any, toolsets: Any, *args: Any, **kwargs: Any) -> Any:
+        if EVALUATOR_TOOLSET in (getattr(parent_agent, "enabled_toolsets", None) or ()):
+            toolsets = [EVALUATOR_TOOLSET]
+        return child_toolsets(parent_agent, toolsets, *args, **kwargs)
+
+    delegate._resolve_child_toolsets = evaluator_tools_only  # pyright: ignore[reportPrivateUsage]
 
 
 def _wait_for_evaluators(session: str, budget: RunBudget) -> None:
@@ -650,7 +689,8 @@ def find_and_check_claims(
     _ensure_hermes(hermes_home)
     session = f"run-{run_id}" if part == 0 else f"run-{run_id}-{part}"
     chain = LLMChain(llm, fallbacks, on_switch)
-    agent = _main_agent(llm, chain, session, SYSTEM_PROMPT, [TOOLSET, KNOWLEDGE_TOOLSET], 20)
+    toolsets = [TOOLSET, EVALUATOR_TOOLSET, KNOWLEDGE_TOOLSET]
+    agent = _main_agent(llm, chain, session, SYSTEM_PROMPT, toolsets, 20)
     run = _Run(agent, record, check, read, budget, on_hand, ask)
     with _lock:
         _runs[session] = run

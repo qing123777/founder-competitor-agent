@@ -158,3 +158,23 @@ def test_a_429_wait_is_printed_to_the_server_log(
         start_run(client)
 
     assert re.search(r"HTTP 429; waiting \d+\.\ds", capsys.readouterr().err)
+
+
+def test_each_model_request_carries_only_what_its_agent_needs(
+    settings: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    """A free model allows few tokens a minute, and every request resends its system prompt and tools. Hermes'
+    generic blocks (its identity, steering, runtime notes) and this repo's CLAUDE.md made up most of it, and
+    the evaluator agent got tools it never calls."""
+    pricing_page_and_model(pages, fake_llm)
+    with TestClient(create_app(settings)) as client:
+        run = start_run(client)
+
+    assert run["status"] == "done", run
+    evaluator = [body for body in fake_llm.requests if is_evaluator_request(body)]
+    assert evaluator and len(evaluator) < len(fake_llm.requests)
+    for body in fake_llm.requests:
+        system = "\n".join(m["content"] for m in body["messages"] if m["role"] == "system")
+        assert "Hermes" not in system and "CLAUDE.md" not in system, system[:300]
+    for body in evaluator:
+        assert sorted(t["function"]["name"] for t in body["tools"]) == ["check_support", "relay_question"]
