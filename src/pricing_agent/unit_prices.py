@@ -15,6 +15,7 @@ the API shows them. The rules:
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -218,3 +219,41 @@ def _merged(entries: list[tuple[str, dict[str, Any]]]) -> list[tuple[str, dict[s
             },
         )
     return [(u, {k: v for k, v in e.items() if k != "_conflicting"}) for u, e in [*known.values(), *unknown]]
+
+
+def ranges(groups: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The market price range of each pricing unit (ticket #24): the lowest low and the highest high among
+    the competitors whose unit price is known, "known for N of M" where M counts every competitor with a
+    price in that unit, and the others listed apart with their reasons. Unit prices in another currency
+    than the unit's most common one count as unknown until they can be converted. It describes the market
+    and does not suggest a price."""
+    out: list[dict[str, Any]] = []
+    for group in groups:
+        prices = group["prices"]
+        currencies = Counter(p["currency"] for p in prices if not p["unknown"])
+        currency = currencies.most_common(1)[0][0] if currencies else None
+        known = [p for p in prices if not p["unknown"] and p["currency"] == currency]
+        companies = list(dict.fromkeys(p["company"] for p in prices))
+        known_companies = {p["company"] for p in known}
+        unknown = []
+        for company in companies:
+            if company in known_companies:
+                continue
+            reasons = [
+                p["unknown"] or f"price in {p['currency'] or 'another currency'}, not {currency}"
+                for p in prices
+                if p["company"] == company
+            ]
+            unknown.append({"company": company, "reasons": list(dict.fromkeys(reasons))})
+        out.append(
+            {
+                "unit": group["unit"],
+                "currency": currency,
+                "low": _text(min(Decimal(p["low"]) for p in known)) if known else None,
+                "high": _text(max(Decimal(p["high"]) for p in known)) if known else None,
+                "known": len(known_companies),
+                "total": len(companies),
+                "unknown": unknown,
+            }
+        )
+    return out

@@ -17,6 +17,7 @@ for; this page adds the run's path through them, the tests, and the Hermes code 
 5. Limits (`limits.py` `RunBudget`) wrap all of it; `llm_pace.py` keeps every model request under the
    provider's per-minute limit and caps evaluator agents running at once; `progress.py` writes the live
    events; `checkpoint.py` and `followup.py` run after the run ends. `checkpoint.review` adds `unit_prices`
+   and their market price `ranges`
    (`unit_prices.py`, pure code over the labelled claims) to the review response.
 
 `runs.py` is about 1,000 lines: search it for the method name above instead of reading it top to bottom.

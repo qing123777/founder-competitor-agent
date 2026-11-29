@@ -1,4 +1,4 @@
-import type { UnitPrice, UnitPriceGroup } from "./api";
+import type { MarketRange, UnitPrice, UnitPriceGroup } from "./api";
 
 const shown = (p: UnitPrice, value: string) => `${p.currency ?? ""}${value}`;
 
@@ -11,7 +11,7 @@ const amount = (p: UnitPrice) =>
 
 /** Unit prices, one table per pricing unit. Each row shows how it was worked out and the citations it
  * came from. A unit price that could not be worked out says why. It describes the market only. */
-export function UnitPrices({ groups }: { groups: UnitPriceGroup[] }) {
+export function UnitPrices({ groups, ranges }: { groups: UnitPriceGroup[]; ranges: MarketRange[] }) {
   if (groups.length === 0) return null;
   return (
     <section aria-label="Unit prices" className="grid gap-4">
@@ -27,6 +27,7 @@ export function UnitPrices({ groups }: { groups: UnitPriceGroup[] }) {
           <h3 className="text-sm font-semibold text-ink-strong">
             {g.unit === "unit not stated" ? "Unit not stated" : `Per ${g.unit}`}
           </h3>
+          <Range range={ranges.find((r) => r.unit === g.unit)} />
           <div className="overflow-x-auto">
             <table className="w-full min-w-[32rem] text-left text-sm">
               <thead className="text-xs text-muted-foreground">
@@ -61,6 +62,47 @@ export function UnitPrices({ groups }: { groups: UnitPriceGroup[] }) {
           </div>
         </div>
       ))}
+    </section>
+  );
+}
+
+/** The market price range of one pricing unit, next to its table. It describes the market only. */
+function Range({ range }: { range: MarketRange | undefined }) {
+  if (!range || range.unit === "unit not stated") return null;
+  const money = (v: string) => `${range.currency ?? ""}${v}`;
+  const span =
+    range.low === null || range.high === null
+      ? null
+      : range.low === range.high
+        ? money(range.low)
+        : `${money(range.low)} to ${money(range.high)}`;
+  return (
+    <section
+      aria-label={`Market price range per ${range.unit}`}
+      className="grid gap-1 rounded-md bg-muted px-3 py-2 text-sm"
+    >
+      <p>
+        <span className="text-muted-foreground">Market price range: </span>
+        {span ? (
+          <span className="font-mono tabular-nums text-ink-strong">{span}</span>
+        ) : (
+          <span className="text-muted-foreground">no unit price known</span>
+        )}
+        <span className="text-muted-foreground">
+          {" "}
+          · known for {range.known} of {range.total}
+        </span>
+      </p>
+      {range.unknown.length > 0 ? (
+        <ul className="text-xs text-muted-foreground">
+          {range.unknown.map((u) => (
+            <li key={u.company}>
+              Not in the range: <span className="font-medium text-foreground">{u.company}</span>,{" "}
+              {u.reasons.join("; ")}
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </section>
   );
 }

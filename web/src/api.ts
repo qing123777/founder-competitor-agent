@@ -206,10 +206,23 @@ export interface UnitPriceGroup {
   prices: UnitPrice[];
 }
 
+/** One pricing unit's market price range: the lowest and highest known unit prices, how many competitors
+ * those are, and the competitors whose unit price is unknown, with the reasons. */
+export interface MarketRange {
+  unit: string;
+  currency: string | null;
+  low: string | null;
+  high: string | null;
+  known: number;
+  total: number;
+  unknown: { company: string; reasons: string[] }[];
+}
+
 export interface Review {
   checkpoint: CheckIn | null;
   followups: FollowUp[];
   unit_prices: UnitPriceGroup[];
+  ranges: MarketRange[];
 }
 
 export async function getReview(runId: string): Promise<Review> {

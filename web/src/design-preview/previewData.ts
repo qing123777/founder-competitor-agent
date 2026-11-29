@@ -356,6 +356,17 @@ export function stubReviewApi(): ReviewApi {
         ],
       },
     ],
+    ranges: [
+      {
+        unit: "conversation",
+        currency: "$",
+        low: "0.049",
+        high: "0.049",
+        known: 1,
+        total: 1,
+        unknown: [],
+      },
+    ],
   };
   return {
     getReview: async () => review,

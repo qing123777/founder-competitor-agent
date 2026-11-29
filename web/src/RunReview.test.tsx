@@ -41,7 +41,7 @@ describe("RunReview", () => {
   afterEach(cleanup);
 
   it("waits at the human checkpoint until the founder presses I've reviewed this", async () => {
-    const api = fakeApi({ checkpoint: null, followups: [], unit_prices: [] });
+    const api = fakeApi({ checkpoint: null, followups: [], unit_prices: [], ranges: [] });
     render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
 
     const checkpoint = await screen.findByRole("region", { name: "Human checkpoint" });
@@ -53,7 +53,7 @@ describe("RunReview", () => {
   });
 
   it("stores a typed decision", async () => {
-    const api = fakeApi({ checkpoint: null, followups: [], unit_prices: [] });
+    const api = fakeApi({ checkpoint: null, followups: [], unit_prices: [], ranges: [] });
     render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
 
     const checkpoint = await screen.findByRole("region", { name: "Human checkpoint" });
@@ -73,6 +73,7 @@ describe("RunReview", () => {
       checkpoint: { decision: null, reviewed_at: "2026-11-22T10:00:00Z" },
       followups: [],
       unit_prices: [],
+      ranges: [],
     });
     render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
 
@@ -80,7 +81,7 @@ describe("RunReview", () => {
   });
 
   it("answers a follow-up with its citations", async () => {
-    const api = fakeApi({ checkpoint: null, followups: [], unit_prices: [] });
+    const api = fakeApi({ checkpoint: null, followups: [], unit_prices: [], ranges: [] });
     render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
 
     const box = await screen.findByRole("region", { name: "Follow-up questions" });
@@ -102,6 +103,7 @@ describe("RunReview", () => {
         followUp({ kind: "new_run", answer: "Started a new run.", citations: [], new_run_id: "r2" }),
       ],
       unit_prices: [],
+      ranges: [],
     });
     render(<RunReview runId="r1" onOpenRun={onOpenRun} api={api} />);
 
@@ -127,6 +129,7 @@ describe("unit prices on the review", () => {
           ],
         },
       ],
+      ranges: [],
     });
     render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
 
@@ -138,5 +141,35 @@ describe("unit prices on the review", () => {
     expect(within(table).getByText("$0.04 to $0.06")).toBeTruthy();
     expect(within(table).getByText("Unknown")).toBeTruthy();
     expect(within(table).getByText("annual price only")).toBeTruthy();
+  });
+});
+
+describe("market price range on the review", () => {
+  afterEach(cleanup);
+
+  it("shows each range next to its group, with how many competitors it covers and the unknown ones", async () => {
+    const api = fakeApi({
+      checkpoint: null,
+      followups: [],
+      unit_prices: [{ unit: "seat", prices: [unitPrice({ low: "29", high: "29" })] }],
+      ranges: [
+        {
+          unit: "seat",
+          currency: "$",
+          low: "29",
+          high: "49",
+          known: 2,
+          total: 3,
+          unknown: [{ company: "Gorgias", reasons: ["contact sales: no price on the page"] }],
+        },
+      ],
+    });
+    render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
+
+    const range = await screen.findByRole("region", { name: "Market price range per seat" });
+    expect(within(range).getByText("$29 to $49")).toBeTruthy();
+    expect(within(range).getByText(/known for 2 of 3/)).toBeTruthy();
+    expect(within(range).getByText(/contact sales/)).toBeTruthy();
+    expect(within(range).queryByText(/recommend|should|suggest/i)).toBeNull();
   });
 });
