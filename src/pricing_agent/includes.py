@@ -1,7 +1,7 @@
 """What a plan includes (ticket #7), read by code from the claim the main agent records.
 
 A number a plan includes (usage included in a paid plan, a free quota, a seat limit) keeps its amount and
-unit, so the comparable bill can use it. A feature with no number is one line of text, with no amount, and a
+unit, so unit prices can use it. A feature with no number is one line of text, with no amount, and a
 plan keeps at most `MAX_FEATURES` of them (the main agent is told to pick those closest to the founder's
 product; code enforces the cap).
 """

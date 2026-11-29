@@ -326,7 +326,39 @@ const FOLLOWUPS: FollowUp[] = [
 
 /** A review API that keeps everything in memory, for the preview. */
 export function stubReviewApi(): ReviewApi {
-  let review: Review = { checkpoint: null, followups: FOLLOWUPS };
+  let review: Review = {
+    checkpoint: null,
+    followups: FOLLOWUPS,
+    unit_prices: [
+      {
+        unit: "conversation",
+        prices: [
+          {
+            company: "Fernly",
+            plan: "Pro",
+            currency: "$",
+            low: "0.049",
+            high: "0.049",
+            working: "monthly price $49 ÷ 1000 conversation included = $0.049 per conversation",
+            claim_ids: ["c1", "c2"],
+            citations: [1, 2],
+            unknown: null,
+          },
+          {
+            company: "Fernly",
+            plan: "Enterprise",
+            currency: null,
+            low: null,
+            high: null,
+            working: null,
+            claim_ids: ["c3"],
+            citations: [3],
+            unknown: "contact sales: no price on the page",
+          },
+        ],
+      },
+    ],
+  };
   return {
     getReview: async () => review,
     checkIn: async (_id, decision) => {
