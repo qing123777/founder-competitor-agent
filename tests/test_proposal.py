@@ -90,6 +90,20 @@ def test_a_description_yields_up_to_five_proposals_ranked_by_tag_overlap_each_wi
     assert run["claims"] == []
 
 
+def test_the_model_sees_our_tools_directly_not_behind_hermes_tool_search(
+    seeded: Settings, fake_llm: FakeLLM
+) -> None:
+    # Found on the first real run (2026-11-29): Hermes hid our tools behind tool_search / tool_call, and the
+    # model had to pass every call as a JSON string, which it got wrong, so no competitor was proposed.
+    fake_llm.script = _proposal_model([{"kb_id": "tidio"}])
+    with TestClient(create_app(seeded)) as client:
+        propose(client)
+
+    offered = {t["function"]["name"] for t in fake_llm.requests[0].get("tools", [])}
+    assert {"search_knowledge_base", "search_web", "propose_competitors"} <= offered
+    assert not offered & {"tool_search", "tool_describe", "tool_call"}
+
+
 @pytest.fixture
 def two_competitors(settings: Settings, tmp_path: Path, fake_llm: FakeLLM, pages: Pages) -> Settings:
     """Fernly's pricing page is saved and the main agent records its Pro price; Tidio's page has no saved

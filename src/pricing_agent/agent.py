@@ -478,6 +478,10 @@ def _ensure_hermes(hermes_home: str) -> None:
     os.environ.setdefault("HERMES_HOME", hermes_home)
     os.environ.setdefault("HERMES_DISABLE_PLUGINS", "1")
     os.makedirs(os.environ["HERMES_HOME"], exist_ok=True)
+    # Hermes otherwise hides tools it does not know behind tool_search / tool_call, where the model must
+    # pass each call as a JSON string; a free model got that wrong on the first real run. This home is ours.
+    with open(os.path.join(os.environ["HERMES_HOME"], "config.yaml"), "w", encoding="utf-8") as f:
+        f.write('tools:\n  tool_search:\n    enabled: "off"\n')
     import agent.tool_dispatch_helpers as dispatch
     import tools.delegate_tool  # noqa: F401  (registers delegate_task)
     from tools.registry import registry
