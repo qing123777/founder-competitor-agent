@@ -335,9 +335,7 @@ def test_a_claim_the_quote_does_not_support_is_not_cross_checked(
 ) -> None:
     _third_party_enterprise(pages)
     fake_llm.script = main_and_evaluator(
-        tool_steps(
-            _read(G2_URL), _price("Enterprise", "$199 per month", "Fernly Enterprise is free.", G2_URL)
-        )
+        tool_steps(_read(G2_URL), _price("Enterprise", "$299 per month", G2_QUOTE, G2_URL))
     )
     with TestClient(create_app(_searching(settings, fake_web, PLANS_URL))) as client:
         run = _run(client)

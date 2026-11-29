@@ -24,6 +24,7 @@ from fastapi.testclient import TestClient
 from psycopg import sql
 
 from pricing_agent.llm_pace import LLMPace
+from pricing_agent.pages import MAX_QUOTE_SENTENCES
 from pricing_agent.settings import Settings
 
 
@@ -130,7 +131,7 @@ def cite(body: dict, quote: str, source_url: str | None = None) -> list[int]:
     each other that hold it. Fails the test when the page has no such sentences."""
     shown = _page_shown(body, source_url)
     want = _squash(quote)
-    for size in range(1, 6):
+    for size in range(1, MAX_QUOTE_SENTENCES + 1):
         for first in sorted(shown):
             run = [shown.get(first + i) for i in range(size)]
             if None not in run and want in _squash(" ".join(run)):  # type: ignore[arg-type]
@@ -141,16 +142,12 @@ def cite(body: dict, quote: str, source_url: str | None = None) -> list[int]:
 def cited(spec: dict, body: dict) -> dict:
     """The model's reply with each record_claim written by sentence numbers, as the main agent sends it. A
     script may write a claim's `quote` instead: the fake model then names the sentences of the page it was
-    shown that hold it, or none when no sentences do (the claim is then refused)."""
+    shown that hold it. A quote no sentences hold fails the test: name wrong sentences with `sentences`."""
     calls = []
     for call in spec.get("tool_calls") or []:
         args = json.loads(call["function"]["arguments"])
         if call["function"]["name"] == "record_claim" and "quote" in args and "sentences" not in args:
-            quote = args.pop("quote")
-            try:
-                args["sentences"] = cite(body, quote, args.get("source_url"))
-            except AssertionError:
-                args["sentences"] = []
+            args["sentences"] = cite(body, args.pop("quote"), args.get("source_url"))
             call = {**call, "function": {**call["function"], "arguments": json.dumps(args)}}
         calls.append(call)
     return {**spec, "tool_calls": calls} if calls else spec
@@ -165,7 +162,7 @@ def is_evaluator_request(body: dict) -> bool:
     return "Support check for claim_id" in str(body.get("messages", []))
 
 
-def record_claim_then_stop(**claim: str) -> Script:
+def record_claim_then_stop(**claim: object) -> Script:
     """A model that records one claim with the given fields, then ends its turn."""
 
     def script(body: dict) -> dict:

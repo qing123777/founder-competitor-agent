@@ -49,7 +49,8 @@ def html_to_markdown(html: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
-# A sentence ends at . ! or ? followed by a space; "$49.00" and "e.g.x" stay whole.
+# A sentence ends at . ! or ? followed by a space, so "$49.00" stays whole. An abbreviation such as "e.g. "
+# also ends one: the agent then names one more sentence, which costs nothing.
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 _TABLE_RULE = re.compile(r"^\|?[\s:|-]+\|?$")  # a Markdown table's header rule, such as | --- | --- |
 MAX_QUOTE_SENTENCES = 5  # the NLI model reads the quote and the claim within 512 tokens
@@ -86,14 +87,13 @@ def quote_from(text: str, numbers: object) -> str:
     """The quote a claim's sentence numbers name, copied word for word from the saved page text, from the
     first sentence to the last. Raises NoSuchSentences, with the reason for the main agent."""
     spans = sentences(text)
-    if isinstance(numbers, int | float):
+    if isinstance(numbers, int) and not isinstance(numbers, bool):
         numbers = [numbers]
     if not isinstance(numbers, list) or not numbers:
         raise NoSuchSentences("Give the numbers of the sentences that state the value, such as [3].")
-    try:
-        picked = sorted({int(n) for n in numbers})
-    except (TypeError, ValueError):
-        raise NoSuchSentences("Sentence numbers must be whole numbers, such as [3, 4].") from None
+    if not all(isinstance(n, int) and not isinstance(n, bool) for n in numbers):
+        raise NoSuchSentences("Sentence numbers must be whole numbers, such as [3, 4].")
+    picked = sorted(set(numbers))
     missing = [n for n in picked if not 1 <= n <= len(spans)]
     if missing:
         raise NoSuchSentences(

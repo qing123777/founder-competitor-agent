@@ -13,10 +13,10 @@ from tests.conftest import (
     FakeLLM,
     FakeNLI,
     Pages,
-    cite,
     main_and_evaluator,
     start_run,
     tool_call,
+    tool_steps,
 )
 
 PAGE = """<html><body><h1>Pricing</h1>
@@ -30,7 +30,7 @@ PRO_ROW = "| Pro | $49 per seat – “billed monthly” |"
 
 class Records:
     """A main agent that records one claim from the page it was shown, then ends its turn. The claim names
-    its `sentences`, or gives a `quote` that the model finds on the numbered page."""
+    its `sentences`, or gives a `quote` that the fake model cites by number (`cited` in conftest.py)."""
 
     def __init__(self, **claim: object) -> None:
         self.claim = claim
@@ -42,10 +42,7 @@ class Records:
         self.shown.append(
             "\n".join(str(m.get("content")) for m in body["messages"] if m.get("role") == "user")
         )
-        args = dict(self.claim)
-        if "quote" in args:
-            args["sentences"] = cite(body, str(args.pop("quote")))
-        return {"tool_calls": [tool_call("record_claim", args)]}
+        return {"tool_calls": [tool_call("record_claim", self.claim)]}  # a quote is cited by the fake
 
 
 def _run(settings: Settings, fake_llm: FakeLLM, main: Callable[[dict], dict]) -> dict:
@@ -85,7 +82,7 @@ def test_a_sentence_number_not_on_the_page_is_refused_and_no_claim_is_recorded(
     main = Records(company="Fernly", plan="Pro", kind="price", value_text="$49 per seat", sentences=[99])
     run = _run(settings, fake_llm, main)
 
-    assert all(c["plan"] != "Pro" for c in run["claims"]), run["claims"]
+    assert run["claims"] == []
     assert any("Sentence 99 is not on that page" in t for t in _told(fake_llm)), _told(fake_llm)
 
 
@@ -97,7 +94,7 @@ def test_sentences_that_are_not_next_to_each_other_are_refused(
     main = Records(company="Fernly", plan="Pro", kind="price", value_text="$49 per seat", sentences=[2, 5])
     run = _run(settings, fake_llm, main)
 
-    assert all(c["plan"] != "Pro" for c in run["claims"]), run["claims"]
+    assert run["claims"] == []
     assert any("next to each other" in t for t in _told(fake_llm)), _told(fake_llm)
 
 
@@ -155,3 +152,25 @@ def test_a_quote_of_several_sentences_is_on_the_saved_page_the_citation_panel_sh
     assert claim["quote"] == f"| Plan | Price |\n| --- | --- |\n{PRO_ROW}"
     assert claim["quote"] in page
     assert claim["label"] == "verified", claim
+
+
+def test_a_page_opened_with_read_page_is_numbered_and_a_claim_from_it_is_quoted_from_it(
+    settings: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    faq = pages.add("https://fernly.example/faq", "<p>Seats are added any time. Team costs $99 per seat.</p>")
+    pages.add(PRICING_URL, PAGE)
+    claim = {"company": "Fernly", "plan": "Team", "kind": "price", "value_text": "$99 per seat"}
+    fake_llm.script = main_and_evaluator(
+        tool_steps(
+            ("read_page", {"url": faq}), ("record_claim", {**claim, "sentences": [2], "source_url": faq})
+        )
+    )
+    with TestClient(create_app(settings)) as client:
+        run = start_run(client)
+
+    opened = [t for t in _told(fake_llm) if faq in t]
+    assert "[1] Seats are added any time.\\n[2] Team costs $99 per seat." in opened[0]  # JSON-escaped
+    [team] = [c for c in run["claims"] if c["plan"] == "Team"]
+    assert team["quote"] == "Team costs $99 per seat."
+    assert team["source"]["url"] == faq
+    assert team["label"] == "verified", team

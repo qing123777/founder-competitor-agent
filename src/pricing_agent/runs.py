@@ -592,7 +592,9 @@ class RunService:
                 source = sources.get(source_url)
             if source is None or source.text is None:
                 raise UnknownSource(NOT_READ)
-            try:  # the quote is the page's own sentences, never text the model retyped
+            # The quote is the page's own sentences, never text the model retyped. Set on the caller's dict,
+            # which the evaluator agent's task shows.
+            try:
                 fields["quote"] = quote_from(source.text, fields.pop("sentences", None))
             except NoSuchSentences as exc:
                 raise ClaimRefused(str(exc)) from None
