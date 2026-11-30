@@ -25,7 +25,7 @@ FREE_QUOTA = "free quota"
 SEATS = "seats"
 FEATURE = "feature"
 INCLUSIONS = (USAGE, FREE_QUOTA, SEATS, FEATURE)
-MAX_FEATURES = 5
+MAX_FEATURES = 2  # 5 gave 28 claims for one company on a real run (#30)
 FEATURE_CAP = (
     f"This plan already has {MAX_FEATURES} key features: no more are kept. Record only the "
     f"{MAX_FEATURES} closest to the founder's product."
