@@ -19,7 +19,7 @@ from pricing_agent.provider_records import record_switches
 from pricing_agent.providers import LLMConfig
 from pricing_agent.review_cards import card_claims, cards
 from pricing_agent.runs import RunService
-from pricing_agent.unit_prices import unit_prices
+from pricing_agent.unit_prices import unit_prices, worked_out_amounts
 
 log = logging.getLogger(__name__)
 
@@ -177,7 +177,10 @@ class CheckpointService:
             kind, answer, citations = "no_price", no_price.POINTER_TO_EVIDENCE, all_citations
         else:
             history = self.review(session_id=session_id, run_id=run_id)["followups"]
-            prompt = followup.evidence_prompt(run["product_description"], claims, history, message)
+            unit_price_groups = unit_prices(claims)
+            prompt = followup.evidence_prompt(
+                run["product_description"], claims, history, message, unit_price_groups
+            )
             choice, text = followup.choose(
                 llm=self.llm,
                 fallbacks=self.llm_fallbacks,
@@ -207,6 +210,7 @@ class CheckpointService:
                 asked_ids = {_as_int(a) for a in (asked if isinstance(asked, list) else [asked])}
                 citations = [c for c in all_citations if c in asked_ids]
             evidence = [f"{c['value_text']} {c.get('quote', '')}" for c in claims]
+            evidence += worked_out_amounts(unit_price_groups)
             if no_price.suggests_a_price(answer, evidence):
                 log.warning("follow-up reply suggested a price and was replaced: %r", answer)
                 kind, answer = "no_price", no_price.POINTER_TO_EVIDENCE

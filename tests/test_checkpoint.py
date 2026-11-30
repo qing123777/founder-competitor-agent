@@ -10,10 +10,13 @@ from fastapi.testclient import TestClient
 from pricing_agent.app import create_app
 from pricing_agent.settings import Settings
 from tests.conftest import (
+    PRICING_URL,
     FakeLLM,
     Pages,
     follow_up_model,
+    main_and_evaluator,
     pricing_page_and_model,
+    tool_steps,
     wait_for,
 )
 from tests.test_run import _run
@@ -299,6 +302,59 @@ def test_an_answer_quoting_a_competitors_price_from_the_evidence_is_kept(
 
     assert reply["kind"] == "answer"
     assert reply["answer"] == "Fernly's Pro plan is $49 per seat / month."
+
+
+def _run_with_a_unit_price(client: TestClient, pages: Pages, fake_llm: FakeLLM) -> dict:
+    """A $49 plan that includes 1,000 conversations: code works out $0.049 per conversation."""
+    pages.add(
+        PRICING_URL, "<html><body><p>$49 / month</p><p>1,000 conversations / month included</p></body></html>"
+    )
+    plan = {"company": "Fernly", "plan": "Pro"}
+    fake_llm.script = main_and_evaluator(
+        tool_steps(
+            ("record_claim", {**plan, "kind": "price", "value_text": "$49 / month", "quote": "$49 / month",
+                              "billing": "monthly"}),
+            ("record_claim", {**plan, "kind": "included", "inclusion": "usage", "unit": "conversation",
+                              "value_text": "1,000 conversations / month",
+                              "quote": "1,000 conversations / month included"}),
+        )
+    )  # fmt: skip
+    run = _run(client)
+    assert run["status"] == "done", run
+    return run
+
+
+def test_an_answer_quoting_a_unit_price_worked_out_by_code_is_kept(
+    settings: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    """$0.049 is in no claim, but code worked it out from two of them: it is evidence, not the agent's
+    own number (bug #35)."""
+    with TestClient(create_app(settings)) as client:
+        run = _run_with_a_unit_price(client, pages, fake_llm)
+        fake_llm.requests.clear()
+        fake_llm.script = follow_up_model(
+            "answer_from_evidence",
+            {"answer": "Fernly Pro works out at $0.049 per conversation.", "citations": [1, 2]},
+        )
+        reply = _ask(client, run["id"], "What does one conversation cost on Fernly?")
+
+    assert (reply["kind"], reply["answer"]) == ("answer", "Fernly Pro works out at $0.049 per conversation.")
+    # The model is shown the unit prices, so it quotes them rather than dividing on its own.
+    assert "0.049 per conversation" in str(fake_llm.requests[0]["messages"])
+
+
+def test_an_amount_near_a_unit_price_is_still_replaced(
+    settings: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    with TestClient(create_app(settings)) as client:
+        run = _run_with_a_unit_price(client, pages, fake_llm)
+        fake_llm.script = follow_up_model(
+            "answer_from_evidence", {"answer": "That is about $0.05 per conversation.", "citations": [1]}
+        )
+        reply = _ask(client, run["id"], "What does one conversation cost on Fernly?")
+
+    assert reply["kind"] == "no_price"
+    assert not MONEY.search(reply["answer"])
 
 
 def test_a_model_that_answers_without_a_tool_still_goes_through_the_price_check(

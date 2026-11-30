@@ -20,6 +20,7 @@ from typing import Any
 import httpx
 
 from pricing_agent.db import Database
+from pricing_agent.numbers import significant
 from pricing_agent.unit_prices import market_ranges
 
 log = logging.getLogger(__name__)
@@ -126,15 +127,9 @@ class Rates:
         return day, rates
 
 
-SIGNIFICANT = 6  # digits kept in a converted figure or a rate: a price per token stays far below a cent
-
-
 def _text(value: Decimal) -> str:
-    """The figure to SIGNIFICANT digits, never to a fixed number of decimals, in plain notation."""
-    if not value:
-        return "0"
-    rounded = value.quantize(Decimal(1).scaleb(value.adjusted() - SIGNIFICANT + 1)).normalize()
-    return f"{rounded:f}"
+    """The figure to `numbers.SIGNIFICANT` digits, in plain notation."""
+    return f"{significant(value):f}"
 
 
 def convert(

@@ -16,6 +16,7 @@ from typing import Any, cast
 
 from pricing_agent.llm_chain import LLMChain, SwitchSink
 from pricing_agent.providers import LLMConfig
+from pricing_agent.unit_prices import known_prices
 
 TOOLSET = "followup"
 
@@ -106,8 +107,14 @@ def _ensure_tools(hermes_home: str) -> None:
 
 
 def evidence_prompt(
-    product_description: str, claims: list[dict[str, Any]], history: list[dict[str, Any]], message: str
+    product_description: str,
+    claims: list[dict[str, Any]],
+    history: list[dict[str, Any]],
+    message: str,
+    unit_price_groups: list[dict[str, Any]],
 ) -> str:
+    """The follow-up's context: the run's claims, and the unit prices code worked out from them, so the
+    model quotes those rather than dividing on its own."""
     lines = [f"Founder's product: {product_description}", "", "Claims collected in this run:"]
     for c in claims:
         reason = f" ({c['reason']})" if c.get("reason") else ""
@@ -115,6 +122,12 @@ def evidence_prompt(
             f"[{c['citation']}] {c['company']} {c.get('plan') or ''} {c['kind']}: {c['value_text']} "
             f'- label {c.get("label") or "not checked"}{reason}; quote: "{c.get("quote", "")}"'
         )
+    worked_out = known_prices(unit_price_groups)
+    if worked_out:
+        lines += ["", "Unit prices worked out by code from these claims (quote them as they are):"]
+        for unit, p in worked_out:
+            cites = "".join(f"[{c}]" for c in p["citations"])
+            lines.append(f"{cites} {p['company']} {p['plan'] or ''} per {unit}: {p['working']}")
     if history:
         lines += ["", "Earlier follow-ups:"]
         for h in history[-5:]:

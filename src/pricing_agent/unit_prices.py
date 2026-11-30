@@ -22,6 +22,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from pricing_agent.includes import USAGE, plan_key
+from pricing_agent.numbers import significant
 
 KNOWN = {"verified", "company-claimed", "conflicting"}
 SEAT = "seat"
@@ -131,11 +132,6 @@ def _text(value: Decimal) -> str:
     return text.rstrip("0").rstrip(".") if "." in text else text
 
 
-def _unit_price(value: Decimal) -> Decimal:
-    """Six decimals is finer than any price page, and keeps a long division readable."""
-    return value.quantize(Decimal("0.000001")).normalize() if value else Decimal(0)
-
-
 def _entry(plan: _Plan, low: Decimal, high: Decimal, currency: Any, working: str, claims: list) -> dict:
     if any(c.get("founder_pick") is not None for c in claims):
         working = f"{working} (the source you picked on its review card)"
@@ -193,7 +189,7 @@ def _per_usage(plan: _Plan, price: dict[str, Any], what: str) -> list[tuple[str,
         elif not included:
             out.append((unit, _unknown(plan, [price, usage], "included usage has no amount")))
         else:
-            result = _unit_price(amount / included)
+            result = significant(amount / included)
             working = (
                 f"{what} {_shown(amount, price.get('currency'))} ÷ {_text(included)} {unit} included"
                 f" = {_shown(result, price.get('currency'))} per {unit}"
@@ -276,3 +272,16 @@ def _other_currency(price: dict[str, Any], currency: Any) -> str:
     if price["currency"] is None:
         return "currency not stated"
     return f"price in {price['currency']}, not {currency}"
+
+
+def known_prices(groups: list[dict[str, Any]]) -> list[tuple[str, dict[str, Any]]]:
+    """(pricing unit, unit price) for every unit price that could be worked out."""
+    return [(g["unit"], p) for g in groups for p in g["prices"] if not p["unknown"]]
+
+
+def worked_out_amounts(groups: list[dict[str, Any]]) -> list[str]:
+    """The amounts code worked out from the claims, as text: every unit price and every range's low and
+    high. Quoting one is quoting the evidence, not naming a price of one's own (bug #35)."""
+    prices = [f"{p['low']} {p['high']}" for _, p in known_prices(groups)]
+    ranges = [f"{r['low']} {r['high']}" for r in market_ranges(groups) if r["low"] is not None]
+    return prices + ranges

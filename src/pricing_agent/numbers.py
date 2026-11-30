@@ -30,3 +30,13 @@ def parse_number(raw: str) -> Decimal | None:
 def numbers_in(text: str) -> set[Decimal]:
     """Every number in the text, so "$1,200.00" and "1200" are the same."""
     return {n for raw in _NUMBER.findall(text) if (n := parse_number(raw)) is not None}
+
+
+SIGNIFICANT = 6  # digits kept in a figure code works out: a price per token stays far below a cent
+
+
+def significant(value: Decimal) -> Decimal:
+    """`value` to SIGNIFICANT digits, never to a fixed number of decimals."""
+    if not value:
+        return Decimal(0)
+    return value.quantize(Decimal(1).scaleb(value.adjusted() - SIGNIFICANT + 1)).normalize()
