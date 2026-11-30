@@ -272,6 +272,8 @@ class _Proposal:
 
 
 class _Run:
+    """One conversation of a run: the main agent's, or a page reader's (`reader_of` is then the main one)."""
+
     def __init__(
         self,
         agent: Any,
@@ -281,6 +283,9 @@ class _Run:
         budget: RunBudget,
         hand: HandClaim,
         ask: AskFounder,
+        session: str = "",
+        new_agent: Callable[[str], Any] | None = None,
+        reader_of: _Run | None = None,
     ) -> None:
         self.agent = agent
         self.record = record
@@ -289,6 +294,10 @@ class _Run:
         self.budget = budget
         self.hand = hand
         self.ask = ask
+        self.session = session
+        self.new_agent = new_agent  # builds a page reader's agent for a session id
+        self.reader_of = reader_of
+        self.readers: list[_Run] = []  # the page readers this main agent started
 
 
 def _refused(reason: str) -> str:
@@ -436,19 +445,75 @@ def _relay_question(args: dict[str, Any], session_id: str | None = None, **_: An
     return json.dumps(run.ask(question), ensure_ascii=False)
 
 
+READ_PAGE_TASK = (
+    "Read this one page for the main agent: record each price on it, and what each plan includes, with "
+    "record_claim (this page is already the claims' source). Then reply in one line: what the main agent "
+    "should still look for, and the address of any page named here that states more prices."
+)
+
+
 def _read_page(args: dict[str, Any], session_id: str | None = None, **_: Any) -> str:
     """Open one more page, counted as one tool call of the main agent's run. Only the main agent reads
-    pages; an evaluator agent checks the page its claim came from."""
+    pages; an evaluator agent checks the page its claim came from.
+
+    A page reader reads it: a fresh, short conversation that sees only this page and records its claims.
+    The main agent gets back what was recorded, never the page text, because every page in its own
+    conversation was sent again with each later request: on a free model's tokens-per-minute limit that made
+    a run slow, then too large to send (HTTP 413, #37)."""
     with _lock:
         run = _runs.get(session_id or "")
-    if run is None:
+    if run is None or run.reader_of is not None:
         return json.dumps({"error": "Only the main agent of a run reads pages."})
     if reason := run.budget.use_tool_call():
         return _refused(reason)
     url = str(args.get("url") or "")
     if not url.startswith(("http://", "https://")):
         return json.dumps({"error": "url must be a full web address."})
-    return json.dumps(run.read(url), ensure_ascii=False)
+    page = run.read(url)
+    if "text" not in page or run.new_agent is None:
+        return json.dumps(page, ensure_ascii=False)
+    return json.dumps(_read_with_a_reader(run, run.new_agent, url, page), ensure_ascii=False)
+
+
+def _read_with_a_reader(
+    run: _Run, new_agent: Callable[[str], Any], url: str, page: dict[str, Any]
+) -> dict[str, Any]:
+    recorded: list[dict[str, Any]] = []
+
+    def record(fields: dict[str, Any]) -> int:
+        fields.setdefault("source_url", url)
+        shown = {k: fields[k] for k in ("plan", "kind", "inclusion", "value_text") if fields.get(k)}
+        claim_id = run.record(fields)
+        recorded.append({"claim_id": claim_id, **shown})
+        return claim_id
+
+    with _lock:
+        session = f"{run.session}-page-{len(run.readers) + 1}"
+        reader = _Run(
+            None, record, run.check, run.read, run.budget, run.hand, run.ask, session=session, reader_of=run
+        )
+        run.readers.append(reader)
+    with _spawn_lock:  # Hermes' agent building is not thread-safe, and read_page may run in parallel
+        reader.agent = new_agent(session)
+    with _lock:
+        _runs[session] = reader
+    message = f"{READ_PAGE_TASK}\n\nSaved page from {url}:\n\n{page['text']}"
+    try:
+        results = _converse(reader.agent, session, message, run.budget)
+        note = str((results[0] if results else {}).get("final_response") or "").strip()
+    except Exception as exc:  # the page stays saved; the main agent may go on without it
+        log.warning("page reader for %s failed: %s", url, exc)
+        note = "The page was saved, but no model could read it."
+    finally:
+        with _lock:
+            _runs.pop(session, None)
+    return {
+        "url": url,
+        "source_type": page.get("source_type"),
+        "read_by": "a page reader, which recorded these claims from it: do not record them again",
+        "claims_recorded": recorded,
+        "reader_note": note[:500],
+    }
 
 
 def _search_knowledge_base(args: dict[str, Any], session_id: str | None = None, **kwargs: Any) -> str:
@@ -699,7 +764,13 @@ def find_and_check_claims(
     chain = LLMChain(llm, fallbacks, on_switch)
     toolsets = [TOOLSET, EVALUATOR_TOOLSET, KNOWLEDGE_TOOLSET]
     agent = _main_agent(llm, chain, session, SYSTEM_PROMPT, toolsets, 20)
-    run = _Run(agent, record, check, read, budget, on_hand, ask)
+
+    def new_reader(reader_session: str) -> Any:
+        """A page reader's agent: the same prompt and model chain, no knowledge base, a few turns."""
+        reader_chain = LLMChain(llm, fallbacks, on_switch)
+        return _main_agent(llm, reader_chain, reader_session, SYSTEM_PROMPT, [TOOLSET, EVALUATOR_TOOLSET], 8)
+
+    run = _Run(agent, record, check, read, budget, on_hand, ask, session=session, new_agent=new_reader)
     with _lock:
         _runs[session] = run
     try:
@@ -708,10 +779,12 @@ def find_and_check_claims(
         finally:
             with _lock:
                 _runs.pop(session, None)
-        _wait_for_evaluators(session, budget)
+        for waited in (run, *run.readers):
+            _wait_for_evaluators(waited.session, budget)
     finally:
         with _lock:
-            for cid in [cid for cid, owner in _pending.items() if owner is run]:
+            ours = (run, *run.readers)
+            for cid in [cid for cid, owner in _pending.items() if owner in ours]:
                 _pending.pop(cid)
     return chain.failure(results[0]) if results else None
 
