@@ -53,6 +53,13 @@ def test_a_plan_price_is_divided_by_the_usage_the_plan_includes() -> None:
     assert "$49" in got["working"] and "1000 conversation" in got["working"]
 
 
+def test_a_per_token_unit_price_is_not_rounded_away() -> None:
+    """A price per token is far below a cent: it keeps its significant digits, never a fixed six decimals."""
+    [got] = only([price("2"), usage("10000000", "token")], "token")
+    assert (got["low"], got["high"]) == ("0.0000002", "0.0000002")
+    assert "0.0000002 per token" in got["working"]
+
+
 def test_a_pay_as_you_go_price_is_used_as_listed() -> None:
     [got] = only([price("0.99", "resolution", plan="Pay as you go")], "resolution")
     assert (got["low"], got["high"]) == ("0.99", "0.99")
