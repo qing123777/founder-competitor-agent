@@ -102,8 +102,13 @@ _NUMBERED = re.compile(r"^\[(\d+)\] (.*)$", re.MULTILINE)
 _READER_PAGE = re.compile(r"Saved page from (\S+):\n\n(.*)", re.DOTALL)
 # Pages that page readers were shown, by address. Since #37 a page opened with read_page goes to a page
 # reader, not into the main agent's conversation; tests that still script the main agent to record a claim
-# from such a page cite its sentences from here. Read pages have one address per test, so no reset is needed.
+# from such a page cite its sentences from here. Emptied before each test, since tests reuse addresses.
 _read_by_readers: dict[str, str] = {}
+
+
+@pytest.fixture(autouse=True)
+def _forget_reader_pages() -> None:
+    _read_by_readers.clear()
 
 
 def _note_reader_page(body: dict) -> None:

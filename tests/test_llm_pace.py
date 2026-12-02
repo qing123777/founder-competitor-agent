@@ -179,6 +179,9 @@ def test_each_model_request_carries_only_what_its_agent_needs(
         assert "Hermes" not in system and "CLAUDE.md" not in system, system[:300]
     for body in evaluator:
         assert sorted(t["function"]["name"] for t in body["tools"]) == ["check_support", "relay_question"]
+    for body in fake_llm.requests:  # the main agent never calls the evaluator's tools
+        if not is_evaluator_request(body):
+            assert "check_support" not in {t["function"]["name"] for t in body.get("tools", [])}
 
 
 def test_a_page_opened_with_read_page_is_read_in_its_own_short_conversation(
@@ -211,6 +214,14 @@ def test_a_page_opened_with_read_page_is_read_in_its_own_short_conversation(
     readers = [b for b in fake_llm.requests if is_page_reader_request(b)]
     main = [b for b in fake_llm.requests if b not in readers and not is_evaluator_request(b)]
     assert readers and "Team costs $99 per seat." in str(readers[0]["messages"])
-    told = [m["content"] for m in main[-1]["messages"] if m.get("role") == "tool"]
-    assert "Team costs $99 per seat." not in str(told)
-    assert "$99 per seat" in str(told)  # what was recorded from it
+    tool_replies = [m["content"] for m in main[-1]["messages"] if m.get("role") == "tool"]
+    assert "Team costs $99 per seat." not in str(tool_replies)
+    assert "$99 per seat" in str(tool_replies)  # what was recorded from it
+    # A reader is sent only what it uses: record_claim, and a prompt that names no tool it lacks.
+    for body in readers:
+        assert [t["function"]["name"] for t in body["tools"]] == ["record_claim"]
+        system = "\n".join(m["content"] for m in body["messages"] if m["role"] == "system")
+        assert "read_page" not in system and "ask_founder" not in system, system
+    # The main agent is told read_page records the page's claims, so it does not record them twice.
+    [read_page] = [t for t in main[0]["tools"] if t["function"]["name"] == "read_page"]
+    assert "records" in read_page["function"]["description"]

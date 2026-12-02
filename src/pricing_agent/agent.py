@@ -29,7 +29,8 @@ from pricing_agent.search import SearchError
 
 log = logging.getLogger(__name__)
 
-TOOLSET = "pricing"  # the price search: record_claim, read_page, ask_founder
+TOOLSET = "pricing"  # the price search: read_page, ask_founder
+CLAIM_TOOLSET = "claims"  # record_claim: all a page reader is given
 EVALUATOR_TOOLSET = "evaluator"  # check_support, relay_question: all an evaluator agent is given
 KNOWLEDGE_TOOLSET = "knowledge"  # search_knowledge_base, for the price search and the proposal
 PROPOSAL_TOOLSET = "proposal"  # search_web, propose_competitors
@@ -96,8 +97,8 @@ READ_PAGE_SCHEMA: dict[str, Any] = {
     "name": "read_page",
     "description": (
         "Open one more page about this competitor's prices, such as its FAQ, a review site, or an archived "
-        "copy, and return its saved text, one numbered sentence per line. Record claims from it with its "
-        "address as source_url."
+        "copy. A page reader reads it and records its claims for you; you get back what it recorded and a "
+        "note on what to look for next, not the page text."
     ),
     "parameters": {
         "type": "object",
@@ -159,7 +160,7 @@ RELAY_QUESTION_SCHEMA: dict[str, Any] = {
     },
 }
 
-SYSTEM_PROMPT = (
+_EXTRACTING = (
     "You extract pricing facts from one saved web page for a founder comparing competitors. "
     "Use only the page text you are given: each of its sentences is on its own line, numbered like [3]. "
     "For each price, and for each thing a plan includes, call record_claim once, with the numbers of the "
@@ -167,15 +168,26 @@ SYSTEM_PROMPT = (
     "included in a paid plan, a free quota, a seat limit) with its amount and unit, and at most "
     f"{MAX_FEATURES} key features per plan, one line each, picking those closest to the founder's product. "
     "Never guess a value that is not on the page: when the page says to contact sales, record that as the "
-    "value. You may open other pages that state the competitor's prices with read_page. The knowledge "
+    "value. "
+)
+_NOT_YOURS = (
+    "Never suggest a price for the founder's own product. Each claim you record is checked by the "
+    "evaluator agent; you do not check claims yourself."
+)
+
+SYSTEM_PROMPT = (
+    _EXTRACTING
+    + "You may open other pages that state the competitor's prices with read_page, which records their "
+    "claims for you: never record them again. The knowledge "
     "base (search_knowledge_base) holds known companies' pricing and About page addresses, what each does "
     "and its pricing unit, never prices: read it to find pages worth opening. Several read_page or "
     "search_knowledge_base calls in one turn run at the same time. "
     "Ask the founder a direction question with ask_founder only when the answer changes what you search "
-    "for next, such as which of several products they mean; never to ask for a price. "
-    "Never suggest a price for the founder's own product. Each claim you record is checked by the "
-    "evaluator agent; you do not check claims yourself."
+    "for next, such as which of several products they mean; never to ask for a price. " + _NOT_YOURS
 )
+
+# A page reader's prompt: the main agent's rules for one page, without the tools a reader is not given.
+READER_PROMPT = _EXTRACTING + _NOT_YOURS
 
 PROPOSAL_TASK = "Propose competitors for this product."
 PROPOSAL_PROMPT = (
@@ -298,6 +310,10 @@ class _Run:
         self.new_agent = new_agent  # builds a page reader's agent for a session id
         self.reader_of = reader_of
         self.readers: list[_Run] = []  # the page readers this main agent started
+
+    def with_readers(self) -> tuple[_Run, ...]:
+        """This conversation and its page readers' conversations, whose evaluator agents the run waits for."""
+        return (self, *self.readers)
 
 
 def _refused(reason: str) -> str:
@@ -445,6 +461,9 @@ def _relay_question(args: dict[str, Any], session_id: str | None = None, **_: An
     return json.dumps(run.ask(question), ensure_ascii=False)
 
 
+READER_MAX_ITERATIONS = 8  # one page: its record_claim batches and a closing note
+READER_NOTE_CHARS = 500  # the note rides in every later main-agent request, so it stays short
+
 READ_PAGE_TASK = (
     "Read this one page for the main agent: record each price on it, and what each plan includes, with "
     "record_claim (this page is already the claims' source). Then reply in one line: what the main agent "
@@ -501,6 +520,8 @@ def _read_with_a_reader(
     try:
         results = _converse(reader.agent, session, message, run.budget)
         note = str((results[0] if results else {}).get("final_response") or "").strip()
+        if not results:
+            note = "The run's time limit came before the page reader finished."
     except Exception as exc:  # the page stays saved; the main agent may go on without it
         log.warning("page reader for %s failed: %s", url, exc)
         note = "The page was saved, but no model could read it."
@@ -512,7 +533,7 @@ def _read_with_a_reader(
         "source_type": page.get("source_type"),
         "read_by": "a page reader, which recorded these claims from it: do not record them again",
         "claims_recorded": recorded,
-        "reader_note": note[:500],
+        "reader_note": note[:READER_NOTE_CHARS],
     }
 
 
@@ -596,7 +617,9 @@ def _ensure_hermes(hermes_home: str) -> None:
     builder = bootstrap.build_keepalive_http_client
     bootstrap.build_keepalive_http_client = llm_pace.paced_client_builder(builder)
     _trim_hermes_prompts()
-    registry.register(name="record_claim", toolset=TOOLSET, schema=RECORD_CLAIM_SCHEMA, handler=_record_claim)
+    registry.register(
+        name="record_claim", toolset=CLAIM_TOOLSET, schema=RECORD_CLAIM_SCHEMA, handler=_record_claim
+    )
     registry.register(name="read_page", toolset=TOOLSET, schema=READ_PAGE_SCHEMA, handler=_read_page)
     registry.register(name="ask_founder", toolset=TOOLSET, schema=ASK_FOUNDER_SCHEMA, handler=_ask_founder)
     registry.register(
@@ -651,11 +674,14 @@ def _trim_hermes_prompts() -> None:
 
     # Hermes gives a child agent all of its parent's toolsets (there is no per-task choice), so a price
     # search's evaluator agent got record_claim, read_page and the rest too: ~860 tokens it never used.
+    # Every agent that records claims (the main agent, a page reader) spawns evaluator agents, which get the
+    # evaluator tools only. The parent is not given those tools itself: Hermes would intersect with them.
     child_toolsets = delegate._resolve_child_toolsets  # pyright: ignore[reportPrivateUsage]
 
     def evaluator_tools_only(parent_agent: Any, toolsets: Any, *args: Any, **kwargs: Any) -> Any:
-        if EVALUATOR_TOOLSET in (getattr(parent_agent, "enabled_toolsets", None) or ()):
-            toolsets = [EVALUATOR_TOOLSET]
+        if CLAIM_TOOLSET in (getattr(parent_agent, "enabled_toolsets", None) or ()):
+            _, disabled = child_toolsets(parent_agent, toolsets, *args, **kwargs)
+            return [EVALUATOR_TOOLSET], disabled
         return child_toolsets(parent_agent, toolsets, *args, **kwargs)
 
     delegate._resolve_child_toolsets = evaluator_tools_only  # pyright: ignore[reportPrivateUsage]
@@ -762,13 +788,16 @@ def find_and_check_claims(
     _ensure_hermes(hermes_home)
     session = f"run-{run_id}" if part == 0 else f"run-{run_id}-{part}"
     chain = LLMChain(llm, fallbacks, on_switch)
-    toolsets = [TOOLSET, EVALUATOR_TOOLSET, KNOWLEDGE_TOOLSET]
+    toolsets = [TOOLSET, CLAIM_TOOLSET, KNOWLEDGE_TOOLSET]
     agent = _main_agent(llm, chain, session, SYSTEM_PROMPT, toolsets, 20)
 
     def new_reader(reader_session: str) -> Any:
-        """A page reader's agent: the same prompt and model chain, no knowledge base, a few turns."""
+        """A page reader's agent: the same model chain, record_claim only, and fewer turns than the main
+        agent's 20, since it reads one page."""
         reader_chain = LLMChain(llm, fallbacks, on_switch)
-        return _main_agent(llm, reader_chain, reader_session, SYSTEM_PROMPT, [TOOLSET, EVALUATOR_TOOLSET], 8)
+        return _main_agent(
+            llm, reader_chain, reader_session, READER_PROMPT, [CLAIM_TOOLSET], READER_MAX_ITERATIONS
+        )
 
     run = _Run(agent, record, check, read, budget, on_hand, ask, session=session, new_agent=new_reader)
     with _lock:
@@ -779,12 +808,12 @@ def find_and_check_claims(
         finally:
             with _lock:
                 _runs.pop(session, None)
-        for waited in (run, *run.readers):
-            _wait_for_evaluators(waited.session, budget)
+        for conversation in run.with_readers():
+            _wait_for_evaluators(conversation.session, budget)
     finally:
         with _lock:
-            ours = (run, *run.readers)
-            for cid in [cid for cid, owner in _pending.items() if owner in ours]:
+            conversations = run.with_readers()
+            for cid in [cid for cid, owner in _pending.items() if owner in conversations]:
                 _pending.pop(cid)
     return chain.failure(results[0]) if results else None
 
