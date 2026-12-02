@@ -155,25 +155,26 @@ def test_the_main_agent_cannot_run_the_support_check_itself(
     settings: Settings, fake_llm: FakeLLM, fake_nli: FakeNLI, pages: Pages
 ) -> None:
     pages.add(PRICING_URL, PRICING_HTML)
+    """The main agent is not given check_support (#37: no tool it never uses rides in its requests), and a
+    call to it anyway labels nothing."""
     record = record_claim_then_stop(
         company="Fernly", plan="Pro", kind="price", value_text="$49 per seat / month", quote=PRICING_QUOTE
     )
-    answers: list[str] = []
+    offered: list[set[str]] = []
 
     def main(body: dict) -> dict:
+        offered.append({t["function"]["name"] for t in body.get("tools", [])})
         tool_results = [m for m in body["messages"] if m.get("role") == "tool"]
         if len(tool_results) == 1:  # after record_claim: try to label the claim without the evaluator agent
             claim_id = json.loads(tool_results[0]["content"])["claim_id"]
             return {"tool_calls": [tool_call("check_support", {"claim_id": claim_id})]}
-        if len(tool_results) == 2:
-            answers.append(tool_results[1]["content"])
         return record(body)
 
     fake_llm.script = main_and_evaluator(main, evaluator=lambda body: {"content": "Not checking."})
     with TestClient(create_app(settings)) as client:
         run = _run(client)
 
-    assert "Only the evaluator agent" in answers[0]
+    assert offered and all("check_support" not in tools for tools in offered)
     assert run["claims"][0]["label"] == "unknown"
     assert fake_nli.requests == []
 

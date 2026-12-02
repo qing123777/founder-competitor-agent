@@ -23,7 +23,9 @@ from tests.conftest import (
     PRICING_URL,
     FakeLLM,
     Pages,
+    is_page_reader_request,
     kb_company,
+    main_and_evaluator,
     propose,
     start_run,
     tool_turns,
@@ -35,7 +37,8 @@ REVIEW = "https://reviews.example/fernly"
 
 
 def _tool_results(fake_llm: FakeLLM) -> list[dict]:
-    last = fake_llm.requests[-1]["messages"]
+    """The tool results in the main agent's last request (page readers have their own requests)."""
+    last = [r for r in fake_llm.requests if not is_page_reader_request(r)][-1]["messages"]
     return [json.loads(m["content"]) for m in last if m.get("role") == "tool"]
 
 
@@ -58,12 +61,14 @@ def test_the_main_agent_reads_several_pages_at_once_and_each_page_is_saved_once(
     monkeypatch.setattr(SavedPageFetcher, "fetch", fetch_together)
     # Hermes drops a repeat of an identical call within a turn, so the second FAQ read differs by an extra
     # argument the tool ignores: it is still the same page, read at the same time.
-    fake_llm.script = tool_turns(
-        [
-            ("read_page", {"url": FAQ}),
-            ("read_page", {"url": REVIEW}),
-            ("read_page", {"url": FAQ, "why": "seat limits"}),
-        ]
+    fake_llm.script = main_and_evaluator(
+        tool_turns(
+            [
+                ("read_page", {"url": FAQ}),
+                ("read_page", {"url": REVIEW}),
+                ("read_page", {"url": FAQ, "why": "seat limits"}),
+            ]
+        )
     )
     with TestClient(create_app(settings)) as client:
         run = start_run(client)
@@ -71,7 +76,7 @@ def test_the_main_agent_reads_several_pages_at_once_and_each_page_is_saved_once(
     assert run["status"] == "done", run
     results = _tool_results(fake_llm)
     assert [r.get("url") for r in results] == [FAQ, REVIEW, FAQ]
-    assert all("text" in r for r in results), results
+    assert all("claims_recorded" in r for r in results), results  # each page went to a page reader
     assert fetched[FAQ] == 1, "a page read twice at once is fetched and saved once"
     assert run["records"]["tool_calls"] == 3
 

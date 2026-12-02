@@ -99,12 +99,31 @@ def tool_call(name: str, args: dict) -> dict:
 
 
 _NUMBERED = re.compile(r"^\[(\d+)\] (.*)$", re.MULTILINE)
+_READER_PAGE = re.compile(r"Saved page from (\S+):\n\n(.*)", re.DOTALL)
+# Pages that page readers were shown, by address. Since #37 a page opened with read_page goes to a page
+# reader, not into the main agent's conversation; tests that still script the main agent to record a claim
+# from such a page cite its sentences from here. Emptied before each test, since tests reuse addresses.
+_read_by_readers: dict[str, str] = {}
+
+
+@pytest.fixture(autouse=True)
+def _forget_reader_pages() -> None:
+    _read_by_readers.clear()
+
+
+def _note_reader_page(body: dict) -> None:
+    for m in body.get("messages", []):
+        if m.get("role") == "user" and isinstance(m.get("content"), str):
+            if found := _READER_PAGE.search(m["content"]):
+                _read_by_readers[found.group(1)] = found.group(2)
+            return
 
 
 def _page_shown(body: dict, source_url: str | None) -> dict[int, str]:
-    """The numbered sentences of a page as the main agent was shown it: the first page in its task, or a
-    page it opened with read_page."""
-    task, opened = "", {}
+    """The numbered sentences of a page as the agent was shown it: the first page in its task, a page it
+    opened with read_page before #37, or a page a page reader was shown."""
+    _note_reader_page(body)
+    task, opened = "", dict(_read_by_readers)
     for m in body.get("messages", []):
         content = m.get("content")
         if not isinstance(content, str):
@@ -116,8 +135,8 @@ def _page_shown(body: dict, source_url: str | None) -> dict[int, str]:
                 result = json.loads(content)
             except ValueError:
                 continue
-            if isinstance(result, dict) and "url" in result:
-                opened[result["url"]] = str(result.get("text", ""))
+            if isinstance(result, dict) and "url" in result and "text" in result:
+                opened[result["url"]] = str(result["text"])
     page = opened.get(source_url, task) if source_url else task
     return {int(n): s for n, s in _NUMBERED.findall(page)}
 
@@ -210,15 +229,31 @@ def is_proposal_request(body: dict) -> bool:
     return "Propose competitors" in str(body.get("messages", []))
 
 
+def is_page_reader_request(body: dict) -> bool:
+    """A page reader: the short conversation that reads one page the main agent opened with read_page."""
+    messages = body.get("messages", [])
+    first_user = next((str(m.get("content")) for m in messages if m.get("role") == "user"), "")
+    return first_user.startswith("Read this one page for the main agent")
+
+
+def reader_records_nothing(body: dict) -> dict:
+    return {"content": "Nothing more to look for."}
+
+
 def main_and_evaluator(
-    main: Script, evaluator: Script = evaluator_runs_the_support_check, proposal: Script | None = None
+    main: Script,
+    evaluator: Script = evaluator_runs_the_support_check,
+    proposal: Script | None = None,
+    reader: Script = reader_records_nothing,
 ) -> Script:
     """One fake model serves every agent, as in the app: each request goes to its sender's script."""
 
     def script(body: dict) -> dict:
         if proposal is not None and is_proposal_request(body):
             return proposal(body)
-        return evaluator(body) if is_evaluator_request(body) else main(body)
+        if is_evaluator_request(body):
+            return evaluator(body)
+        return reader(body) if is_page_reader_request(body) else main(body)
 
     return script
 
@@ -351,6 +386,7 @@ def _handler_for(llm: FakeLLM) -> type[BaseHTTPRequestHandler]:
                 llm.rate_limited.append(body)
             else:
                 llm.requests.append(body)
+                _note_reader_page(body)
             if llm.fail_status or retry_after is not None:  # a provider that is down or out of quota
                 self.send_response(llm.fail_status or 429)
                 payload = json.dumps({"error": {"message": "quota exceeded", "type": "rate_limit"}}).encode()

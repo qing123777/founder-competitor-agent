@@ -14,6 +14,7 @@ from tests.conftest import (
     FakeLLM,
     FakeNLI,
     Pages,
+    is_page_reader_request,
     main_and_evaluator,
     start_run,
     tool_call,
@@ -74,6 +75,17 @@ def test_the_agent_reads_numbered_sentences_and_the_quote_is_copied_word_for_wor
 def _told(fake_llm: FakeLLM) -> list[str]:
     """What the tools answered the agents."""
     return [str(m["content"]) for r in fake_llm.requests for m in r["messages"] if m.get("role") == "tool"]
+
+
+def _read_by_a_reader(fake_llm: FakeLLM) -> set[str]:
+    """The pages that page readers were given (read_page hands each page to one, #37)."""
+    return {
+        str(m["content"])
+        for r in fake_llm.requests
+        if is_page_reader_request(r)
+        for m in r["messages"]
+        if m.get("role") == "user"
+    }
 
 
 def test_a_sentence_number_not_on_the_page_is_refused_and_no_claim_is_recorded(
@@ -206,7 +218,7 @@ def test_a_long_page_opened_with_read_page_is_cut_too(
     with TestClient(create_app(settings)) as client:
         start_run(client)
 
-    [opened] = [t for t in _told(fake_llm) if faq in t]
+    [opened] = [t for t in _read_by_a_reader(fake_llm) if faq in t]
     assert len(opened) < PAGE_CHARS + 1_000
     assert "[602] Growth costs $79 per month." in opened
 
@@ -225,8 +237,8 @@ def test_a_page_opened_with_read_page_is_numbered_and_a_claim_from_it_is_quoted_
     with TestClient(create_app(settings)) as client:
         run = start_run(client)
 
-    opened = [t for t in _told(fake_llm) if faq in t]
-    assert "[1] Seats are added any time.\\n[2] Team costs $99 per seat." in opened[0]  # JSON-escaped
+    [opened] = [t for t in _read_by_a_reader(fake_llm) if faq in t]
+    assert "[1] Seats are added any time.\n[2] Team costs $99 per seat." in opened
     [team] = [c for c in run["claims"] if c["plan"] == "Team"]
     assert team["quote"] == "Team costs $99 per seat."
     assert team["source"]["url"] == faq

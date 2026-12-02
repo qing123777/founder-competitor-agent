@@ -162,6 +162,10 @@ _Avoid_: Fake data, when a trap is meant
 The agent that talks with the founder, searches the web, and hands each claim to the evaluator agent to check.
 _Avoid_: Search agent, orchestrator
 
+**Page reader**:
+A short agent conversation that reads one page the main agent opened and records that page's claims, so the main agent's conversation never holds the page text. The main agent hears back only what was recorded (decided 2026-11-30, #37).
+_Avoid_: Sub-agent, reader agent
+
 **Send-back**:
 The evaluator agent returns a claim to the main agent because another source disagrees with it; the main agent then reads that source once and records what it says. A claim is sent back at most once. Code counts the send-backs per claim, not Hermes' `delegate_task` calls, since the models never see that tool (decided 2026-11-23). A new claim gets its own count.
 _Avoid_: Retry, escalation
