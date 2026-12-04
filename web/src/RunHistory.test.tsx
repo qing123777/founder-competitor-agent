@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { useEffect, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RunSummary } from "./api";
 import { RunHistory, type RunHistoryApi } from "./RunHistory";
@@ -103,6 +104,70 @@ describe("RunHistory", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("says so when the list cannot load, and tries again on request", async () => {
+    const listRuns = vi
+      .fn<() => Promise<RunSummary[]>>()
+      .mockRejectedValueOnce(new Error("down"))
+      .mockResolvedValue(RUNS);
+    render(<RunHistory currentId={null} onOpen={() => {}} api={{ listRuns }} />);
+
+    const nav = await screen.findByRole("navigation", { name: "Your runs" });
+    expect(await within(nav).findByText("Could not load your runs.")).toBeTruthy();
+    expect(within(nav).queryByText("No runs yet.")).toBeNull();
+    fireEvent.click(within(nav).getByRole("button", { name: "Try again" }));
+
+    expect(await within(nav).findByRole("button", { name: /Voice agent/ })).toBeTruthy();
+  });
+
+  describe("on a phone, the drawer", () => {
+    const api = fakeApi();
+    // Like App, it draws the page again when the address changes.
+    function LikeTheApp() {
+      const [hash, setHash] = useState(window.location.hash);
+      useEffect(() => {
+        const onChange = () => setHash(window.location.hash);
+        window.addEventListener("hashchange", onChange);
+        return () => window.removeEventListener("hashchange", onChange);
+      }, []);
+      return <RunHistory currentId={hash} onOpen={() => {}} api={api} />;
+    }
+
+    const openDrawer = async () => {
+      render(<LikeTheApp />);
+      const trigger = screen.getByRole("button", { name: "Your runs" });
+      expect(trigger.getAttribute("aria-expanded")).toBe("false");
+      fireEvent.click(trigger);
+      const drawer = await screen.findByRole("dialog", { name: "Your runs" });
+      expect(drawer.getAttribute("aria-modal")).toBe("true");
+      expect(trigger.getAttribute("aria-expanded")).toBe("true");
+      return { trigger, drawer };
+    };
+
+    it("takes the focus, closes on Escape and gives the focus back", async () => {
+      const { trigger, drawer } = await openDrawer();
+      await vi.waitFor(() => expect(drawer.contains(document.activeElement)).toBe(true));
+
+      fireEvent.keyDown(document, { key: "Escape" });
+
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+    });
+
+    it("closes when New run is picked", async () => {
+      const { drawer } = await openDrawer();
+
+      expect(
+        within(drawer)
+          .getByRole("link", { name: /New run/ })
+          .getAttribute("href"),
+      ).toBe("#/");
+      // jsdom does not follow the link; the browser changes the address, then fires hashchange.
+      window.location.hash = "#/";
+
+      await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    });
   });
 
   it("says so when the browser has no runs yet", async () => {

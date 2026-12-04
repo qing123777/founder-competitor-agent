@@ -1,5 +1,5 @@
 import { Menu, Plus } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { listRuns, type RunSummary } from "./api";
 import { cn } from "./lib/utils";
 
@@ -33,18 +33,26 @@ function startedAt(iso: string): string {
   const sameDay = d.toDateString() === new Date().toDateString();
   return sameDay
     ? d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
-    : d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+    : d.toLocaleDateString(undefined, {
+        day: "numeric",
+        month: "short",
+        year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
+      });
 }
 
 /** The runs this browser made (#33): "New run", then the runs newest first. `currentId` is the open run. */
 function RunList({
   runs,
+  failed,
   currentId,
   onOpen,
+  onRetry,
 }: {
   runs: RunSummary[] | null;
+  failed: boolean;
   currentId: string | null;
   onOpen: (id: string) => void;
+  onRetry: () => void;
 }) {
   return (
     <nav aria-label="Your runs" className="flex flex-col gap-3">
@@ -57,7 +65,15 @@ function RunList({
       <p className="px-3 text-[0.75rem] font-semibold tracking-wide text-muted-foreground uppercase">
         Your runs
       </p>
-      {runs && runs.length === 0 ? (
+      {failed ? (
+        <p className="flex items-center gap-2 px-3 text-[0.8125rem] text-destructive">
+          Could not load your runs.
+          <button type="button" onClick={onRetry} className="underline">
+            Try again
+          </button>
+        </p>
+      ) : null}
+      {!failed && runs && runs.length === 0 ? (
         <p className="px-3 text-[0.8125rem] text-muted-foreground">No runs yet.</p>
       ) : null}
       <div className="flex flex-col gap-0.5">
@@ -101,9 +117,13 @@ export function RunHistory({
   children?: ReactNode;
 }) {
   const [runs, setRuns] = useState<RunSummary[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const drawer = useRef<HTMLDivElement>(null);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `currentId` is the reload trigger.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `currentId` and `attempt` are reload triggers.
   useEffect(() => {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -112,9 +132,10 @@ export function RunHistory({
         const r = await api.listRuns();
         if (cancelled) return;
         setRuns(r);
+        setFailed(false);
         if (r.some((run) => !ENDED.includes(run.status))) timer = setTimeout(load, POLL_MS);
       } catch {
-        if (!cancelled) setRuns([]);
+        if (!cancelled) setFailed(true);
       }
     };
     load();
@@ -122,22 +143,56 @@ export function RunHistory({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [api, currentId]);
+  }, [api, currentId, attempt]);
+
+  const close = () => {
+    setOpen(false);
+    trigger.current?.focus();
+  };
+  // The phone drawer is a dialog: it takes the focus, and Escape or going to another page ("New run") closes it.
+  // The listeners are added once per opening: swapped on each render, the hashchange one would be removed by
+  // the render that the hash change itself causes, before the browser calls it.
+  useEffect(() => {
+    if (!open) return;
+    const shut = () => {
+      setOpen(false);
+      trigger.current?.focus();
+    };
+    drawer.current?.querySelector<HTMLElement>("a, button")?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") shut();
+    };
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("hashchange", shut);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("hashchange", shut);
+    };
+  }, [open]);
 
   const openRun = (id: string) => {
-    setOpen(false);
+    close();
     onOpen(id);
   };
+  const list = (
+    <RunList
+      runs={runs}
+      failed={failed}
+      currentId={currentId}
+      onOpen={openRun}
+      onRetry={() => setAttempt((a) => a + 1)}
+    />
+  );
   return (
     <div className="flex flex-1 gap-8">
       <aside className="hidden w-64 shrink-0 lg:block">
-        <div className="sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto">
-          <RunList runs={runs} currentId={currentId} onOpen={openRun} />
-        </div>
+        <div className="sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto">{list}</div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <button
+          ref={trigger}
           type="button"
+          aria-expanded={open}
           onClick={() => setOpen(true)}
           className="mb-4 flex items-center gap-1.5 self-start rounded-md border border-border px-3 py-1.5 text-[0.8125rem] lg:hidden"
         >
@@ -151,10 +206,16 @@ export function RunHistory({
             type="button"
             aria-label="Close your runs"
             className="absolute inset-0 bg-ink-strong/30"
-            onClick={() => setOpen(false)}
+            onClick={close}
           />
-          <div className="absolute inset-y-0 left-0 w-72 max-w-[85vw] overflow-y-auto bg-background p-4 shadow-xl">
-            <RunList runs={runs} currentId={currentId} onOpen={openRun} />
+          <div
+            ref={drawer}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Your runs"
+            className="absolute inset-y-0 left-0 w-72 max-w-[85vw] overflow-y-auto bg-background p-4 shadow-xl"
+          >
+            {list}
           </div>
         </div>
       ) : null}
