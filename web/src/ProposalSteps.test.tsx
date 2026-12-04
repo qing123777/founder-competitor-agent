@@ -57,16 +57,30 @@ describe("ProposalSteps", () => {
     expect(screen.getByLabelText("Elapsed time").textContent).toBe("1:17");
   });
 
-  it("before the first tool call, reads the description; between calls, chooses the next step", () => {
+  it("before the first tool call, reads the description; between calls, adds no row of its own", () => {
     const { rerender } = render(<ProposalSteps steps={[]} startedAt={STARTED} />);
     expect(rows()).toEqual(["In progress: Reading your product description0:00"]);
 
     rerender(<ProposalSteps steps={steps().slice(0, 2)} startedAt={STARTED} />);
-    expect(rows()).toEqual([
-      "Done: Reading your product description0:00",
-      `Done: ${KB}0:03`,
-      "In progress: Choosing the next step",
-    ]);
+    expect(rows()).toEqual(["Done: Reading your product description0:00", `Done: ${KB}0:03`]);
+  });
+
+  it("marks a call that failed as failed, with no check", () => {
+    const failed: AgentStepEvent[] = [
+      step(1, "tool_start", KB, "2026-12-04T10:00:03Z"),
+      step(1, "tool_failed", KB, "2026-12-04T10:00:05Z"),
+    ];
+    render(<ProposalSteps steps={failed} startedAt={STARTED} />);
+    expect(rows()).toEqual(["Done: Reading your product description0:00", `Failed: ${KB}0:03`]);
+  });
+
+  it("tells a screen reader only the current step, in one short sentence; the list itself stays quiet", () => {
+    const { rerender } = render(<ProposalSteps steps={steps()} startedAt={STARTED} />);
+    expect(screen.getByRole("list", { name: "Steps" }).getAttribute("aria-live")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe(`Now: ${WEB}`);
+
+    rerender(<ProposalSteps steps={steps().slice(0, 2)} startedAt={STARTED} />);
+    expect(screen.getByRole("status").textContent).toBe("");
   });
 });
 

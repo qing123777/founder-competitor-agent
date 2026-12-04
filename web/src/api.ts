@@ -125,13 +125,14 @@ export interface ProgressEvent {
 }
 
 /** One step of the main agent while it proposes competitors (#32): a tool call, with no claim. Each call
- * streams twice, as it starts and as it ends, with the same `tool_call` number. */
+ * streams twice, as it starts and as it ends (done, or failed when the tool answered an error), with the same
+ * `tool_call` number. Its `caption` says what the call does in plain words, such as "Searching the web: AI
+ * support agent pricing". */
 export type AgentStepEvent = Omit<ProgressEvent, "claim_id" | "step" | "agent" | "label"> & {
   claim_id: null;
   tool_call: number;
-  step: "tool_start" | "tool_done";
+  step: "tool_start" | "tool_done" | "tool_failed";
   agent: "main";
-  /** `caption`: what the call does in plain words, such as "Searching the web: AI support agent pricing". */
   label: null;
 };
 

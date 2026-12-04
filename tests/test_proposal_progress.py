@@ -72,6 +72,22 @@ def test_each_tool_call_of_the_proposal_is_one_step_with_a_plain_caption_in_orde
     assert run["started_at"] <= events[0]["at"]  # the page's timer counts from the run's start
 
 
+def test_a_tool_call_that_fails_ends_as_failed_not_done(
+    settings: Settings, tmp_path: Path, fake_llm: FakeLLM, fake_web: FakeWeb
+) -> None:
+    # Hermes calls tool_complete_callback on an error too; our tools answer {"error": ...}.
+    fake_llm.script = tool_turns([("search_web", {"query": " "})], [PROPOSE])
+    with TestClient(create_app(_settings(settings, tmp_path, fake_web))) as client:
+        events, _ = read_progress(client, propose(client)["id"])
+
+    assert [(e["step"], e["tool_call"]) for e in events] == [
+        ("tool_start", 1),
+        ("tool_failed", 1),
+        ("tool_start", 2),
+        ("tool_done", 2),
+    ]
+
+
 def test_parallel_calls_each_get_their_own_step(
     settings: Settings, tmp_path: Path, fake_llm: FakeLLM, fake_web: FakeWeb
 ) -> None:

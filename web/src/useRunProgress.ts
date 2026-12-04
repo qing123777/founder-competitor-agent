@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { type AgentStepEvent, type Label, type ProgressEvent, progressUrl } from "./api";
 
-/** The run's status when its stream ended: done or failed, or awaiting_confirmation after the proposal. */
 /** How the stream ends: the run ended, or the proposal is ready for the founder. */
 export type RunEnd = "done" | "failed" | "awaiting_confirmation";
 

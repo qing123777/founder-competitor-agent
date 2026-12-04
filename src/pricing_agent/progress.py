@@ -28,7 +28,7 @@ from pricing_agent.labels import OFFICIAL_PAGE
 log = logging.getLogger(__name__)
 
 Step = Literal["found", "handed", "checking", "sentback", "labelled"]
-ToolStep = Literal["tool_start", "tool_done"]
+ToolStep = Literal["tool_start", "tool_done", "tool_failed"]
 
 # Which agent holds the claim after each step; a labelled claim is done.
 AGENT_OF: dict[str, str | None] = {
@@ -39,6 +39,7 @@ AGENT_OF: dict[str, str | None] = {
     "labelled": None,
     "tool_start": "main",
     "tool_done": "main",
+    "tool_failed": "main",
 }
 
 HANDED = "Handed to the evaluator agent"
@@ -160,9 +161,21 @@ def tool_caption(name: str, args: dict[str, Any]) -> str:
             return OTHER_CAPTION
 
 
+def _failed(result: Any) -> bool:
+    """Whether a tool's result is an error: our tools answer `{"error": ...}`, as JSON text or a dict."""
+    if isinstance(result, str):
+        try:
+            result = json.loads(result)
+        except ValueError:
+            return False
+    return isinstance(result, dict) and "error" in result
+
+
 class ToolSteps:
     """Turns the main agent's tool calls into run-level progress: `started` and `done` take the arguments of
-    Hermes' `tool_start_callback` and `tool_complete_callback`. Calls are numbered in the order they start; a
+    Hermes' `tool_start_callback` and `tool_complete_callback`. Calls are numbered as they start (under
+    parallel calls, their events may be stored in a slightly different order). A call whose result is our
+    tools' `{"error": ...}` ends as `tool_failed`: Hermes calls the complete callback on an error too. A
     finished call is matched to the earliest open call with the same id and tool (some models reuse ids)."""
 
     def __init__(self, db: Database, run_id: str) -> None:
@@ -186,7 +199,7 @@ class ToolSteps:
             if not calls:
                 return
             number, caption = calls.pop(0)
-        self._write(number, "tool_done", caption)
+        self._write(number, "tool_failed" if _failed(result) else "tool_done", caption)
 
     def _write(self, number: int, step: ToolStep, caption: str) -> None:
         # Hermes drops a callback's error into its debug log, so it is logged here.
