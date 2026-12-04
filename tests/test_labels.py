@@ -480,6 +480,6 @@ def test_a_claim_from_a_page_the_run_has_not_read_is_refused(
     with TestClient(create_app(settings)) as client:
         run = _run(client)
 
-    assert run["claims"] == []
+    assert [c["reason"] for c in run["claims"]] == ["No price was recorded from the page"]
     tool_results = [m for r in fake_llm.requests for m in r["messages"] if m.get("role") == "tool"]
     assert NOT_READ in str(tool_results)

@@ -63,7 +63,7 @@ A move from one free service to the next in its fallback order, for the language
 _Avoid_: Failover, retry
 
 **Access state**:
-Whether a source could be read: readable, JavaScript only, blocked, contact sales, or unreachable. It belongs to the source, not the claim; an unknown claim shows its source's reason. Blocked means the site turned the agent away: a bot check that still failed after the scraping API retry, a page that needs a login (reason "needs login"), or a site that asks agents not to read the page. Unreachable means the page could not be got at all, with nobody refusing: no such page, the site did not answer, or no copy was available to read (decided 2026-11-22).
+Whether a source could be read: readable, JavaScript only, blocked, contact sales, or unreachable. It belongs to the source, not the claim; an unknown claim shows its source's reason. Blocked means the site turned the agent away: a bot check that still failed after the scraping API retry, a page that needs a login (reason "needs login"), or a site that asks agents not to read the page. Unreachable means the page could not be got at all, with nobody refusing: no such page, the site did not answer, or no copy was available to read (decided 2026-11-22). JavaScript only means the page came back but holds no text without running its scripts, which we never do (since 2026-12-02).
 _Avoid_: Status, when access is meant
 
 ## Claim labels
@@ -161,6 +161,10 @@ _Avoid_: Fake data, when a trap is meant
 **Main agent**:
 The agent that talks with the founder, searches the web, and hands each claim to the evaluator agent to check.
 _Avoid_: Search agent, orchestrator
+
+**Page reader**:
+A short agent conversation that reads one page the main agent opened and records that page's claims, so the main agent's conversation never holds the page text. The main agent hears back only what was recorded (decided 2026-11-30, #37).
+_Avoid_: Sub-agent, reader agent
 
 **Send-back**:
 The evaluator agent returns a claim to the main agent because another source disagrees with it; the main agent then reads that source once and records what it says. A claim is sent back at most once. Code counts the send-backs per claim, not Hermes' `delegate_task` calls, since the models never see that tool (decided 2026-11-23). A new claim gets its own count.

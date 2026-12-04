@@ -20,6 +20,7 @@ from tests.conftest import (
     evaluator_runs_the_support_check,
     first_requests_limited,
     is_evaluator_request,
+    is_page_reader_request,
     main_and_evaluator,
     per_window_quota,
     pricing_page_and_model,
@@ -178,3 +179,49 @@ def test_each_model_request_carries_only_what_its_agent_needs(
         assert "Hermes" not in system and "CLAUDE.md" not in system, system[:300]
     for body in evaluator:
         assert sorted(t["function"]["name"] for t in body["tools"]) == ["check_support", "relay_question"]
+    for body in fake_llm.requests:  # the main agent never calls the evaluator's tools
+        if not is_evaluator_request(body):
+            assert "check_support" not in {t["function"]["name"] for t in body.get("tools", [])}
+
+
+def test_a_page_opened_with_read_page_is_read_in_its_own_short_conversation(
+    settings: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    """Every page the main agent read stayed in its conversation and was sent again with each later request,
+    until a real run hit HTTP 413 (request too large). A page reader now reads it alone and records its
+    claims; the main agent hears only what was recorded."""
+    faq = pages.add("https://fernly.example/faq", "<p>Seats are added any time. Team costs $99 per seat.</p>")
+    pricing_page_and_model(pages, fake_llm)
+    team = {
+        "company": "Fernly",
+        "plan": "Team",
+        "kind": "price",
+        "value_text": "$99 per seat",
+        "sentences": [2],
+    }
+    fake_llm.script = main_and_evaluator(
+        tool_steps(("read_page", {"url": faq})), reader=tool_steps(("record_claim", team))
+    )
+    with TestClient(create_app(settings)) as client:
+        run = start_run(client)
+
+    [claim] = [c for c in run["claims"] if c["plan"] == "Team"]
+    assert (claim["source"]["url"], claim["quote"], claim["label"]) == (
+        faq,
+        "Team costs $99 per seat.",
+        "verified",
+    )
+    readers = [b for b in fake_llm.requests if is_page_reader_request(b)]
+    main = [b for b in fake_llm.requests if b not in readers and not is_evaluator_request(b)]
+    assert readers and "Team costs $99 per seat." in str(readers[0]["messages"])
+    tool_replies = [m["content"] for m in main[-1]["messages"] if m.get("role") == "tool"]
+    assert "Team costs $99 per seat." not in str(tool_replies)
+    assert "$99 per seat" in str(tool_replies)  # what was recorded from it
+    # A reader is sent only what it uses: record_claim, and a prompt that names no tool it lacks.
+    for body in readers:
+        assert [t["function"]["name"] for t in body["tools"]] == ["record_claim"]
+        system = "\n".join(m["content"] for m in body["messages"] if m["role"] == "system")
+        assert "read_page" not in system and "ask_founder" not in system, system
+    # The main agent is told read_page records the page's claims, so it does not record them twice.
+    [read_page] = [t for t in main[0]["tools"] if t["function"]["name"] == "read_page"]
+    assert "records" in read_page["function"]["description"]

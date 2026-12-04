@@ -147,7 +147,8 @@ def test_a_run_with_no_unit_prices_fetches_no_rates(
         run = start_run(client)
         review = client.get(f"/api/runs/{run['id']}/review", params={"currency": "USD"}).json()
 
-    assert review["unit_prices"] == []
+    # Only the unknown price of a page with no price: no figure to convert.
+    assert all(p["currency"] is None for group in review["unit_prices"] for p in group["prices"])
     assert _rate_calls(fake_web) == 0
 
 

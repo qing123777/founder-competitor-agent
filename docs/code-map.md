@@ -12,6 +12,9 @@ for; this page adds the run's path through them, the tests, and the Hermes code 
    `read` (fetch and save a page: `fetching.py`, `pages.py`), `record` (store a claim), `hand` / `check`
    (evaluator agent: `evaluator.py` support check), `run_agents` (calls `agent.find_and_check_claims`),
    `cross_check` (`crosscheck.py`). Then `_settle`, `_evidence` and the labels (`labels.py`).
+   A page the main agent opens with `read_page` goes to a page reader (`agent._read_with_a_reader`): a short
+   Hermes conversation of its own (session `<main>-page-N`, `READER_PROMPT`, `record_claim` only) that records
+   that page's claims. The main agent gets back only what was recorded and a one-line note (#37).
 4. Direction questions: `agent._ask_founder` / `_relay_question` → `RunService._ask` → `_store_question`;
    the founder's answer comes in through `RunService.answer_question`.
 5. Limits (`limits.py` `RunBudget`) wrap all of it; `llm_pace.py` keeps every model request under the
@@ -31,7 +34,9 @@ for; this page adds the run's path through them, the tests, and the Hermes code 
 ## Tests
 
 - Fakes and helpers are in `tests/conftest.py`: `fake_llm` (a scripted OpenAI-style server; build scripts with
-  `tool_steps`, `tool_turns`, `main_and_evaluator`, `record_claim_then_stop`), `fake_nli`, `pages` (saved
+  `tool_steps`, `tool_turns`, `main_and_evaluator` (its `reader=` scripts page readers; default
+  `reader_records_nothing`; `is_page_reader_request` finds their requests), `record_claim_then_stop`),
+  `fake_nli`, `pages` (saved
   fixture pages), `settings`, and the API helpers `start_run`, `propose`, `confirm`, `read_progress`.
 - One test file per feature, named after it: `test_run.py` (the main flow), `test_proposal.py`,
   `test_direction_questions.py`, `test_crosscheck.py`, `test_plan_includes.py`, `test_progress.py`,

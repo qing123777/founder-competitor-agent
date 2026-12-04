@@ -110,8 +110,9 @@ class CheckpointService:
         offered = self.rates.url is not None
         if not offered:
             currency = None
-        # Rates only when there is something to convert: a run with no unit prices never calls the service.
-        shown = convert(groups, currency, self.rates.for_run(run_id) if currency and groups else None)
+        # Rates only when there is something to convert: no known unit price, no call to the service.
+        figures = any(not p["unknown"] for group in groups for p in group["prices"])
+        shown = convert(groups, currency, self.rates.for_run(run_id) if currency and figures else None)
         with self.db.connect() as conn:
             checkpoint = conn.execute(
                 "SELECT decision, reviewed_at FROM checkpoints WHERE run_id = %s", (run_id,)
