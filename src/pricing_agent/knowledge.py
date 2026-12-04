@@ -21,6 +21,7 @@ from psycopg.rows import DictRow
 from pricing_agent.db import Database
 
 FACT_FIELDS = ("what_it_does", "website", "pricing_page", "about_page", "pricing_unit")
+URL_FIELDS = ("website", "pricing_page", "about_page")
 TAG_KINDS = ("does", "customer", "pricing_unit")
 
 SCHEMA = f"""
@@ -203,9 +204,12 @@ _COMMON_WORDS = frozenset(
 _WORD_MATCH = (
     "(c.name ILIKE %s"
     " OR EXISTS (SELECT 1 FROM kb_facts f WHERE f.company_id = c.id"
-    " AND f.field NOT IN ('website', 'pricing_page', 'about_page') AND f.value ILIKE %s)"
+    f" AND f.field NOT IN ({', '.join(repr(f) for f in URL_FIELDS)}) AND f.value ILIKE %s)"
     " OR EXISTS (SELECT 1 FROM kb_tags t WHERE t.company_id = c.id AND t.value ILIKE %s))"
 )
+
+
+_MAX_WORDS = 10
 
 
 def _search_words(query: str) -> list[str]:
@@ -214,12 +218,16 @@ def _search_words(query: str) -> list[str]:
     letter would match nearly every company."""
     words = list(dict.fromkeys(re.findall(r"[^\W_]+", query.casefold())))
     meaningful = [w for w in words if w not in _COMMON_WORDS and len(w) >= 3]
-    return [_singular(w) for w in meaningful or words]
+    fallback = [w for w in words if len(w) >= 2]  # "a" alone would match every company
+    return [_singular(w) for w in meaningful or fallback][:_MAX_WORDS]
 
 
 def _singular(word: str) -> str:
-    """A plural made singular: "calls" becomes "call", but "class" and short words such as "bus" stay."""
-    return word[:-1] if len(word) > 3 and word.endswith("s") and not word.endswith("ss") else word
+    """A plural made singular: "calls" becomes "call" and "agencies" "agency", but "class" and short words
+    such as "bus" stay."""
+    if len(word) <= 3 or not word.endswith("s") or word.endswith("ss"):
+        return word
+    return word[:-3] + "y" if word.endswith("ies") else word[:-1]
 
 
 def _without_company_id(row: DictRow) -> dict[str, str]:
@@ -259,6 +267,8 @@ SEARCH_TOOL_SCHEMA: dict[str, Any] = {
     },
 }
 
+MAX_AGENT_RESULTS = 8  # companies the agents' search tool returns: every fact costs model tokens
+
 _served: KnowledgeBase | None = None
 
 
@@ -272,4 +282,4 @@ def search_tool(args: dict[str, Any], **_: Any) -> str:
     if _served is None:
         return json.dumps({"error": "The knowledge base is not available."})
     companies = _served.search(str(args.get("query") or ""), parse_tags(args.get("tags") or []))
-    return json.dumps({"companies": companies})
+    return json.dumps({"companies": companies[:MAX_AGENT_RESULTS]})

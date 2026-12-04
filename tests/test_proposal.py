@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from pricing_agent.app import create_app
 from pricing_agent.limits import RunLimits
+from pricing_agent.proposal import rank
 from pricing_agent.settings import Settings
 from tests.conftest import (
     PRICING_HTML,
@@ -298,3 +299,18 @@ def test_a_company_found_by_web_search_but_not_in_the_knowledge_base_can_be_prop
     assert _tags(found["overlap"]) == ["does:customer support", "customer:small businesses"]
     # Ties go to the companies the model named, so Replydesk comes before Fernly (both share two tags).
     assert [c["name"] for c in run["proposal"]["competitors"]] == ["Deskly", "Tidio", "Replydesk"]
+
+
+def test_on_a_tie_a_company_that_does_only_what_the_product_does_comes_first() -> None:
+    """Many directory companies share the one "does" tag: those that also do other things (an agent
+    platform, a knowledge base) come after those focused on it, whatever their names."""
+    companies = [
+        kb_company("druid", "Druid AI", ["does:agent platform", "does:customer support"]),
+        kb_company("egain", "eGain", ["does:customer support", "does:knowledge base"]),
+        kb_company("tidio", "Tidio", ["does:customer support", "customer:small businesses"]),
+        kb_company("zendesk", "Zendesk", ["does:customer support"]),
+    ]
+
+    ranked = rank([("does", "customer support")], [], companies, set())
+
+    assert [c.name for c in ranked] == ["Tidio", "Zendesk", "Druid AI"]

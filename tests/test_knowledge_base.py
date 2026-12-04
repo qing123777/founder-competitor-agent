@@ -12,9 +12,9 @@ from fastapi.testclient import TestClient
 
 from pricing_agent.app import create_app
 from pricing_agent.db import Database
-from pricing_agent.knowledge import KnowledgeBase
+from pricing_agent.knowledge import MAX_AGENT_RESULTS, KnowledgeBase, search_tool
 from pricing_agent.settings import Settings
-from tests.conftest import FakeLLM, Pages, wait_for
+from tests.conftest import KNOWLEDGE_SEED, FakeLLM, Pages, kb_company, wait_for, write_seed
 
 READ = "2026-11-20"
 
@@ -153,17 +153,26 @@ def test_accented_and_one_letter_words_do_not_match_everything(seeded: Settings)
     assert _names(letter) == ["Tallowbot"]
 
 
-REAL_SEED = Path(__file__).resolve().parents[1] / "data" / "knowledge_base" / "seed.json"
-
-
 def test_the_real_seed_answers_a_customer_support_search(settings: Settings) -> None:
     """Bug #31 on the shipped seed: a customer-support description finds support companies."""
-    with TestClient(create_app(replace(settings, knowledge_seed=REAL_SEED))) as client:
+    with TestClient(create_app(replace(settings, knowledge_seed=KNOWLEDGE_SEED))) as client:
         support = client.get("/api/companies", params={"q": "AI customer support agent for B2B SaaS"}).json()
         helpdesk = client.get("/api/companies", params={"q": "helpdesk ticketing AI"}).json()
 
     assert {"Zendesk", "Intercom", "Tidio"} <= set(_names(support))
     assert {"Zendesk", "Freshdesk", "Intercom"} <= set(_names(helpdesk))
+
+
+def test_the_agents_get_only_the_best_matching_companies(settings: Settings, tmp_path: Path) -> None:
+    """Every fact of every company costs model tokens: a broad search gives the agents the best few only."""
+    many = [kb_company(f"desk{i:02}", f"Desk {i:02}", ["does:customer support"]) for i in range(12)]
+    best = kb_company("ringo", "Ringo", ["does:customer support", "customer:agency"])
+    seed = write_seed(tmp_path, [*many, best])
+    with TestClient(create_app(replace(settings, knowledge_seed=seed))):
+        found = json.loads(search_tool({"query": "customer support for agencies"}))["companies"]
+
+    assert len(found) == MAX_AGENT_RESULTS < 13
+    assert found[0]["name"] == "Ringo"  # "agencies" finds "agency"
 
 
 def test_the_seed_file_rebuilds_the_knowledge_base_from_scratch(seeded: Settings, tmp_path: Path) -> None:

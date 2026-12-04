@@ -16,11 +16,9 @@ from datetime import date
 from typing import Any
 from urllib.parse import urlparse
 
-from pricing_agent.knowledge import FACT_FIELDS, NO_PRICES, TAG_KINDS, looks_like_price
+from pricing_agent.knowledge import FACT_FIELDS, NO_PRICES, TAG_KINDS, URL_FIELDS, looks_like_price
 from pricing_agent.pages import html_to_markdown, quote_on_page
 from pricing_agent.providers import Fetcher, FetchError
-
-URL_FIELDS = ("website", "pricing_page", "about_page")
 
 Check = Callable[[dict[str, Any], str], str | None]
 """A check takes a drafted fact (or tag) and its source page's text; it returns why it failed, or None."""

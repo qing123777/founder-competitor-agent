@@ -18,6 +18,7 @@ from pricing_agent.app import create_app
 from pricing_agent.settings import Settings
 from tests.conftest import (
     FAQ_URL,
+    KNOWLEDGE_SEED,
     PRICING_HTML,
     PRICING_QUOTE,
     PRICING_URL,
@@ -36,7 +37,6 @@ from tests.conftest import (
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB_DIST = ROOT / "web" / "dist"
-KNOWLEDGE_SEED = ROOT / "data" / "knowledge_base" / "seed.json"
 FEATURE = "Slack handoff to a human agent"
 # Two official pages with no date disagree on what Pro includes, so the founder gets one review card.
 USAGE_QUOTE = "2,000 conversations / month included"
@@ -146,8 +146,12 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     chip = proposal.get_by_role("listitem", name="Fernly")
     expect(chip.get_by_text("Web search only")).to_be_visible()
     expect(chip.get_by_text("customer support (shared with you)")).to_be_visible()
-    # The other two come from the company directory; which ones depends on the seed, so remove both.
+    # The other two come from the company directory and share the founder's customer-support tag; which ones
+    # depends on the seed, so remove both whatever their names.
     expect(proposal.get_by_role("listitem")).to_have_count(3)
+    expect(
+        proposal.get_by_role("listitem").filter(has_text="customer support (shared with you)")
+    ).to_have_count(3)
     removes = proposal.get_by_role("button", name=re.compile("^Remove "))
     labels = [str(b.get_attribute("aria-label")) for b in removes.all()]
     for label in labels:
