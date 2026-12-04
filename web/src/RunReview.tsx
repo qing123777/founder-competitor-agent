@@ -23,7 +23,7 @@ const DEFAULT_CURRENCY = "USD";
 export interface ReviewApi {
   getReview: (runId: string, currency?: string | null) => Promise<Review>;
   checkIn: (runId: string, decision: string | null) => Promise<CheckIn>;
-  askFollowUp: (runId: string, message: string) => Promise<FollowUp>;
+  askFollowUp: (runId: string, message: string, currency?: string | null) => Promise<FollowUp>;
   answerCard: (runId: string, cardId: string, sourceId: number | null) => Promise<ReviewCard>;
 }
 
@@ -98,7 +98,7 @@ export function RunReview({ runId, onOpenRun, onCardAnswered, api = realApi }: P
         <FollowUps
           followups={review.followups}
           onAsk={async (message) => {
-            const f = await api.askFollowUp(runId, message);
+            const f = await api.askFollowUp(runId, message, currency);
             setReview((r) => (r ? { ...r, followups: [...r.followups, f] } : r));
           }}
           onOpenRun={onOpenRun}

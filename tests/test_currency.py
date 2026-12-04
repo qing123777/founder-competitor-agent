@@ -21,6 +21,8 @@ from tests.conftest import (
     FakeNLI,
     FakeWeb,
     Pages,
+    ask_follow_up,
+    follow_up_model,
     main_and_evaluator,
     start_run,
     tool_steps,
@@ -260,3 +262,94 @@ def test_with_conversion_switched_off_no_currency_is_offered_and_no_warning_show
 
     assert (review["currency"], review["currencies"]) == (None, [])
     assert (_price(review)["currency"], _price(review)["low"]) == ("$", "0.049")
+
+
+# ---- follow-ups asked while viewing a currency (bug #38) ----
+
+
+def test_a_follow_up_quoting_the_unit_price_in_the_currency_on_screen_is_kept(
+    settings: Settings, fake_llm: FakeLLM, fake_nli: FakeNLI, pages: Pages, fake_web: FakeWeb
+) -> None:
+    """The founder reads $0.049 per conversation as euros: the reply quoting that euro figure quotes the
+    evidence, so it is kept, and the model is shown the converted figure to quote."""
+    with TestClient(create_app(_with_rates(settings, fake_web))) as client:
+        run = _run(client, fake_llm, pages)
+        euros = _price(client.get(f"/api/runs/{run['id']}/review", params={"currency": "EUR"}).json())["low"]
+        fake_llm.requests.clear()
+        answer = f"Fernly Pro works out at €{euros} per conversation."
+        fake_llm.script = follow_up_model("answer_from_evidence", {"answer": answer, "citations": [1, 2]})
+        reply = ask_follow_up(client, run["id"], "What does one conversation cost on Fernly?", "EUR")
+
+    assert (reply["kind"], reply["answer"]) == ("answer", answer)
+    assert f"EUR {euros} per conversation" in str(fake_llm.requests[0]["messages"])
+
+
+def test_an_invented_amount_is_still_replaced_in_any_currency(
+    settings: Settings, fake_llm: FakeLLM, fake_nli: FakeNLI, pages: Pages, fake_web: FakeWeb
+) -> None:
+    with TestClient(create_app(_with_rates(settings, fake_web))) as client:
+        run = _run(client, fake_llm, pages)
+        fake_llm.script = follow_up_model(
+            "answer_from_evidence", {"answer": "That is about €0.05 per conversation.", "citations": [1]}
+        )
+        reply = ask_follow_up(client, run["id"], "What does one conversation cost on Fernly?", "EUR")
+
+    assert reply["kind"] == "no_price"
+
+
+def test_with_no_rates_a_follow_up_sees_the_prices_as_the_pages_show_them(
+    settings: Settings, fake_llm: FakeLLM, fake_nli: FakeNLI, pages: Pages, fake_web: FakeWeb
+) -> None:
+    """Rates service down: as before #38, the dollar figure is evidence and a euro one is not."""
+    failing = _with_rates(settings, fake_web, {"message": "down"}, status=503)
+    with TestClient(create_app(failing)) as client:
+        run = _run(client, fake_llm, pages)
+        dollars = "Fernly Pro works out at $0.049 per conversation."
+        fake_llm.script = follow_up_model("answer_from_evidence", {"answer": dollars, "citations": [1, 2]})
+        kept = ask_follow_up(client, run["id"], "What does one conversation cost?", "EUR")
+        fake_llm.script = follow_up_model(
+            "answer_from_evidence", {"answer": "About €0.0467 per conversation.", "citations": [1, 2]}
+        )
+        replaced = ask_follow_up(client, run["id"], "And in euros?", "EUR")
+
+    assert (kept["kind"], replaced["kind"]) == ("answer", "no_price")
+
+
+def test_a_follow_up_in_an_unknown_currency_is_refused_like_the_review(
+    settings: Settings, fake_llm: FakeLLM, fake_nli: FakeNLI, pages: Pages, fake_web: FakeWeb
+) -> None:
+    with TestClient(create_app(_with_rates(settings, fake_web))) as client:
+        run = _run(client, fake_llm, pages)
+        res = client.post(f"/api/runs/{run['id']}/followups", json={"message": "Cost?", "currency": "XYZ"})
+
+    assert res.status_code == 400
+
+
+def test_an_invented_amount_is_replaced_in_a_currency_named_by_its_code(
+    settings: Settings, fake_llm: FakeLLM, fake_nli: FakeNLI, pages: Pages, fake_web: FakeWeb
+) -> None:
+    """The founder reads ringgit: the model sees "MYR 0.2156", so a made-up "MYR 0.25" must be caught too."""
+    with TestClient(create_app(_with_rates(settings, fake_web))) as client:
+        run = _run(client, fake_llm, pages)
+        fake_llm.script = follow_up_model(
+            "answer_from_evidence", {"answer": "Fernly is MYR 0.2156 per conversation.", "citations": [1, 2]}
+        )
+        kept = ask_follow_up(client, run["id"], "Cost per conversation?", "MYR")
+        fake_llm.script = follow_up_model(
+            "answer_from_evidence", {"answer": "Kundo is about MYR 0.25 per conversation.", "citations": [1]}
+        )
+        invented = ask_follow_up(client, run["id"], "And a fair one?", "MYR")
+
+    assert (kept["kind"], invented["kind"]) == ("answer", "no_price")
+
+
+def test_with_conversion_switched_off_a_follow_up_sees_the_prices_as_the_pages_show_them(
+    settings: Settings, fake_llm: FakeLLM, fake_nli: FakeNLI, pages: Pages
+) -> None:
+    with TestClient(create_app(replace(settings, rates_url=None))) as client:
+        run = _run(client, fake_llm, pages)
+        dollars = "Fernly Pro works out at $0.049 per conversation."
+        fake_llm.script = follow_up_model("answer_from_evidence", {"answer": dollars, "citations": [1, 2]})
+        reply = ask_follow_up(client, run["id"], "What does one conversation cost?", "EUR")
+
+    assert (reply["kind"], reply["answer"]) == ("answer", dollars)

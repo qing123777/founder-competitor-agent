@@ -300,11 +300,16 @@ export async function checkIn(runId: string, decision: string | null): Promise<C
   return res.json();
 }
 
-export async function askFollowUp(runId: string, message: string): Promise<FollowUp> {
+/** `currency`: the one the founder reads unit prices in, so the reply may quote them (#38). */
+export async function askFollowUp(
+  runId: string,
+  message: string,
+  currency?: string | null,
+): Promise<FollowUp> {
   const res = await fetch(`/api/runs/${runId}/followups`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ message }),
+    body: JSON.stringify({ message, currency: currency ?? null }),
   });
   if (!res.ok) throw new Error(`Could not send your question (${res.status}).`);
   return res.json();

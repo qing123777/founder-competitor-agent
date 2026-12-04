@@ -83,6 +83,8 @@ class CardAnswer(BaseModel):
 
 class FollowUp(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
+    # The currency the founder reads unit prices in, as on the review; None: as the pages show them.
+    currency: str | None = None
 
 
 class _StderrHandler(logging.Handler):
@@ -303,7 +305,14 @@ def create_app(settings: Settings) -> FastAPI:
     @app.post("/api/runs/{run_id}/followups", status_code=201)
     def ask(run_id: str, body: FollowUp, request: Request) -> dict:
         sid = request.state.session_id
-        return _after_run(lambda: checkpoints.ask(session_id=sid, run_id=run_id, message=body.message))
+        try:
+            return _after_run(
+                lambda: checkpoints.ask(
+                    session_id=sid, run_id=run_id, message=body.message, currency=body.currency or None
+                )
+            )
+        except UnknownCurrency:
+            raise HTTPException(status_code=400, detail="No exchange rate for that currency.") from None
 
     if settings.web_dist:
         app.mount("/", StaticFiles(directory=settings.web_dist, html=True), name="web")

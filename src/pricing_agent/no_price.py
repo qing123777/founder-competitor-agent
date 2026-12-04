@@ -7,6 +7,7 @@ import re
 from collections.abc import Iterable
 from decimal import Decimal
 
+from pricing_agent.currency import CURRENCIES
 from pricing_agent.numbers import NUMBER, numbers_in, parse_number
 
 # The founder asks what to charge for their own product.
@@ -32,10 +33,14 @@ _ADVISES_A_PRICE = re.compile(
     re.IGNORECASE,
 )
 
-# A money amount: a currency sign or code next to a number.
+# A money amount: a currency sign or code next to a number. Every code the founder can read unit prices in
+# counts, since a follow-up shows the model prices in it (bug #38).
+# USD, EUR and GBP in any case, as before; the other codes in capitals only: "try 3 plans" is not money.
+_SIGNS = "$€£¥₹₩₱₪฿₺"
+_CODES = f"USD|EUR|GBP|(?-i:{'|'.join(CURRENCIES)})"
 _MONEY = re.compile(
-    rf"(?:[$€£¥]|\b(?:USD|EUR|GBP)\s?)\s?(?P<before>{NUMBER})"
-    rf"|(?P<after>{NUMBER})\s?(?:[$€£¥]|(?:USD|EUR|GBP|dollars?|euros?)\b)",
+    rf"(?:[{_SIGNS}]|\b(?:{_CODES})\s?)\s?(?P<before>{NUMBER})"
+    rf"|(?P<after>{NUMBER})\s?(?:[{_SIGNS}]|(?:{_CODES}|dollars?|euros?)\b)",
     re.IGNORECASE,
 )
 
