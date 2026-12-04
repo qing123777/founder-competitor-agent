@@ -7,11 +7,12 @@ import { CompetitorProposal } from "./CompetitorProposal";
 import { DirectionQuestion } from "./DirectionQuestion";
 import { Directory } from "./Directory";
 import { EvidenceMatrix } from "./EvidenceMatrix";
+import { ProposalSteps } from "./ProposalSteps";
 import { RunProgress } from "./RunProgress";
 import { RunReview } from "./RunReview";
 import { useRunProgress } from "./useRunProgress";
 
-// While the main agent proposes competitors there are no progress events yet, so the page polls the run.
+// While the run goes on, the page polls it for a question from an agent and for the end of the proposal.
 const POLL_MS = 1000;
 
 const DIRECTORY = "#/directory";
@@ -62,9 +63,11 @@ function RunPage({ hash }: { hash: string }) {
   const status = current?.status;
   const running = status === "running";
   const finished = status === "done" || status === "failed";
-  // Claims exist only once the founder has confirmed the competitors, so the progress stream opens then.
+  const proposing = status === "proposing";
   const searching = running || finished;
-  const { events, ended } = useRunProgress(searching ? runId : null);
+  // The stream shows the main agent's steps while it proposes (#32), then closes while the founder confirms
+  // the competitors; it opens again for the price search's claims.
+  const { events, steps, ended } = useRunProgress(proposing || searching ? runId : null);
   // The matrix fills in as claims are labelled, and a found claim's details can be opened: fetch the run
   // again after each found or labelled claim, and when the run ends.
   const changes = events.filter((e) => e.step === "found" || e.step === "labelled").length;
@@ -155,12 +158,7 @@ function RunPage({ hash }: { hash: string }) {
           {error}
         </p>
       ) : null}
-      {status === "proposing" ? (
-        <output className="flex items-center gap-2 text-[0.8125rem] text-muted-foreground">
-          <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-brand" />
-          Finding competitors…
-        </output>
-      ) : null}
+      {proposing && current ? <ProposalSteps steps={steps} startedAt={current.started_at} /> : null}
       {status === "awaiting_confirmation" && current?.proposal ? (
         <CompetitorProposal key={current.id} proposal={current.proposal} onConfirm={confirm} />
       ) : null}

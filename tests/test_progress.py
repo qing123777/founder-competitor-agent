@@ -186,7 +186,9 @@ def _proposed_run(
         configured = replace(configured, run_limits=limits)
     with TestClient(create_app(configured)) as client:
         proposed = propose(client)
-        assert read_progress(client, proposed["id"]) == ([], {"status": "awaiting_confirmation"})
+        steps, end = read_progress(client, proposed["id"])  # the proposal's own steps (#32), no claims yet
+        assert end == {"status": "awaiting_confirmation"}
+        assert {(e["step"], e["claim_id"]) for e in steps} == {("tool_start", None), ("tool_done", None)}
         competitors = [
             {"name": "Fernly", "pricing_url": PRICING_URL},
             {"name": "Helpwave", "pricing_url": "https://helpwave.example/pricing"},
@@ -222,7 +224,7 @@ def test_a_competitor_reached_after_a_limit_shows_its_unknown_price_as_labelled(
     run, events = _proposed_run(settings, tmp_path, fake_llm, pages, RunLimits(max_tool_calls=3))
 
     by_company = {c["company"]: c["id"] for c in run["claims"]}
-    assert [(e["claim_id"], e["step"], e["caption"]) for e in events] == [
+    assert [(e["claim_id"], e["step"], e["caption"]) for e in events if e["claim_id"]] == [
         (by_company["Fernly"], "found", "Found a price: $49 per seat / month"),
         (by_company["Fernly"], "labelled", "Unknown: Tool call limit reached"),
         (by_company["Helpwave"], "labelled", "Unknown: Tool call limit reached"),

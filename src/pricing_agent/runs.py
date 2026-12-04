@@ -251,6 +251,7 @@ class RunService:
                 budget=budget,
                 fallbacks=self.llm_fallbacks,
                 on_switch=lambda switch: record_switches(self.db, run_id, (switch,)),
+                on_tool=progress.ToolSteps(self.db, run_id),
             )
             if failure:
                 log.warning("run %s: the competitor proposal failed: %s", run_id, failure)
@@ -955,7 +956,7 @@ class RunService:
             return None
         with self.db.connect() as conn:
             run = conn.execute(
-                "SELECT id, status, product_description, error, run_seconds, tool_calls, "
+                "SELECT id, status, product_description, error, created_at, run_seconds, tool_calls, "
                 "direction_questions, limit_reached FROM runs WHERE id = %s AND session_id = %s",
                 (run_id, session_id),
             ).fetchone()
@@ -990,6 +991,7 @@ class RunService:
             "status": run["status"],
             "product_description": run["product_description"],
             "error": run["error"],
+            "started_at": run["created_at"].isoformat(),  # the page's elapsed timer counts from here
             # What the run used of its limits; empty while it runs.
             "records": {
                 "run_seconds": run["run_seconds"],

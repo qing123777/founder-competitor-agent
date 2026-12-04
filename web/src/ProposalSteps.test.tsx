@@ -1,0 +1,106 @@
+import { act, cleanup, render, renderHook, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AgentStepEvent } from "./api";
+import { ProposalSteps } from "./ProposalSteps";
+import { useRunProgress } from "./useRunProgress";
+
+const STARTED = "2026-12-04T10:00:00Z";
+let nextId = 1;
+const step = (call: number, kind: AgentStepEvent["step"], caption: string, at: string): AgentStepEvent => ({
+  id: nextId++,
+  claim_id: null,
+  tool_call: call,
+  step: kind,
+  agent: "main",
+  caption,
+  label: null,
+  at,
+});
+
+const KB = "Searching the company directory: support agent";
+const WEB = "Searching the web: AI support agent pricing";
+const steps = (): AgentStepEvent[] => [
+  step(1, "tool_start", KB, "2026-12-04T10:00:03Z"),
+  step(1, "tool_done", KB, "2026-12-04T10:00:04Z"),
+  step(2, "tool_start", WEB, "2026-12-04T10:01:11Z"),
+];
+
+const rows = () =>
+  within(screen.getByRole("list", { name: "Steps" }))
+    .getAllByRole("listitem")
+    .map((li) => li.textContent);
+
+describe("ProposalSteps", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-04T10:01:15Z"));
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it("lists each step in order: finished ones with a check and their time, the current one in progress", () => {
+    render(<ProposalSteps steps={steps()} startedAt={STARTED} />);
+    expect(screen.getByRole("region", { name: "Finding competitors" })).toBeTruthy();
+    expect(rows()).toEqual([
+      "Done: Reading your product description0:00",
+      `Done: ${KB}0:03`,
+      `In progress: ${WEB}1:11`,
+    ]);
+  });
+
+  it("shows the time since the run started, ticking every second", () => {
+    render(<ProposalSteps steps={steps()} startedAt={STARTED} />);
+    expect(screen.getByLabelText("Elapsed time").textContent).toBe("1:15");
+    act(() => vi.advanceTimersByTime(2000));
+    expect(screen.getByLabelText("Elapsed time").textContent).toBe("1:17");
+  });
+
+  it("before the first tool call, reads the description; between calls, chooses the next step", () => {
+    const { rerender } = render(<ProposalSteps steps={[]} startedAt={STARTED} />);
+    expect(rows()).toEqual(["In progress: Reading your product description0:00"]);
+
+    rerender(<ProposalSteps steps={steps().slice(0, 2)} startedAt={STARTED} />);
+    expect(rows()).toEqual([
+      "Done: Reading your product description0:00",
+      `Done: ${KB}0:03`,
+      "In progress: Choosing the next step",
+    ]);
+  });
+});
+
+class FakeEventSource {
+  static last: FakeEventSource | null = null;
+  listeners = new Map<string, (e: MessageEvent) => void>();
+  constructor(public url: string) {
+    FakeEventSource.last = this;
+  }
+  addEventListener(type: string, fn: (e: MessageEvent) => void) {
+    this.listeners.set(type, fn);
+  }
+  close() {}
+  emit(type: string, data: unknown) {
+    act(() => this.listeners.get(type)?.(new MessageEvent(type, { data: JSON.stringify(data) })));
+  }
+}
+
+describe("useRunProgress with the proposal's steps", () => {
+  beforeEach(() => {
+    (globalThis as unknown as { EventSource: unknown }).EventSource = FakeEventSource;
+  });
+
+  it("keeps the main agent's steps apart from the claims' progress, once each", () => {
+    const { result } = renderHook(() => useRunProgress("r1"));
+    const source = FakeEventSource.last as FakeEventSource;
+    const [start, done] = steps();
+    source.emit("progress", start);
+    source.emit("progress", done);
+    source.emit("progress", done); // replayed after a reconnect
+    expect(result.current.steps.map((s) => s.step)).toEqual(["tool_start", "tool_done"]);
+    expect(result.current.events).toEqual([]);
+
+    source.emit("end", { status: "awaiting_confirmation" });
+    expect(result.current.ended).toBe("awaiting_confirmation");
+  });
+});

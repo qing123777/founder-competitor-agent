@@ -13,13 +13,17 @@ import threading
 import time
 import uuid
 from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+import httpx
 import psycopg
 import pytest
+import uvicorn
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from psycopg import sql
 
@@ -615,13 +619,15 @@ def confirm(client: TestClient, run_id: str, competitors: list[dict]) -> dict:
 
 
 def read_progress(
-    client: TestClient, run_id: str, last_event_id: int | None = None
+    client: httpx.Client, run_id: str, last_event_id: int | None = None, stop_after: int | None = None
 ) -> tuple[list[dict], dict | None]:
-    """Read a finished run's progress stream to its end. Returns the progress events and the end event."""
+    """Read a run's progress stream to its end, or until `stop_after` progress events. Returns the progress
+    events and the end event (None when it stopped first). Only a real server (`serve`) streams a run still
+    going: the test client buffers a stream until it ends."""
     headers = {"Last-Event-ID": str(last_event_id)} if last_event_id is not None else {}
     events: list[dict] = []
     end = None
-    with client.stream("GET", f"/api/runs/{run_id}/progress", headers=headers) as res:
+    with client.stream("GET", f"/api/runs/{run_id}/progress", headers=headers, timeout=30) as res:
         assert res.status_code == 200
         kind, data = "message", ""
         for line in res.iter_lines():
@@ -632,10 +638,27 @@ def read_progress(
             elif not line and data:
                 if kind == "progress":
                     events.append(json.loads(data))
+                    if len(events) == stop_after:
+                        break
                 elif kind == "end":
                     end = json.loads(data)
                 kind, data = "message", ""
     return events, end
+
+
+@contextmanager
+def serve(app: FastAPI) -> Iterator[str]:
+    """The app on a real port, for a browser or a stream read while the run goes on. Yields its base URL."""
+    port = _free_port()
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    try:
+        wait_for(lambda: server.started, timeout=10)
+        yield f"http://127.0.0.1:{port}"
+    finally:
+        server.should_exit = True
+        thread.join(timeout=10)
 
 
 # ---- the standard example: one competitor's pricing page and a model that reads it ----

@@ -4,14 +4,11 @@ from __future__ import annotations
 
 import re
 import threading
-import time
 from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
 
-import httpx
 import pytest
-import uvicorn
 from playwright.sync_api import Page, expect
 
 from pricing_agent.app import create_app
@@ -26,9 +23,9 @@ from tests.conftest import (
     FakeNLI,
     FakeWeb,
     Pages,
-    _free_port,
     follow_up_model,
     main_and_evaluator,
+    serve,
     tavily_answers,
     tool_steps,
     tool_turns,
@@ -48,22 +45,9 @@ def live_app(settings: Settings, fake_web: FakeWeb) -> Iterator[str]:
     """The app on a real port, with the real knowledge base seed and a fake Tavily on `fake_web`."""
     if not (WEB_DIST / "index.html").exists():
         pytest.fail("Build the frontend first (npm run build in web/); the check command does this.")
-    port = _free_port()
     searching = with_fake_tavily(settings, fake_web)
-    app = create_app(replace(searching, web_dist=WEB_DIST, knowledge_seed=KNOWLEDGE_SEED))
-    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
-    thread = threading.Thread(target=server.run, daemon=True)
-    thread.start()
-    base = f"http://127.0.0.1:{port}"
-    for _ in range(100):
-        try:
-            httpx.get(base, timeout=1)
-            break
-        except httpx.HTTPError:
-            time.sleep(0.1)
-    yield base
-    server.should_exit = True
-    thread.join(timeout=10)
+    with serve(create_app(replace(searching, web_dist=WEB_DIST, knowledge_seed=KNOWLEDGE_SEED))) as base:
+        yield base
 
 
 def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evidence_matrix(
