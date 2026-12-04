@@ -33,7 +33,7 @@ from pricing_agent.crosscheck import (
 from pricing_agent.db import Database
 from pricing_agent.evaluator import support_check
 from pricing_agent.fetching import ROBOTS
-from pricing_agent.includes import FEATURE_CAP, as_included, feature_cap_reached
+from pricing_agent.includes import FEATURE_CAP, as_included, feature_cap_reached, plan_key
 from pricing_agent.knowledge import KnowledgeBase
 from pricing_agent.labels import (
     CONTACT_SALES,
@@ -132,6 +132,8 @@ SENT_BACK = "Sent back by the evaluator agent"
 NLI_FAILED = "The support check could not run"
 NOT_READ = "Read this page with read_page before recording a claim from it"
 UNKNOWN_VALUE = "Unknown"
+NO_TEXT = "The page shows no text without JavaScript, so its prices could not be read"
+NO_PRICE = "No price was found on the page"
 
 
 @dataclass(frozen=True)
@@ -491,6 +493,10 @@ class RunService:
         access state "contact sales"; one whose prices seem to be only in an image is marked for the label
         rules, since images are never read."""
         text = html_to_markdown(html)
+        if not text.strip():  # drawn by JavaScript, which we never run: nothing for an agent to read
+            with self.db.connect() as conn:
+                source_id = self._add_source(conn, run_id, url, "javascript only", source_type, day)
+            return _Source(source_id, url, source_type, "javascript only", day, reason=NO_TEXT)
         state = "contact sales" if asks_to_contact_sales(text) and not shows_a_price(text) else "readable"
         with self.db.connect() as conn:
             source_id = self._add_source(conn, run_id, url, state, source_type, day)
@@ -603,9 +609,12 @@ class RunService:
                 fields["company"] = competitor.name
             fields["company_id"] = kb_id
             with claims_lock, self.db.connect() as conn:
-                kept = (c for cid, c in claims.items() if cid not in failed)
-                if feature_cap_reached(fields, kept):
+                kept = {cid: c for cid, c in claims.items() if cid not in failed}
+                if feature_cap_reached(fields, kept.values()):
                     raise ClaimRefused(FEATURE_CAP)
+                for cid, earlier in kept.items():
+                    if claim_source[cid] is source and _repeats(fields, earlier):
+                        raise ClaimRefused(f"Already recorded as claim {cid}: record each price once")
                 late = closed[0] if closed else None
                 claim_id = self._add_claim(conn, run_id, source.id, fields, "unknown" if late else None, late)
                 progress.found(conn, run_id, claim_id, fields)
@@ -790,14 +799,14 @@ class RunService:
             company = competitor.name or _usual_company(claims.values()) or host_of(url)
             pages = list(sources.values())
             placed = self._prices_no_page_shows(conn, run_id, company, kb_id, pages)
-            # No claim came back: the price is still unknown, because the run stopped, every LLM failed, or
-            # the archived copy (the only page there was) gave nothing.
+            # No claim came back: the price is still unknown, because the run stopped, every LLM failed, the
+            # archived copy (the only page there was) gave nothing, or the page states no price. A confirmed
+            # competitor always shows in the results.
             if not claims and not placed:
                 reason = stopped or (NO_LLM if failure else None)
                 if reason is None and first is not official:
                     reason = official.reason
-                if reason:
-                    self._unknown_price(conn, run_id, first.id, company, reason, kb_id)
+                self._unknown_price(conn, run_id, first.id, company, reason or NO_PRICE, kb_id)
             self._settle(conn, run_id, supported, official_failure, [s.id for s in pages])
             self._round_cap_reached(conn, run_id, capped)
 
@@ -1016,6 +1025,23 @@ def _as_shown(fields: dict[str, Any]) -> dict[str, Any]:
         return {**fields, "value_text": "Contact sales", "amount": None, "currency": None}
     amount, currency = amount_and_currency(value)
     return {**fields, "amount": Decimal(amount) if amount else None, "currency": currency}
+
+
+def _repeats(claim: dict[str, Any], earlier: dict[str, Any]) -> bool:
+    """True when `claim` states what `earlier`, from the same page, already states: the same plan, kind and
+    billing, and the same amount, or for a claim with no amount the same words."""
+
+    def same(field: str) -> bool:
+        def words(c: dict[str, Any]) -> str:
+            return str(c.get(field) or "").casefold().strip()
+
+        return words(claim) == words(earlier)
+
+    if plan_key(claim) != plan_key(earlier) or not all(same(f) for f in ("kind", "billing", "inclusion")):
+        return False
+    if claim.get("amount") is not None or earlier.get("amount") is not None:
+        return all(claim.get(f) == earlier.get(f) for f in ("amount", "currency"))
+    return same("value_text")
 
 
 def _confirmed(item: dict[str, Any], shown: list[dict[str, Any]]) -> Competitor:

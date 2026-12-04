@@ -23,6 +23,7 @@ from tests.conftest import (
     pricing_page_and_model,
     record_claim_then_stop,
     tool_call,
+    tool_steps,
 )
 from tests.conftest import start_run as _run
 
@@ -243,7 +244,7 @@ def test_a_claim_citing_a_sentence_the_page_lacks_is_refused_and_never_reaches_t
     with TestClient(create_app(settings)) as client:
         run = _run(client)
 
-    assert run["claims"] == []
+    assert [c["reason"] for c in run["claims"]] == ["No price was found on the page"]  # only the placeholder
     assert fake_nli.requests == []
 
 
@@ -309,6 +310,62 @@ def test_a_page_that_cannot_be_read_gives_an_unknown_price_with_the_reason(
     assert claim["reason"] == "Page could not be read: no saved copy of it"
     assert claim["source"]["access_state"] == "unreachable"
     assert fake_llm.requests == []
+
+
+def test_a_page_with_no_text_without_javascript_gives_an_unknown_price_and_no_model_reads_it(
+    settings: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    """A real run read HubSpot's pricing page as 56 KB of HTML and no text (the prices are drawn by
+    JavaScript). The main agent got an empty page, found nothing, and HubSpot vanished from the results."""
+    url = pages.add(
+        "https://scripted.example/pricing",
+        "<html><head><script>window.app = {};</script></head><body><div id='root'></div></body></html>",
+    )
+    with TestClient(create_app(settings)) as client:
+        run = _run(client, url=url)
+
+    [claim] = run["claims"]
+    assert (claim["company"], claim["kind"], claim["label"]) == ("scripted.example", "price", "unknown")
+    assert "JavaScript" in claim["reason"]
+    assert claim["source"]["access_state"] == "javascript only"
+    assert fake_llm.requests == []
+
+
+def test_a_competitor_whose_page_gives_no_claim_still_shows_with_an_unknown_price(
+    settings: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    """A competitor the founder confirmed is never left out of the results without a word."""
+    pages.add(PRICING_URL, PRICING_HTML)
+    fake_llm.script = main_and_evaluator(lambda body: {"content": "No prices on this page."})
+    with TestClient(create_app(settings)) as client:
+        run = _run(client)
+
+    [claim] = run["claims"]
+    assert (claim["kind"], claim["label"]) == ("price", "unknown")
+    assert claim["reason"] == "No price was found on the page"
+    assert claim["source"]["url"] == PRICING_URL
+
+
+def test_the_same_price_recorded_twice_from_one_page_is_kept_once(
+    settings: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    """A real run listed Zendesk's $19, $55 and $115 twice each: the main agent recorded them again, written
+    "$19agent/month". The second record of a price already taken from the same page is refused."""
+    pages.add(PRICING_URL, PRICING_HTML)
+    pro = {"company": "Fernly", "plan": "Pro", "kind": "price", "billing": "monthly", "quote": PRICING_QUOTE}
+    fake_llm.script = main_and_evaluator(
+        tool_steps(
+            ("record_claim", {**pro, "value_text": "$49 per seat / month"}),
+            ("record_claim", {**pro, "plan": "Pro plan", "value_text": "$49seat/month"}),
+        )
+    )
+    with TestClient(create_app(settings)) as client:
+        run = _run(client)
+
+    assert [c["value_text"] for c in run["claims"]] == ["$49 per seat / month"]
+    main = [b for b in fake_llm.requests if not is_evaluator_request(b)]
+    replies = [m["content"] for m in main[-1]["messages"] if m.get("role") == "tool"]
+    assert "Already recorded" in replies[1], replies
 
 
 def test_a_run_cut_off_by_a_restart_ends_as_failed_with_the_reason(
