@@ -179,7 +179,6 @@ class CheckpointService:
         run = self._finished_run(session_id, run_id)
         claims = run["claims"]
         unit_price_groups = unit_prices(claims)
-        shown_groups = self._in_currency(run_id, unit_price_groups, currency)["unit_prices"]
         all_citations: list[int] = [int(c["citation"]) for c in claims]
         new_run_id: str | None = None
         citations: list[int] = []
@@ -187,9 +186,10 @@ class CheckpointService:
         if no_price.asks_for_own_price(message):
             kind, answer, citations = "no_price", no_price.POINTER_TO_EVIDENCE, all_citations
         else:
+            shown = self._in_currency(run_id, unit_price_groups, currency)
             history = self.review(session_id=session_id, run_id=run_id)["followups"]
             prompt = followup.evidence_prompt(
-                run["product_description"], claims, history, message, shown_groups
+                run["product_description"], claims, history, message, shown["unit_prices"]
             )
             choice, text = followup.choose(
                 llm=self.llm,
@@ -220,8 +220,11 @@ class CheckpointService:
                 asked_ids = {_as_int(a) for a in (asked if isinstance(asked, list) else [asked])}
                 citations = [c for c in all_citations if c in asked_ids]
             evidence = [f"{c['value_text']} {c.get('quote', '')}" for c in claims]
-            evidence += worked_out_amounts(unit_price_groups) + worked_out_amounts(shown_groups)
-            if no_price.suggests_a_price(answer, evidence):
+            evidence += worked_out_amounts(unit_price_groups)
+            # Figures converted into the founder's currency count only when quoted in it (bug #38).
+            target = shown["currency"]["code"] if shown["currency"] and shown["currency"]["rates"] else None
+            converted = (target, worked_out_amounts(shown["unit_prices"])) if target else None
+            if no_price.suggests_a_price(answer, evidence, converted):
                 log.warning("follow-up reply suggested a price and was replaced: %r", answer)
                 kind, answer = "no_price", no_price.POINTER_TO_EVIDENCE
                 citations = all_citations

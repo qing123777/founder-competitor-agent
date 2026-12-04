@@ -353,3 +353,43 @@ def test_with_conversion_switched_off_a_follow_up_sees_the_prices_as_the_pages_s
         reply = ask_follow_up(client, run["id"], "What does one conversation cost?", "EUR")
 
     assert (reply["kind"], reply["answer"]) == ("answer", dollars)
+
+
+def _answer_in(client: TestClient, fake_llm: FakeLLM, run_id: str, answer: str, currency: str) -> dict:
+    fake_llm.script = follow_up_model("answer_from_evidence", {"answer": answer, "citations": [1, 2]})
+    return ask_follow_up(client, run_id, "What does one conversation cost?", currency)
+
+
+def test_a_converted_figure_counts_only_in_the_currency_on_screen_and_may_be_rounded(
+    settings: Settings, fake_llm: FakeLLM, fake_nli: FakeNLI, pages: Pages, fake_web: FakeWeb
+) -> None:
+    """$0.049 is 0.04667 euros. Rounded as in the issue ("€0.0467") it is kept; written as dollars it is a
+    number the evidence never states in dollars, so it is replaced."""
+    with TestClient(create_app(_with_rates(settings, fake_web))) as client:
+        run = _run(client, fake_llm, pages)
+        rounded = _answer_in(client, fake_llm, run["id"], "About €0.0467 per conversation.", "EUR")
+        as_dollars = _answer_in(client, fake_llm, run["id"], "About $0.04667 per conversation.", "EUR")
+
+    assert (rounded["kind"], as_dollars["kind"]) == ("answer", "no_price")
+
+
+def test_an_invented_amount_after_a_currency_symbol_such_as_rm_is_replaced(
+    settings: Settings, fake_llm: FakeLLM, fake_nli: FakeNLI, pages: Pages, fake_web: FakeWeb
+) -> None:
+    with TestClient(create_app(_with_rates(settings, fake_web))) as client:
+        run = _run(client, fake_llm, pages)
+        reply = _answer_in(client, fake_llm, run["id"], "Kundo is about RM 0.25 per conversation.", "MYR")
+
+    assert reply["kind"] == "no_price"
+
+
+def test_asking_what_to_charge_fetches_no_rates_whatever_the_currency(
+    settings: Settings, fake_llm: FakeLLM, fake_nli: FakeNLI, pages: Pages, fake_web: FakeWeb
+) -> None:
+    """The founder asks for their own price: the reply is the fixed pointer, so nothing is converted."""
+    with TestClient(create_app(_with_rates(settings, fake_web))) as client:
+        run = _run(client, fake_llm, pages)
+        reply = ask_follow_up(client, run["id"], "What should we charge for our product?", "XYZ")
+
+    assert reply["kind"] == "no_price"
+    assert _rate_calls(fake_web) == 0
