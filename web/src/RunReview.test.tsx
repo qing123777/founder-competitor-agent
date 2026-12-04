@@ -102,7 +102,8 @@ describe("RunReview", () => {
 
     expect(await within(box).findByText("Per seat on its Pro plan.")).toBeTruthy();
     expect(within(box).getByText("[1]")).toBeTruthy();
-    expect(api.askFollowUp).toHaveBeenCalledWith("r1", "How does Fernly charge?");
+    // Asked in the currency on screen, so a reply may quote the unit price the founder is reading (#38).
+    expect(api.askFollowUp).toHaveBeenCalledWith("r1", "How does Fernly charge?", "USD");
   });
 
   it("offers to open the new run a follow-up started", async () => {

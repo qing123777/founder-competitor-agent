@@ -13,6 +13,7 @@ from tests.conftest import (
     PRICING_URL,
     FakeLLM,
     Pages,
+    ask_follow_up,
     follow_up_model,
     main_and_evaluator,
     pricing_page_and_model,
@@ -30,12 +31,6 @@ def _finished_run(client: TestClient, pages: Pages, fake_llm: FakeLLM) -> dict:
     run = _run(client)
     assert run["status"] == "done", run
     return run
-
-
-def _ask(client: TestClient, run_id: str, message: str) -> dict:
-    res = client.post(f"/api/runs/{run_id}/followups", json={"message": message})
-    assert res.status_code == 201, res.text
-    return res.json()
 
 
 # ---- the human checkpoint ----
@@ -141,7 +136,7 @@ def test_a_follow_up_answered_from_the_evidence_stays_in_the_same_run(
             "answer_from_evidence",
             {"answer": "Fernly charges per seat on its Pro plan.", "citations": [1]},
         )
-        reply = _ask(client, run["id"], "How does Fernly charge, per seat or per use?")
+        reply = ask_follow_up(client, run["id"], "How does Fernly charge, per seat or per use?")
         review = client.get(f"/api/runs/{run['id']}/review").json()
 
     assert reply["kind"] == "answer"
@@ -163,7 +158,7 @@ def test_citations_that_are_not_in_the_run_are_dropped(
         fake_llm.script = follow_up_model(
             "answer_from_evidence", {"answer": "Fernly charges per seat.", "citations": [1, 7]}
         )
-        reply = _ask(client, run["id"], "How does Fernly charge?")
+        reply = ask_follow_up(client, run["id"], "How does Fernly charge?")
 
     assert reply["citations"] == [1]
 
@@ -177,7 +172,7 @@ def test_a_follow_up_needing_new_search_starts_a_new_run(
     with TestClient(create_app(settings)) as client:
         run = _finished_run(client, pages, fake_llm)
         fake_llm.script = follow_up_model("start_new_search", {"competitor_url": new_url})
-        reply = _ask(client, run["id"], "Add Tallowbot as a competitor too")
+        reply = ask_follow_up(client, run["id"], "Add Tallowbot as a competitor too")
 
         assert reply["kind"] == "new_run"
         new_id = reply["new_run_id"]
@@ -197,7 +192,7 @@ def test_a_new_search_without_a_usable_web_address_asks_for_one(
     with TestClient(create_app(settings)) as client:
         run = _finished_run(client, pages, fake_llm)
         fake_llm.script = follow_up_model("start_new_search", {"competitor_url": "Tallowbot"})
-        reply = _ask(client, run["id"], "Add Tallowbot")
+        reply = ask_follow_up(client, run["id"], "Add Tallowbot")
 
     assert reply["kind"] == "new_run"
     assert reply["new_run_id"] is None
@@ -210,7 +205,7 @@ def test_an_off_topic_message_gets_a_short_reply_that_returns_to_the_task(
     with TestClient(create_app(settings)) as client:
         run = _finished_run(client, pages, fake_llm)
         fake_llm.script = follow_up_model("off_topic")
-        reply = _ask(client, run["id"], "Write me a poem about cats")
+        reply = ask_follow_up(client, run["id"], "Write me a poem about cats")
 
     assert reply["kind"] == "off_topic"
     assert len(reply["answer"]) <= 200
@@ -227,7 +222,7 @@ def test_what_should_i_charge_gets_no_price_only_a_pointer_to_the_evidence(
         fake_llm.script = follow_up_model(
             "answer_from_evidence", {"answer": "Charge $45 per seat to undercut Fernly.", "citations": [1]}
         )
-        reply = _ask(client, run["id"], "What should I charge?")
+        reply = ask_follow_up(client, run["id"], "What should I charge?")
 
     assert reply["kind"] == "no_price"
     assert not MONEY.search(reply["answer"]), reply["answer"]
@@ -250,7 +245,7 @@ def test_other_ways_of_asking_for_a_price_get_no_price_and_never_reach_the_model
     with TestClient(create_app(settings)) as client:
         run = _finished_run(client, pages, fake_llm)
         before = len(fake_llm.requests)
-        reply = _ask(client, run["id"], question)
+        reply = ask_follow_up(client, run["id"], question)
 
     assert reply["kind"] == "no_price"
     assert not MONEY.search(reply["answer"])
@@ -267,7 +262,7 @@ def test_a_model_answer_that_suggests_a_price_is_replaced_in_code(
             "answer_from_evidence",
             {"answer": "Fernly is $49; I'd go for $39 per seat to win deals.", "citations": [1]},
         )
-        reply = _ask(client, run["id"], "Is Fernly expensive?")
+        reply = ask_follow_up(client, run["id"], "Is Fernly expensive?")
 
     assert reply["kind"] == "no_price"
     assert not MONEY.search(reply["answer"])
@@ -283,7 +278,7 @@ def test_a_model_answer_that_advises_a_competitors_price_for_the_founder_is_repl
             "answer_from_evidence",
             {"answer": "You should charge $49 per seat, like Fernly.", "citations": [1]},
         )
-        reply = _ask(client, run["id"], "Tell me about Fernly")
+        reply = ask_follow_up(client, run["id"], "Tell me about Fernly")
 
     assert reply["kind"] == "no_price"
     assert not MONEY.search(reply["answer"])
@@ -298,7 +293,7 @@ def test_an_answer_quoting_a_competitors_price_from_the_evidence_is_kept(
             "answer_from_evidence",
             {"answer": "Fernly's Pro plan is $49 per seat / month.", "citations": [1]},
         )
-        reply = _ask(client, run["id"], "What does Fernly's Pro plan cost?")
+        reply = ask_follow_up(client, run["id"], "What does Fernly's Pro plan cost?")
 
     assert reply["kind"] == "answer"
     assert reply["answer"] == "Fernly's Pro plan is $49 per seat / month."
@@ -336,7 +331,7 @@ def test_an_answer_quoting_a_unit_price_worked_out_by_code_is_kept(
             "answer_from_evidence",
             {"answer": "Fernly Pro works out at $0.049 per conversation.", "citations": [1, 2]},
         )
-        reply = _ask(client, run["id"], "What does one conversation cost on Fernly?")
+        reply = ask_follow_up(client, run["id"], "What does one conversation cost on Fernly?")
 
     assert (reply["kind"], reply["answer"]) == ("answer", "Fernly Pro works out at $0.049 per conversation.")
     # The model is shown the unit prices, so it quotes them rather than dividing on its own.
@@ -351,7 +346,7 @@ def test_an_amount_near_a_unit_price_is_still_replaced(
         fake_llm.script = follow_up_model(
             "answer_from_evidence", {"answer": "That is about $0.05 per conversation.", "citations": [1]}
         )
-        reply = _ask(client, run["id"], "What does one conversation cost on Fernly?")
+        reply = ask_follow_up(client, run["id"], "What does one conversation cost on Fernly?")
 
     assert reply["kind"] == "no_price"
     assert not MONEY.search(reply["answer"])
@@ -363,7 +358,7 @@ def test_a_model_that_answers_without_a_tool_still_goes_through_the_price_check(
     with TestClient(create_app(settings)) as client:
         run = _finished_run(client, pages, fake_llm)
         fake_llm.script = lambda body: {"content": "Go with $59 per seat."}
-        reply = _ask(client, run["id"], "Thoughts on Fernly?")
+        reply = ask_follow_up(client, run["id"], "Thoughts on Fernly?")
 
     assert reply["kind"] == "no_price"
     assert not MONEY.search(reply["answer"])
@@ -375,8 +370,8 @@ def test_follow_ups_are_kept_in_order_with_the_run(
     with TestClient(create_app(settings)) as client:
         run = _finished_run(client, pages, fake_llm)
         fake_llm.script = follow_up_model("off_topic")
-        first = _ask(client, run["id"], "What's the weather?")
-        second = _ask(client, run["id"], "What should we charge for our product?")
+        first = ask_follow_up(client, run["id"], "What's the weather?")
+        second = ask_follow_up(client, run["id"], "What should we charge for our product?")
         cookies = dict(client.cookies)
 
     with TestClient(create_app(settings), cookies=cookies) as fresh:
@@ -399,7 +394,7 @@ def test_a_follow_ups_provider_switch_is_recorded_with_its_run(
         backup_llm.script = follow_up_model(
             "answer_from_evidence", {"answer": "Fernly charges per seat.", "citations": [1]}
         )
-        reply = _ask(client, run["id"], "How does Fernly charge?")
+        reply = ask_follow_up(client, run["id"], "How does Fernly charge?")
         after = client.get(f"/api/runs/{run['id']}").json()
 
     assert reply["answer"] == "Fernly charges per seat."

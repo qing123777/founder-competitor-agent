@@ -26,7 +26,9 @@ for; this page adds the run's path through them, the tests, and the Hermes code 
    claims (`founder_pick`, a source id) until sign-off. `GET /review?currency=XXX` converts unit prices and ranges
    (`currency.py`: Frankfurter rates, stored once per run in `run_rates`); the matrix never converts.
    A follow-up shows the model the worked-out unit prices, and its price check accepts their amounts
-   (`unit_prices.worked_out_amounts`). `numbers.significant` keeps 6 significant digits in every figure
+   (`unit_prices.worked_out_amounts`). `POST /followups` takes the same `currency` as the review: the model
+   also sees the converted figures, and their amounts are accepted too (#38); `no_price` reads an amount next
+   to any currency code the founder can pick. `numbers.significant` keeps 6 significant digits in every figure
    code works out, so a price per token never rounds to 0.
 
 `runs.py` is about 1,000 lines: search it for the method name above instead of reading it top to bottom.

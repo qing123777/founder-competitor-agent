@@ -14,6 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any, cast
 
+from pricing_agent.currency import converted_figure
 from pricing_agent.llm_chain import LLMChain, SwitchSink
 from pricing_agent.providers import LLMConfig
 from pricing_agent.unit_prices import known_prices
@@ -113,8 +114,8 @@ def evidence_prompt(
     message: str,
     unit_price_groups: list[dict[str, Any]],
 ) -> str:
-    """The follow-up's context: the run's claims, and the unit prices code worked out from them, so the
-    model quotes those rather than dividing on its own."""
+    """The follow-up's context: the run's claims, and the unit prices code worked out from them (converted
+    into the founder's currency when chosen), so the model quotes those rather than dividing on its own."""
     lines = [f"Founder's product: {product_description}", "", "Claims collected in this run:"]
     for c in claims:
         reason = f" ({c['reason']})" if c.get("reason") else ""
@@ -127,7 +128,9 @@ def evidence_prompt(
         lines += ["", "Unit prices worked out by code from these claims (quote them as they are):"]
         for unit, p in worked_out:
             cites = "".join(f"[{c}]" for c in p["citations"])
-            lines.append(f"{cites} {p['company']} {p['plan'] or ''} per {unit}: {p['working']}")
+            figure = converted_figure(p)  # shown in the founder's currency (#38)
+            converted = f"; in {p['currency']}: {figure} per {unit}" if figure else ""
+            lines.append(f"{cites} {p['company']} {p['plan'] or ''} per {unit}: {p['working']}{converted}")
     if history:
         lines += ["", "Earlier follow-ups:"]
         for h in history[-5:]:

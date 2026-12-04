@@ -307,6 +307,14 @@ def kb_company(
     }
 
 
+def ask_follow_up(client: TestClient, run_id: str, message: str, currency: str | None = None) -> dict:
+    """The founder asks a follow-up on a finished run, reading unit prices in `currency` (None: as the
+    pages show them)."""
+    res = client.post(f"/api/runs/{run_id}/followups", json={"message": message, "currency": currency})
+    assert res.status_code == 201, res.text
+    return res.json()
+
+
 def write_seed(tmp_path: Path, companies: list[dict]) -> Path:
     seed = tmp_path / "seed.json"
     seed.write_text(json.dumps({"datasets": [], "companies": companies}))

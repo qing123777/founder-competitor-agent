@@ -41,7 +41,11 @@ CREATE TABLE IF NOT EXISTS run_rates (
 
 # The currency as the page shows it, such as "$" or "€", to its ISO code: the one map for the whole agent
 # (the label rules use it too). "$" is read as US dollars; a page in another dollar normally writes its code.
-_SYMBOLS = {"$": "USD", "US$": "USD", "€": "EUR", "£": "GBP", "¥": "JPY", "₹": "INR", "RM": "MYR"}
+# One map from a currency sign to its code, for reading pages and for the no-price check (`no_price.py`).
+SYMBOLS = {
+    "$": "USD", "US$": "USD", "€": "EUR", "£": "GBP", "¥": "JPY", "₹": "INR", "RM": "MYR",
+    "₩": "KRW", "₱": "PHP", "₪": "ILS", "฿": "THB", "₺": "TRY",
+}  # fmt: skip
 _CODE = re.compile(r"^[A-Z]{3}$")
 
 # The currencies the European Central Bank publishes a reference rate for, offered in the dropdown. A code
@@ -62,8 +66,8 @@ class UnknownCurrency(Exception):
 def code_of(currency: Any) -> str | None:
     """The ISO code of a currency as a page shows it, or None when there is none to read."""
     upper = str(currency or "").strip().upper()
-    if upper in _SYMBOLS:
-        return _SYMBOLS[upper]
+    if upper in SYMBOLS:
+        return SYMBOLS[upper]
     return upper if _CODE.match(upper) else None
 
 
@@ -174,3 +178,12 @@ def convert(
         out_groups.append({**group, "prices": prices})
     shown = {"code": target, "date": day, "source": SOURCE, "rates": used, "note": None}
     return {"unit_prices": out_groups, "ranges": market_ranges(out_groups), "currency": shown}
+
+
+def converted_figure(price: dict[str, Any]) -> str | None:
+    """A unit price `convert` turned into the founder's currency, as text such as "EUR 0.0466667" (a range
+    as "EUR 0.1 to 0.2"); None when it was not converted."""
+    if not price.get("original"):
+        return None
+    figure = price["low"] if price["low"] == price["high"] else f"{price['low']} to {price['high']}"
+    return f"{price['currency']} {figure}"
