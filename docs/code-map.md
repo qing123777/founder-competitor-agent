@@ -31,6 +31,9 @@ for; this page adds the run's path through them, the tests, and the Hermes code 
    to any currency code the founder can pick. `numbers.significant` keeps 6 significant digits in every figure
    code works out, so a price per token never rounds to 0.
 
+Run history (#33): `GET /api/runs` → `RunService.history` lists this browser's runs (the `sid` cookie), newest
+first; `web/src/RunHistory.tsx` shows them beside the run page, and `App.tsx` gives each run a fresh `RunPage`.
+
 `runs.py` is about 1,000 lines: search it for the method name above instead of reading it top to bottom.
 
 ## Tests

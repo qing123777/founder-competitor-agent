@@ -237,6 +237,15 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     expect(checkpoint.get_by_text("The run has ended", exact=False)).to_be_visible()
     expect(checkpoint.get_by_text("Price per resolved ticket, not per seat.")).to_be_visible()
 
+    # Run history (#33): from a new run, the finished run opens again from the list, as a reload shows it.
+    history = page.get_by_role("navigation", name="Your runs")
+    history.get_by_role("link", name="New run").click()
+    expect(page.get_by_label("Your product and customers")).to_be_visible()
+    expect(page.get_by_role("region", name="Evidence matrix")).to_have_count(0)
+    history.get_by_role("button", name=re.compile("^An AI support agent for SaaS")).click()
+    expect(page.get_by_role("region", name="Evidence matrix")).to_be_visible()
+    expect(page.get_by_text("Price per resolved ticket, not per seat.")).to_be_visible()
+
 
 def test_founder_searches_the_company_directory_and_sees_each_fact_s_source(
     live_app: str, page: Page

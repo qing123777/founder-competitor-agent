@@ -2,11 +2,21 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Composer } from "@/components/Composer";
 import { Shell } from "@/components/Shell";
 import { DesignPreview } from "@/design-preview/DesignPreview";
-import { answerQuestion, type CompetitorChoice, confirmCompetitors, getRun, type Run, startRun } from "./api";
+import {
+  answerQuestion,
+  type CompetitorChoice,
+  confirmCompetitors,
+  getRun,
+  isEnded,
+  isLive,
+  type Run,
+  startRun,
+} from "./api";
 import { CompetitorProposal } from "./CompetitorProposal";
 import { DirectionQuestion } from "./DirectionQuestion";
 import { Directory } from "./Directory";
 import { EvidenceMatrix } from "./EvidenceMatrix";
+import { RunHistory } from "./RunHistory";
 import { RunProgress } from "./RunProgress";
 import { RunReview } from "./RunReview";
 import { useRunProgress } from "./useRunProgress";
@@ -31,6 +41,11 @@ function useHash(): string {
 export function App() {
   const hash = useHash();
   const page = hash === DIRECTORY ? "directory" : hash.startsWith(PREVIEW) ? "preview" : "run";
+  // The run is in the address, so a reload during a run shows it again.
+  const runId = hash.startsWith(RUN_PREFIX) ? hash.slice(RUN_PREFIX.length) : null;
+  const openRun = (id: string) => {
+    window.location.hash = RUN_PREFIX + id;
+  };
   return (
     <Shell
       nav={[
@@ -43,25 +58,23 @@ export function App() {
       ) : page === "preview" ? (
         <DesignPreview hash={hash} />
       ) : (
-        <RunPage hash={hash} />
+        <RunHistory currentId={runId} onOpen={openRun}>
+          {/* A fresh page per run, so opening one from the history shows what a reload of it shows. */}
+          <RunPage key={runId ?? "new"} runId={runId} openRun={openRun} />
+        </RunHistory>
       )}
     </Shell>
   );
 }
 
-function RunPage({ hash }: { hash: string }) {
+function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: string) => void }) {
   const [description, setDescription] = useState("");
-  // The run is in the address, so a reload during a run shows it again.
-  const runId = hash.startsWith(RUN_PREFIX) ? hash.slice(RUN_PREFIX.length) : null;
-  const openRun = (id: string) => {
-    window.location.hash = RUN_PREFIX + id;
-  };
   const [run, setRun] = useState<Run | null>(null);
   const [error, setError] = useState<string | null>(null);
   const current = run?.id === runId ? run : null;
   const status = current?.status;
   const running = status === "running";
-  const finished = status === "done" || status === "failed";
+  const finished = status !== undefined && isEnded(status);
   // Claims exist only once the founder has confirmed the competitors, so the progress stream opens then.
   const searching = running || finished;
   const { events, ended } = useRunProgress(searching ? runId : null);
@@ -83,7 +96,7 @@ function RunPage({ hash }: { hash: string }) {
         if (stop) return;
         setRun(r);
         // While the run goes on, an agent may ask a question: look for it every second.
-        if (r.status === "proposing" || r.status === "running") timer = setTimeout(load, POLL_MS);
+        if (isLive(r.status)) timer = setTimeout(load, POLL_MS);
       } catch (e) {
         if (!stop) setError((e as Error).message);
       }

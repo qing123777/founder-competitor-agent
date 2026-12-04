@@ -167,6 +167,30 @@ export async function getSavedPage(runId: string, sourceId: number): Promise<str
   return (await res.json()).text;
 }
 
+/** A run that goes on by itself, so a page checks it again: not ended, and not waiting for the founder. */
+export function isLive(status: Run["status"]): boolean {
+  return status === "proposing" || status === "running";
+}
+
+export function isEnded(status: Run["status"]): boolean {
+  return status === "done" || status === "failed";
+}
+
+/** One run in the run history (#33): this browser's runs only. */
+export interface RunSummary {
+  id: string;
+  product_description: string;
+  status: Run["status"];
+  /** ISO time the run started. */
+  created_at: string;
+}
+
+export async function listRuns(): Promise<RunSummary[]> {
+  const res = await fetch("/api/runs");
+  if (!res.ok) throw new Error(`Could not load your runs (${res.status}).`);
+  return (await res.json()).runs;
+}
+
 export async function getRun(id: string): Promise<Run> {
   const res = await fetch(`/api/runs/${id}`);
   if (!res.ok) throw new Error(`Could not load the run (${res.status}).`);

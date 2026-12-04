@@ -950,6 +950,24 @@ class RunService:
         ).fetchone()
         return row["id"]
 
+    def history(self, *, session_id: str) -> list[dict[str, Any]]:
+        """This visitor's runs, newest first: what the run history shows (#33). Never another visitor's."""
+        with self.db.connect() as conn:
+            rows = conn.execute(
+                "SELECT id, product_description, status, created_at FROM runs "
+                "WHERE session_id = %s ORDER BY created_at DESC, id",
+                (session_id,),
+            ).fetchall()
+        return [
+            {
+                "id": str(r["id"]),
+                "product_description": r["product_description"],
+                "status": r["status"],
+                "created_at": r["created_at"].isoformat(),
+            }
+            for r in rows
+        ]
+
     def get(self, *, session_id: str, run_id: str) -> dict[str, Any] | None:
         try:
             uuid.UUID(run_id)
