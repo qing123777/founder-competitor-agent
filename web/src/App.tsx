@@ -7,6 +7,7 @@ import { CompetitorProposal } from "./CompetitorProposal";
 import { DirectionQuestion } from "./DirectionQuestion";
 import { Directory } from "./Directory";
 import { EvidenceMatrix } from "./EvidenceMatrix";
+import { RunHistory } from "./RunHistory";
 import { RunProgress } from "./RunProgress";
 import { RunReview } from "./RunReview";
 import { useRunProgress } from "./useRunProgress";
@@ -31,6 +32,11 @@ function useHash(): string {
 export function App() {
   const hash = useHash();
   const page = hash === DIRECTORY ? "directory" : hash.startsWith(PREVIEW) ? "preview" : "run";
+  // The run is in the address, so a reload during a run shows it again.
+  const runId = hash.startsWith(RUN_PREFIX) ? hash.slice(RUN_PREFIX.length) : null;
+  const openRun = (id: string) => {
+    window.location.hash = RUN_PREFIX + id;
+  };
   return (
     <Shell
       nav={[
@@ -43,19 +49,17 @@ export function App() {
       ) : page === "preview" ? (
         <DesignPreview hash={hash} />
       ) : (
-        <RunPage hash={hash} />
+        <RunHistory currentId={runId} onOpen={openRun}>
+          {/* A fresh page per run, so opening one from the history shows what a reload of it shows. */}
+          <RunPage key={runId ?? "new"} runId={runId} openRun={openRun} />
+        </RunHistory>
       )}
     </Shell>
   );
 }
 
-function RunPage({ hash }: { hash: string }) {
+function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: string) => void }) {
   const [description, setDescription] = useState("");
-  // The run is in the address, so a reload during a run shows it again.
-  const runId = hash.startsWith(RUN_PREFIX) ? hash.slice(RUN_PREFIX.length) : null;
-  const openRun = (id: string) => {
-    window.location.hash = RUN_PREFIX + id;
-  };
   const [run, setRun] = useState<Run | null>(null);
   const [error, setError] = useState<string | null>(null);
   const current = run?.id === runId ? run : null;
