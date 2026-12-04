@@ -95,7 +95,7 @@ def test_a_sentence_number_not_on_the_page_is_refused_and_no_claim_is_recorded(
     main = Records(company="Fernly", plan="Pro", kind="price", value_text="$49 per seat", sentences=[99])
     run = _run(settings, fake_llm, main)
 
-    assert run["claims"] == []
+    assert [c["reason"] for c in run["claims"]] == ["No price was recorded from the page"]
     assert any("Sentence 99 is not on that page" in t for t in _told(fake_llm)), _told(fake_llm)
 
 
@@ -107,7 +107,7 @@ def test_sentences_that_are_not_next_to_each_other_are_refused(
     main = Records(company="Fernly", plan="Pro", kind="price", value_text="$49 per seat", sentences=[2, 5])
     run = _run(settings, fake_llm, main)
 
-    assert run["claims"] == []
+    assert [c["reason"] for c in run["claims"]] == ["No price was recorded from the page"]
     assert any("next to each other" in t for t in _told(fake_llm)), _told(fake_llm)
 
 
