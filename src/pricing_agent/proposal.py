@@ -110,6 +110,12 @@ class Candidate:
         }
 
 
+def _other_work(candidate: Candidate, wanted: set[tuple[str, str]]) -> int:
+    """How many things the company does that the product does not: an agent platform that also does customer
+    support is a weaker match for a support product than a support company."""
+    return sum(1 for t in candidate.tags if t[0] == "does" and _key(t) not in wanted)
+
+
 def _from_kb(company: dict[str, Any]) -> Candidate:
     facts = {f["field"]: f["value"] for f in company["facts"]}
     website = facts.get("website", "")
@@ -131,7 +137,8 @@ def rank(
     searched_hosts: set[str],
 ) -> list[Candidate]:
     """Up to `MAX_COMPETITORS` candidates, most shared tags first; ties go to the ones the model named, in its
-    order, then by name. `kb_companies` are knowledge base rows as `KnowledgeBase.search` returns them."""
+    order, then to the ones that do least besides what the product does, then by name. `kb_companies` are
+    knowledge base rows as `KnowledgeBase.search` returns them."""
     by_id = {c["id"]: c for c in kb_companies}
     by_host = {host(f["value"]): c for c in kb_companies for f in c["facts"] if f["field"] == "website"}
     named: dict[str, int] = {}  # candidate key -> the model's order
@@ -166,6 +173,11 @@ def rank(
         candidate.overlap = [t for t in candidate.tags if _key(t) in wanted]
     ranked = sorted(
         (item for item in pool if item[1].overlap),
-        key=lambda item: (-len(item[1].overlap), named.get(item[0], len(named)), item[1].name.casefold()),
+        key=lambda item: (
+            -len(item[1].overlap),
+            named.get(item[0], len(named)),
+            _other_work(item[1], wanted),
+            item[1].name.casefold(),
+        ),
     )
     return [candidate for _, candidate in ranked[:MAX_COMPETITORS]]

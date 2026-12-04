@@ -61,6 +61,20 @@ NEWO_P, NEWO_A = "https://newo.ai/pricing/", "https://newo.ai/about/"
 PARLOA_P = "https://www.parloa.com/pricing/"
 CALLIN_P, CALLIN_A = "https://callin.io/pricing/", "https://callin.io/about/"
 TACTIQ_P = "https://tactiq.io/pricing"
+ZENDESK_P, ZENDESK_A = "https://www.zendesk.com/pricing/", "https://www.zendesk.com/company/"
+FRESHDESK_P = "https://www.freshworks.com/freshdesk/pricing/"
+FRESHWORKS_A = "https://www.freshworks.com/company/about/"
+INTERCOM_P, INTERCOM_A = "https://www.intercom.com/pricing", "https://www.intercom.com/about"
+KUSTOMER_P, KUSTOMER_A = "https://www.kustomer.com/pricing/", "https://www.kustomer.com/about-us/"
+FORETHOUGHT_P, FORETHOUGHT_A = "https://forethought.ai/pricing/", "https://forethought.ai/about/"
+TALKDESK_P = "https://www.talkdesk.com/pricing/"
+GENESYS_P, GENESYS_A = "https://www.genesys.com/pricing", "https://www.genesys.com/company"
+EGAIN_P, EGAIN_A = "https://www.egain.com/pricing/", "https://www.egain.com/company/"
+DRUID_P, DRUID_A = "https://www.druidai.com/pricing", "https://www.druidai.com/about-us"
+CRESTA_A = "https://cresta.com/about/"
+COGNIGY_A = "https://www.cognigy.com/company"
+VOICEFLOW_P, VOICEFLOW_A = "https://www.voiceflow.com/pricing", "https://www.voiceflow.com/about"
+BOTPRESS_P, BOTPRESS_A = "https://botpress.com/pricing", "https://botpress.com/company"
 RASA_P, RASA_A = "https://rasa.com/pricing/", "https://rasa.com/about/"
 SINTRA_P = "https://sintra.ai/pricing"
 YOURGPT_P = "https://yourgpt.ai/pricing"
@@ -74,15 +88,15 @@ DRAFTS = [
         [
             (
                 "what_it_does",
-                "AI customer service chatbot software",
+                "Customer service software with an optional AI agent",
                 TIDIO_P,
-                "AI customer service chatbot software",
+                "Customer service plans, with or without AI",
             ),
             *_site(TIDIO_P, TIDIO_A),
             ("pricing_unit", "AI and human conversations", TIDIO_P, "AI + human conversations"),
         ],
         [
-            ("does", "customer support", TIDIO_P, "AI customer service chatbot software"),
+            ("does", "customer support", TIDIO_P, "Hire AI to handle customer service"),
             ("customer", "small businesses", TIDIO_P, "For small businesses starting with AI support."),
             ("pricing_unit", "conversation", TIDIO_P, "AI + human conversations"),
         ],
@@ -244,7 +258,7 @@ DRAFTS = [
         ],
         [
             ("does", "meeting notes", TACTIQ_P, "Generate summaries from meeting transcripts."),
-            ("customer", "teams", TACTIQ_P, "start free, scale with your team"),
+            ("customer", "teams", TACTIQ_P, "Built for teams that take their meetings seriously."),
             ("pricing_unit", "seat", TACTIQ_P, "Per user/mo."),
         ],
     ),
@@ -280,13 +294,13 @@ DRAFTS = [
                 "what_it_does",
                 "AI employees for business tasks such as social media, sales and support",
                 SINTRA_P,
-                "Your AI Employees help you do more for your business",
+                "Your AI employees are ready to help turn your vision into reality.",
             ),
             *_site(SINTRA_P),
             ("pricing_unit", "monthly credits", SINTRA_P, "Credits a month are enough for your socials"),
         ],
         [
-            ("does", "AI employees", SINTRA_P, "Your AI Employees help you do more for your business"),
+            ("does", "AI employees", SINTRA_P, "Your plan includes all 12 AI Employees"),
             ("customer", "business owners", SINTRA_P, "Business owners trust"),
             ("pricing_unit", "credit", SINTRA_P, "Credits a month are enough for your socials"),
         ],
@@ -328,6 +342,371 @@ DRAFTS = [
             ("does", "agent platform", CREWAI_P, "a unified build and runtime platform"),
             ("customer", "enterprise", CREWAI_P, "CrewAI unblocks the enterprise agent backlog"),
             ("pricing_unit", "workflow execution", CREWAI_P, "workflow executions/month"),
+        ],
+    ),
+    _company(
+        "zendesk",
+        "Zendesk",
+        "zendesk-com/zendesk-com",
+        [
+            (
+                "what_it_does",
+                "AI customer service and help desk software",
+                ZENDESK_P,
+                "Pricing for the #1 AI customer service solution",
+            ),
+            *_site(ZENDESK_P, ZENDESK_A),
+            (
+                "pricing_unit",
+                "per agent per month, plus per automated resolution",
+                ZENDESK_P,
+                "Zendesk pricing is primarily seat-based (per agent, per month)",
+            ),
+        ],
+        [
+            ("does", "customer support", ZENDESK_P, "Pricing for the #1 AI customer service solution"),
+            ("does", "helpdesk", ZENDESK_A, "Help desk ticketing software"),
+            (
+                "pricing_unit",
+                "seat",
+                ZENDESK_P,
+                "Zendesk pricing is primarily seat-based (per agent, per month)",
+            ),
+            (
+                "pricing_unit",
+                "resolution",
+                ZENDESK_P,
+                "Paying per automated resolution means that you pay only for customer requests that were "
+                "successfully resolved by the AI agent",
+            ),
+        ],
+    ),
+    _company(
+        "freshdesk",
+        "Freshdesk",
+        "freshdesk/freshdesk",
+        [
+            (
+                "what_it_does",
+                "AI-powered customer service helpdesk",
+                FRESHDESK_P,
+                "Explore Freshdesk to deliver AI-powered customer service",
+            ),
+            *_site(FRESHDESK_P, FRESHWORKS_A),
+            ("pricing_unit", "per agent per month", FRESHDESK_P, "/agent/month, billed annually"),
+        ],
+        [
+            (
+                "does",
+                "customer support",
+                FRESHDESK_P,
+                "Explore Freshdesk to deliver AI-powered customer service",
+            ),
+            ("does", "helpdesk", FRESHDESK_P, "Multilingual helpdesk"),
+            ("customer", "businesses", FRESHDESK_P, "Trusted by 74,000+ Businesses Worldwide"),
+            ("pricing_unit", "seat", FRESHDESK_P, "/agent/month, billed annually"),
+        ],
+    ),
+    _company(
+        "intercom",
+        "Intercom",
+        "intercom-com/intercom-com",
+        [
+            (
+                "what_it_does",
+                "Helpdesk with the Fin AI agent built in",
+                INTERCOM_P,
+                "Intercom helpdesk plans with Fin AI Agent built in",
+            ),
+            *_site(INTERCOM_P, INTERCOM_A),
+            (
+                "pricing_unit",
+                "per seat, plus per AI-resolved conversation",
+                INTERCOM_P,
+                "You’re only charged at most once per conversation",
+            ),
+        ],
+        [
+            ("does", "customer support", INTERCOM_A, "Fin is defining the AI era of customer experience"),
+            ("does", "helpdesk", INTERCOM_P, "Intercom helpdesk plans with Fin AI Agent built in"),
+            (
+                "customer",
+                "startups and enterprise",
+                INTERCOM_P,
+                "Intercom for scale: Startups, Small business, Enterprise",
+            ),
+            ("pricing_unit", "seat", INTERCOM_P, "per seat/mo"),
+            ("pricing_unit", "conversation", INTERCOM_P, "You’re only charged at most once per conversation"),
+        ],
+    ),
+    _company(
+        "kustomer",
+        "Kustomer",
+        "kustomer-com/kustomer-com",
+        [
+            (
+                "what_it_does",
+                "Customer service platform with AI agents",
+                KUSTOMER_A,
+                "The dedicated platform for some of the most innovative customer service brands",
+            ),
+            *_site(KUSTOMER_P, KUSTOMER_A),
+        ],
+        [
+            ("does", "customer support", KUSTOMER_P, "Orchestrate smarter AI-powered service at any scale"),
+        ],
+    ),
+    _company(
+        "forethought",
+        "Forethought",
+        "forethought-ai/forethought-ai",
+        [
+            (
+                "what_it_does",
+                "AI agents for customer service, now part of Zendesk",
+                FORETHOUGHT_A,
+                "Self-improving AI agents for customer service, now part of Zendesk",
+            ),
+            *_site(FORETHOUGHT_P, FORETHOUGHT_A),
+            (
+                "pricing_unit",
+                "platform fee plus outcome-based price",
+                FORETHOUGHT_P,
+                "Our pricing model is a blend of platform access fees and an outcome-based pricing cost",
+            ),
+        ],
+        [
+            ("does", "customer support", FORETHOUGHT_A, "Self-improving AI agents for customer service"),
+            (
+                "customer",
+                "support teams",
+                FORETHOUGHT_P,
+                "Built for support leaders who want smarter, scalable service",
+            ),
+            ("pricing_unit", "outcome", FORETHOUGHT_P, "an outcome-based pricing cost"),
+        ],
+    ),
+    _company(
+        "talkdesk",
+        "Talkdesk",
+        "talkdesk-com/talkdesk-com",
+        [
+            (
+                "what_it_does",
+                "AI-powered contact center software",
+                TALKDESK_P,
+                "Get pricing on our AI-powered contact center solutions.",
+            ),
+            *_site(TALKDESK_P),
+            ("pricing_unit", "per user per month", TALKDESK_P, "Per user, Per month"),
+        ],
+        [
+            ("does", "contact center", TALKDESK_P, "Get pricing on our AI-powered contact center solutions."),
+            (
+                "does",
+                "voice agent",
+                TALKDESK_P,
+                "Agentic AI virtual assistant for voice and digital channels",
+            ),
+            ("customer", "small businesses", TALKDESK_P, "Talkdesk Express, built for small businesses."),
+            ("pricing_unit", "seat", TALKDESK_P, "Per user, Per month"),
+        ],
+    ),
+    _company(
+        "genesys",
+        "Genesys",
+        "genesys-com/genesys-com",
+        [
+            (
+                "what_it_does",
+                "Customer experience and cloud contact center software",
+                GENESYS_A,
+                "Genesys is a global leader in customer experience and cloud contact center solutions",
+            ),
+            *_site(GENESYS_P, GENESYS_A),
+            (
+                "pricing_unit",
+                "per user per month, or by active hours",
+                GENESYS_P,
+                "per user/month billed annually",
+            ),
+        ],
+        [
+            (
+                "does",
+                "contact center",
+                GENESYS_A,
+                "Genesys is a global leader in customer experience and cloud contact center solutions",
+            ),
+            ("pricing_unit", "seat", GENESYS_P, "per user/month billed annually"),
+            ("pricing_unit", "hour", GENESYS_P, "bills users only for the time they are actively engaged"),
+        ],
+    ),
+    _company(
+        "egain",
+        "eGain",
+        "egain-com/egain-com",
+        [
+            (
+                "what_it_does",
+                "AI knowledge management and AI agent for customer service",
+                EGAIN_A,
+                "AI-powered knowledge management for exceptional customer experience.",
+            ),
+            *_site(EGAIN_P, EGAIN_A),
+            (
+                "pricing_unit",
+                "per resolution or per user",
+                EGAIN_P,
+                "Pay per resolution to align cost directly to AI performance, or per user for predictable "
+                "monthly spend.",
+            ),
+        ],
+        [
+            (
+                "does",
+                "customer support",
+                EGAIN_P,
+                "Automate customer resolutions with AI grounded in trusted knowledge.",
+            ),
+            (
+                "does",
+                "knowledge base",
+                EGAIN_A,
+                "AI-powered knowledge management for exceptional customer experience.",
+            ),
+            ("customer", "enterprise", EGAIN_A, "Global 2000 companies and government organizations"),
+            ("pricing_unit", "resolution", EGAIN_P, "Pay per resolution"),
+            ("pricing_unit", "seat", EGAIN_P, "per user for predictable monthly spend"),
+        ],
+    ),
+    _company(
+        "druid",
+        "Druid AI",
+        "druidai-com/druidai-com",
+        [
+            (
+                "what_it_does",
+                "AI agents that work inside business systems",
+                DRUID_A,
+                "Trusted AI agents built to work inside complex business systems.",
+            ),
+            *_site(DRUID_P, DRUID_A),
+        ],
+        [
+            ("does", "agent platform", DRUID_P, "AI agent builder"),
+            ("does", "customer support", DRUID_A, "queries resolved automatically through AI agents"),
+            ("customer", "enterprise", DRUID_P, "enterprises using Druid AI"),
+        ],
+    ),
+    _company(
+        "cresta",
+        "Cresta",
+        "cresta/cresta",
+        [
+            (
+                "what_it_does",
+                "AI platform for customer experience and contact centers",
+                CRESTA_A,
+                "Transform customer experiences with the AI operating system for customer experience.",
+            ),
+            ("website", "https://cresta.com/", CRESTA_A, ""),
+            ("about_page", CRESTA_A, CRESTA_A, ""),
+        ],
+        [
+            (
+                "does",
+                "contact center",
+                CRESTA_A,
+                "Transform customer experiences with the AI operating system for customer experience.",
+            ),
+            ("customer", "enterprise", CRESTA_A, "enterprise-grade developer tools and infrastructure"),
+        ],
+    ),
+    _company(
+        "cognigy",
+        "NiCE Cognigy",
+        "cognigy-com/cognigy-com",
+        [
+            (
+                "what_it_does",
+                "Conversational AI platform for customer service automation",
+                COGNIGY_A,
+                "the ultimate customer service automation platform, using Conversational AI",
+            ),
+            ("website", "https://www.cognigy.com/", COGNIGY_A, ""),
+            ("about_page", COGNIGY_A, COGNIGY_A, ""),
+        ],
+        [
+            ("does", "customer support", COGNIGY_A, "Global Leader in AI-driven Customer Service Solutions"),
+            ("does", "agent platform", COGNIGY_A, "the ultimate customer service automation platform"),
+            (
+                "customer",
+                "enterprise",
+                COGNIGY_A,
+                "how enterprises are creating customer service loved by everyone",
+            ),
+        ],
+    ),
+    _company(
+        "voiceflow",
+        "Voiceflow",
+        "voiceflow-com/voiceflow-com",
+        [
+            (
+                "what_it_does",
+                "Platform for customer service teams to build AI agents",
+                VOICEFLOW_P,
+                "The complete platform for enterprise CX teams",
+            ),
+            *_site(VOICEFLOW_P, VOICEFLOW_A),
+            (
+                "pricing_unit",
+                "usage-based billing",
+                VOICEFLOW_P,
+                "Usage-based billing with optional auto top-ups",
+            ),
+        ],
+        [
+            ("does", "agent platform", VOICEFLOW_A, "Empower ambitious teams to build the world"),
+            (
+                "does",
+                "customer support",
+                VOICEFLOW_A,
+                "We believe great customer service builds great companies",
+            ),
+            ("customer", "agencies", VOICEFLOW_P, "Build AI agents for your clients."),
+            ("pricing_unit", "usage", VOICEFLOW_P, "Usage-based billing"),
+        ],
+    ),
+    _company(
+        "botpress",
+        "Botpress",
+        "botpress-botpress/botpress-botpress",
+        [
+            (
+                "what_it_does",
+                "Platform to build AI agents, with an AI helpdesk",
+                BOTPRESS_A,
+                "The best way to build and deploy AI agents.",
+            ),
+            *_site(BOTPRESS_P, BOTPRESS_A),
+            (
+                "pricing_unit",
+                "plans with seats and included AI usage",
+                BOTPRESS_P,
+                "Unlimited AI agents and AI spend included.",
+            ),
+        ],
+        [
+            ("does", "agent platform", BOTPRESS_A, "The best way to build and deploy AI agents."),
+            ("does", "helpdesk", BOTPRESS_P, "Botpress Desk: the AI helpdesk built for complex support"),
+            (
+                "pricing_unit",
+                "seat",
+                BOTPRESS_P,
+                "Seats are the number of people who can access and work in your workspace.",
+            ),
         ],
     ),
 ]
