@@ -107,6 +107,12 @@ Product components: `Shell` (wordmark slot + nav), `Composer` (screen 1 text box
    write a decision, sign off) and a white "I've reviewed this" button. Signed off: a white receipt with a
    "SIGNED OFF" stamp, the time and the decision.
 
+Beside every run screen, the **run history (#33)**: a left sidebar like a chat app's conversation list
+(variant A on branch `prototype-33-history`, picked by the owner on 2026-12-04). "New run" on top, then
+"Your runs" newest first: the description's first words, a status dot and text, and the start time in mono.
+The open run has the soft cobalt fill; the dot is cobalt only for "Waiting for you". Below 1024 px it hides
+behind a "Your runs" button that opens it as a drawer.
+
 ## Do not
 
 - A second accent colour, gradients, glass, or colour used as decoration.

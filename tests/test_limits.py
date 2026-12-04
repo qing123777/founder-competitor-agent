@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from pricing_agent.agent import _ensure_hermes
 from pricing_agent.app import create_app
-from pricing_agent.limits import RunBudget, RunLimits
+from pricing_agent.limits import SHARE_USED, TOOL_CALL_LIMIT, RunBudget, RunLimits
 from pricing_agent.settings import Settings
 from tests.conftest import (
     PRICING_HTML,
@@ -216,3 +216,36 @@ def test_a_budget_lets_a_claim_be_sent_back_once_and_each_claim_has_its_own_coun
     assert budget.send_back(1) is False
     assert budget.send_back(1) is False
     assert budget.send_back(2) is True
+
+
+def _calls_until_refused(budget: RunBudget) -> tuple[int, str]:
+    used = 0
+    while (reason := budget.use_tool_call()) is None:
+        used += 1
+    return used, reason
+
+
+def test_each_competitor_gets_the_calls_left_shared_among_those_still_to_go_rounded_up() -> None:
+    run = RunBudget(RunLimits(max_tool_calls=10))
+    first = run.share(3)  # 10 calls left for 3 competitors: 4
+    assert first.use_tool_call() is None  # it uses only 1 of its 4 and finishes
+    second = run.share(2)  # 9 left for 2: 5, so what the first left over rolls on
+    assert _calls_until_refused(second) == (5, SHARE_USED)
+    assert run.stopped_reason is None  # a used-up share stops only its competitor
+    assert _calls_until_refused(run.share(1)) == (4, TOOL_CALL_LIMIT)
+    assert run.stopped_reason == TOOL_CALL_LIMIT
+
+
+def test_when_the_last_share_and_the_run_run_out_at_once_the_run_limit_is_the_reason() -> None:
+    """Evaluator agents call tools on their own threads: whichever call comes last must see the run's limit,
+    never only the share's (a race the review of this change found)."""
+    for _ in range(50):
+        run = RunBudget(RunLimits(max_tool_calls=4))
+        last = run.share(1)
+        threads = [threading.Thread(target=last.use_tool_call) for _ in range(8)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        assert run.tool_calls == 4
+        assert (run.stopped_reason, last.stopped_reason) == (TOOL_CALL_LIMIT, TOOL_CALL_LIMIT)

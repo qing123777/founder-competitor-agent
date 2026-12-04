@@ -194,6 +194,10 @@ def create_app(settings: Settings) -> FastAPI:
         )
         return {"id": run_id}
 
+    @app.get("/api/runs")
+    def list_runs(request: Request) -> dict:
+        return {"runs": runs.history(session_id=request.state.session_id)}
+
     @app.get("/api/runs/{run_id}")
     def get_run(run_id: str, request: Request) -> dict:
         run = runs.get(session_id=request.state.session_id, run_id=run_id)

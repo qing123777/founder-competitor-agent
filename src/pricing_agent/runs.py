@@ -451,10 +451,12 @@ class RunService:
     def _execute(self, run_id: str, competitors: Sequence[Competitor], budget: RunBudget) -> None:
         try:
             product = self._founders_product(run_id)
-            # One competitor after another, all within the run's limits.
+            # One competitor after another, all within the run's limits, each within its share of the tool
+            # calls left (a real run's first competitor used 75 of 100, 2026-12-04).
             for part, competitor in enumerate(competitors):
                 known = product + self._founders_answers(run_id)
-                self._search_and_check(run_id, competitor, budget, part, known)
+                share = budget.share(len(competitors) - part)
+                self._search_and_check(run_id, competitor, share, part, known)
             status, error = "done", None
         except Exception as exc:  # the run must always end, with the reason recorded
             log.exception("run %s failed", run_id)
@@ -948,6 +950,24 @@ class RunService:
             ),
         ).fetchone()
         return row["id"]
+
+    def history(self, *, session_id: str) -> list[dict[str, Any]]:
+        """This visitor's runs, newest first: what the run history shows (#33). Never another visitor's."""
+        with self.db.connect() as conn:
+            rows = conn.execute(
+                "SELECT id, product_description, status, created_at FROM runs "
+                "WHERE session_id = %s ORDER BY created_at DESC, id",
+                (session_id,),
+            ).fetchall()
+        return [
+            {
+                "id": str(r["id"]),
+                "product_description": r["product_description"],
+                "status": r["status"],
+                "created_at": r["created_at"].isoformat(),
+            }
+            for r in rows
+        ]
 
     def get(self, *, session_id: str, run_id: str) -> dict[str, Any] | None:
         try:
