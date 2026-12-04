@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Composer } from "@/components/Composer";
 import { Shell } from "@/components/Shell";
 import { DesignPreview } from "@/design-preview/DesignPreview";
+import { RunHistoryPrototype } from "@/design-preview/PrototypeRunHistory";
 import { answerQuestion, type CompetitorChoice, confirmCompetitors, getRun, type Run, startRun } from "./api";
 import { CompetitorProposal } from "./CompetitorProposal";
 import { DirectionQuestion } from "./DirectionQuestion";
@@ -38,13 +39,15 @@ export function App() {
         { href: DIRECTORY, label: "Company directory", current: page === "directory" },
       ]}
     >
-      {page === "directory" ? (
-        <Directory />
-      ) : page === "preview" ? (
-        <DesignPreview hash={hash} />
-      ) : (
-        <RunPage hash={hash} />
-      )}
+      <RunHistoryPrototype>
+        {page === "directory" ? (
+          <Directory />
+        ) : page === "preview" ? (
+          <DesignPreview hash={hash} />
+        ) : (
+          <RunPage hash={hash} />
+        )}
+      </RunHistoryPrototype>
     </Shell>
   );
 }
