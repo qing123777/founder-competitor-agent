@@ -153,13 +153,20 @@ class RunBudget:
 
 class CompetitorBudget(RunBudget):
     """One competitor's part of a run: the run's clock and limits, and a ceiling of its own on tool calls.
-    When the share is used up only this competitor stops; when the run stops, so does this competitor."""
+    When the share is used up only this competitor stops; when the run stops, so does this competitor.
+
+    A subclass so the search code takes either; it keeps its own stop, rounds and send-backs (a claim belongs
+    to one competitor) and hands the clock and the run's tool-call count (`tool_calls`) to the run."""
 
     def __init__(self, run: RunBudget, calls: int) -> None:
         super().__init__(run.limits)
         self.run = run
         self._share = calls
         self._used = 0
+        # Taking a slot of the share and counting it on the run happen together, so when the last calls of
+        # both go at once (evaluator agents call on their own threads) the run's limit is the reason given.
+        # Not `_lock`: stopping the run calls back into `stop`, which takes `_lock`.
+        self._counting = threading.Lock()
         run.on_stop(lambda: self.stop(run.stopped_reason or TOOL_CALL_LIMIT))
 
     @property
@@ -183,18 +190,14 @@ class CompetitorBudget(RunBudget):
     def use_tool_call(self) -> str | None:
         if reason := self.limit_reached():
             return reason
-        with self._lock:
-            within = self._used < self._share
-            if within:
-                self._used += 1
-        if not within:
-            # When the run's calls are used up too, the run stops: that is the reason the founder needs.
-            reason = SHARE_USED
-            if self.run.tool_calls >= self.limits.max_tool_calls:
-                reason = self.run.use_tool_call() or SHARE_USED
+        with self._counting:
+            if self._used < self._share:
+                if (reason := self.run.use_tool_call()) is None:
+                    self._used += 1
+            elif self.run.tool_calls >= self.limits.max_tool_calls:
+                reason = self.run.use_tool_call()  # refused: stops the run with its own limit
+            else:
+                reason = SHARE_USED
+        if reason:
             self.stop(reason)
-            return reason
-        if reason := self.run.use_tool_call():
-            self.stop(reason)
-            return reason
-        return None
+        return reason
