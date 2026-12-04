@@ -138,28 +138,31 @@ class KnowledgeBase:
             yield conn
 
     def search(self, query: str = "", tags: Iterable[tuple[str, str]] = ()) -> list[dict[str, Any]]:
-        """Companies matching the text (name, fact or tag, any case) and having every given tag."""
+        """Companies matching the text and having every given tag. The text is read word by word (any case,
+        in a name, fact or tag), so a description such as "AI customer support agent" finds a company that
+        states only some of its words; companies matching more words come first."""
         wanted = list(dict.fromkeys(tags))
         where, params = [], []
-        if query.strip():
-            like = f"%{query.strip()}%"
-            where.append(
-                "(c.name ILIKE %s"
-                " OR EXISTS (SELECT 1 FROM kb_facts f WHERE f.company_id = c.id AND f.value ILIKE %s)"
-                " OR EXISTS (SELECT 1 FROM kb_tags t WHERE t.company_id = c.id AND t.value ILIKE %s))"
-            )
-            params += [like, like, like]
+        score, score_params = "0", []
+        words = _search_words(query)
+        if words:
+            matches = [_WORD_MATCH] * len(words)
+            score_params = [f"%{word}%" for word in words for _ in range(3)]
+            score = " + ".join(f"{m}::int" for m in matches)
+            # The score in SELECT and the match in WHERE take the same values; SELECT's come first.
+            where.append(f"({' OR '.join(matches)})")
+            params += score_params
         for kind, value in wanted:
             where.append(
                 "EXISTS (SELECT 1 FROM kb_tags t WHERE t.company_id = c.id AND t.kind = %s AND t.value = %s)"
             )
             params += [kind, value]
-        sql = "SELECT c.id, c.name FROM kb_companies c"
+        sql = f"SELECT c.id, c.name, {score} AS score FROM kb_companies c"
         if where:
             sql += " WHERE " + " AND ".join(where)
-        sql += " ORDER BY lower(c.name)"
+        sql += " ORDER BY score DESC, lower(c.name)"
         with self.connect() as conn:
-            companies = conn.execute(sql, params).fetchall()  # pyright: ignore[reportArgumentType]
+            companies = conn.execute(sql, [*score_params, *params]).fetchall()  # pyright: ignore[reportArgumentType]
             ids = [c["id"] for c in companies]
             facts = conn.execute(
                 "SELECT company_id, field, value, source_url, source_date FROM kb_facts "
@@ -185,6 +188,38 @@ class KnowledgeBase:
                 "SELECT DISTINCT kind, value FROM kb_tags ORDER BY kind, value",
             ).fetchall()
         return [{"kind": r["kind"], "value": r["value"]} for r in rows]
+
+
+# Words that fit nearly every company here (the knowledge base is about AI agent companies) or carry no
+# meaning: alone they would match everything and rank nothing.
+_COMMON_WORDS = frozenset(
+    "a an and the for of to in on with by or your our my ai agent agents assistant tool tools software "
+    "platform app apps solution solutions b2b saas company companies business businesses".split()
+)
+
+
+# One search word found in a company's name, one of its text facts, or one of its tags (any case). Web
+# addresses are left out: every company has them, so "pricing" or "com" would match every company.
+_WORD_MATCH = (
+    "(c.name ILIKE %s"
+    " OR EXISTS (SELECT 1 FROM kb_facts f WHERE f.company_id = c.id"
+    " AND f.field NOT IN ('website', 'pricing_page', 'about_page') AND f.value ILIKE %s)"
+    " OR EXISTS (SELECT 1 FROM kb_tags t WHERE t.company_id = c.id AND t.value ILIKE %s))"
+)
+
+
+def _search_words(query: str) -> list[str]:
+    """The words of a search (any language), lower case, a plural reduced to its singular ("calls" finds
+    "call"). Common words and words under 3 letters are left out, unless they are all the search has: one
+    letter would match nearly every company."""
+    words = list(dict.fromkeys(re.findall(r"[^\W_]+", query.casefold())))
+    meaningful = [w for w in words if w not in _COMMON_WORDS and len(w) >= 3]
+    return [_singular(w) for w in meaningful or words]
+
+
+def _singular(word: str) -> str:
+    """A plural made singular: "calls" becomes "call", but "class" and short words such as "bus" stay."""
+    return word[:-1] if len(word) > 3 and word.endswith("s") and not word.endswith("ss") else word
 
 
 def _without_company_id(row: DictRow) -> dict[str, str]:

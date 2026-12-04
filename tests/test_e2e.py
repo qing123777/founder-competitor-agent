@@ -146,9 +146,13 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     chip = proposal.get_by_role("listitem", name="Fernly")
     expect(chip.get_by_text("Web search only")).to_be_visible()
     expect(chip.get_by_text("customer support (shared with you)")).to_be_visible()
-    expect(proposal.get_by_role("listitem", name="Tidio")).to_be_visible()  # from the company directory
-    for other in ("Tidio", "YourGPT"):
-        proposal.get_by_role("button", name=f"Remove {other}").click()
+    # The other two come from the company directory; which ones depends on the seed, so remove both.
+    expect(proposal.get_by_role("listitem")).to_have_count(3)
+    removes = proposal.get_by_role("button", name=re.compile("^Remove "))
+    labels = [str(b.get_attribute("aria-label")) for b in removes.all()]
+    for label in labels:
+        if label != "Remove Fernly":
+            proposal.get_by_role("button", name=label, exact=True).click()
     expect(proposal.get_by_role("listitem")).to_have_count(1)
     proposal.get_by_role("button", name="Confirm competitors").click()
 
