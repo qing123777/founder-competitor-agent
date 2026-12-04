@@ -12,9 +12,9 @@ from fastapi.testclient import TestClient
 
 from pricing_agent.app import create_app
 from pricing_agent.db import Database
-from pricing_agent.knowledge import KnowledgeBase
+from pricing_agent.knowledge import MAX_AGENT_RESULTS, KnowledgeBase, search_tool
 from pricing_agent.settings import Settings
-from tests.conftest import FakeLLM, Pages, wait_for
+from tests.conftest import KNOWLEDGE_SEED, FakeLLM, Pages, kb_company, wait_for, write_seed
 
 READ = "2026-11-20"
 
@@ -104,6 +104,75 @@ def test_the_directory_filters_by_search_text_and_by_tags(seeded: Settings) -> N
     assert _names(by_tags) == ["Fernly"]
     assert _names(none) == []
     assert none["tags"], "the filters still list every tag"
+
+
+def test_a_search_matches_words_not_the_whole_phrase(seeded: Settings) -> None:
+    """The main agent searches with a description, such as "AI customer support agent for B2B SaaS": no
+    company states that phrase, but Fernly matches its words (bug #31)."""
+    with TestClient(create_app(seeded)) as client:
+        phrase = client.get("/api/companies", params={"q": "AI customer support agent for B2B SaaS"}).json()
+        plural = client.get("/api/companies", params={"q": "phone calls agents"}).json()
+
+    assert _names(phrase) == ["Fernly"]
+    assert _names(plural) == ["Tallowbot"]
+
+
+def test_companies_matching_more_words_come_first(seeded: Settings) -> None:
+    with TestClient(create_app(seeded)) as client:
+        body = client.get("/api/companies", params={"q": "support for phone calls"}).json()
+
+    # Tallowbot matches "phone" and "calls", Fernly only "support".
+    assert _names(body) == ["Tallowbot", "Fernly"]
+
+
+def test_words_every_company_shares_are_ignored_unless_they_are_all_there_is(seeded: Settings) -> None:
+    """ "AI" and "agent" fit every company here, so alone they would match everything and rank nothing."""
+    with TestClient(create_app(seeded)) as client:
+        common = client.get("/api/companies", params={"q": "AI agent"}).json()
+        voice = client.get("/api/companies", params={"q": "AI voice agent"}).json()
+
+    assert _names(common) == ["Fernly", "Tallowbot"]
+    assert _names(voice) == ["Tallowbot"]
+
+
+def test_a_word_in_every_company_s_web_address_matches_none(seeded: Settings) -> None:
+    """Every company has its website, pricing and About page as facts: "pricing" or "example" in a search
+    must not match them all."""
+    with TestClient(create_app(seeded)) as client:
+        body = client.get("/api/companies", params={"q": "voice pricing example"}).json()
+
+    assert _names(body) == ["Tallowbot"]
+
+
+def test_accented_and_one_letter_words_do_not_match_everything(seeded: Settings) -> None:
+    with TestClient(create_app(seeded)) as client:
+        accented = client.get("/api/companies", params={"q": "téléphone voice"}).json()
+        letter = client.get("/api/companies", params={"q": "r voice"}).json()
+
+    assert _names(accented) == ["Tallowbot"]
+    assert _names(letter) == ["Tallowbot"]
+
+
+def test_the_real_seed_answers_a_customer_support_search(settings: Settings) -> None:
+    """Bug #31 on the shipped seed: a customer-support description finds support companies."""
+    with TestClient(create_app(replace(settings, knowledge_seed=KNOWLEDGE_SEED))) as client:
+        support = client.get("/api/companies", params={"q": "AI customer support agent for B2B SaaS"}).json()
+        helpdesk = client.get("/api/companies", params={"q": "helpdesk ticketing AI"}).json()
+
+    assert {"Zendesk", "Intercom", "Tidio"} <= set(_names(support))
+    assert {"Zendesk", "Freshdesk", "Intercom"} <= set(_names(helpdesk))
+
+
+def test_the_agents_get_only_the_best_matching_companies(settings: Settings, tmp_path: Path) -> None:
+    """Every fact of every company costs model tokens: a broad search gives the agents the best few only."""
+    many = [kb_company(f"desk{i:02}", f"Desk {i:02}", ["does:customer support"]) for i in range(12)]
+    best = kb_company("ringo", "Ringo", ["does:customer support", "customer:agency"])
+    seed = write_seed(tmp_path, [*many, best])
+    with TestClient(create_app(replace(settings, knowledge_seed=seed))):
+        found = json.loads(search_tool({"query": "customer support for agencies"}))["companies"]
+
+    assert len(found) == MAX_AGENT_RESULTS < 13
+    assert found[0]["name"] == "Ringo"  # "agencies" finds "agency"
 
 
 def test_the_seed_file_rebuilds_the_knowledge_base_from_scratch(seeded: Settings, tmp_path: Path) -> None:

@@ -128,6 +128,14 @@ Decided 2026-11-21:
 - Hosting: a free hosted Postgres first (Neon is the pick, see Runtime services; Supabase pauses when idle), with a seed file in the repo to rebuild it. If that fails, judges run it locally with Docker.
 - Before seeding, run the evaluator agent once over every row from the datasets, against each company's pricing or About page, and keep the date. The team still checks each dataset's licence.
 
+As built in #31 (2026-12-04):
+- Search reads the text word by word: a company matches when its name, a text fact or a tag holds any of the words (any case). Web-address facts (website, pricing page, About page) are left out, since every company has them.
+- Common words (such as "ai", "agent", "saas", "the") and words under 3 letters are dropped, unless they are all the search has. Both the word list and the 3-letter cutoff are untested tuning.
+- A plural is trimmed to its singular ("calls" finds "call", "agencies" finds "agency"). At most 10 words are used.
+- Companies matching more words come first. The agents' tool gets the best 8 only, to save tokens; the company directory shows every match.
+- When the proposal ties on shared tags, a company that does only what the product does comes before one that also does other things.
+- The seed grew from 12 to 25 companies, adding 13 AI customer-support, helpdesk and contact-center companies, so a customer-support founder's search finds support companies. Some quotes support their tag only weakly (Cresta "customer: enterprise", Voiceflow "agent platform"): a person checks them later.
+
 Constraint on the whole stack: once deployed, judges must reach it easily and for free, within the rules (no paid AI models).
 
 Not decided: a market-overview layer (common pricing units, company categories).

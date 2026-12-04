@@ -32,10 +32,10 @@
    "facts": [
     {
      "field": "what_it_does",
-     "value": "AI customer service chatbot software",
+     "value": "Customer service software with an optional AI agent",
      "source_url": "https://www.tidio.com/pricing/",
-     "quote": "AI customer service chatbot software",
-     "source_date": "2026-11-22",
+     "quote": "Customer service plans, with or without AI",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -47,7 +47,7 @@
      "value": "https://www.tidio.com/",
      "source_url": "https://www.tidio.com/pricing/",
      "quote": "",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -59,7 +59,7 @@
      "value": "https://www.tidio.com/pricing/",
      "source_url": "https://www.tidio.com/pricing/",
      "quote": "",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -71,7 +71,7 @@
      "value": "https://www.tidio.com/about-us/",
      "source_url": "https://www.tidio.com/about-us/",
      "quote": "",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -83,7 +83,7 @@
      "value": "AI and human conversations",
      "source_url": "https://www.tidio.com/pricing/",
      "quote": "AI + human conversations",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -96,8 +96,8 @@
      "kind": "does",
      "value": "customer support",
      "source_url": "https://www.tidio.com/pricing/",
-     "quote": "AI customer service chatbot software",
-     "source_date": "2026-11-22",
+     "quote": "Hire AI to handle customer service",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -109,7 +109,7 @@
      "value": "small businesses",
      "source_url": "https://www.tidio.com/pricing/",
      "quote": "For small businesses starting with AI support.",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -121,7 +121,7 @@
      "value": "conversation",
      "source_url": "https://www.tidio.com/pricing/",
      "quote": "AI + human conversations",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -144,7 +144,7 @@
      "value": "Conversational marketing and messaging for businesses",
      "source_url": "https://chatfuel.com/about",
      "quote": "simplify the way businesses communicate with their customers via conversational marketing and messaging",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -156,7 +156,7 @@
      "value": "https://chatfuel.com/",
      "source_url": "https://chatfuel.com/pricing",
      "quote": "",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -168,7 +168,7 @@
      "value": "https://chatfuel.com/pricing",
      "source_url": "https://chatfuel.com/pricing",
      "quote": "",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -180,7 +180,7 @@
      "value": "https://chatfuel.com/about",
      "source_url": "https://chatfuel.com/about",
      "quote": "",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -192,7 +192,7 @@
      "value": "monthly plan with AI credits",
      "source_url": "https://chatfuel.com/pricing",
      "quote": "AI credits / mo",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -206,7 +206,7 @@
      "value": "sales and support chat",
      "source_url": "https://chatfuel.com/pricing",
      "quote": "For teams ready to sell and support with AI.",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -218,7 +218,7 @@
      "value": "agencies",
      "source_url": "https://chatfuel.com/pricing",
      "quote": "For agencies running client businesses.",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -230,7 +230,7 @@
      "value": "credit",
      "source_url": "https://chatfuel.com/pricing",
      "quote": "AI credits / mo",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -253,7 +253,7 @@
      "value": "AI software engineer that builds websites and web apps from chat",
      "source_url": "https://lovable.dev/pricing",
      "quote": "Lovable is an AI software engineer, which enables anyone to build for the web.",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -265,7 +265,7 @@
      "value": "https://lovable.dev/",
      "source_url": "https://lovable.dev/pricing",
      "quote": "",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -277,7 +277,7 @@
      "value": "https://lovable.dev/pricing",
      "source_url": "https://lovable.dev/pricing",
      "quote": "",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -289,7 +289,7 @@
      "value": "credits",
      "source_url": "https://lovable.dev/pricing",
      "quote": "Credits are units Lovable uses to measure and pay for usage across your workspace.",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -303,7 +303,7 @@
      "value": "app builder",
      "source_url": "https://lovable.dev/pricing",
      "quote": "Simply chat to instantly build websites and web apps",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -315,7 +315,7 @@
      "value": "non-technical builders",
      "source_url": "https://lovable.dev/pricing",
      "quote": "with no technical knowledge needed",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -327,7 +327,7 @@
      "value": "credit",
      "source_url": "https://lovable.dev/pricing",
      "quote": "Credits are units Lovable uses to measure and pay for usage",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -350,7 +350,7 @@
      "value": "AI email assistant that drafts replies",
      "source_url": "https://jace.ai/pricing",
      "quote": "Drafts ready when you open your inbox",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -362,7 +362,7 @@
      "value": "https://jace.ai/",
      "source_url": "https://jace.ai/pricing",
      "quote": "",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -374,7 +374,7 @@
      "value": "https://jace.ai/pricing",
      "source_url": "https://jace.ai/pricing",
      "quote": "",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -386,7 +386,7 @@
      "value": "https://jace.ai/about",
      "source_url": "https://jace.ai/about",
      "quote": "",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -398,7 +398,7 @@
      "value": "monthly credits",
      "source_url": "https://jace.ai/pricing",
      "quote": "credits from one monthly allowance",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -412,7 +412,7 @@
      "value": "email assistant",
      "source_url": "https://jace.ai/pricing",
      "quote": "Drafts ready when you open your inbox",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -424,7 +424,7 @@
      "value": "professionals",
      "source_url": "https://jace.ai/pricing",
      "quote": "Perfect for busy professionals",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -436,7 +436,7 @@
      "value": "credit",
      "source_url": "https://jace.ai/pricing",
      "quote": "credits from one monthly allowance",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -459,7 +459,7 @@
      "value": "Voice AI agent that answers business phone calls",
      "source_url": "https://newo.ai/about/",
      "quote": "A Voice AI for businesses that cannot afford to miss a call",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -471,7 +471,7 @@
      "value": "https://newo.ai/",
      "source_url": "https://newo.ai/pricing/",
      "quote": "",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -483,7 +483,7 @@
      "value": "https://newo.ai/pricing/",
      "source_url": "https://newo.ai/pricing/",
      "quote": "",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -495,7 +495,7 @@
      "value": "https://newo.ai/about/",
      "source_url": "https://newo.ai/about/",
      "quote": "",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -507,7 +507,7 @@
      "value": "conversations the agent handles",
      "source_url": "https://newo.ai/pricing/",
      "quote": "Pay for the conversations your agent actually handles",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -521,7 +521,7 @@
      "value": "voice agent",
      "source_url": "https://newo.ai/about/",
      "quote": "A Voice AI for businesses that cannot afford to miss a call",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -533,7 +533,7 @@
      "value": "small businesses",
      "source_url": "https://newo.ai/about/",
      "quote": "We unleash the superpowers of small and medium businesses",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -545,7 +545,7 @@
      "value": "conversation",
      "source_url": "https://newo.ai/pricing/",
      "quote": "Pay for the conversations your agent actually handles",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -568,7 +568,7 @@
      "value": "https://www.parloa.com/",
      "source_url": "https://www.parloa.com/pricing/",
      "quote": "",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -580,7 +580,7 @@
      "value": "https://www.parloa.com/pricing/",
      "source_url": "https://www.parloa.com/pricing/",
      "quote": "",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -592,7 +592,7 @@
      "value": "per minute for voice, per interaction for chat",
      "source_url": "https://www.parloa.com/pricing/",
      "quote": "Parloa uses consumption-based pricing: per minute for voice and per interaction for chat.",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -606,7 +606,7 @@
      "value": "voice agent",
      "source_url": "https://www.parloa.com/pricing/",
      "quote": "per minute for voice and per interaction for chat",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -618,7 +618,7 @@
      "value": "minute",
      "source_url": "https://www.parloa.com/pricing/",
      "quote": "per minute for voice",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -630,7 +630,7 @@
      "value": "interaction",
      "source_url": "https://www.parloa.com/pricing/",
      "quote": "per interaction for chat",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -653,7 +653,7 @@
      "value": "Conversational AI voice agents",
      "source_url": "https://callin.io/about/",
      "quote": "conversational AI voice technology",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -665,7 +665,7 @@
      "value": "https://callin.io/",
      "source_url": "https://callin.io/pricing/",
      "quote": "",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -677,7 +677,7 @@
      "value": "https://callin.io/pricing/",
      "source_url": "https://callin.io/pricing/",
      "quote": "",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -689,7 +689,7 @@
      "value": "https://callin.io/about/",
      "source_url": "https://callin.io/about/",
      "quote": "",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -701,7 +701,7 @@
      "value": "per minute",
      "source_url": "https://callin.io/pricing/",
      "quote": "flat rate per minute",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -715,7 +715,7 @@
      "value": "voice agent",
      "source_url": "https://callin.io/about/",
      "quote": "conversational AI voice technology",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -727,7 +727,7 @@
      "value": "agencies",
      "source_url": "https://callin.io/pricing/",
      "quote": "White-label Callin.io under your brand.",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -739,7 +739,7 @@
      "value": "minute",
      "source_url": "https://callin.io/pricing/",
      "quote": "flat rate per minute",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -762,7 +762,7 @@
      "value": "Meeting transcripts and AI summaries",
      "source_url": "https://tactiq.io/pricing",
      "quote": "Transcribe meetings in real-time",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -774,7 +774,7 @@
      "value": "https://tactiq.io/",
      "source_url": "https://tactiq.io/pricing",
      "quote": "",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -786,7 +786,7 @@
      "value": "https://tactiq.io/pricing",
      "source_url": "https://tactiq.io/pricing",
      "quote": "",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -798,7 +798,7 @@
      "value": "per user per month",
      "source_url": "https://tactiq.io/pricing",
      "quote": "Per user/mo.",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -812,7 +812,7 @@
      "value": "meeting notes",
      "source_url": "https://tactiq.io/pricing",
      "quote": "Generate summaries from meeting transcripts.",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -823,8 +823,8 @@
      "kind": "customer",
      "value": "teams",
      "source_url": "https://tactiq.io/pricing",
-     "quote": "start free, scale with your team",
-     "source_date": "2026-11-22",
+     "quote": "Built for teams that take their meetings seriously.",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -836,7 +836,7 @@
      "value": "seat",
      "source_url": "https://tactiq.io/pricing",
      "quote": "Per user/mo.",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -859,7 +859,7 @@
      "value": "Platform for building AI agents",
      "source_url": "https://rasa.com/about/",
      "quote": "Rasa is the agent building platform for AI product teams.",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -871,7 +871,7 @@
      "value": "https://rasa.com/",
      "source_url": "https://rasa.com/pricing/",
      "quote": "",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -883,7 +883,7 @@
      "value": "https://rasa.com/pricing/",
      "source_url": "https://rasa.com/pricing/",
      "quote": "",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -895,7 +895,7 @@
      "value": "https://rasa.com/about/",
      "source_url": "https://rasa.com/about/",
      "quote": "",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -909,7 +909,7 @@
      "value": "agent platform",
      "source_url": "https://rasa.com/about/",
      "quote": "Rasa is the agent building platform for AI product teams.",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -921,7 +921,7 @@
      "value": "enterprise",
      "source_url": "https://rasa.com/about/",
      "quote": "Enterprises across banking, telecom, healthcare, and retail use Rasa",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -943,8 +943,8 @@
      "field": "what_it_does",
      "value": "AI employees for business tasks such as social media, sales and support",
      "source_url": "https://sintra.ai/pricing",
-     "quote": "Your AI Employees help you do more for your business",
-     "source_date": "2026-11-22",
+     "quote": "Your AI employees are ready to help turn your vision into reality.",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -956,7 +956,7 @@
      "value": "https://sintra.ai/",
      "source_url": "https://sintra.ai/pricing",
      "quote": "",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -968,7 +968,7 @@
      "value": "https://sintra.ai/pricing",
      "source_url": "https://sintra.ai/pricing",
      "quote": "",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -980,7 +980,7 @@
      "value": "monthly credits",
      "source_url": "https://sintra.ai/pricing",
      "quote": "Credits a month are enough for your socials",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -993,8 +993,8 @@
      "kind": "does",
      "value": "AI employees",
      "source_url": "https://sintra.ai/pricing",
-     "quote": "Your AI Employees help you do more for your business",
-     "source_date": "2026-11-22",
+     "quote": "Your plan includes all 12 AI Employees",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -1006,7 +1006,7 @@
      "value": "business owners",
      "source_url": "https://sintra.ai/pricing",
      "quote": "Business owners trust",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -1018,7 +1018,7 @@
      "value": "credit",
      "source_url": "https://sintra.ai/pricing",
      "quote": "Credits a month are enough for your socials",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -1041,7 +1041,7 @@
      "value": "AI chatbots that escalate to a human agent",
      "source_url": "https://yourgpt.ai/pricing",
      "quote": "Escalate to Human agent",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -1053,7 +1053,7 @@
      "value": "https://yourgpt.ai/",
      "source_url": "https://yourgpt.ai/pricing",
      "quote": "",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -1065,7 +1065,7 @@
      "value": "https://yourgpt.ai/pricing",
      "source_url": "https://yourgpt.ai/pricing",
      "quote": "",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -1077,7 +1077,7 @@
      "value": "monthly plan with AI credits",
      "source_url": "https://yourgpt.ai/pricing",
      "quote": "AI Credits are used for AI Task.",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -1091,7 +1091,7 @@
      "value": "customer support",
      "source_url": "https://yourgpt.ai/pricing",
      "quote": "Escalate to Human agent",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -1103,7 +1103,7 @@
      "value": "credit",
      "source_url": "https://yourgpt.ai/pricing",
      "quote": "AI Credits are used for AI Task.",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -1126,7 +1126,7 @@
      "value": "Platform to build and run agentic workflows",
      "source_url": "https://www.crewai.com/pricing",
      "quote": "Build an agentic workflow today",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -1138,7 +1138,7 @@
      "value": "https://www.crewai.com/",
      "source_url": "https://www.crewai.com/pricing",
      "quote": "",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -1150,7 +1150,7 @@
      "value": "https://www.crewai.com/pricing",
      "source_url": "https://www.crewai.com/pricing",
      "quote": "",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -1162,7 +1162,7 @@
      "value": "workflow executions",
      "source_url": "https://www.crewai.com/pricing",
      "quote": "workflow executions/month",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -1176,7 +1176,7 @@
      "value": "agent platform",
      "source_url": "https://www.crewai.com/pricing",
      "quote": "a unified build and runtime platform",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -1188,7 +1188,7 @@
      "value": "enterprise",
      "source_url": "https://www.crewai.com/pricing",
      "quote": "CrewAI unblocks the enterprise agent backlog",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",
@@ -1200,7 +1200,1400 @@
      "value": "workflow execution",
      "source_url": "https://www.crewai.com/pricing",
      "quote": "workflow executions/month",
-     "source_date": "2026-11-22",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "zendesk",
+   "name": "Zendesk",
+   "dataset": {
+    "name": "DeepNLP/AI-Agent-Marketplace-Index",
+    "file": "deepnlp_open_ai_agent_marketplace_index_2025_10.json",
+    "unique_id": "zendesk-com/zendesk-com"
+   },
+   "facts": [
+    {
+     "field": "what_it_does",
+     "value": "AI customer service and help desk software",
+     "source_url": "https://www.zendesk.com/pricing/",
+     "quote": "Pricing for the #1 AI customer service solution",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "website",
+     "value": "https://www.zendesk.com/",
+     "source_url": "https://www.zendesk.com/pricing/",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "pricing_page",
+     "value": "https://www.zendesk.com/pricing/",
+     "source_url": "https://www.zendesk.com/pricing/",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "about_page",
+     "value": "https://www.zendesk.com/company/",
+     "source_url": "https://www.zendesk.com/company/",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "pricing_unit",
+     "value": "per agent per month, plus per automated resolution",
+     "source_url": "https://www.zendesk.com/pricing/",
+     "quote": "Zendesk pricing is primarily seat-based (per agent, per month)",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    }
+   ],
+   "tags": [
+    {
+     "kind": "does",
+     "value": "customer support",
+     "source_url": "https://www.zendesk.com/pricing/",
+     "quote": "Pricing for the #1 AI customer service solution",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "does",
+     "value": "helpdesk",
+     "source_url": "https://www.zendesk.com/company/",
+     "quote": "Help desk ticketing software",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "pricing_unit",
+     "value": "seat",
+     "source_url": "https://www.zendesk.com/pricing/",
+     "quote": "Zendesk pricing is primarily seat-based (per agent, per month)",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "pricing_unit",
+     "value": "resolution",
+     "source_url": "https://www.zendesk.com/pricing/",
+     "quote": "Paying per automated resolution means that you pay only for customer requests that were successfully resolved by the AI agent",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "freshdesk",
+   "name": "Freshdesk",
+   "dataset": {
+    "name": "DeepNLP/AI-Agent-Marketplace-Index",
+    "file": "deepnlp_open_ai_agent_marketplace_index_2025_10.json",
+    "unique_id": "freshdesk/freshdesk"
+   },
+   "facts": [
+    {
+     "field": "what_it_does",
+     "value": "AI-powered customer service helpdesk",
+     "source_url": "https://www.freshworks.com/freshdesk/pricing/",
+     "quote": "Explore Freshdesk to deliver AI-powered customer service",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "website",
+     "value": "https://www.freshworks.com/",
+     "source_url": "https://www.freshworks.com/freshdesk/pricing/",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "pricing_page",
+     "value": "https://www.freshworks.com/freshdesk/pricing/",
+     "source_url": "https://www.freshworks.com/freshdesk/pricing/",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "about_page",
+     "value": "https://www.freshworks.com/company/about/",
+     "source_url": "https://www.freshworks.com/company/about/",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "pricing_unit",
+     "value": "per agent per month",
+     "source_url": "https://www.freshworks.com/freshdesk/pricing/",
+     "quote": "/agent/month, billed annually",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    }
+   ],
+   "tags": [
+    {
+     "kind": "does",
+     "value": "customer support",
+     "source_url": "https://www.freshworks.com/freshdesk/pricing/",
+     "quote": "Explore Freshdesk to deliver AI-powered customer service",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "does",
+     "value": "helpdesk",
+     "source_url": "https://www.freshworks.com/freshdesk/pricing/",
+     "quote": "Multilingual helpdesk",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "customer",
+     "value": "businesses",
+     "source_url": "https://www.freshworks.com/freshdesk/pricing/",
+     "quote": "Trusted by 74,000+ Businesses Worldwide",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "pricing_unit",
+     "value": "seat",
+     "source_url": "https://www.freshworks.com/freshdesk/pricing/",
+     "quote": "/agent/month, billed annually",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "intercom",
+   "name": "Intercom",
+   "dataset": {
+    "name": "DeepNLP/AI-Agent-Marketplace-Index",
+    "file": "deepnlp_open_ai_agent_marketplace_index_2025_10.json",
+    "unique_id": "intercom-com/intercom-com"
+   },
+   "facts": [
+    {
+     "field": "what_it_does",
+     "value": "Helpdesk with the Fin AI agent built in",
+     "source_url": "https://www.intercom.com/pricing",
+     "quote": "Intercom helpdesk plans with Fin AI Agent built in",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "website",
+     "value": "https://www.intercom.com/",
+     "source_url": "https://www.intercom.com/pricing",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "pricing_page",
+     "value": "https://www.intercom.com/pricing",
+     "source_url": "https://www.intercom.com/pricing",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "about_page",
+     "value": "https://www.intercom.com/about",
+     "source_url": "https://www.intercom.com/about",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "pricing_unit",
+     "value": "per seat, plus per AI-resolved conversation",
+     "source_url": "https://www.intercom.com/pricing",
+     "quote": "You’re only charged at most once per conversation",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    }
+   ],
+   "tags": [
+    {
+     "kind": "does",
+     "value": "customer support",
+     "source_url": "https://www.intercom.com/about",
+     "quote": "Fin is defining the AI era of customer experience",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "does",
+     "value": "helpdesk",
+     "source_url": "https://www.intercom.com/pricing",
+     "quote": "Intercom helpdesk plans with Fin AI Agent built in",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "customer",
+     "value": "startups and enterprise",
+     "source_url": "https://www.intercom.com/pricing",
+     "quote": "Intercom for scale: Startups, Small business, Enterprise",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "pricing_unit",
+     "value": "seat",
+     "source_url": "https://www.intercom.com/pricing",
+     "quote": "per seat/mo",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "pricing_unit",
+     "value": "conversation",
+     "source_url": "https://www.intercom.com/pricing",
+     "quote": "You’re only charged at most once per conversation",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "kustomer",
+   "name": "Kustomer",
+   "dataset": {
+    "name": "DeepNLP/AI-Agent-Marketplace-Index",
+    "file": "deepnlp_open_ai_agent_marketplace_index_2025_10.json",
+    "unique_id": "kustomer-com/kustomer-com"
+   },
+   "facts": [
+    {
+     "field": "what_it_does",
+     "value": "Customer service platform with AI agents",
+     "source_url": "https://www.kustomer.com/about-us/",
+     "quote": "The dedicated platform for some of the most innovative customer service brands",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "website",
+     "value": "https://www.kustomer.com/",
+     "source_url": "https://www.kustomer.com/pricing/",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "pricing_page",
+     "value": "https://www.kustomer.com/pricing/",
+     "source_url": "https://www.kustomer.com/pricing/",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "about_page",
+     "value": "https://www.kustomer.com/about-us/",
+     "source_url": "https://www.kustomer.com/about-us/",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    }
+   ],
+   "tags": [
+    {
+     "kind": "does",
+     "value": "customer support",
+     "source_url": "https://www.kustomer.com/pricing/",
+     "quote": "Orchestrate smarter AI-powered service at any scale",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "forethought",
+   "name": "Forethought",
+   "dataset": {
+    "name": "DeepNLP/AI-Agent-Marketplace-Index",
+    "file": "deepnlp_open_ai_agent_marketplace_index_2025_10.json",
+    "unique_id": "forethought-ai/forethought-ai"
+   },
+   "facts": [
+    {
+     "field": "what_it_does",
+     "value": "AI agents for customer service, now part of Zendesk",
+     "source_url": "https://forethought.ai/about/",
+     "quote": "Self-improving AI agents for customer service, now part of Zendesk",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "website",
+     "value": "https://forethought.ai/",
+     "source_url": "https://forethought.ai/pricing/",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "pricing_page",
+     "value": "https://forethought.ai/pricing/",
+     "source_url": "https://forethought.ai/pricing/",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "about_page",
+     "value": "https://forethought.ai/about/",
+     "source_url": "https://forethought.ai/about/",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "pricing_unit",
+     "value": "platform fee plus outcome-based price",
+     "source_url": "https://forethought.ai/pricing/",
+     "quote": "Our pricing model is a blend of platform access fees and an outcome-based pricing cost",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    }
+   ],
+   "tags": [
+    {
+     "kind": "does",
+     "value": "customer support",
+     "source_url": "https://forethought.ai/about/",
+     "quote": "Self-improving AI agents for customer service",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "customer",
+     "value": "support teams",
+     "source_url": "https://forethought.ai/pricing/",
+     "quote": "Built for support leaders who want smarter, scalable service",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "pricing_unit",
+     "value": "outcome",
+     "source_url": "https://forethought.ai/pricing/",
+     "quote": "an outcome-based pricing cost",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "talkdesk",
+   "name": "Talkdesk",
+   "dataset": {
+    "name": "DeepNLP/AI-Agent-Marketplace-Index",
+    "file": "deepnlp_open_ai_agent_marketplace_index_2025_10.json",
+    "unique_id": "talkdesk-com/talkdesk-com"
+   },
+   "facts": [
+    {
+     "field": "what_it_does",
+     "value": "AI-powered contact center software",
+     "source_url": "https://www.talkdesk.com/pricing/",
+     "quote": "Get pricing on our AI-powered contact center solutions.",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "website",
+     "value": "https://www.talkdesk.com/",
+     "source_url": "https://www.talkdesk.com/pricing/",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "pricing_page",
+     "value": "https://www.talkdesk.com/pricing/",
+     "source_url": "https://www.talkdesk.com/pricing/",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "pricing_unit",
+     "value": "per user per month",
+     "source_url": "https://www.talkdesk.com/pricing/",
+     "quote": "Per user, Per month",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    }
+   ],
+   "tags": [
+    {
+     "kind": "does",
+     "value": "contact center",
+     "source_url": "https://www.talkdesk.com/pricing/",
+     "quote": "Get pricing on our AI-powered contact center solutions.",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "does",
+     "value": "voice agent",
+     "source_url": "https://www.talkdesk.com/pricing/",
+     "quote": "Agentic AI virtual assistant for voice and digital channels",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "customer",
+     "value": "small businesses",
+     "source_url": "https://www.talkdesk.com/pricing/",
+     "quote": "Talkdesk Express, built for small businesses.",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "pricing_unit",
+     "value": "seat",
+     "source_url": "https://www.talkdesk.com/pricing/",
+     "quote": "Per user, Per month",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "genesys",
+   "name": "Genesys",
+   "dataset": {
+    "name": "DeepNLP/AI-Agent-Marketplace-Index",
+    "file": "deepnlp_open_ai_agent_marketplace_index_2025_10.json",
+    "unique_id": "genesys-com/genesys-com"
+   },
+   "facts": [
+    {
+     "field": "what_it_does",
+     "value": "Customer experience and cloud contact center software",
+     "source_url": "https://www.genesys.com/company",
+     "quote": "Genesys is a global leader in customer experience and cloud contact center solutions",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "website",
+     "value": "https://www.genesys.com/",
+     "source_url": "https://www.genesys.com/pricing",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "pricing_page",
+     "value": "https://www.genesys.com/pricing",
+     "source_url": "https://www.genesys.com/pricing",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "about_page",
+     "value": "https://www.genesys.com/company",
+     "source_url": "https://www.genesys.com/company",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "pricing_unit",
+     "value": "per user per month, or by active hours",
+     "source_url": "https://www.genesys.com/pricing",
+     "quote": "per user/month billed annually",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    }
+   ],
+   "tags": [
+    {
+     "kind": "does",
+     "value": "contact center",
+     "source_url": "https://www.genesys.com/company",
+     "quote": "Genesys is a global leader in customer experience and cloud contact center solutions",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "pricing_unit",
+     "value": "seat",
+     "source_url": "https://www.genesys.com/pricing",
+     "quote": "per user/month billed annually",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "pricing_unit",
+     "value": "hour",
+     "source_url": "https://www.genesys.com/pricing",
+     "quote": "bills users only for the time they are actively engaged",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "egain",
+   "name": "eGain",
+   "dataset": {
+    "name": "DeepNLP/AI-Agent-Marketplace-Index",
+    "file": "deepnlp_open_ai_agent_marketplace_index_2025_10.json",
+    "unique_id": "egain-com/egain-com"
+   },
+   "facts": [
+    {
+     "field": "what_it_does",
+     "value": "AI knowledge management and AI agent for customer service",
+     "source_url": "https://www.egain.com/company/",
+     "quote": "AI-powered knowledge management for exceptional customer experience.",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "website",
+     "value": "https://www.egain.com/",
+     "source_url": "https://www.egain.com/pricing/",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "pricing_page",
+     "value": "https://www.egain.com/pricing/",
+     "source_url": "https://www.egain.com/pricing/",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "about_page",
+     "value": "https://www.egain.com/company/",
+     "source_url": "https://www.egain.com/company/",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "pricing_unit",
+     "value": "per resolution or per user",
+     "source_url": "https://www.egain.com/pricing/",
+     "quote": "Pay per resolution to align cost directly to AI performance, or per user for predictable monthly spend.",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    }
+   ],
+   "tags": [
+    {
+     "kind": "does",
+     "value": "customer support",
+     "source_url": "https://www.egain.com/pricing/",
+     "quote": "Automate customer resolutions with AI grounded in trusted knowledge.",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "does",
+     "value": "knowledge base",
+     "source_url": "https://www.egain.com/company/",
+     "quote": "AI-powered knowledge management for exceptional customer experience.",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "customer",
+     "value": "enterprise",
+     "source_url": "https://www.egain.com/company/",
+     "quote": "Global 2000 companies and government organizations",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "pricing_unit",
+     "value": "resolution",
+     "source_url": "https://www.egain.com/pricing/",
+     "quote": "Pay per resolution",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "pricing_unit",
+     "value": "seat",
+     "source_url": "https://www.egain.com/pricing/",
+     "quote": "per user for predictable monthly spend",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "druid",
+   "name": "Druid AI",
+   "dataset": {
+    "name": "DeepNLP/AI-Agent-Marketplace-Index",
+    "file": "deepnlp_open_ai_agent_marketplace_index_2025_10.json",
+    "unique_id": "druidai-com/druidai-com"
+   },
+   "facts": [
+    {
+     "field": "what_it_does",
+     "value": "AI agents that work inside business systems",
+     "source_url": "https://www.druidai.com/about-us",
+     "quote": "Trusted AI agents built to work inside complex business systems.",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "website",
+     "value": "https://www.druidai.com/",
+     "source_url": "https://www.druidai.com/pricing",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "pricing_page",
+     "value": "https://www.druidai.com/pricing",
+     "source_url": "https://www.druidai.com/pricing",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "about_page",
+     "value": "https://www.druidai.com/about-us",
+     "source_url": "https://www.druidai.com/about-us",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    }
+   ],
+   "tags": [
+    {
+     "kind": "does",
+     "value": "agent platform",
+     "source_url": "https://www.druidai.com/pricing",
+     "quote": "AI agent builder",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "does",
+     "value": "customer support",
+     "source_url": "https://www.druidai.com/about-us",
+     "quote": "queries resolved automatically through AI agents",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "customer",
+     "value": "enterprise",
+     "source_url": "https://www.druidai.com/pricing",
+     "quote": "enterprises using Druid AI",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cresta",
+   "name": "Cresta",
+   "dataset": {
+    "name": "DeepNLP/AI-Agent-Marketplace-Index",
+    "file": "deepnlp_open_ai_agent_marketplace_index_2025_10.json",
+    "unique_id": "cresta/cresta"
+   },
+   "facts": [
+    {
+     "field": "what_it_does",
+     "value": "AI platform for customer experience and contact centers",
+     "source_url": "https://cresta.com/about/",
+     "quote": "Transform customer experiences with the AI operating system for customer experience.",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "website",
+     "value": "https://cresta.com/",
+     "source_url": "https://cresta.com/about/",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "about_page",
+     "value": "https://cresta.com/about/",
+     "source_url": "https://cresta.com/about/",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    }
+   ],
+   "tags": [
+    {
+     "kind": "does",
+     "value": "contact center",
+     "source_url": "https://cresta.com/about/",
+     "quote": "Transform customer experiences with the AI operating system for customer experience.",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "customer",
+     "value": "enterprise",
+     "source_url": "https://cresta.com/about/",
+     "quote": "enterprise-grade developer tools and infrastructure",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cognigy",
+   "name": "NiCE Cognigy",
+   "dataset": {
+    "name": "DeepNLP/AI-Agent-Marketplace-Index",
+    "file": "deepnlp_open_ai_agent_marketplace_index_2025_10.json",
+    "unique_id": "cognigy-com/cognigy-com"
+   },
+   "facts": [
+    {
+     "field": "what_it_does",
+     "value": "Conversational AI platform for customer service automation",
+     "source_url": "https://www.cognigy.com/company",
+     "quote": "the ultimate customer service automation platform, using Conversational AI",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "website",
+     "value": "https://www.cognigy.com/",
+     "source_url": "https://www.cognigy.com/company",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "about_page",
+     "value": "https://www.cognigy.com/company",
+     "source_url": "https://www.cognigy.com/company",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    }
+   ],
+   "tags": [
+    {
+     "kind": "does",
+     "value": "customer support",
+     "source_url": "https://www.cognigy.com/company",
+     "quote": "Global Leader in AI-driven Customer Service Solutions",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "does",
+     "value": "agent platform",
+     "source_url": "https://www.cognigy.com/company",
+     "quote": "the ultimate customer service automation platform",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "customer",
+     "value": "enterprise",
+     "source_url": "https://www.cognigy.com/company",
+     "quote": "how enterprises are creating customer service loved by everyone",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "voiceflow",
+   "name": "Voiceflow",
+   "dataset": {
+    "name": "DeepNLP/AI-Agent-Marketplace-Index",
+    "file": "deepnlp_open_ai_agent_marketplace_index_2025_10.json",
+    "unique_id": "voiceflow-com/voiceflow-com"
+   },
+   "facts": [
+    {
+     "field": "what_it_does",
+     "value": "Platform for customer service teams to build AI agents",
+     "source_url": "https://www.voiceflow.com/pricing",
+     "quote": "The complete platform for enterprise CX teams",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "website",
+     "value": "https://www.voiceflow.com/",
+     "source_url": "https://www.voiceflow.com/pricing",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "pricing_page",
+     "value": "https://www.voiceflow.com/pricing",
+     "source_url": "https://www.voiceflow.com/pricing",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "about_page",
+     "value": "https://www.voiceflow.com/about",
+     "source_url": "https://www.voiceflow.com/about",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "pricing_unit",
+     "value": "usage-based billing",
+     "source_url": "https://www.voiceflow.com/pricing",
+     "quote": "Usage-based billing with optional auto top-ups",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    }
+   ],
+   "tags": [
+    {
+     "kind": "does",
+     "value": "agent platform",
+     "source_url": "https://www.voiceflow.com/about",
+     "quote": "Empower ambitious teams to build the world",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "does",
+     "value": "customer support",
+     "source_url": "https://www.voiceflow.com/about",
+     "quote": "We believe great customer service builds great companies",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "customer",
+     "value": "agencies",
+     "source_url": "https://www.voiceflow.com/pricing",
+     "quote": "Build AI agents for your clients.",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "pricing_unit",
+     "value": "usage",
+     "source_url": "https://www.voiceflow.com/pricing",
+     "quote": "Usage-based billing",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "botpress",
+   "name": "Botpress",
+   "dataset": {
+    "name": "DeepNLP/AI-Agent-Marketplace-Index",
+    "file": "deepnlp_open_ai_agent_marketplace_index_2025_10.json",
+    "unique_id": "botpress-botpress/botpress-botpress"
+   },
+   "facts": [
+    {
+     "field": "what_it_does",
+     "value": "Platform to build AI agents, with an AI helpdesk",
+     "source_url": "https://botpress.com/company",
+     "quote": "The best way to build and deploy AI agents.",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "website",
+     "value": "https://botpress.com/",
+     "source_url": "https://botpress.com/pricing",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "pricing_page",
+     "value": "https://botpress.com/pricing",
+     "source_url": "https://botpress.com/pricing",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "about_page",
+     "value": "https://botpress.com/company",
+     "source_url": "https://botpress.com/company",
+     "quote": "",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "field": "pricing_unit",
+     "value": "plans with seats and included AI usage",
+     "source_url": "https://botpress.com/pricing",
+     "quote": "Unlimited AI agents and AI spend included.",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    }
+   ],
+   "tags": [
+    {
+     "kind": "does",
+     "value": "agent platform",
+     "source_url": "https://botpress.com/company",
+     "quote": "The best way to build and deploy AI agents.",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "does",
+     "value": "helpdesk",
+     "source_url": "https://botpress.com/pricing",
+     "quote": "Botpress Desk: the AI helpdesk built for complex support",
+     "source_date": "2026-12-01",
+     "checked_by": [
+      "known_field",
+      "no_price",
+      "on_saved_page"
+     ]
+    },
+    {
+     "kind": "pricing_unit",
+     "value": "seat",
+     "source_url": "https://botpress.com/pricing",
+     "quote": "Seats are the number of people who can access and work in your workspace.",
+     "source_date": "2026-12-01",
      "checked_by": [
       "known_field",
       "no_price",

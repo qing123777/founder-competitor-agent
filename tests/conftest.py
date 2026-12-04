@@ -283,6 +283,7 @@ def tool_turns(*turns: list[tuple[str, dict]]) -> Script:
 # ---- knowledge base seeds ----
 
 KB_READ = "2026-11-20"
+KNOWLEDGE_SEED = Path(__file__).resolve().parents[1] / "data" / "knowledge_base" / "seed.json"
 
 
 def kb_company(
