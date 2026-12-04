@@ -91,10 +91,12 @@ describe("RunHistory", () => {
     }
   });
 
-  it("stops checking once every run has ended", async () => {
+  it("stops checking once no run goes on by itself", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
-      const api = fakeApi(RUNS.slice(1));
+      // A run waiting for the founder does not go on by itself either, as on the run page.
+      const waiting: RunSummary = { ...RUNS[0], id: "r3", status: "awaiting_confirmation" };
+      const api = fakeApi([waiting, ...RUNS.slice(1)]);
       render(<RunHistory currentId={null} onOpen={() => {}} api={api} />);
       await screen.findByRole("button", { name: /Meeting notes/ });
 
@@ -122,7 +124,11 @@ describe("RunHistory", () => {
   });
 
   describe("on a phone, the drawer", () => {
-    const api = fakeApi();
+    let api = fakeApi();
+    // Back to no hash, without a hashchange event that would reach the next test.
+    afterEach(() => {
+      window.history.replaceState(null, "", window.location.pathname);
+    });
     // Like App, it draws the page again when the address changes.
     function LikeTheApp() {
       const [hash, setHash] = useState(window.location.hash);
@@ -135,6 +141,7 @@ describe("RunHistory", () => {
     }
 
     const openDrawer = async () => {
+      api = fakeApi();
       render(<LikeTheApp />);
       const trigger = screen.getByRole("button", { name: "Your runs" });
       expect(trigger.getAttribute("aria-expanded")).toBe("false");

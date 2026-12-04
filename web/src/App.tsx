@@ -2,7 +2,16 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Composer } from "@/components/Composer";
 import { Shell } from "@/components/Shell";
 import { DesignPreview } from "@/design-preview/DesignPreview";
-import { answerQuestion, type CompetitorChoice, confirmCompetitors, getRun, type Run, startRun } from "./api";
+import {
+  answerQuestion,
+  type CompetitorChoice,
+  confirmCompetitors,
+  getRun,
+  isEnded,
+  isLive,
+  type Run,
+  startRun,
+} from "./api";
 import { CompetitorProposal } from "./CompetitorProposal";
 import { DirectionQuestion } from "./DirectionQuestion";
 import { Directory } from "./Directory";
@@ -65,7 +74,7 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
   const current = run?.id === runId ? run : null;
   const status = current?.status;
   const running = status === "running";
-  const finished = status === "done" || status === "failed";
+  const finished = status !== undefined && isEnded(status);
   // Claims exist only once the founder has confirmed the competitors, so the progress stream opens then.
   const searching = running || finished;
   const { events, ended } = useRunProgress(searching ? runId : null);
@@ -87,7 +96,7 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
         if (stop) return;
         setRun(r);
         // While the run goes on, an agent may ask a question: look for it every second.
-        if (r.status === "proposing" || r.status === "running") timer = setTimeout(load, POLL_MS);
+        if (isLive(r.status)) timer = setTimeout(load, POLL_MS);
       } catch (e) {
         if (!stop) setError((e as Error).message);
       }

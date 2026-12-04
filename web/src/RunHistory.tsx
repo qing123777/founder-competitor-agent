@@ -1,6 +1,6 @@
 import { Menu, Plus } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import { listRuns, type RunSummary } from "./api";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { isLive, listRuns, type RunSummary } from "./api";
 import { cn } from "./lib/utils";
 
 export interface RunHistoryApi {
@@ -18,8 +18,7 @@ const STATUS: Record<RunSummary["status"], { text: string; dot: string }> = {
   failed: { text: "Stopped", dot: "bg-destructive" },
 };
 
-const ENDED: RunSummary["status"][] = ["done", "failed"];
-/** How often the list is checked again while one of its runs goes on, so its status does not go stale. */
+/** How often the list is checked again while one of its runs goes on by itself, so its status does not go stale. */
 const POLL_MS = 5_000;
 const WORDS = 6;
 
@@ -133,7 +132,7 @@ export function RunHistory({
         if (cancelled) return;
         setRuns(r);
         setFailed(false);
-        if (r.some((run) => !ENDED.includes(run.status))) timer = setTimeout(load, POLL_MS);
+        if (r.some((run) => isLive(run.status))) timer = setTimeout(load, POLL_MS);
       } catch {
         if (!cancelled) setFailed(true);
       }
@@ -145,30 +144,26 @@ export function RunHistory({
     };
   }, [api, currentId, attempt]);
 
-  const close = () => {
+  const close = useCallback(() => {
     setOpen(false);
     trigger.current?.focus();
-  };
+  }, []);
   // The phone drawer is a dialog: it takes the focus, and Escape or going to another page ("New run") closes it.
   // The listeners are added once per opening: swapped on each render, the hashchange one would be removed by
   // the render that the hash change itself causes, before the browser calls it.
   useEffect(() => {
     if (!open) return;
-    const shut = () => {
-      setOpen(false);
-      trigger.current?.focus();
-    };
     drawer.current?.querySelector<HTMLElement>("a, button")?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") shut();
+      if (e.key === "Escape") close();
     };
     document.addEventListener("keydown", onKey);
-    window.addEventListener("hashchange", shut);
+    window.addEventListener("hashchange", close);
     return () => {
       document.removeEventListener("keydown", onKey);
-      window.removeEventListener("hashchange", shut);
+      window.removeEventListener("hashchange", close);
     };
-  }, [open]);
+  }, [open, close]);
 
   const openRun = (id: string) => {
     close();
