@@ -62,6 +62,7 @@ from pricing_agent.proposal import Candidate, host, parse_tags, rank
 from pricing_agent.provider_records import list_switches, record_switches
 from pricing_agent.providers import NLI, Archive, Fetcher, FetchError, LLMConfig, NLIError, NoArchive
 from pricing_agent.search import SearchChain, SearchError
+from pricing_agent.unit_prices import normal_unit
 
 log = logging.getLogger(__name__)
 
@@ -133,7 +134,7 @@ NLI_FAILED = "The support check could not run"
 NOT_READ = "Read this page with read_page before recording a claim from it"
 UNKNOWN_VALUE = "Unknown"
 NO_TEXT = "The page shows no text without JavaScript, so its prices could not be read"
-NO_PRICE = "No price was found on the page"
+NO_PRICE = "No price was recorded from the page"
 
 
 @dataclass(frozen=True)
@@ -800,8 +801,8 @@ class RunService:
             pages = list(sources.values())
             placed = self._prices_no_page_shows(conn, run_id, company, kb_id, pages)
             # No claim came back: the price is still unknown, because the run stopped, every LLM failed, the
-            # archived copy (the only page there was) gave nothing, or the page states no price. A confirmed
-            # competitor always shows in the results.
+            # archived copy (the only page there was) gave nothing, or none was recorded from the page. A
+            # confirmed competitor always shows in the results.
             if not claims and not placed:
                 reason = stopped or (NO_LLM if failure else None)
                 if reason is None and first is not official:
@@ -1028,8 +1029,9 @@ def _as_shown(fields: dict[str, Any]) -> dict[str, Any]:
 
 
 def _repeats(claim: dict[str, Any], earlier: dict[str, Any]) -> bool:
-    """True when `claim` states what `earlier`, from the same page, already states: the same plan, kind and
-    billing, and the same amount, or for a claim with no amount the same words."""
+    """True when `claim` states what `earlier`, from the same page, already states: the same plan, kind,
+    billing and inclusion, and the same amount in the same unit (a unit only one of them names does not tell
+    them apart), or for a claim with no amount the same words."""
 
     def same(field: str) -> bool:
         def words(c: dict[str, Any]) -> str:
@@ -1038,6 +1040,9 @@ def _repeats(claim: dict[str, Any], earlier: dict[str, Any]) -> bool:
         return words(claim) == words(earlier)
 
     if plan_key(claim) != plan_key(earlier) or not all(same(f) for f in ("kind", "billing", "inclusion")):
+        return False
+    units = {normal_unit(c.get("unit")) for c in (claim, earlier)}
+    if len(units - {""}) > 1:
         return False
     if claim.get("amount") is not None or earlier.get("amount") is not None:
         return all(claim.get(f) == earlier.get(f) for f in ("amount", "currency"))

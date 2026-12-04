@@ -244,7 +244,7 @@ def test_a_claim_citing_a_sentence_the_page_lacks_is_refused_and_never_reaches_t
     with TestClient(create_app(settings)) as client:
         run = _run(client)
 
-    assert [c["reason"] for c in run["claims"]] == ["No price was found on the page"]  # only the placeholder
+    assert [c["reason"] for c in run["claims"]] == ["No price was recorded from the page"]
     assert fake_nli.requests == []
 
 
@@ -342,7 +342,7 @@ def test_a_competitor_whose_page_gives_no_claim_still_shows_with_an_unknown_pric
 
     [claim] = run["claims"]
     assert (claim["kind"], claim["label"]) == ("price", "unknown")
-    assert claim["reason"] == "No price was found on the page"
+    assert claim["reason"] == "No price was recorded from the page"
     assert claim["source"]["url"] == PRICING_URL
 
 
@@ -366,6 +366,26 @@ def test_the_same_price_recorded_twice_from_one_page_is_kept_once(
     main = [b for b in fake_llm.requests if not is_evaluator_request(b)]
     replies = [m["content"] for m in main[-1]["messages"] if m.get("role") == "tool"]
     assert "Already recorded" in replies[1], replies
+
+
+def test_two_amounts_of_one_plan_with_different_units_are_both_kept(
+    settings: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    """The same number in another unit is another fact, not a repeat."""
+    pages.add(PRICING_URL, "<p>Pro includes 1,000 contacts.</p><p>Pro includes 1,000 emails per month.</p>")
+    pro = {"company": "Fernly", "plan": "Pro", "kind": "included", "inclusion": "usage"}
+    contacts, emails = "Pro includes 1,000 contacts.", "Pro includes 1,000 emails per month."
+    fake_llm.script = main_and_evaluator(
+        tool_steps(
+            ("record_claim", {**pro, "value_text": "1,000 contacts", "quote": contacts}),
+            ("record_claim", {**pro, "value_text": "1,000 emails per month", "quote": emails}),
+        )
+    )
+    with TestClient(create_app(settings)) as client:
+        run = _run(client)
+
+    kept = [c["value_text"] for c in run["claims"] if c["kind"] == "included"]
+    assert kept == ["1,000 contacts", "1,000 emails per month"]
 
 
 def test_a_run_cut_off_by_a_restart_ends_as_failed_with_the_reason(
