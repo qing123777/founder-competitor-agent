@@ -3,7 +3,8 @@
 One `RunBudget` per run counts every tool call any agent of the run makes (the main agent and every evaluator
 agent: Hermes' own iteration budget is per agent, so it cannot hold a per-run cap), keeps the run's deadline,
 counts search rounds per claim, and lets each claim be sent back once. When a limit is reached the run
-stops and returns what it has.
+stops and returns what it has. Each competitor searches within its share of the tool calls (`share`), so the
+first one cannot use them all.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from dataclasses import dataclass
 
 TIME_LIMIT = "Time limit reached"
 TOOL_CALL_LIMIT = "Tool call limit reached"
+SHARE_USED = "This competitor's share of the tool calls was used up"
 ROUND_CAP = "Search round cap reached"
 
 
@@ -141,3 +143,58 @@ class RunBudget:
     def rounds_used(self, claim_id: int) -> int:
         with self._lock:
             return self._rounds.get(claim_id, 0)
+
+    def share(self, competitors_left: int) -> CompetitorBudget:
+        """The budget of the next competitor: an equal share of the tool calls still left, among the
+        `competitors_left` (rounded up). What one competitor leaves unused goes to the ones after it."""
+        left = max(0, self.limits.max_tool_calls - self.tool_calls)
+        return CompetitorBudget(self, -(-left // max(1, competitors_left)))
+
+
+class CompetitorBudget(RunBudget):
+    """One competitor's part of a run: the run's clock and limits, and a ceiling of its own on tool calls.
+    When the share is used up only this competitor stops; when the run stops, so does this competitor."""
+
+    def __init__(self, run: RunBudget, calls: int) -> None:
+        super().__init__(run.limits)
+        self.run = run
+        self._share = calls
+        self._used = 0
+        run.on_stop(lambda: self.stop(run.stopped_reason or TOOL_CALL_LIMIT))
+
+    @property
+    def tool_calls(self) -> int:
+        return self.run.tool_calls
+
+    def elapsed(self) -> float:
+        return self.run.elapsed()
+
+    def begin_wait(self) -> None:
+        self.run.begin_wait()
+
+    def end_wait(self) -> None:
+        self.run.end_wait()
+
+    def limit_reached(self) -> str | None:
+        if reason := self.run.limit_reached():
+            self.stop(reason)
+        return self._stopped
+
+    def use_tool_call(self) -> str | None:
+        if reason := self.limit_reached():
+            return reason
+        with self._lock:
+            within = self._used < self._share
+            if within:
+                self._used += 1
+        if not within:
+            # When the run's calls are used up too, the run stops: that is the reason the founder needs.
+            reason = SHARE_USED
+            if self.run.tool_calls >= self.limits.max_tool_calls:
+                reason = self.run.use_tool_call() or SHARE_USED
+            self.stop(reason)
+            return reason
+        if reason := self.run.use_tool_call():
+            self.stop(reason)
+            return reason
+        return None

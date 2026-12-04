@@ -450,10 +450,12 @@ class RunService:
     def _execute(self, run_id: str, competitors: Sequence[Competitor], budget: RunBudget) -> None:
         try:
             product = self._founders_product(run_id)
-            # One competitor after another, all within the run's limits.
+            # One competitor after another, all within the run's limits, each within its share of the tool
+            # calls left (a real run's first competitor used 75 of 100, 2026-12-04).
             for part, competitor in enumerate(competitors):
                 known = product + self._founders_answers(run_id)
-                self._search_and_check(run_id, competitor, budget, part, known)
+                share = budget.share(len(competitors) - part)
+                self._search_and_check(run_id, competitor, share, part, known)
             status, error = "done", None
         except Exception as exc:  # the run must always end, with the reason recorded
             log.exception("run %s failed", run_id)

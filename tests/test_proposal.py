@@ -4,7 +4,9 @@ before any price search starts."""
 from __future__ import annotations
 
 import json
+import threading
 import time
+from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
 
@@ -28,6 +30,7 @@ from tests.conftest import (
     main_and_evaluator,
     propose,
     record_claim_then_stop,
+    tool_call,
     tool_turns,
     wait_for,
     with_fake_tavily,
@@ -257,6 +260,52 @@ def test_a_competitor_reached_after_a_run_limit_is_unknown_with_that_limit_and_i
     assert by_company["Fernly"]["reason"] == "Tool call limit reached"
     assert by_company["Helpwave"]["label"] == "unknown"
     assert by_company["Helpwave"]["reason"] == "Tool call limit reached"  # not "no saved copy": never fetched
+
+
+@pytest.fixture
+def stuck() -> Iterator[threading.Event]:
+    """Evaluator replies that never come in time: a script waits on this until the test ends."""
+    release = threading.Event()
+    yield release
+    release.set()
+
+
+def test_each_competitor_gets_its_share_of_the_tool_calls_so_the_first_cannot_use_them_all(
+    two_competitors: Settings, fake_llm: FakeLLM, pages: Pages, stuck: threading.Event
+) -> None:
+    """A real run (2026-12-04) spent 75 of its 100 tool calls on Intercom's 25 claims, and the next
+    competitors were cut off. Each competitor now gets an equal share of what is left; one that uses less
+    leaves the rest to the ones after it."""
+    pages.add("https://helpwave.example/pricing", f"<p>{PRICING_QUOTE}</p>")
+
+    def main(body: dict) -> dict:  # never stops recording: one claim (record_claim + spawn) per turn
+        n = sum(1 for m in body["messages"] if m.get("role") == "tool")
+        claim = {"company": "x", "plan": f"Plan {n}", "kind": "price", "value_text": "$49", "quote": "$49"}
+        return {"tool_calls": [tool_call("record_claim", claim)]}
+
+    def evaluator(body: dict) -> dict:
+        stuck.wait(60)  # still busy, so only the main agents' calls count
+        return {"content": "Too late."}
+
+    proposal = _proposal_model([{"kb_id": "fernly"}, {"kb_id": "tidio"}])
+    fake_llm.script = main_and_evaluator(main, evaluator, proposal=proposal)
+    # Proposing uses 2 tool calls; the 8 left are 4 for each competitor: 2 claims each.
+    limited = replace(two_competitors, run_limits=RunLimits(max_tool_calls=10))
+    with TestClient(create_app(limited)) as client:
+        proposed = propose(client)
+        _tidio, fernly = _as_proposed(proposed)
+        helpwave = {"name": "Helpwave", "pricing_url": "https://helpwave.example/pricing"}
+        run = confirm(client, proposed["id"], [fernly, helpwave])
+
+    by_company: dict[str, list[dict]] = {}
+    for claim in run["claims"]:
+        by_company.setdefault(claim["company"], []).append(claim)
+    assert [c["plan"] for c in by_company["Fernly"]] == ["Plan 0", "Plan 1"]
+    assert [c["plan"] for c in by_company["Helpwave"]] == ["Plan 0", "Plan 1"]
+    share_used = "This competitor's share of the tool calls was used up"
+    assert {c["reason"] for c in by_company["Fernly"]} == {share_used}
+    assert {c["reason"] for c in by_company["Helpwave"]} == {"Tool call limit reached"}
+    assert run["records"]["tool_calls"] == 10
 
 
 def test_a_company_found_by_web_search_but_not_in_the_knowledge_base_can_be_proposed(
