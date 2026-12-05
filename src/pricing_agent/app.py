@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import secrets
 import sys
+import threading
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Annotated
@@ -44,6 +45,7 @@ from pricing_agent.runs import (
     RunService,
 )
 from pricing_agent.settings import Settings
+from pricing_agent.visitor_limit import VisitorLimit
 
 SESSION_COOKIE = "sid"
 log = logging.getLogger(__name__)
@@ -152,11 +154,13 @@ def create_app(settings: Settings) -> FastAPI:
         rates=Rates(db, settings.rates_url),
     )
     kb = KnowledgeBase(db)
+    visitor_limit = VisitorLimit(db, settings.runs_per_visitor_per_day)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         db.init_schema()
         knowledge.init_schema(db)
+        visitor_limit.init_schema()
         if settings.knowledge_seed:
             knowledge.rebuild(db, knowledge.load_seed(settings.knowledge_seed))
         else:
@@ -187,6 +191,12 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.post("/api/runs", status_code=201)
     def start_run(body: StartRun, request: Request) -> dict[str, str]:
+        # Behind the host's proxy, uvicorn's --proxy-headers puts the visitor's address in request.client.
+        ip = request.client.host if request.client else ""
+        if refusal := visitor_limit.take(request.state.session_id, ip):
+            raise HTTPException(status_code=429, detail=refusal)
+        if isinstance(nli, HttpNLI):  # a hosted NLI service sleeps when idle: start it while the run proposes
+            threading.Thread(target=nli.wake, daemon=True).start()
         run_id = runs.start(
             session_id=request.state.session_id,
             product_description=body.product_description,

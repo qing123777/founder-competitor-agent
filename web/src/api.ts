@@ -145,6 +145,11 @@ export async function startRun(productDescription: string): Promise<string> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ product_description: productDescription }),
   });
+  if (res.status === 429) {
+    // The hosted demo's daily run limit per visitor (#16): the server says why, in words to show.
+    const detail = (await res.json().catch(() => null))?.detail;
+    throw new Error(typeof detail === "string" ? detail : "This demo's daily run limit is reached.");
+  }
   if (!res.ok) throw new Error(`Could not start the run (${res.status}).`);
   return (await res.json()).id;
 }

@@ -149,6 +149,14 @@ class HttpNLI:
                 return float(item["score"])
         raise NLIError(f"NLI response has no entailment score: {str(scores)[:200]}")
 
+    def wake(self) -> None:
+        """Send one GET so a hosted NLI service that sleeps when idle starts up before the run needs it.
+        Any failure is ignored: scoring reports it when it happens."""
+        try:
+            httpx.get(self.url, headers=self.headers, timeout=self.timeout)
+        except httpx.HTTPError:
+            pass
+
 
 class NoNLI:
     """Used when no NLI provider is configured: no claim can pass the support check."""

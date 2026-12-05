@@ -30,6 +30,9 @@ class Settings:
     # Unset: the support check cannot run, so no claim is verified.
     nli_url: str | None = None
     nli_api_key: str | None = field(default=None, repr=False)
+    # Runs one visitor may start in 24 hours on the hosted demo (visitor_limit.py). None: no limit.
+    # From the environment: RUNS_PER_VISITOR_PER_DAY.
+    runs_per_visitor_per_day: int | None = None
     # Seed file that rebuilds the knowledge base at every start. None leaves it empty.
     knowledge_seed: Path | None = None
     # Provider chains (see provider_config.py). Keys come only from the server's environment.
@@ -91,6 +94,9 @@ class Settings:
             secure_cookies=os.environ.get("SECURE_COOKIES") == "1",
             nli_url=os.environ.get("NLI_URL") or None,
             nli_api_key=os.environ.get("NLI_API_KEY") or None,
+            runs_per_visitor_per_day=int(limit)
+            if (limit := os.environ.get("RUNS_PER_VISITOR_PER_DAY"))
+            else None,
             knowledge_seed=seed if seed.is_file() else None,
             llm_pace=pace,
         )
