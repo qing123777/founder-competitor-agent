@@ -4,7 +4,7 @@ Do these later, while building or after results exist. Re-check the official rul
 
 ## While building
 
-- [ ] Choose runtime models that are open-weight or free tier
+- [x] Choose runtime models that are open-weight or free tier: NVIDIA Nemotron 3.5 Super (open-weight) on NVIDIA's rate-limited trial endpoint first, then Groq and OpenRouter `:free` (`docs/ai-disclosure.md`)
 - [ ] Track tokens or calls per run
 - [ ] AI Disclosure Statement: every model, provider, tool, role, plan and usage estimate (running list: `docs/ai-disclosure.md`)
 - [ ] Declare the scraping API (Scrapfly) in the AI Disclosure and Responsible AI sections: it gets past bot checks (ADR 0004)

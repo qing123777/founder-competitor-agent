@@ -7,9 +7,11 @@ import threading
 from datetime import datetime
 
 import psycopg
+import pytest
 from fastapi.testclient import TestClient
 
 from pricing_agent.app import create_app
+from pricing_agent.pages import needs_javascript
 from pricing_agent.settings import Settings
 from tests.conftest import (
     PRICING_HTML,
@@ -310,6 +312,45 @@ def test_a_page_that_cannot_be_read_gives_an_unknown_price_with_the_reason(
     assert claim["reason"] == "Page could not be read: no saved copy of it"
     assert claim["source"]["access_state"] == "unreachable"
     assert fake_llm.requests == []
+
+
+def test_a_javascript_shell_with_only_its_menu_and_an_enable_javascript_line_counts_as_javascript_only(
+    settings: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    """A shell page has some text (a menu, a footer, "Please enable JavaScript"), none of the page's own."""
+    url = pages.add(
+        "https://shell.example/pricing",
+        "<html><body><nav><a href='/'>Home</a> <a href='/pricing'>Pricing</a> <a href='/in'>Log in</a></nav>"
+        "<noscript>You need to enable JavaScript to run this app.</noscript><div id='root'></div>"
+        "<footer>© 2026 Shell Inc. Privacy Terms</footer></body></html>",
+    )
+    with TestClient(create_app(settings)) as client:
+        run = _run(client, url=url)
+
+    [claim] = run["claims"]
+    assert claim["source"]["access_state"] == "javascript only"
+    assert fake_llm.requests == []
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("", True),
+        ("Home Pricing Log in\n\nPlease enable JavaScript to continue.", True),
+        ("Home Pricing Log in\n\nPro: $49 per seat / month. Please enable JavaScript for the chat.", False),
+        ("Pricing\n\nContact us for a quote.", False),  # short, but no JavaScript line: an agent reads it
+        (" ".join(["word"] * 60) + " Please enable JavaScript for the best experience.", False),
+    ],
+)
+def test_needs_javascript(text: str, expected: bool) -> None:
+    assert needs_javascript(text) is expected
+
+
+def test_needs_javascript_reads_the_ask_in_a_noscript_tag() -> None:
+    """The page text leaves `<noscript>` out, so the ask for JavaScript is read from the raw HTML."""
+    html = "<nav>Home Pricing Log in</nav><noscript>You need to enable JavaScript to run this app.</noscript>"
+    assert needs_javascript("Home Pricing Log in", html) is True
+    assert needs_javascript("Home Pricing Log in", "<nav>Home Pricing Log in</nav>") is False
 
 
 def test_a_page_with_no_text_without_javascript_gives_an_unknown_price_and_no_model_reads_it(

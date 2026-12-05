@@ -205,6 +205,22 @@ def shows_a_price(text: str) -> bool:
     return bool(_MONEY.search(text))
 
 
+_ENABLE_JAVASCRIPT = re.compile(r"\bjavascript\b", re.IGNORECASE)
+_SHELL_WORDS = 40
+
+
+def needs_javascript(text: str, html: str = "") -> bool:
+    """True when the page text has nothing of the page's own, because JavaScript draws it and we never run
+    it: no text at all, or a short shell (a menu, a footer) that asks for JavaScript and states no amount.
+    The ask for JavaScript is often in a `<noscript>` tag, which the page text leaves out, so the raw HTML's
+    `<noscript>` tags are read too."""
+    if not text.strip():
+        return True
+    noscript = " ".join(tag.get_text(" ") for tag in BeautifulSoup(html, "html.parser").find_all("noscript"))
+    asks_for_javascript = bool(_ENABLE_JAVASCRIPT.search(text) or _ENABLE_JAVASCRIPT.search(noscript))
+    return len(text.split()) < _SHELL_WORDS and asks_for_javascript and not shows_a_price(text)
+
+
 def price_only_in_image(html: str, text: str) -> bool:
     """True when the page text states no amount but an image looks like it shows the prices (its alt text,
     file name, title or class mentions prices or plans). The image is never read."""
