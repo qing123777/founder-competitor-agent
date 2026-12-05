@@ -35,6 +35,12 @@ for; this page adds the run's path through them, the tests, and the Hermes code 
 Run history (#33): `GET /api/runs` → `RunService.history` lists this browser's runs (the `sid` cookie), newest
 first; `web/src/RunHistory.tsx` shows them beside the run page, and `App.tsx` gives each run a fresh `RunPage`.
 
+Hosted demo (#16): `app.py` `start_run` first asks `visitor_limit.VisitorLimit.take` (runs per visitor a day,
+off unless `RUNS_PER_VISITOR_PER_DAY` is set), then wakes the NLI service (`HttpNLI.wake`) in the background.
+The NLI model runs apart from the app: `nli_server.py` (ONNX, no PyTorch; imports nothing from the app), built
+by `nli.Dockerfile`. Locally: `uv run --no-project --with-requirements nli-requirements.txt python -P
+src/pricing_agent/nli_server.py`, then `NLI_URL=http://127.0.0.1:8765`.
+
 `runs.py` is about 1,000 lines: search it for the method name above instead of reading it top to bottom.
 
 ## Tests
