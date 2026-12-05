@@ -98,6 +98,8 @@ export interface Run {
   status: "proposing" | "awaiting_confirmation" | "running" | "done" | "failed";
   product_description: string;
   error: string | null;
+  /** When the run started (ISO time): the page's elapsed timer counts from here. */
+  started_at: string;
   claims: Claim[];
   proposal?: Proposal | null;
   /** Set while an agent waits for the founder's answer. */
@@ -121,6 +123,18 @@ export interface ProgressEvent {
   label: Label | null;
   at: string;
 }
+
+/** One step of the main agent while it proposes competitors (#32): a tool call, with no claim. Each call
+ * streams twice, as it starts and as it ends (done, or failed when the tool answered an error), with the same
+ * `tool_call` number. Its `caption` says what the call does in plain words, such as "Searching the web: AI
+ * support agent pricing". */
+export type AgentStepEvent = Omit<ProgressEvent, "claim_id" | "step" | "agent" | "label"> & {
+  claim_id: null;
+  tool_call: number;
+  step: "tool_start" | "tool_done" | "tool_failed";
+  agent: "main";
+  label: null;
+};
 
 export const progressUrl = (runId: string) => `/api/runs/${runId}/progress`;
 
