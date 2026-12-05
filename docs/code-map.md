@@ -7,7 +7,8 @@ for; this page adds the run's path through them, the tests, and the Hermes code 
 
 1. `app.py`: HTTP routes call `RunService` in `runs.py`.
 2. `runs.py` `RunService.start` → `_propose` → `agent.find_competitors` (main agent proposes, `proposal.py`
-   ranks). The founder confirms: `RunService.confirm` → `_execute`.
+   ranks; each of its tool calls streams as a step with no claim: Hermes' tool callbacks → `progress.ToolSteps`,
+   captions from `progress.tool_caption`, #32). The founder confirms: `RunService.confirm` → `_execute`.
 3. `_execute` → `_search_and_check` per competitor. That one method holds the run's core as nested functions:
    `read` (fetch and save a page: `fetching.py`, `pages.py`), `record` (store a claim), `hand` / `check`
    (evaluator agent: `evaluator.py` support check), `run_agents` (calls `agent.find_and_check_claims`),
@@ -44,7 +45,7 @@ first; `web/src/RunHistory.tsx` shows them beside the run page, and `App.tsx` gi
   `fake_nli`, `pages` (saved
   fixture pages), `settings`, and the API helpers `start_run`, `propose`, `confirm`, `read_progress`.
 - One test file per feature, named after it: `test_run.py` (the main flow), `test_proposal.py`,
-  `test_direction_questions.py`, `test_crosscheck.py`, `test_plan_includes.py`, `test_progress.py`,
+  `test_direction_questions.py`, `test_crosscheck.py`, `test_plan_includes.py`, `test_progress.py`, `test_proposal_progress.py`,
   `test_checkpoint.py`, `test_limits.py`, `test_llm_pace.py`, `test_run_providers.py`, `test_e2e.py`
   (Playwright), `test_text_fragments.py` (Playwright: the live page links from `web/src/citation.ts` match in
   Chromium).
@@ -62,6 +63,7 @@ All our Hermes calls are in `src/pricing_agent/agent.py` (and `llm_chain.py` for
 | We use | In Hermes | For |
 |---|---|---|
 | `AIAgent(fallback_model=..., status_callback=...)` | `run_agent.py` | The agents; the LLM fallback chain |
+| `AIAgent(tool_start_callback=..., tool_complete_callback=...)` | `run_agent.py` | The proposal's live steps (#32): called as `(call_id, name, args)` and `(call_id, name, args, result)`; `agent.ToolSink` writes this shape down, `progress.ToolSteps` implements it |
 | `registry.register(...)` | `tools/registry.py` | Our tools: `record_claim`, `read_page`, `ask_founder`, ... |
 | `delegate_task` | `tools/delegate_tool.py` | Spawning an evaluator agent |
 | `has_live_for_session`, `interrupt_for_session` | `tools/async_delegation.py` | Waiting for and stopping evaluator agents |

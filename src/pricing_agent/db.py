@@ -159,6 +159,23 @@ CREATE INDEX IF NOT EXISTS progress_events_run ON progress_events (run_id, id);
 -- in a paid plan, a free quota, a seat limit) has an amount and unit; a feature is one line of text.
 ALTER TABLE claims ADD COLUMN IF NOT EXISTS inclusion TEXT
     CHECK (inclusion IN ('usage', 'free quota', 'seats', 'feature'));
+
+-- Progress while the main agent proposes competitors (ticket #32): run-level steps with no claim. Each tool
+-- call is two events, `tool_start` and `tool_done` (or `tool_failed`), joined by `tool_call` (the n-th call
+-- of the run).
+ALTER TABLE progress_events ALTER COLUMN claim_id DROP NOT NULL;
+ALTER TABLE progress_events ADD COLUMN IF NOT EXISTS tool_call INTEGER;
+ALTER TABLE progress_events DROP CONSTRAINT IF EXISTS progress_events_step_check;
+ALTER TABLE progress_events ADD CONSTRAINT progress_events_step_check
+    CHECK (step IN (
+        'found', 'handed', 'checking', 'sentback', 'labelled', 'tool_start', 'tool_done', 'tool_failed'
+    ));
+ALTER TABLE progress_events DROP CONSTRAINT IF EXISTS progress_events_claim_or_tool_call;
+ALTER TABLE progress_events ADD CONSTRAINT progress_events_claim_or_tool_call CHECK (
+    CASE WHEN step IN ('tool_start', 'tool_done', 'tool_failed')
+         THEN claim_id IS NULL AND tool_call IS NOT NULL
+         ELSE claim_id IS NOT NULL AND tool_call IS NULL END
+);
 """
 
 

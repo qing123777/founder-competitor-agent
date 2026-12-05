@@ -92,6 +92,10 @@ Product components: `Shell` (wordmark slot + nav), `Composer` (screen 1 text box
    shared tags, web-search-only companies drawn dashed) linked to an overlap table on the right (shared tags
    outlined in ink with a check, others grey); replace and remove per row, add by name and pricing page,
    one "Confirm competitors" button.
+   While the main agent proposes (#32, variant B on branch `prototype-currency-progress`): a growing step
+   list with an elapsed timer in mono on top; each tool call is one plain line, the current one with a cobalt
+   spinner, a finished one with a check and its time since the start, a failed one with a muted cross.
+   Screen readers hear only the current step, in one short sentence.
 3. **Run (#13)**: two line-drawn agents joined by a line; claims travel along it; one plain caption under
    them; a list of claims with the agent holding each; labelled claims drop into the matrix below; any claim
    opens a pop-up with its timeline. A direction question (#12) appears below the progress view as a white

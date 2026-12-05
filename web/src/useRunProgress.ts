@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
-import { type Label, type ProgressEvent, progressUrl } from "./api";
+import { type AgentStepEvent, type Label, type ProgressEvent, progressUrl } from "./api";
 
-export type RunEnd = "done" | "failed";
+/** How the stream ends: the run ended, or the proposal is ready for the founder. */
+export type RunEnd = "done" | "failed" | "awaiting_confirmation";
 
 export interface RunProgressState {
-  /** Every progress event so far, oldest first. On a reload the stream replays them from Postgres. */
+  /** Every claim's progress event so far, oldest first. On a reload the stream replays them from Postgres. */
   events: ProgressEvent[];
+  /** The main agent's steps while it proposes competitors, oldest first (also replayed on a reload). */
+  steps: AgentStepEvent[];
   /** How the run ended, once the stream says so; null while it runs. */
   ended: RunEnd | null;
 }
@@ -13,15 +16,20 @@ export interface RunProgressState {
 /** The live progress of a run, over SSE (native EventSource; it reconnects by itself and resumes after the
  * last event id). The stream closes once the run has ended. */
 export function useRunProgress(runId: string | null): RunProgressState {
-  const [state, setState] = useState<RunProgressState>({ events: [], ended: null });
+  const [state, setState] = useState<RunProgressState>({ events: [], steps: [], ended: null });
 
   useEffect(() => {
-    setState({ events: [], ended: null });
+    setState({ events: [], steps: [], ended: null });
     if (!runId) return;
     const source = new EventSource(progressUrl(runId));
     source.addEventListener("progress", (e) => {
-      const event: ProgressEvent = JSON.parse((e as MessageEvent).data);
-      setState((s) => (s.events.some((x) => x.id === event.id) ? s : { ...s, events: [...s.events, event] }));
+      const event: ProgressEvent | AgentStepEvent = JSON.parse((e as MessageEvent).data);
+      setState((s) => {
+        if (event.claim_id === null) {
+          return s.steps.some((x) => x.id === event.id) ? s : { ...s, steps: [...s.steps, event] };
+        }
+        return s.events.some((x) => x.id === event.id) ? s : { ...s, events: [...s.events, event] };
+      });
     });
     source.addEventListener("end", (e) => {
       const { status } = JSON.parse((e as MessageEvent).data) as { status: RunEnd };

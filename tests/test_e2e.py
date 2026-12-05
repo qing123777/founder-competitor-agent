@@ -4,14 +4,11 @@ from __future__ import annotations
 
 import re
 import threading
-import time
 from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
 
-import httpx
 import pytest
-import uvicorn
 from playwright.sync_api import Page, expect
 
 from pricing_agent.app import create_app
@@ -26,9 +23,9 @@ from tests.conftest import (
     FakeNLI,
     FakeWeb,
     Pages,
-    _free_port,
     follow_up_model,
     main_and_evaluator,
+    serve,
     tavily_answers,
     tool_steps,
     tool_turns,
@@ -48,22 +45,9 @@ def live_app(settings: Settings, fake_web: FakeWeb) -> Iterator[str]:
     """The app on a real port, with the real knowledge base seed and a fake Tavily on `fake_web`."""
     if not (WEB_DIST / "index.html").exists():
         pytest.fail("Build the frontend first (npm run build in web/); the check command does this.")
-    port = _free_port()
     searching = with_fake_tavily(settings, fake_web)
-    app = create_app(replace(searching, web_dist=WEB_DIST, knowledge_seed=KNOWLEDGE_SEED))
-    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
-    thread = threading.Thread(target=server.run, daemon=True)
-    thread.start()
-    base = f"http://127.0.0.1:{port}"
-    for _ in range(100):
-        try:
-            httpx.get(base, timeout=1)
-            break
-        except httpx.HTTPError:
-            time.sleep(0.1)
-    yield base
-    server.should_exit = True
-    thread.join(timeout=10)
+    with serve(create_app(replace(searching, web_dist=WEB_DIST, knowledge_seed=KNOWLEDGE_SEED))) as base:
+        yield base
 
 
 def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evidence_matrix(
@@ -245,6 +229,34 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     history.get_by_role("button", name=re.compile("^An AI support agent for SaaS")).click()
     expect(page.get_by_role("region", name="Evidence matrix")).to_be_visible()
     expect(page.get_by_text("Price per resolved ticket, not per seat.")).to_be_visible()
+
+
+def test_founder_sees_the_main_agent_s_steps_and_a_timer_while_it_proposes_competitors(
+    live_app: str, page: Page, fake_llm: FakeLLM
+) -> None:
+    release = threading.Event()
+    turns = tool_turns([("search_knowledge_base", {"query": "support"})])
+
+    def held(body: dict) -> dict:
+        """After its directory search the model thinks until the test has looked at the page."""
+        reply = turns(body)
+        if "tool_calls" not in reply:
+            release.wait(30)
+        return reply
+
+    fake_llm.script = held
+    try:
+        page.goto(live_app)
+        page.get_by_label("Your product and customers").fill("An AI support agent for SaaS companies")
+        page.get_by_role("button", name="Find competitors").click()
+
+        steps = page.get_by_role("region", name="Finding competitors")
+        expect(
+            steps.get_by_role("listitem").filter(has_text="Searching the company directory: support")
+        ).to_be_visible(timeout=30_000)
+        expect(steps.get_by_role("timer", name="Elapsed time")).to_have_text(re.compile(r"^\d+:\d\d$"))
+    finally:
+        release.set()
 
 
 def test_founder_searches_the_company_directory_and_sees_each_fact_s_source(

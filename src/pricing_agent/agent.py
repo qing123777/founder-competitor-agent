@@ -16,7 +16,7 @@ import threading
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Any, Protocol, cast
 
 from pricing_agent import llm_pace
 from pricing_agent.includes import INCLUSIONS, MAX_FEATURES
@@ -263,6 +263,15 @@ WebSearch = Callable[[str], list[dict[str, str]]]
 """Searches the web for one query and returns its hits (title, url, snippet); raises SearchError."""
 Propose = Callable[[dict[str, Any]], int]
 """Ranks and stores the main agent's proposal, and returns how many competitors the founder is shown."""
+
+
+class ToolSink(Protocol):
+    """Hears each tool call of an agent: `started(call_id, name, args)` as it starts, `done(call_id, name,
+    args, result)` as it ends (Hermes' `tool_start_callback` and `tool_complete_callback`)."""
+
+    def started(self, call_id: str | None, name: str, args: dict[str, Any] | None, /) -> None: ...
+
+    def done(self, call_id: str | None, name: str, args: dict[str, Any] | None, result: Any, /) -> None: ...
 
 
 class ClaimRefused(ValueError):
@@ -706,11 +715,21 @@ def _stop_agents(agent: Any, session: str, reason: str) -> None:
 
 
 def _main_agent(
-    llm: LLMConfig, chain: LLMChain, session: str, prompt: str, toolsets: list[str], max_iterations: int
+    llm: LLMConfig,
+    chain: LLMChain,
+    session: str,
+    prompt: str,
+    toolsets: list[str],
+    max_iterations: int,
+    on_tool: ToolSink | None = None,
 ) -> Any:
     from run_agent import AIAgent
 
     return AIAgent(
+        # Hermes calls these with (call id, tool name, arguments) as each tool call starts, and the same plus
+        # the result as it ends.
+        tool_start_callback=on_tool.started if on_tool else None,
+        tool_complete_callback=on_tool.done if on_tool else None,
         # Typed as one dict, but Hermes takes an ordered list too (agent_init_fallback.py).
         fallback_model=cast(Any, chain.hermes_fallbacks()),
         status_callback=chain.on_status,
@@ -830,15 +849,19 @@ def find_competitors(
     budget: RunBudget,
     fallbacks: Sequence[LLMConfig] = (),
     on_switch: SwitchSink | None = None,
+    on_tool: ToolSink | None = None,
 ) -> str | None:
     """Run the main agent on the founder's description, before any price search. It reads the knowledge
     base, searches the web through `search`, and hands its candidates to `propose` once. `tag_values` are
-    the knowledge base's tags, so the product's tags can match them. Returns None, or why every LLM provider
-    failed (for the server log)."""
+    the knowledge base's tags, so the product's tags can match them. Each tool call's start and end go to
+    `on_tool`, for the founder's live progress. Returns None, or why every LLM provider failed (for the
+    server log)."""
     _ensure_hermes(hermes_home)
     session = f"proposal-{run_id}"
     chain = LLMChain(llm, fallbacks, on_switch)
-    agent = _main_agent(llm, chain, session, PROPOSAL_PROMPT, [PROPOSAL_TOOLSET, KNOWLEDGE_TOOLSET], 12)
+    agent = _main_agent(
+        llm, chain, session, PROPOSAL_PROMPT, [PROPOSAL_TOOLSET, KNOWLEDGE_TOOLSET], 12, on_tool
+    )
     kinds = dict.fromkeys(k for k, _ in tag_values)
     vocabulary = "\n".join(f"- {kind}: " + ", ".join(v for k, v in tag_values if k == kind) for kind in kinds)
     message = (
