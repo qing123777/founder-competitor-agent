@@ -53,6 +53,7 @@ from pricing_agent.pages import (
     amount_and_currency,
     excerpt,
     html_to_markdown,
+    needs_javascript,
     page_date,
     price_only_in_image,
     quote_from,
@@ -496,7 +497,8 @@ class RunService:
         access state "contact sales"; one whose prices seem to be only in an image is marked for the label
         rules, since images are never read."""
         text = html_to_markdown(html)
-        if not text.strip():  # drawn by JavaScript, which we never run: nothing for an agent to read
+        # drawn by JavaScript, which we never run: nothing for an agent to read
+        if needs_javascript(text, html):
             with self.db.connect() as conn:
                 source_id = self._add_source(conn, run_id, url, "javascript only", source_type, day)
             return _Source(source_id, url, source_type, "javascript only", day, reason=NO_TEXT)

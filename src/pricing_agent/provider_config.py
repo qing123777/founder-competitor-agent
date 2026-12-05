@@ -4,8 +4,8 @@ Fetch chain: plain fetch, then Scrapfly (SCRAPFLY_API_KEY) once for a bot check;
 Search chain: Tavily (TAVILY_API_KEY), then Hermes' keyless search.
 
 LLM chain: an optional custom endpoint (LLM_BASE_URL, LLM_API_KEY, LLM_MODEL), then Groq, then OpenRouter
-`:free` models. Each link is used only when its key is set. NVIDIA's API catalog is left out of the default
-chain: its free status is unverified (see docs/ai-disclosure.md); it can still be set as the custom endpoint.
+`:free` models. Each link is used only when its key is set. The team sets NVIDIA's API catalog as the custom
+endpoint (rate-limited, no credits; see docs/ai-disclosure.md).
 """
 
 from __future__ import annotations

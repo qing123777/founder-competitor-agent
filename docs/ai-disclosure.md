@@ -8,7 +8,7 @@ Code tries each chain in order and moves on after an error or a used-up quota. E
 
 | Need | Order | Service | Free tier | Key variable | Notes |
 |---|---|---|---|---|---|
-| LLM | 1 (optional) | Any OpenAI-compatible endpoint | Must be free | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | Used first when set. NVIDIA's API catalog would go here; see below |
+| LLM | 1 | [NVIDIA API catalog](https://build.nvidia.com/) through the custom endpoint: `https://integrate.api.nvidia.com/v1`, `nvidia/nemotron-3.5-super-vl-120b-a12b` (open-weight, mixture of experts: 120B parameters, 12B active) | No credits and no card: rate-limited trial use for prototyping and testing (about 40 requests/min, unofficial); see below | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | The team's first endpoint since 2026-12-04 (#37). Any other free OpenAI-compatible endpoint can take its place |
 | LLM | 2 | [Groq](https://console.groq.com/docs/rate-limits), `openai/gpt-oss-120b` (open-weight) | Free plan exists; per-model limits are shown only in the account (the docs table is the Developer plan: 30 requests/min, 1K/day) | `GROQ_API_KEY`, `GROQ_MODEL` | 429 when rate-limited |
 | LLM | 3 | [OpenRouter](https://openrouter.ai/docs/api-reference/limits) `:free` models; default `nvidia/nemotron-3-ultra-550b-a55b:free` | 20 requests/min, 50/day without buying credits | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | The app refuses a model without `:free`. Buying credits would break the rules |
 | Search | 1 | [Tavily](https://docs.tavily.com/documentation/api-credits), basic search, AI answer off | 1,000 credits/month, no card; 1 credit per basic search | `TAVILY_API_KEY` | 432/433 mean the credits are used up |
@@ -20,12 +20,14 @@ Code tries each chain in order and moves on after an error or a used-up quota. E
 | Archived copies | 1 (no fallback) | [Wayback Machine availability API](https://archive.org/help/wayback_api.php) (Internet Archive) | Free, no key, no card; rate limits unpublished | `WAYBACK_URL` (optional; `off` turns it off) | Used only when a competitor's own page cannot be read (not when its robots.txt says no). A claim from the copy stays unknown, with the old value and date |
 | Exchange rates | 1 (no fallback) | [Frankfurter](https://frankfurter.dev/) (European Central Bank reference rates) | Free, no key, no card | `RATES_URL` (optional; `off` turns it off) | Used only when the founder shows unit prices in another currency: fetched once per run and stored with it. When it fails, figures stay in their own currency with a note. The evidence matrix never converts |
 
-### NVIDIA API catalog: left out of the default chain (checked 2026-11-22)
+### NVIDIA API catalog: the first endpoint (checked 2026-11-22, updated 2026-12-04)
 
 - NVIDIA's own docs say Developer Program members "have free access to NIM API endpoints for prototyping", and that this access "is for prototyping, research, development and testing purposes only" ([NIM API docs](https://docs.api.nvidia.com/nim/docs/product)). They do not say whether a card is needed or whether access ends.
 - An NVIDIA staff reply on the developer forum (2024) calls the catalog "a trial experience of NVIDIA NIM limited to 5000 free API credits", 1,000 at sign-up ([forum](https://forums.developer.nvidia.com/t/api-credits-for-build-nvidia-com/306633)). A one-off trial would break `RULES.md`, as ScrapingBee did.
 - Third-party guides from 2026 (for example [this one](https://pasqualepillitteri.it/en/news/1621/nvidia-build-free-api-100-ai-models-2026)) say usage is now rate-limited (about 40 requests/min, unverified) instead of credit-metered. No official page confirms this.
-- Since "free with no card, with no end" is not confirmed, NVIDIA is not in the default chain. It can still be used as the optional first endpoint (`LLM_BASE_URL=https://integrate.api.nvidia.com/v1`) once the team confirms it is free.
+- Update, 2026-12-04: NVIDIA forum staff wrote in September 2025: "We no longer use a credit-based system for build.nvidia.com". Trial use is now limited by rate (per model, unpublished; the account page shows it) and not by credits or time ([forum](https://forums.developer.nvidia.com/t/request-more-4-000-credits-option-on-build-nvidia-com/344567)). The team's account shows no credit balance, and no card was asked for. The terms still limit it to prototyping, research, development and testing, which a hackathon demo is.
+- So the team uses it as the first endpoint (`LLM_BASE_URL=https://integrate.api.nvidia.com/v1`, `LLM_MODEL=nvidia/nemotron-3.5-super-vl-120b-a12b`). `openai/gpt-oss-120b` is no longer served there (HTTP 410, end of life 2026-09-03). The code's default chain without `LLM_BASE_URL` is unchanged.
+- Rejected: Cerebras, because sign-up needs a card and its $5 credit expires after 30 days.
 
 ## Libraries used at runtime
 
