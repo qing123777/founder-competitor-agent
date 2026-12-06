@@ -222,6 +222,9 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     expect(card.get_by_role("radio", name=re.compile("Leave in doubt"))).to_be_checked(timeout=30_000)
     card.get_by_role("radio", name=re.compile("2,500 conversations")).click()  # checked once it is saved
     expect(card.get_by_role("radio", name=re.compile("2,500 conversations"))).to_be_checked()
+    # The pick sits behind each conflicting label, with the reason (#44).
+    for why in matrix.get_by_role("button", name="conflicting, show details").all():
+        why.click()
     expect(matrix.get_by_text("Your pick on its review card; not verified by the agent")).to_be_visible()
     expect(matrix.get_by_text("Not your pick on its review card")).to_be_visible()
 

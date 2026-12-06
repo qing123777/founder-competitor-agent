@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import type { Claim } from "./api";
+import { buildMatrix, cellEntries } from "./evidence";
+
+const claim = (over: Partial<Claim>): Claim =>
+  ({
+    id: "c1",
+    company: "Fernly",
+    plan: "Pro",
+    kind: "price",
+    value_text: "$49",
+    label: "verified",
+    citation: 1,
+    ...over,
+  }) as Claim;
+
+describe("cellEntries", () => {
+  it("puts a chain of outdated values behind the newest claim", () => {
+    const entries = cellEntries([
+      claim({ id: "old", label: "outdated", replaced_by: "mid" }),
+      claim({ id: "mid", label: "outdated", replaced_by: "new" }),
+      claim({ id: "new" }),
+    ]);
+    expect(entries.map((e) => e.claim.id)).toEqual(["new"]);
+    expect(entries[0].older.map((c) => c.id)).toEqual(["old", "mid"]);
+  });
+
+  it("keeps an outdated value on its own when what replaced it is not in the cell", () => {
+    const entries = cellEntries([
+      claim({ id: "old", label: "outdated", replaced_by: "gone" }),
+      claim({ id: "b" }),
+    ]);
+    expect(entries.map((e) => e.claim.id)).toEqual(["b", "old"]);
+  });
+});
+
+describe("buildMatrix", () => {
+  it("counts the claims that need attention, and not the ones still being checked", () => {
+    const m = buildMatrix(
+      [claim({}), claim({ id: "c2", label: "unknown" }), claim({ id: "c3", label: null })],
+      false,
+    );
+    expect(m.attention).toBe(1);
+  });
+});
