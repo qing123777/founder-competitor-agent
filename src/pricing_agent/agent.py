@@ -794,6 +794,7 @@ def find_and_check_claims(
     part: int = 0,
     on_hand: HandClaim = lambda claim_id: None,
     ask: AskFounder = _no_questions,
+    on_tool: ToolSink | None = None,
 ) -> str | None:
     """Run the main agent on one saved page. Each claim it records goes to `record` straight away and then to
     the evaluator agent, which calls `check`. Returns once every evaluator agent has finished, or when the
@@ -803,12 +804,13 @@ def find_and_check_claims(
     Hermes moves down `fallbacks` in order when a provider errors or runs out of quota; each switch of the
     main agent goes to `on_switch`. Evaluator agents inherit the same chain (Hermes gives an unpinned
     delegated child its parent's fallback chain), but their switches are not recorded. Returns None, or why
-    every LLM provider failed (for the server log, not for visitors)."""
+    every LLM provider failed (for the server log, not for visitors). Each tool call of the main agent (not
+    of its page readers, whose claims show as found) goes to `on_tool`, for the founder's live progress."""
     _ensure_hermes(hermes_home)
     session = f"run-{run_id}" if part == 0 else f"run-{run_id}-{part}"
     chain = LLMChain(llm, fallbacks, on_switch)
     toolsets = [TOOLSET, CLAIM_TOOLSET, KNOWLEDGE_TOOLSET]
-    agent = _main_agent(llm, chain, session, SYSTEM_PROMPT, toolsets, 20)
+    agent = _main_agent(llm, chain, session, SYSTEM_PROMPT, toolsets, 20, on_tool)
 
     def new_reader(reader_session: str) -> Any:
         """A page reader's agent: the same model chain, record_claim only, and fewer turns than the main

@@ -557,13 +557,18 @@ class RunService:
     ) -> None:
         url, kb_id = competitor.pricing_url, competitor.kb_id
         name = competitor.name or host_of(url)
+        # The main agent's steps for this competitor, shown live before any claim exists (#41).
+        steps = progress.ToolSteps(self.db, run_id, competitor=name)
         if stopped_before := budget.limit_reached():
             # An earlier competitor used up the run's limits: its page is not even fetched.
             with self.db.connect() as conn:
                 source_id = self._add_source(conn, run_id, url, "unreachable", "official", None)
                 self._unknown_price(conn, run_id, source_id, name, stopped_before, kb_id)
             return
-        official, first, intro = self._first_page(run_id, url)
+        with steps.step(progress.opening_caption(url)) as opening:
+            official, first, intro = self._first_page(run_id, url)
+            if first is None or first.text is None:
+                opening.failed()
         if first is None or first.text is None:
             with self.db.connect() as conn:
                 self._unknown_price(conn, run_id, official.id, name, official.reason or NO_LLM, kb_id)
@@ -701,10 +706,12 @@ class RunService:
                 budget=budget,
                 part=agents_part,
                 ask=lambda question: self._ask(run_id, budget, question),
+                on_tool=steps,
             )
 
         official_failure = official.reason if first is not official else None
-        failure = run_agents(intro, excerpt(first.text), part)
+        with steps.step(progress.reading_caption(first.url)):
+            failure = run_agents(intro, excerpt(first.text), part)
 
         def cross_check() -> set[int]:
             """The evaluator agent's cross-check. For each claim the rules pick, look for another source: one
@@ -779,7 +786,8 @@ class RunService:
                     )
                     reading[0] = page
                     try:
-                        run_agents(task, excerpt(page.text), (part + 1) * 1000 + sent)
+                        with steps.step(progress.reading_caption(page.url)):
+                            run_agents(task, excerpt(page.text), (part + 1) * 1000 + sent)
                     finally:
                         reading[0] = first
             return capped

@@ -31,7 +31,12 @@ from tests.conftest import start_run as _run
 
 
 def _steps(events: list[dict]) -> list[tuple[str, str]]:
-    return [(e["step"], e["caption"]) for e in events]
+    """Each claim event's step and caption; the main agent's steps with no claim (#41) are left out."""
+    return [(e["step"], e["caption"]) for e in _claim_events(events)]
+
+
+def _claim_events(events: list[dict]) -> list[dict]:
+    return [e for e in events if e["claim_id"] is not None]
 
 
 def test_each_claim_goes_from_found_to_handed_to_checking_to_labelled_with_a_plain_caption(
@@ -40,8 +45,9 @@ def test_each_claim_goes_from_found_to_handed_to_checking_to_labelled_with_a_pla
     pricing_page_and_model(pages, fake_llm)
     with TestClient(create_app(settings)) as client:
         run = _run(client)
-        events, end = read_progress(client, run["id"])
+        everything, end = read_progress(client, run["id"])
 
+    events = _claim_events(everything)
     [claim] = run["claims"]
     assert {e["claim_id"] for e in events} == {claim["id"]}
     assert _steps(events) == [
@@ -110,8 +116,9 @@ def test_a_price_code_adds_for_a_contact_sales_page_shows_as_labelled(
     fake_llm.script = main_and_evaluator(lambda body: {"content": "No prices on this page."})
     with TestClient(create_app(settings)) as client:
         run = _run(client)
-        events, _ = read_progress(client, run["id"])
+        everything, _ = read_progress(client, run["id"])
 
+    events = _claim_events(everything)
     [claim] = run["claims"]
     assert [(e["claim_id"], e["step"], e["label"]) for e in events] == [(claim["id"], "labelled", "unknown")]
     assert events[0]["caption"] == f"Unknown: {claim['reason']}"

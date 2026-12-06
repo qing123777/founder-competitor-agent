@@ -176,6 +176,11 @@ ALTER TABLE progress_events ADD CONSTRAINT progress_events_claim_or_tool_call CH
          THEN claim_id IS NULL AND tool_call IS NOT NULL
          ELSE claim_id IS NOT NULL AND tool_call IS NULL END
 );
+
+-- Live steps while the main agent searches and checks (ticket #41): which competitor a step or a claim event
+-- belongs to (its confirmed name, or its page's host), so the page shows one step card per competitor. None
+-- on the proposal's steps (#32), which come before any competitor is confirmed.
+ALTER TABLE progress_events ADD COLUMN IF NOT EXISTS competitor TEXT;
 """
 
 
