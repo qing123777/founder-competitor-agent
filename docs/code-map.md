@@ -10,10 +10,11 @@ for; this page adds the run's path through them, the tests, and the Hermes code 
    ranks; each of its tool calls streams as a step with no claim: Hermes' tool callbacks → `progress.ToolSteps`,
    captions from `progress.tool_caption`, #32). The founder confirms: `RunService.confirm` → `_execute`.
 3. `_execute` → `_search_and_check` per competitor. Its steps stream live like the proposal's, before any claim
-   exists (#41): `progress.ToolSteps(..., competitor=name)` gets the main agent's tool calls, and its `step()`
-   wraps what code does itself (opening the pricing page, reading it); every step and claim event carries
-   its `competitor`, and tool calls are numbered across the run. That one method holds the run's core as
-   nested functions:
+   exists (#41): `_execute`'s `progress.ToolSteps` numbers tool calls across the run, and its
+   `for_competitor(name)` gets that competitor's tool calls; its `step()` wraps what code does itself
+   (opening the pricing page, reading it), and `competitor_done` says how the competitor's search ended.
+   Every step and claim event carries its `competitor` (the confirmed name, or the page's host: claims store
+   it as `claims.competitor`). `_search_and_check_one` holds the run's core as nested functions:
    `read` (fetch and save a page: `fetching.py`, `pages.py`), `record` (store a claim), `hand` / `check`
    (evaluator agent: `evaluator.py` support check), `run_agents` (calls `agent.find_and_check_claims`),
    `cross_check` (`crosscheck.py`). Then `_settle`, `_evidence` and the labels (`labels.py`).

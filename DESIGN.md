@@ -68,20 +68,32 @@ screen reader (`web/src/components/LabelTag.tsx`).
 
 ## Motion
 
-State only, 150-250 ms, exponential ease-out (`cubic-bezier(0.16, 1, 0.3, 1)`).
+State only. By default 150-250 ms with the exponential ease-out token `--ease-out`
+(`cubic-bezier(0.16, 1, 0.3, 1)`).
 
 - A claim landing in the matrix drops in (240 ms, 8 px, fade).
 - The citation side panel slides in from the right (220 ms).
-- A claim's details pop up as a dialog (shadcn zoom-in-95 + fade, 200 ms).
-- On the run's pipeline stage (#41), a fact slip glides between stations (FLIP, `web/src/useGlide.ts`): a long
-  move (over 140 px) lifts and settles in 760 ms (scale 1.045 and a deeper shadow half-way), the one move
-  longer than 250 ms; short moves, such as neighbours closing a gap, glide in 456 ms; a new slip pops in
-  (240 ms); a fact landing in the small table fades in as it glides. A label is stamped on (420 ms, from
-  scale 2.2, ending tilted 3°). A changed line of text fades in (240 ms). Step bars and the current card's
-  border change colour over 500 ms.
-- The agents' faces blink every few seconds; while busy they wear a cobalt ring, the main agent's eyes look
-  left and right and the evaluator agent's peer; the evaluator agent hops once when it stamps a label.
-- Everything collapses to 1 ms under `prefers-reduced-motion`; the faces stay still and slips do not glide.
+- On the run's pipeline stage (#41): a new fact slip pops in (240 ms); a changed line of text fades in
+  (240 ms).
+
+Longer motions, each on the run page only, and why:
+
+| Motion | Duration, easing | Why it is longer |
+|---|---|---|
+| A fact slip's long glide between stations (over 140 px; FLIP, `web/src/useGlide.ts`): it lifts (scale 1.045, a deeper shadow) half-way and settles | 760 ms, `--ease-glide` | The eye has to follow one fact across the screen |
+| Short glides: neighbours closing a gap, a fact fading into its cell of the small table | 456 ms, `--ease-glide` | Matches the long glide so moves read as one |
+| A label stamped onto a slip (from scale 2.2, ending tilted 3°) | 420 ms, `--ease-out` | The stamp is the evaluator agent's verdict landing |
+| The evaluator agent's hop when it stamps a label | 550 ms, `--ease-glide` | Ties the stamp to who made it |
+| Step bars and the current competitor card's border changing colour | 500 ms transition | A calm change of step, not a flash |
+
+`--ease-glide` (`cubic-bezier(0.22, 1, 0.36, 1)`) is a softer ease-out, for these longer moves.
+
+The agents' faces (`AgentAvatar`): both blink once every few seconds (5.5 s, a brief closing of the eyes)
+as a quiet sign of life, busy or not. Only while that agent is busy do the other loops run: its cobalt ring,
+the main agent's eyes looking left and right (2.8 s loop), the evaluator agent's peering (2.4 s loop), and a
+faster blink (3.2 s).
+
+Everything collapses to 1 ms under `prefers-reduced-motion`: the faces stay still and slips do not glide.
 
 ## Components
 
@@ -114,8 +126,11 @@ the evaluator agent with round glasses and a flat mouth).
    the confirmed competitors; at most 2 facts a cell). Arrows between them count facts handed, sent back
    and landed. A slip shows company · plan, the fact, the value, then its label stamped on; a sent-back slip
    is dashed and shows the evaluator agent's reason, and goes back to the tray. A slip or a cell opens the
-   citation panel. When the run ends, the stage folds to one line ("Finished in m:ss · N facts checked · M
-   sent back") and the full matrix below is where results are read. Screen readers hear one line, the
+   citation panel. A card says Done only once that competitor's search has ended (the server says so); one
+   the run's limits skipped says "Not checked:" and why; one not started shows no count. When the run
+   ends, the stage folds to one line ("Finished in m:ss · N facts checked · M sent back", counted from the
+   same start as the live timer to the run's real end) with a "See the evidence" button that scrolls to the
+   full matrix below, where results are read. Screen readers hear one line, the
    current step in plain words. Below 1280 px the stations stack, with the arrows pointing down; the small
    table scrolls inside its station on a phone. A direction question (#12) appears below the progress view
    as a white panel with a cobalt outline and left rule, a pulsing cobalt dot, the question, one outline
