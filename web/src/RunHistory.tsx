@@ -1,6 +1,6 @@
 import { Menu, PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { isLive, listRuns, type RunSummary } from "./api";
+import { isEnded, isLive, listRuns, type RunSummary } from "./api";
 import { cn } from "./lib/utils";
 
 export interface RunHistoryApi {
@@ -157,7 +157,10 @@ export function RunHistory({
         if (cancelled) return;
         setRuns(r);
         setFailed(false);
-        if (r.some((run) => isLive(run.status))) timer = setTimeout(load, POLL_MS);
+        // The open run can also change because the founder acts on its page (confirming starts the search).
+        const moving = (run: RunSummary) =>
+          isLive(run.status) || (run.id === currentId && !isEnded(run.status));
+        if (r.some(moving)) timer = setTimeout(load, POLL_MS);
       } catch {
         if (!cancelled) setFailed(true);
       }

@@ -91,6 +91,27 @@ describe("RunHistory", () => {
     }
   });
 
+  it("keeps checking while the open run waits for the founder, so confirming it shows Searching (#45)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const waiting: RunSummary = { ...RUNS[0], id: "r3", status: "awaiting_confirmation" };
+      const confirmed: RunSummary = { ...waiting, status: "running" };
+      const listRuns = vi
+        .fn<() => Promise<RunSummary[]>>()
+        .mockResolvedValueOnce([waiting, ...RUNS.slice(1)])
+        .mockResolvedValue([confirmed, ...RUNS.slice(1)]);
+      render(<RunHistory currentId="r3" onOpen={() => {}} api={{ listRuns }} />);
+      const row = await screen.findByRole("button", { name: /Voice agent/ });
+      expect(row.textContent).toContain("Waiting for you");
+
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      await vi.waitFor(() => expect(row.textContent).toContain("Searching"));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("stops checking once no run goes on by itself", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
