@@ -3,7 +3,7 @@
 import { type FormEvent, useMemo, useState } from "react";
 import { CompetitorProposal } from "@/CompetitorProposal";
 import { Composer } from "@/components/Composer";
-import { EvidenceMatrix } from "@/EvidenceMatrix";
+import { EvidenceMatrix, EvidenceSection } from "@/EvidenceMatrix";
 import { cn } from "@/lib/utils";
 import { RunReview } from "@/RunReview";
 import { LiveProgress } from "./LiveProgress";
@@ -121,12 +121,7 @@ function Review() {
         api={api}
         claims={MATRIX_CLAIMS}
         loadSavedPage={loadStubPage}
-        evidence={
-          <section aria-label="Evidence matrix" className="grid grid-cols-1 gap-3">
-            <h2 className="text-base font-semibold text-ink-strong">Evidence matrix</h2>
-            <EvidenceMatrix runId="preview" claims={MATRIX_CLAIMS} loadSavedPage={loadStubPage} />
-          </section>
-        }
+        evidence={<EvidenceSection runId="preview" claims={MATRIX_CLAIMS} loadSavedPage={loadStubPage} />}
       />
     </div>
   );

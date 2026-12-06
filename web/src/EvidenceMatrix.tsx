@@ -117,19 +117,13 @@ export function EvidenceMatrix({ runId, claims, loadSavedPage: load }: Props) {
                             {c.label && SHOW_REASON.has(c.label) ? (
                               <div className="max-w-[32ch] text-xs text-muted-foreground">{c.reason}</div>
                             ) : null}
-                            {c.replaced_by && byId.has(c.replaced_by) ? (
-                              <div className="text-xs text-muted-foreground">
-                                Replaced by
-                                <CiteButton
-                                  n={byId.get(c.replaced_by)?.citation ?? 0}
-                                  label={`Replaced by citation ${byId.get(c.replaced_by)?.citation}`}
-                                  onOpen={(button) => {
-                                    opener.current = button;
-                                    setOpenId(c.replaced_by ?? null);
-                                  }}
-                                />
-                              </div>
-                            ) : null}
+                            <ReplacedBy
+                              newer={c.replaced_by ? byId.get(c.replaced_by) : undefined}
+                              onOpen={(button, newer) => {
+                                opener.current = button;
+                                setOpenId(newer.id);
+                              }}
+                            />
                           </div>
                         ))}
                       </div>
@@ -144,5 +138,36 @@ export function EvidenceMatrix({ runId, claims, loadSavedPage: load }: Props) {
       <LabelLegend />
       {open ? <CitationPanel claim={open} loadSavedPage={loadSavedPage} onClose={close} /> : null}
     </>
+  );
+}
+
+/** Under an outdated value: the citation of the claim that replaces it, which opens that claim. */
+function ReplacedBy({
+  newer,
+  onOpen,
+}: {
+  newer: Claim | undefined;
+  onOpen: (opener: HTMLButtonElement, newer: Claim) => void;
+}) {
+  if (!newer) return null;
+  return (
+    <div className="text-xs text-muted-foreground">
+      Replaced by
+      <CiteButton
+        n={newer.citation}
+        label={`Replaced by citation ${newer.citation}`}
+        onOpen={(button) => onOpen(button, newer)}
+      />
+    </div>
+  );
+}
+
+/** The evidence matrix under its heading, as the run page and the review show it. */
+export function EvidenceSection(props: Props) {
+  return (
+    <section aria-label="Evidence matrix" className="grid grid-cols-1 gap-3">
+      <h2 className="text-base font-semibold text-ink-strong">Evidence matrix</h2>
+      <EvidenceMatrix {...props} />
+    </section>
   );
 }

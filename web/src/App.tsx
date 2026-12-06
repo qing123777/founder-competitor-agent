@@ -15,7 +15,7 @@ import {
 import { CompetitorProposal } from "./CompetitorProposal";
 import { DirectionQuestion } from "./DirectionQuestion";
 import { Directory } from "./Directory";
-import { EvidenceMatrix } from "./EvidenceMatrix";
+import { EvidenceSection } from "./EvidenceMatrix";
 import { ProposalSteps } from "./ProposalSteps";
 import { RunFailed } from "./RunFailed";
 import { RunHistory } from "./RunHistory";
@@ -151,10 +151,7 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
   };
   const labelledClaims = current?.claims.filter((c) => c.label !== null) ?? [];
   const matrix = current ? (
-    <section aria-label="Evidence matrix" className="grid grid-cols-1 gap-3">
-      <h2 className="text-base font-semibold text-ink-strong">Evidence matrix</h2>
-      <EvidenceMatrix runId={current.id} claims={running ? labelledClaims : current.claims} />
-    </section>
+    <EvidenceSection runId={current.id} claims={running ? labelledClaims : current.claims} />
   ) : null;
 
   return (
