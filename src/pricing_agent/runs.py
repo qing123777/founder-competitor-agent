@@ -15,7 +15,7 @@ from typing import Any
 
 from psycopg.types.json import Jsonb
 
-from pricing_agent import progress
+from pricing_agent import progress, usage
 from pricing_agent.agent import (
     ClaimRefused,
     Question,
@@ -137,6 +137,9 @@ NOT_READ = "Read this page with read_page before recording a claim from it"
 UNKNOWN_VALUE = "Unknown"
 NO_TEXT = "The page shows no text without JavaScript, so its prices could not be read"
 NO_PRICE = "No price was recorded from the page"
+# Steps the run's code takes itself, as the run's usage names them (#43).
+OPEN_PAGE = "open_page"
+READ_SAVED_PAGE = "read_saved_page"
 
 
 @dataclass(frozen=True)
@@ -213,6 +216,10 @@ class RunService:
     def _propose(self, run_id: str, description: str) -> None:
         """The main agent proposes competitors; code ranks them. The run then always waits for the founder,
         who can add competitors even when none could be proposed."""
+        with usage.counting(usage.RunUsage(self.db, run_id)):
+            self._propose_counted(run_id, description)
+
+    def _propose_counted(self, run_id: str, description: str) -> None:
         budget = RunBudget(self.limits)
         proposed: list[tuple[list[tuple[str, str]], list[Candidate]]] = []
         note = None
@@ -451,6 +458,10 @@ class RunService:
     # ---- the price search ----
 
     def _execute(self, run_id: str, competitors: Sequence[Competitor], budget: RunBudget) -> None:
+        with usage.counting(usage.RunUsage(self.db, run_id)):
+            self._execute_counted(run_id, competitors, budget)
+
+    def _execute_counted(self, run_id: str, competitors: Sequence[Competitor], budget: RunBudget) -> None:
         try:
             product = self._founders_product(run_id)
             steps = progress.ToolSteps(self.db, run_id)  # one numbering for the whole search
@@ -516,6 +527,7 @@ class RunService:
 
     def _fetch_page(self, run_id: str, url: str, source_type: str) -> _Source:
         """Fetch and save one page; a page that cannot be read is stored with its access state."""
+        usage.count_service(usage.PAGES)
         try:
             page = self.fetcher.fetch(url)
         except FetchError as exc:
@@ -545,6 +557,7 @@ class RunService:
         copy = None if official.reason == ROBOTS else self.archive.latest(url)
         if copy is None:
             return official, None, ""
+        usage.count_service(usage.WAYBACK)
         archived = self._save_page(run_id, copy.url, "archived copy", copy.html, copy.captured)
         intro = (
             f"The page {url} could not be read ({official.reason}). Archived copy of it, taken "
@@ -591,7 +604,7 @@ class RunService:
                 source_id = self._add_source(conn, run_id, url, "unreachable", "official", None)
                 self._unknown_price(conn, run_id, source_id, name, stopped_before, kb_id, name)
             return f"Not checked: {stopped_before[0].lower()}{stopped_before[1:]}"
-        with steps.step(progress.opening_caption(url)) as opening:
+        with steps.step(progress.opening_caption(url), OPEN_PAGE) as opening:
             official, first, intro = self._first_page(run_id, url)
             if first is None or first.text is None:
                 opening.failed()
@@ -737,7 +750,7 @@ class RunService:
             )
 
         official_failure = official.reason if first is not official else None
-        with steps.step(progress.reading_caption(first.url)):
+        with steps.step(progress.reading_caption(first.url), READ_SAVED_PAGE):
             failure = run_agents(intro, excerpt(first.text), part)
 
         def cross_check() -> set[int]:
@@ -813,7 +826,7 @@ class RunService:
                     )
                     reading[0] = page
                     try:
-                        with steps.step(progress.reading_caption(page.url)):
+                        with steps.step(progress.reading_caption(page.url), READ_SAVED_PAGE):
                             run_agents(task, excerpt(page.text), (part + 1) * 1000 + sent)
                     finally:
                         reading[0] = first
@@ -1088,6 +1101,9 @@ class RunService:
             "pending_question": self._pending_question(questions),
             "claims": [_claim_out(c, i) for i, c in enumerate(claims, start=1)],
             "provider_switches": list_switches(self.db, run_id),
+            # What the run used so far (#43): model calls and tokens, tool calls, outside services. Its
+            # time is `started_at` to `finished_at`, as the page counts it.
+            "usage": usage.read(self.db, run_id),
         }
 
 

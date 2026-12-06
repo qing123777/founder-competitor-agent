@@ -22,7 +22,7 @@ from urllib.parse import urlsplit
 from sse_starlette import ServerSentEvent
 from starlette.concurrency import run_in_threadpool
 
-from pricing_agent import includes
+from pricing_agent import includes, usage
 from pricing_agent.db import Database
 from pricing_agent.labels import OFFICIAL_PAGE
 
@@ -219,8 +219,9 @@ class ToolSteps:
     earliest open call with the same id and tool (some models reuse ids). `competitor` names the competitor
     every step belongs to (None while proposing); `for_competitor` gives one that shares the numbering.
 
-    `step` is a step the run's code takes itself, such as opening a pricing page, with a caption of its own:
-    use it as a context manager; it ends as failed when the code inside says so (`failed()`) or raises.
+    `step` is a step the run's code takes itself, such as opening a pricing page, with a caption of its own
+    and named `tool` in the run's usage (#43): use it as a context manager; it ends as failed when the code
+    inside says so (`failed()`) or raises.
     `begin` and `end` are the same for any key the caller picks."""
 
     def __init__(
@@ -258,8 +259,8 @@ class ToolSteps:
             number, caption = calls.pop(0)
         self._write(number, "tool_failed" if failed else "tool_done", caption)
 
-    def step(self, caption: str) -> CodeStep:
-        return CodeStep(self, caption)
+    def step(self, caption: str, tool: str) -> CodeStep:
+        return CodeStep(self, caption, tool)
 
     def competitor_done(self, caption: str) -> None:
         """This competitor's search has ended: `caption` says how ("Done", or why it was not checked)."""
@@ -309,9 +310,10 @@ class ToolSteps:
 class CodeStep:
     """One step the run's code takes itself (see `ToolSteps.step`)."""
 
-    def __init__(self, steps: ToolSteps, caption: str) -> None:
+    def __init__(self, steps: ToolSteps, caption: str, tool: str) -> None:
         self.steps = steps
         self.caption = caption
+        self.tool = tool  # its name in the run's usage (#43)
         self._key = (f"code-{id(self)}", "")
         self._failed = False
 
@@ -319,6 +321,7 @@ class CodeStep:
         self._failed = True
 
     def __enter__(self) -> CodeStep:
+        usage.count_tool(self.tool)
         self.steps.begin(self._key, self.caption)
         return self
 

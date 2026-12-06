@@ -186,6 +186,18 @@ ALTER TABLE progress_events ADD CONSTRAINT progress_events_claim_or_tool_call CH
          THEN claim_id IS NULL AND tool_call IS NULL AND competitor IS NOT NULL
          ELSE claim_id IS NOT NULL AND tool_call IS NULL END
 );
+
+-- Usage per run (ticket #43, `usage.py`): model requests and tokens per model, tool calls per tool, and calls
+-- to outside services, each added as it happens. A follow-up's model calls count to its run.
+CREATE TABLE IF NOT EXISTS run_usage (
+    run_id UUID NOT NULL REFERENCES runs (id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('model', 'tool', 'service')),
+    name TEXT NOT NULL,
+    calls BIGINT NOT NULL DEFAULT 0,
+    input_tokens BIGINT NOT NULL DEFAULT 0,
+    output_tokens BIGINT NOT NULL DEFAULT 0,
+    PRIMARY KEY (run_id, kind, name)
+);
 """
 
 

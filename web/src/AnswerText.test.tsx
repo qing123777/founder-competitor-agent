@@ -39,6 +39,48 @@ describe("AnswerText", () => {
     expect(container.querySelectorAll("button")).toHaveLength(1);
   });
 
+  it("puts each word and cite button in its own span when typed, the markdown drawn whole (#42)", () => {
+    const answer = "**Fernly** charges per seat [1].\n\n| Plan | Price |\n|---|---|\n| Pro | $49 [1] |";
+    const draw = (typing: boolean) =>
+      render(
+        <AnswerText
+          text={answer}
+          citations={[]}
+          typing={typing}
+          openCitation={null}
+          canOpen={(n) => n === 1}
+          onOpen={vi.fn()}
+        />,
+      ).container;
+
+    const typed = draw(true);
+    const words = [...typed.querySelectorAll("[data-w]")].map((w) => w.textContent);
+    // Fernly charges per seat [1] . Plan Price Pro $49 [1], in reading order.
+    expect(words).toEqual([
+      "Fernly",
+      "charges",
+      "per",
+      "seat",
+      "[1]",
+      ".",
+      "Plan",
+      "Price",
+      "Pro",
+      "$49",
+      "[1]",
+    ]);
+    expect(typed.querySelector("strong [data-w]")?.textContent).toBe("Fernly");
+    expect(typed.querySelectorAll("table button")).toHaveLength(1);
+    expect(typed.querySelectorAll("[data-w] > button")).toHaveLength(2);
+    const text = typed.textContent;
+    cleanup();
+
+    // Not typed: the same answer, with no spans.
+    const plain = draw(false);
+    expect(plain.querySelector("[data-w]")).toBeNull();
+    expect(plain.textContent).toBe(text);
+  });
+
   it("renders no raw HTML, no image and no javascript: link", () => {
     const { container } = show(
       '<b>bold</b> <script>alert(1)</script> <img src="x" onerror="alert(1)">\n\n![a picture](https://fernly.example/p.png)\n\n[click me](javascript:alert(1))',

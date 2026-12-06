@@ -37,6 +37,16 @@ for; this page adds the run's path through them, the tests, and the Hermes code 
    to any currency code the founder can pick. `numbers.significant` keeps 6 significant digits in every figure
    code works out, so a price per token never rounds to 0.
 
+Usage per run (#43): `usage.py` counts each run's model requests and tokens per model, tool calls per tool and
+outside services into `run_usage`. The run rides in a context variable that `RunService._propose` / `_execute`
+and `checkpoint.ask` (follow-ups) set; Hermes copies context variables into the threads it starts, and
+`agent._converse` copies them into its own. Counted in: `llm_pace.PacedTransport` (each chat request, with the
+`usage` its reply reports), the tool handlers `agent._ensure_hermes` and `followup._ensure_tools` register
+(`usage.counted_tool`), `agent._spawn_evaluator` (`delegate_task`), `progress.CodeStep` (`open_page`,
+`read_saved_page`), `SearchChain.search`, `RunService._fetch_page` / `_first_page`, `LiveFetcher` (Scrapfly),
+`evaluator.support_check` (NLI) and `currency.Rates.for_run` (Frankfurter). `GET /api/runs/{id}` returns it as
+`usage`; `web/src/RunUsage.tsx` shows it.
+
 Run history (#33): `GET /api/runs` → `RunService.history` lists this browser's runs (the `sid` cookie), newest
 first; `web/src/RunHistory.tsx` shows them beside the run page, and `App.tsx` gives each run a fresh `RunPage`.
 
@@ -58,7 +68,7 @@ deploy a copy: `docs/deploy.md`.
   fixture pages), `settings`, and the API helpers `start_run`, `propose`, `confirm`, `read_progress`.
 - One test file per feature, named after it: `test_run.py` (the main flow), `test_proposal.py`,
   `test_direction_questions.py`, `test_crosscheck.py`, `test_plan_includes.py`, `test_progress.py`, `test_proposal_progress.py`,
-  `test_search_progress.py`, `test_checkpoint.py`, `test_limits.py`, `test_llm_pace.py`, `test_run_providers.py`, `test_e2e.py`
+  `test_search_progress.py`, `test_checkpoint.py`, `test_limits.py`, `test_llm_pace.py`, `test_usage.py`, `test_run_providers.py`, `test_e2e.py`
   (Playwright), `test_text_fragments.py` (Playwright: the live page links from `web/src/citation.ts` match in
   Chromium).
 - Frontend: each `web/src/X.tsx` has `X.test.tsx` beside it. The run page's live progress (#41) is

@@ -8,6 +8,7 @@ from dataclasses import asdict, dataclass
 from decimal import Decimal
 from typing import Any
 
+from pricing_agent import usage
 from pricing_agent.labels import CONTACT_SALES, is_contact_sales
 from pricing_agent.numbers import numbers_in
 from pricing_agent.pages import quote_on_page
@@ -61,6 +62,7 @@ def support_check(claim: dict[str, Any], page_text: str, nli: NLI) -> tuple[Supp
     if is_contact_sales(str(claim.get("kind", "")), str(claim.get("value_text", "")), quote):
         return SupportCheck(quote_found=True), CONTACT_SALES
     same_numbers = numbers_match(claim, quote)
+    usage.count_service(usage.NLI)
     score = nli.entailment(quote, claim_statement(claim))
     check = SupportCheck(quote_found=True, numbers_match=same_numbers, nli_score=round(score, 4))
     if not same_numbers or score < SUPPORT_THRESHOLD:

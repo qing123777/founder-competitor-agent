@@ -14,17 +14,20 @@ at once (`agent._spawn_evaluator`).
 
 from __future__ import annotations
 
+import json
 import logging
 import math
 import threading
 import time
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from email.utils import parsedate_to_datetime
 from typing import Any
 
 import httpx
+
+from pricing_agent import usage
 
 log = logging.getLogger(__name__)
 
@@ -124,24 +127,123 @@ class PacedTransport(httpx.BaseTransport):
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:
         provider = f"{request.url.host}:{request.url.port or ''}"
+        # The run this request counts to (#43), read on the sending thread; no model: not a chat request.
+        meter = usage.current()
+        model = _chat_model(request) if meter is not None else None
         attempt, waited = 0, 0.0
         while True:
             _take_turn(provider)
             response = self.inner.handle_request(request)
             pace = _pace
-            if response.status_code != 429 or attempt >= pace.max_retries:
-                return response
-            wait = cooldown_seconds(response.headers)
-            if wait is None or waited + wait > pace.max_wait_seconds:
-                return response
+            wait = cooldown_seconds(response.headers) if response.status_code == 429 else None
+            if (
+                response.status_code != 429
+                or attempt >= pace.max_retries
+                or wait is None
+                or waited + wait > pace.max_wait_seconds
+            ):
+                return _metered(response, meter, model)
             response.read()
             response.close()
+            if meter is not None and model is not None:
+                meter.add(usage.MODEL, model)  # a request sent, refused for now: no tokens
             attempt, waited = attempt + 1, waited + wait
             log.warning("%s answered HTTP 429; waiting %.1fs, then retry %d", provider, wait, attempt)
             _cool_down(provider, wait)
 
     def close(self) -> None:
         pass  # the inner transport's connection pool is shared by every client
+
+
+def _chat_model(request: httpx.Request) -> str | None:
+    """The model a chat request asks for, or None for any other request (Hermes probes endpoints too)."""
+    if request.method != "POST":
+        return None
+    try:
+        body = json.loads(request.content)
+    except (ValueError, httpx.RequestNotRead):
+        return None
+    if not isinstance(body, dict) or "messages" not in body:
+        return None
+    return str(body.get("model") or request.url.host)
+
+
+def _metered(response: httpx.Response, meter: usage.Meter | None, model: str | None) -> httpx.Response:
+    """The response, counting one request to the run once its body has been read: with the tokens its
+    `usage` reports and the model it names (a reply that failed counts with no tokens)."""
+    if meter is None or model is None:
+        return response
+    response.stream = _UsageStream(response.stream, response.headers, meter, model)
+    return response
+
+
+class _UsageStream(httpx.SyncByteStream):
+    """Passes a reply through as it is read, and keeps a copy to read its usage from once it is closed. The
+    copy is of the bytes as sent, so it is decoded first (a gzip reply), then read as server-sent events or
+    as one JSON body, on one line or several."""
+
+    MAX_BYTES = 8 << 20  # a longer reply is passed through but not read
+
+    def __init__(self, inner: Any, headers: httpx.Headers, meter: usage.Meter, model: str) -> None:
+        self.inner = inner
+        self.headers = headers
+        self.meter = meter
+        self.model = model
+        self.body: bytearray | None = bytearray()
+        self.counted = False
+
+    def __iter__(self) -> Iterator[bytes]:
+        for chunk in self.inner:
+            if self.body is not None and len(self.body) + len(chunk) <= self.MAX_BYTES:
+                self.body += chunk
+            else:
+                self.body = None  # too long to read: counted with no tokens
+            yield chunk
+
+    def close(self) -> None:
+        try:
+            closer = getattr(self.inner, "close", None)
+            if closer is not None:
+                closer()
+        finally:
+            if not self.counted:
+                self.counted = True
+                model, tokens_in, tokens_out = _read_usage(self._decoded(), self.model)
+                self.meter.add(usage.MODEL, model, 1, tokens_in, tokens_out)
+
+    def _decoded(self) -> str:
+        encoding = self.headers.get("content-encoding")
+        if self.body is None:
+            return ""
+        try:
+            raw = bytes(self.body)
+            if encoding:  # httpx decodes it as it would for the caller
+                raw = httpx.Response(200, headers={"content-encoding": encoding}, content=raw).content
+            return raw.decode("utf-8", errors="replace")
+        except (httpx.DecodingError, ValueError):
+            return ""
+
+
+def _read_usage(text: str, asked: str) -> tuple[str, int, int]:
+    """The model that answered (the reply's `model`, else the one asked) and the last `usage`'s tokens."""
+    events = [line.removeprefix("data:").strip() for line in text.splitlines() if line.startswith("data:")]
+    model, tokens = asked, (0, 0)
+    for event in events or [text]:
+        try:
+            body = json.loads(event)
+        except ValueError:
+            continue
+        if not isinstance(body, dict):
+            continue
+        if isinstance(body.get("model"), str) and body["model"]:
+            model = body["model"]
+        found = body.get("usage")
+        if isinstance(found, dict):
+            tokens_in = found.get("prompt_tokens", found.get("input_tokens")) or 0
+            tokens_out = found.get("completion_tokens", found.get("output_tokens")) or 0
+            if isinstance(tokens_in, int) and isinstance(tokens_out, int):
+                tokens = (tokens_in, tokens_out)
+    return model, *tokens
 
 
 _inner: dict[Any, httpx.HTTPTransport] = {}

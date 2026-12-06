@@ -17,10 +17,12 @@ import { DirectionQuestion } from "./DirectionQuestion";
 import { Directory } from "./Directory";
 import { EvidenceSection } from "./EvidenceMatrix";
 import { ProposalSteps } from "./ProposalSteps";
+import { searchStartedAt } from "./pipeline";
 import { RunFailed } from "./RunFailed";
 import { RunHistory } from "./RunHistory";
 import { RunProgress } from "./RunProgress";
 import { RunReview } from "./RunReview";
+import { hasUsage, RunUsage } from "./RunUsage";
 import { useRunProgress } from "./useRunProgress";
 
 // While the run goes on, the page polls it for a question from an agent and for the end of the proposal.
@@ -90,8 +92,10 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
   // The matrix fills in as claims are labelled, and a found claim's details can be opened: fetch the run
   // again after each found or labelled claim, and when the run ends.
   const changes = events.filter((e) => e.step === "found" || e.step === "labelled").length;
+  // A follow-up's model calls count to the run's usage (#43): read the run again after each one.
+  const [followUps, setFollowUps] = useState(0);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `changes` and `ended` are refetch triggers.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `changes`, `ended` and `followUps` are refetch triggers.
   useEffect(() => {
     if (!runId) {
       setRun(null);
@@ -115,7 +119,7 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
       stop = true;
       clearTimeout(timer);
     };
-  }, [runId, changes, ended]);
+  }, [runId, changes, ended, followUps]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -202,6 +206,15 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
           runId={runId ?? ""}
         />
       ) : null}
+      {current && hasUsage(current.usage) ? (
+        <RunUsage
+          usage={current.usage}
+          // The same span as the run's live timer and its "Finished in": from the search's first step (the
+          // run's start before any), to the run's end.
+          since={searchStartedAt(steps, events) ?? current.started_at}
+          until={current.finished_at ?? null}
+        />
+      ) : null}
       {running && current?.pending_question ? (
         <DirectionQuestion
           key={current.pending_question.id}
@@ -215,6 +228,7 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
         <RunReview
           runId={current.id}
           onOpenRun={openRun}
+          onFollowUp={() => setFollowUps((n) => n + 1)}
           claims={current.claims}
           evidence={matrix}
           onCardAnswered={(card) => {

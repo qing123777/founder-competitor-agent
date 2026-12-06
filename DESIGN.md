@@ -75,6 +75,9 @@ State only. By default 150-250 ms with the exponential ease-out token `--ease-ou
 - The citation side panel slides in from the right (220 ms).
 - On the run's pipeline stage (#41): a new fact slip pops in (240 ms); a changed line of text fades in
   (240 ms).
+- A follow-up answer (#42): three dots bounce one after another (1.1 s loop, 150 ms apart) while it is
+  written and checked; the checked answer then appears a word every 28 ms, and the "Checked" tag fades in.
+- The usage card's chevron turns as it opens (200 ms).
 
 Longer motions, each on the run page only, and why:
 
@@ -93,7 +96,8 @@ as a quiet sign of life, busy or not. Only while that agent is busy do the other
 the main agent's eyes looking left and right (2.8 s loop), the evaluator agent's peering (2.4 s loop), and a
 faster blink (3.2 s).
 
-Everything collapses to 1 ms under `prefers-reduced-motion`: the faces stay still and slips do not glide.
+Everything collapses to 1 ms under `prefers-reduced-motion`: the faces stay still, slips do not glide, and a
+follow-up answer shows whole at once.
 
 ## Components
 
@@ -130,7 +134,16 @@ the evaluator agent with round glasses and a flat mouth).
    the run's limits skipped says "Not checked:" and why; one not started shows no count. When the run
    ends, the stage folds to one line ("Finished in m:ss · N facts checked · M sent back", counted from the
    same start as the live timer to the run's real end) with a "See the evidence" button that scrolls to the
-   full matrix below, where results are read. Screen readers hear one line, the
+   full matrix below, where results are read. Under it (and under the proposal's steps while the main agent
+   proposes), the **usage card (#43, variant A)**: a `<details>` closed by default, one line "Usage · N model
+   calls · Nk tokens · N tool calls · m:ss" with a cobalt chevron and mono numbers; open, three small tables
+   side by side (one column below 768 px): Models (name, calls, tokens in, tokens out), Tools (name, calls) and
+   Outside services (searches, pages fetched, through Scrapfly, Wayback copies, NLI checks, exchange-rate
+   calls), then "All on free tiers. Saved with the run." The numbers move while the run goes on (the page reads
+   the run every second) and after each follow-up. It shows once the run has used anything, in every state
+   (waiting for the founder, failed, done). Its m:ss is the same span as the live timer and "Finished in"
+   (from the search's first step, or the run's start before any, to the run's end), counted in the browser
+   so it never jumps back. Screen readers hear one line, the
    current step in plain words. Below 1280 px the stations stack, with the arrows pointing down; the small
    table scrolls inside its station on a phone. A direction question (#12) appears below the progress view
    as a white panel with a cobalt outline and left rule, a pulsing cobalt dot, the question, one outline
@@ -145,6 +158,14 @@ the evaluator agent with round glasses and a flat mouth).
    the founder came for, owner's decision 2026-12-06), then the matrix, then the review cards and follow-up
    questions (answers as safe markdown, each [n] a cite button) on the left and the checkpoint in a side
    column that stays in view (after the cards on a phone, so nobody signs off before seeing the evidence).
+   A follow-up (#42, variant A: check first, then type out): the server writes the whole answer and runs the
+   no-price check before sending anything, so while it does the question joins the list with a "Writing and
+   checking the answer…" row and three bouncing cobalt dots. The checked answer is then typed out word by
+   word (28 ms a word): the rendered markdown is drawn once and each word appears in its place, bold, tables
+   and cite buttons included (so nothing below it moves), and it ends with a
+   small grey "Checked: no price advice" tag (none on the no-price pointer that replaced an answer).
+   Answers loaded with the run, and every answer under reduced motion, show at once. Screen readers hear the
+   wait, then the whole answer once from a status line; the growing text is hidden from them.
    Open: a cobalt panel with three steps (check the matrix, write a decision, sign off) and one white
    "I've reviewed this" button, which saves the decision if one is typed. Signed off: a white receipt with a
    "SIGNED OFF" stamp, the time and the decision.

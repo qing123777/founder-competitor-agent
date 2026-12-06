@@ -1,5 +1,8 @@
 // A follow-up answer as safe markdown: bold, lists, links and tables (GFM), never raw HTML or images. Each
 // citation number in it, written inline as [n] or listed with the answer, opens its source like the matrix's.
+// While a new answer is typed out (#42), it is drawn once with each word (and each cite button) in its own
+// `data-w` span, which the caller reveals one after another: the markdown is parsed once, and bold text,
+// tables and cite buttons are there from the start, hidden until their turn.
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { CiteButton } from "@/components/LabelTag";
@@ -45,12 +48,50 @@ function remarkCites({ canOpen }: { canOpen: (n: number) => boolean }) {
   return (tree: MdNode) => walk(tree);
 }
 
+/** The bits of a hast node this file touches. */
+interface HNode {
+  type: string;
+  tagName?: string;
+  value?: string;
+  properties?: Record<string, unknown>;
+  children?: HNode[];
+}
+
+const word = (children: HNode[]): HNode => ({
+  type: "element",
+  tagName: "span",
+  properties: { dataW: "" },
+  children,
+});
+
+/** Puts each word of the rendered answer, and each cite button, in its own `data-w` span, in reading order. */
+function rehypeWords() {
+  const walk = (node: HNode) => {
+    if (!node.children) return;
+    node.children = node.children.flatMap((child): HNode[] => {
+      if (child.type === "text" && child.value?.trim()) {
+        return child.value
+          .split(/(\s+)/)
+          .filter(Boolean)
+          .map((token) =>
+            token.trim() ? word([{ type: "text", value: token }]) : { type: "text", value: token },
+          );
+      }
+      if (child.type === "element" && child.tagName === "cite") return [word([child])];
+      walk(child);
+      return [child];
+    });
+  };
+  return (tree: HNode) => walk(tree);
+}
+
 export function AnswerText({
   text,
   citations,
   openCitation,
   canOpen,
   onOpen,
+  typing = false,
 }: {
   text: string;
   /** The citations the answer lists; any not written inline are added at its end. */
@@ -60,6 +101,8 @@ export function AnswerText({
   /** Whether a citation number has a claim to open. */
   canOpen: (n: number) => boolean;
   onOpen: (n: number, opener: HTMLButtonElement) => void;
+  /** Put each word in a `data-w` span, for the caller to reveal one after another. */
+  typing?: boolean;
 }) {
   const inline = new Set([...text.matchAll(CITE)].map((m) => Number(m[1])));
   const rest = citations.filter((c) => !inline.has(c));
@@ -93,6 +136,7 @@ export function AnswerText({
     <div className="grid max-w-[70ch] gap-2 text-foreground [&_ol]:list-decimal [&_ol]:pl-5 [&_strong]:font-semibold [&_strong]:text-ink-strong [&_ul]:list-disc [&_ul]:pl-5">
       <Markdown
         remarkPlugins={[remarkGfm, [remarkCites, { canOpen }]]}
+        rehypePlugins={typing ? [rehypeWords] : []}
         components={components}
         disallowedElements={["img"]}
       >

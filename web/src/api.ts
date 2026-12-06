@@ -108,6 +108,22 @@ export interface Run {
   competitors?: CompetitorChoice[];
   /** Set while an agent waits for the founder's answer. */
   pending_question?: PendingQuestion | null;
+  /** What the run used so far (#43); its follow-ups' model calls count too. */
+  usage?: RunUsage;
+}
+
+/** One run's usage: model requests and tokens per model, tool calls per tool, calls to outside services. */
+export interface RunUsage {
+  models: { name: string; calls: number; input_tokens: number; output_tokens: number }[];
+  tools: { name: string; calls: number }[];
+  services: {
+    searches: number;
+    pages: number;
+    scrapfly: number;
+    wayback: number;
+    nli: number;
+    rates: number;
+  };
 }
 
 /** A step an agent takes with a claim: found by the main agent, handed to the evaluator agent, checked,

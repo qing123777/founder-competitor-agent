@@ -130,6 +130,132 @@ describe("RunReview", () => {
     expect(api.askFollowUp).toHaveBeenCalledWith("r1", "How does Fernly charge?", "USD");
   });
 
+  it("shows the answer being written and checked, then types the checked answer out word by word (#42)", async () => {
+    let send: (f: FollowUp) => void = () => {};
+    const api = fakeApi({ checkpoint: null, followups: [], unit_prices: [], ranges: [] });
+    api.askFollowUp = vi.fn(
+      () =>
+        new Promise<FollowUp>((resolve) => {
+          send = resolve;
+        }),
+    );
+    render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
+
+    const box = await screen.findByRole("region", { name: "Follow-up questions" });
+    fireEvent.change(within(box).getByLabelText("Ask about the evidence"), {
+      target: { value: "How does Fernly charge?" },
+    });
+    fireEvent.click(within(box).getByRole("button", { name: "Ask" }));
+
+    // Where the answer will go: the question, and the answer being written and checked.
+    const list = await within(box).findByRole("list");
+    expect(within(list).getByText("How does Fernly charge?")).toBeTruthy();
+    expect(within(list).getByText("Writing and checking the answer…")).toBeTruthy();
+    expect(within(box).getByRole("status").textContent).toBe("Writing and checking the answer…");
+
+    const answer = "Fernly charges per seat on its Pro plan, billed each month, with no free tier at all.";
+    send(followUp({ answer, citations: [] }));
+    // Typed out: drawn once, its words shown one after another, hidden from screen readers, which get the
+    // whole answer once.
+    await waitFor(() => expect(box.querySelectorAll("[data-w][data-on]").length).toBeGreaterThan(1));
+    const words = box.querySelectorAll("[data-w]");
+    expect(words.length).toBe(answer.split(" ").length);
+    expect(box.querySelectorAll("[data-w]:not([data-on])").length).toBeGreaterThan(0);
+    expect(words[0].closest("[aria-hidden='true']")).not.toBeNull();
+    expect(within(box).queryByText(answer)).toBeNull();
+    expect(within(box).getByRole("status").textContent).toBe(`Answer: ${answer}`);
+    expect(within(box).queryByText("Checked: no price advice")).toBeNull();
+
+    expect(await within(box).findByText(answer)).toBeTruthy();
+    expect(within(box).getByText(answer).closest("[aria-hidden='true']")).toBeNull();
+    expect(within(box).getByText("Checked: no price advice")).toBeTruthy();
+  });
+
+  it("tells screen readers the answer's words, without markdown's marks", async () => {
+    const api = fakeApi(
+      { checkpoint: null, followups: [], unit_prices: [], ranges: [] },
+      followUp({
+        answer: "**Fernly** charges per seat [1].\n\n| Plan | Price |\n|---|---|\n| Pro | $49 |",
+        citations: [],
+      }),
+    );
+    render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
+
+    const box = await screen.findByRole("region", { name: "Follow-up questions" });
+    fireEvent.change(within(box).getByLabelText("Ask about the evidence"), {
+      target: { value: "How does Fernly charge?" },
+    });
+    fireEvent.click(within(box).getByRole("button", { name: "Ask" }));
+
+    await waitFor(() =>
+      expect(within(box).getByRole("status").textContent).toBe(
+        "Answer: Fernly charges per seat [1]. Plan, Price Pro, $49",
+      ),
+    );
+  });
+
+  it("types the no-price pointer without the checked tag", async () => {
+    const pointer = "I don't suggest a price for your product.";
+    const api = fakeApi(
+      { checkpoint: null, followups: [], unit_prices: [], ranges: [] },
+      followUp({ kind: "no_price", answer: pointer, citations: [] }),
+    );
+    render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
+
+    const box = await screen.findByRole("region", { name: "Follow-up questions" });
+    fireEvent.change(within(box).getByLabelText("Ask about the evidence"), {
+      target: { value: "What should I charge?" },
+    });
+    fireEvent.click(within(box).getByRole("button", { name: "Ask" }));
+
+    expect(await within(box).findByText(pointer)).toBeTruthy();
+    expect(within(box).queryByText("Checked: no price advice")).toBeNull();
+  });
+
+  it("shows answers loaded with the run at once, the checked ones tagged", async () => {
+    const api = fakeApi({
+      checkpoint: null,
+      followups: [
+        followUp({ answer: "Per seat, billed each month, on every one of its plans.", citations: [] }),
+      ],
+      unit_prices: [],
+      ranges: [],
+    });
+    render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
+
+    const box = await screen.findByRole("region", { name: "Follow-up questions" });
+    const text = within(box).getByText("Per seat, billed each month, on every one of its plans.");
+    expect(text.closest("[aria-hidden='true']")).toBeNull();
+    expect(within(box).getByText("Checked: no price advice")).toBeTruthy();
+  });
+
+  it("shows a new answer at once when the founder prefers reduced motion", async () => {
+    const matchMedia = vi.fn((query: string) => ({ matches: query.includes("reduce") }));
+    vi.stubGlobal("matchMedia", matchMedia);
+    try {
+      const answer = "Per seat, billed each month, on every one of its plans and add-ons.";
+      const api = fakeApi(
+        { checkpoint: null, followups: [], unit_prices: [], ranges: [] },
+        followUp({ answer, citations: [] }),
+      );
+      render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
+
+      const box = await screen.findByRole("region", { name: "Follow-up questions" });
+      fireEvent.change(within(box).getByLabelText("Ask about the evidence"), {
+        target: { value: "How does Fernly charge?" },
+      });
+      fireEvent.click(within(box).getByRole("button", { name: "Ask" }));
+
+      await waitFor(() => expect(within(box).queryByText("Writing and checking the answer…")).toBeNull());
+      // Whole as soon as it arrives: no typing.
+      const text = within(box).getByText(answer);
+      expect(text.closest("[aria-hidden='true']")).toBeNull();
+      expect(within(box).getByText("Checked: no price advice")).toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("renders an answer as markdown, with a copyable table and citations that open their source", async () => {
     const claim: Claim = {
       id: "c1",
