@@ -317,8 +317,8 @@ export const loadStubPage = async (sourceId: number) => PAGES[sourceId] ?? "";
 
 /* ------------------------------------------------------------------ screen 3: usage (#43) */
 
-/** The run's usage after `steps` progress events and `seconds`: it grows with the scripted run. */
-export function usageAt(steps: number, seconds: number): RunUsage {
+/** The run's usage after `steps` progress events: it grows with the scripted run. */
+export function usageAt(steps: number): RunUsage {
   const n = (per: number) => Math.round(steps * per);
   return {
     models: [
@@ -347,7 +347,6 @@ export function usageAt(steps: number, seconds: number): RunUsage {
       nli: n(0.18),
       rates: 0,
     },
-    seconds,
   };
 }
 

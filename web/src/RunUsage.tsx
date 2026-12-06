@@ -2,6 +2,7 @@
 // small tables (models, tools, outside services). While the run goes on, the page reads the run again every
 // second, so the numbers move with it.
 import { ChevronRight } from "lucide-react";
+import { useEffect, useState } from "react";
 import type { RunUsage as Usage } from "./api";
 
 const number = new Intl.NumberFormat("en-US");
@@ -88,7 +89,39 @@ function Table({
   );
 }
 
-export function RunUsage({ usage }: { usage: Usage }) {
+/** Whether the run has used anything yet: the card shows from then on, whatever the run's state. */
+export function hasUsage(usage: Usage | undefined): usage is Usage {
+  if (!usage) return false;
+  return (
+    usage.models.length > 0 || usage.tools.length > 0 || Object.values(usage.services).some((n) => n > 0)
+  );
+}
+
+/** Seconds from `since` to `until`, or to now while the run goes on, counted in the browser every second so
+ * the time never jumps back between two reads of the run. */
+function useSpan(since: string | null, until: string | null): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (until) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [until]);
+  if (!since) return 0;
+  return ((until ? Date.parse(until) : now) - Date.parse(since)) / 1000;
+}
+
+export function RunUsage({
+  usage,
+  since,
+  until,
+}: {
+  usage: Usage;
+  /** Where the run's time starts: the same start as the run's live timer and its "Finished in". */
+  since: string | null;
+  /** When the run ended; null while it goes on. */
+  until: string | null;
+}) {
+  const seconds = useSpan(since, until);
   const calls = usage.models.reduce((n, m) => n + m.calls, 0);
   const tokens = usage.models.reduce((n, m) => n + m.input_tokens + m.output_tokens, 0);
   const toolCalls = usage.tools.reduce((n, t) => n + t.calls, 0);
@@ -96,7 +129,7 @@ export function RunUsage({ usage }: { usage: Usage }) {
     plural(calls, "model call", "model calls"),
     `${shortCount(tokens)} tokens`,
     plural(toolCalls, "tool call", "tool calls"),
-    clock(usage.seconds),
+    clock(seconds),
   ];
   return (
     <details className="group rounded-lg border border-border bg-card text-sm">

@@ -109,7 +109,11 @@ export function LiveProgress() {
         done={c.done}
         loadSavedPage={loadStubPage}
       />
-      <RunUsage usage={usageAt(events.length + steps.length, c.t)} />
+      <RunUsage
+        usage={usageAt(events.length + steps.length)}
+        since={new Date(c.startedAt).toISOString()}
+        until={c.done ? new Date(c.startedAt + c.t * 1000).toISOString() : null}
+      />
       {labelled.length ? (
         <EvidenceSection runId="preview" claims={labelled} loadSavedPage={loadStubPage} />
       ) : null}

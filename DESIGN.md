@@ -140,7 +140,10 @@ the evaluator agent with round glasses and a flat mouth).
    side by side (one column below 768 px): Models (name, calls, tokens in, tokens out), Tools (name, calls) and
    Outside services (searches, pages fetched, through Scrapfly, Wayback copies, NLI checks, exchange-rate
    calls), then "All on free tiers. Saved with the run." The numbers move while the run goes on (the page reads
-   the run every second) and after each follow-up. Screen readers hear one line, the
+   the run every second) and after each follow-up. It shows once the run has used anything, in every state
+   (waiting for the founder, failed, done). Its m:ss is the same span as the live timer and "Finished in"
+   (from the search's first step, or the run's start before any, to the run's end), counted in the browser
+   so it never jumps back. Screen readers hear one line, the
    current step in plain words. Below 1280 px the stations stack, with the arrows pointing down; the small
    table scrolls inside its station on a phone. A direction question (#12) appears below the progress view
    as a white panel with a cobalt outline and left rule, a pulsing cobalt dot, the question, one outline

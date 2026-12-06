@@ -66,6 +66,13 @@ export interface Pipeline {
 
 const isSearchStep = (s: AgentStepEvent) => Boolean(s.competitor) && s.step !== "competitor_done";
 
+/** When the price search began: its first step with a competitor, or its first claim event. The live timer,
+ * the "Finished in" summary and the usage card (#43) all count from here. */
+export function searchStartedAt(steps: AgentStepEvent[], events: ProgressEvent[]): string | null {
+  const first = [...steps.filter(isSearchStep), ...events].sort((a, b) => a.id - b.id)[0];
+  return first?.at ?? null;
+}
+
 /** Each search step's start event that has not ended yet, by tool call. */
 function openSteps(steps: AgentStepEvent[]): AgentStepEvent[] {
   const ended = new Set(steps.filter((s) => s.step !== "tool_start").map((s) => s.tool_call));
@@ -224,7 +231,7 @@ export function pipeline({
       landed: landed.length,
       checked: slips.filter((s) => s.label).length,
     },
-    startedAt: timed[0]?.at ?? null,
+    startedAt: searchStartedAt(steps, events),
     lastAt: timed.at(-1)?.at ?? null,
   };
 }

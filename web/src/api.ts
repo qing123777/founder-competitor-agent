@@ -124,8 +124,6 @@ export interface RunUsage {
     nli: number;
     rates: number;
   };
-  /** The run's time: its own once it ended; while it goes on, the time since it started. */
-  seconds: number;
 }
 
 /** A step an agent takes with a claim: found by the main agent, handed to the evaluator agent, checked,

@@ -17,11 +17,12 @@ import { DirectionQuestion } from "./DirectionQuestion";
 import { Directory } from "./Directory";
 import { EvidenceSection } from "./EvidenceMatrix";
 import { ProposalSteps } from "./ProposalSteps";
+import { searchStartedAt } from "./pipeline";
 import { RunFailed } from "./RunFailed";
 import { RunHistory } from "./RunHistory";
 import { RunProgress } from "./RunProgress";
 import { RunReview } from "./RunReview";
-import { RunUsage } from "./RunUsage";
+import { hasUsage, RunUsage } from "./RunUsage";
 import { useRunProgress } from "./useRunProgress";
 
 // While the run goes on, the page polls it for a question from an agent and for the end of the proposal.
@@ -205,7 +206,15 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
           runId={runId ?? ""}
         />
       ) : null}
-      {current?.usage && (proposing || searching) ? <RunUsage usage={current.usage} /> : null}
+      {current && hasUsage(current.usage) ? (
+        <RunUsage
+          usage={current.usage}
+          // The same span as the run's live timer and its "Finished in": from the search's first step (the
+          // run's start before any), to the run's end.
+          since={searchStartedAt(steps, events) ?? current.started_at}
+          until={current.finished_at ?? null}
+        />
+      ) : null}
       {running && current?.pending_question ? (
         <DirectionQuestion
           key={current.pending_question.id}
