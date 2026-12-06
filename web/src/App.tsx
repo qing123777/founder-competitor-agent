@@ -50,7 +50,8 @@ export function App() {
   return (
     <Shell
       nav={[
-        { href: "#/", label: "New run", current: page !== "directory" },
+        // "New run" is the current page only on the start page, not while a past run is open.
+        { href: "#/", label: "New run", current: page === "run" && runId === null },
         { href: DIRECTORY, label: "Company directory", current: page === "directory" },
       ]}
     >
