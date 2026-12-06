@@ -100,8 +100,12 @@ export interface Run {
   error: string | null;
   /** When the run started (ISO time): the page's elapsed timer counts from here. */
   started_at: string;
+  /** When the run ended (ISO time); null while it runs. */
+  finished_at?: string | null;
   claims: Claim[];
   proposal?: Proposal | null;
+  /** The competitors the founder confirmed, in the order the price search reads them. */
+  competitors?: CompetitorChoice[];
   /** Set while an agent waits for the founder's answer. */
   pending_question?: PendingQuestion | null;
 }
@@ -121,17 +125,23 @@ export interface ProgressEvent {
   caption: string;
   /** Set on a labelled event. */
   label: Label | null;
+  /** The competitor the claim belongs to (its company), when known (#41). */
+  competitor?: string | null;
   at: string;
 }
 
-/** One step of the main agent while it proposes competitors (#32): a tool call, with no claim. Each call
- * streams twice, as it starts and as it ends (done, or failed when the tool answered an error), with the same
- * `tool_call` number. Its `caption` says what the call does in plain words, such as "Searching the web: AI
- * support agent pricing". */
+/** One step of the main agent with no claim: a tool call while it proposes competitors (#32), or while it
+ * searches and checks one competitor's prices (#41), when `competitor` names that competitor. Opening and
+ * reading a competitor's pricing page are steps too. Each step streams twice, as it starts and as it ends
+ * (done, or failed when the tool answered an error), with the same `tool_call` number, unique in the run. Its
+ * `caption` says what the step does in plain words, such as "Reading tidio.com/pricing". */
 export type AgentStepEvent = Omit<ProgressEvent, "claim_id" | "step" | "agent" | "label"> & {
   claim_id: null;
-  tool_call: number;
-  step: "tool_start" | "tool_done" | "tool_failed";
+  /** Null on `competitor_done`, which is no tool call. */
+  tool_call: number | null;
+  /** `competitor_done`: that competitor's search has ended; its caption says how ("Done", or "Not checked:
+   * " and why). */
+  step: "tool_start" | "tool_done" | "tool_failed" | "competitor_done";
   agent: "main";
   label: null;
 };

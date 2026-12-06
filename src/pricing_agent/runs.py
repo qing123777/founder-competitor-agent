@@ -130,6 +130,7 @@ class NotAwaitingConfirmation(Exception):
 NO_LLM = "No language model could read the page: every provider failed"
 INTERRUPTED = "The server restarted before the run finished"
 NOT_CHECKED = "The evaluator agent did not check the claim"
+NOT_CHECKED_ERROR = "Not checked: the run stopped on an error"  # a competitor's step card (#41)
 SENT_BACK = "Sent back by the evaluator agent"
 NLI_FAILED = "The support check could not run"
 NOT_READ = "Read this page with read_page before recording a claim from it"
@@ -452,12 +453,13 @@ class RunService:
     def _execute(self, run_id: str, competitors: Sequence[Competitor], budget: RunBudget) -> None:
         try:
             product = self._founders_product(run_id)
+            steps = progress.ToolSteps(self.db, run_id)  # one numbering for the whole search
             # One competitor after another, all within the run's limits, each within its share of the tool
             # calls left (a real run's first competitor used 75 of 100, 2026-12-04).
             for part, competitor in enumerate(competitors):
                 known = product + self._founders_answers(run_id)
                 share = budget.share(len(competitors) - part)
-                self._search_and_check(run_id, competitor, share, part, known)
+                self._search_and_check(run_id, competitor, share, part, known, steps)
             status, error = "done", None
         except Exception as exc:  # the run must always end, with the reason recorded
             log.exception("run %s failed", run_id)
@@ -553,21 +555,50 @@ class RunService:
     # ---- the run ----
 
     def _search_and_check(
-        self, run_id: str, competitor: Competitor, budget: RunBudget, part: int = 0, product: str = ""
+        self,
+        run_id: str,
+        competitor: Competitor,
+        budget: RunBudget,
+        part: int = 0,
+        product: str = "",
+        run_steps: progress.ToolSteps | None = None,
     ) -> None:
+        """Search and check one competitor's prices. Its steps stream live before any claim exists, and its
+        end is a step too, saying how it ended (#41)."""
+        name = competitor.name or host_of(competitor.pricing_url)
+        steps = (run_steps or progress.ToolSteps(self.db, run_id)).for_competitor(name)
+        ended = NOT_CHECKED_ERROR
+        try:
+            ended = self._search_and_check_one(run_id, competitor, name, budget, part, product, steps)
+        finally:
+            steps.competitor_done(ended)
+
+    def _search_and_check_one(
+        self,
+        run_id: str,
+        competitor: Competitor,
+        name: str,
+        budget: RunBudget,
+        part: int,
+        product: str,
+        steps: progress.ToolSteps,
+    ) -> str:
+        """Returns how the competitor's search ended, for its step card."""
         url, kb_id = competitor.pricing_url, competitor.kb_id
-        name = competitor.name or host_of(url)
         if stopped_before := budget.limit_reached():
             # An earlier competitor used up the run's limits: its page is not even fetched.
             with self.db.connect() as conn:
                 source_id = self._add_source(conn, run_id, url, "unreachable", "official", None)
-                self._unknown_price(conn, run_id, source_id, name, stopped_before, kb_id)
-            return
-        official, first, intro = self._first_page(run_id, url)
+                self._unknown_price(conn, run_id, source_id, name, stopped_before, kb_id, name)
+            return f"Not checked: {stopped_before[0].lower()}{stopped_before[1:]}"
+        with steps.step(progress.opening_caption(url)) as opening:
+            official, first, intro = self._first_page(run_id, url)
+            if first is None or first.text is None:
+                opening.failed()
         if first is None or first.text is None:
             with self.db.connect() as conn:
-                self._unknown_price(conn, run_id, official.id, name, official.reason or NO_LLM, kb_id)
-            return
+                self._unknown_price(conn, run_id, official.id, name, official.reason or NO_LLM, kb_id, name)
+            return progress.DONE_CAPTION
         if competitor.name:
             intro = f"Competitor: {competitor.name}. {intro}"
         if product:
@@ -614,6 +645,7 @@ class RunService:
             if competitor.name:  # the founder confirmed this name, so every claim lands in its column
                 fields["company"] = competitor.name
             fields["company_id"] = kb_id
+            fields["competitor"] = name  # its step card and column on the live page (#41)
             with claims_lock, self.db.connect() as conn:
                 kept = {cid: c for cid, c in claims.items() if cid not in failed}
                 if feature_cap_reached(fields, kept.values()):
@@ -701,10 +733,12 @@ class RunService:
                 budget=budget,
                 part=agents_part,
                 ask=lambda question: self._ask(run_id, budget, question),
+                on_tool=steps,
             )
 
         official_failure = official.reason if first is not official else None
-        failure = run_agents(intro, excerpt(first.text), part)
+        with steps.step(progress.reading_caption(first.url)):
+            failure = run_agents(intro, excerpt(first.text), part)
 
         def cross_check() -> set[int]:
             """The evaluator agent's cross-check. For each claim the rules pick, look for another source: one
@@ -779,7 +813,8 @@ class RunService:
                     )
                     reading[0] = page
                     try:
-                        run_agents(task, excerpt(page.text), (part + 1) * 1000 + sent)
+                        with steps.step(progress.reading_caption(page.url)):
+                            run_agents(task, excerpt(page.text), (part + 1) * 1000 + sent)
                     finally:
                         reading[0] = first
             return capped
@@ -804,7 +839,7 @@ class RunService:
                 )
             company = competitor.name or _usual_company(claims.values()) or host_of(url)
             pages = list(sources.values())
-            placed = self._prices_no_page_shows(conn, run_id, company, kb_id, pages)
+            placed = self._prices_no_page_shows(conn, run_id, company, kb_id, pages, name)
             # No claim came back: the price is still unknown, because the run stopped, every LLM failed, the
             # archived copy (the only page there was) gave nothing, or none was recorded from the page. A
             # confirmed competitor always shows in the results.
@@ -812,12 +847,19 @@ class RunService:
                 reason = stopped or (NO_LLM if failure else None)
                 if reason is None and first is not official:
                     reason = official.reason
-                self._unknown_price(conn, run_id, first.id, company, reason or NO_PRICE, kb_id)
+                self._unknown_price(conn, run_id, first.id, company, reason or NO_PRICE, kb_id, name)
             self._settle(conn, run_id, supported, official_failure, [s.id for s in pages])
             self._round_cap_reached(conn, run_id, capped)
+        return progress.DONE_CAPTION
 
     def _prices_no_page_shows(
-        self, conn: Any, run_id: str, company: str, kb_id: str | None, sources: list[_Source]
+        self,
+        conn: Any,
+        run_id: str,
+        company: str,
+        kb_id: str | None,
+        sources: list[_Source],
+        competitor: str | None = None,
     ) -> bool:
         """An unknown price for each page that asks visitors to contact sales, or shows its prices only in
         an image, when no price claim quotes it. Code adds these: no price is ever guessed for them."""
@@ -838,7 +880,7 @@ class RunService:
                 (source.id, IMAGE_ONLY),
             ).fetchone()
             if not quoted and not image_claim:
-                self._unknown_price(conn, run_id, source.id, company, reason, kb_id)
+                self._unknown_price(conn, run_id, source.id, company, reason, kb_id, competitor)
                 placed = True
         return placed
 
@@ -908,9 +950,22 @@ class RunService:
         ]
 
     def _unknown_price(
-        self, conn: Any, run_id: str, source_id: int, company: str, reason: str, kb_id: str | None = None
+        self,
+        conn: Any,
+        run_id: str,
+        source_id: int,
+        company: str,
+        reason: str,
+        kb_id: str | None = None,
+        competitor: str | None = None,
     ) -> None:
-        claim = {"company": company, "company_id": kb_id, "kind": "price", "value_text": UNKNOWN_VALUE}
+        claim = {
+            "company": company,
+            "company_id": kb_id,
+            "kind": "price",
+            "value_text": UNKNOWN_VALUE,
+            "competitor": competitor,
+        }
         claim_id = self._add_claim(conn, run_id, source_id, claim, "unknown", reason)
         progress.labelled(conn, run_id, claim_id, "unknown", reason)
 
@@ -931,8 +986,8 @@ class RunService:
     ) -> int:
         row = conn.execute(
             """INSERT INTO claims (run_id, company, company_id, plan, kind, value_text, amount, currency,
-                                   unit, billing, quote, source_id, label, reason, inclusion)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+                                   unit, billing, quote, source_id, label, reason, inclusion, competitor)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
             (
                 run_id,
                 claim.get("company", ""),
@@ -949,6 +1004,7 @@ class RunService:
                 label,
                 reason,
                 claim.get("inclusion"),
+                claim.get("competitor"),
             ),
         ).fetchone()
         return row["id"]
@@ -978,8 +1034,8 @@ class RunService:
             return None
         with self.db.connect() as conn:
             run = conn.execute(
-                "SELECT id, status, product_description, error, created_at, run_seconds, tool_calls, "
-                "direction_questions, limit_reached FROM runs WHERE id = %s AND session_id = %s",
+                "SELECT id, status, product_description, error, created_at, finished_at, run_seconds, "
+                "tool_calls, direction_questions, limit_reached FROM runs WHERE id = %s AND session_id = %s",
                 (run_id, session_id),
             ).fetchone()
             if run is None:
@@ -1014,6 +1070,8 @@ class RunService:
             "product_description": run["product_description"],
             "error": run["error"],
             "started_at": run["created_at"].isoformat(),  # the page's elapsed timer counts from here
+            # When the run ended (None while it runs): the live page's summary counts to here (#41).
+            "finished_at": run["finished_at"].isoformat() if run["finished_at"] else None,
             # What the run used of its limits; empty while it runs.
             "records": {
                 "run_seconds": run["run_seconds"],

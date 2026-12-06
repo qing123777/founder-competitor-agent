@@ -144,25 +144,37 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     expect(proposal.get_by_role("listitem")).to_have_count(1)
     proposal.get_by_role("button", name="Confirm competitors").click()
 
-    # Live progress streams in while the run goes on, and a reload mid-run shows where it is.
+    # Live progress streams in while the run goes on (#41), and a reload mid-run shows where it is.
     progress = page.get_by_role("region", name="Live progress")
-    # The feature's check goes through; wait for it, so the price (and the plan's usage) are still checked.
-    expect(progress.get_by_role("listitem").filter(has_text="Verified")).to_have_count(1, timeout=30_000)
-    # Rows keep the order claims were found in, so the first one still being checked is the price.
-    claim = progress.get_by_role("listitem").filter(has_text="Checking the quote on the saved page…").first
-    expect(claim).to_be_visible(timeout=30_000)
-    expect(claim.get_by_text("Evaluator agent")).to_be_visible()
+    # The feature's check goes through: its slip lands in the stage's small evidence table.
+    landed = progress.get_by_role(
+        "button", name=f"Fernly Pro, key features: {FEATURE}. verified. Open its source"
+    )
+    expect(landed).to_be_visible(timeout=30_000)
+    # The price is still on the evaluator agent's desk, and Fernly's step card says it is being checked.
+    price = progress.get_by_role(
+        "button", name="Fernly Pro, plan price: $49 per seat / month. being checked. Open its source"
+    )
+    expect(price).to_be_visible(timeout=30_000)
+    card = progress.get_by_role("list", name="Competitors").get_by_role("listitem").filter(has_text="Fernly")
+    expect(card.get_by_text("Checking facts")).to_be_visible()
+    # The now-line says what the evaluator agent does.
+    expect(
+        progress.get_by_text(re.compile(r"^Checking .+ against (the|their) saved pages?$"))
+    ).to_be_visible()
     page.reload()
-    expect(claim).to_be_visible(timeout=10_000)
-    claim.get_by_role("button").click()
-    details = page.get_by_role("dialog")
-    expect(details.get_by_text("Found a price: $49 per seat / month")).to_be_visible()
-    expect(details.get_by_text("→ Handed to the evaluator agent")).to_be_visible()
-    page.keyboard.press("Escape")  # the details pop-up hides the page behind it
-    expect(details).to_be_hidden()
+    expect(price).to_be_visible(timeout=10_000)
+    expect(landed).to_be_visible()
+    price.click()  # a slip opens its source in the citation panel
+    source = page.get_by_role("dialog", name="Citation 1")
+    expect(source.locator("mark")).to_have_text(PRICING_QUOTE)
+    source.get_by_role("button", name="Close").click()
+    expect(source).to_be_hidden()
 
     release.set()
-    expect(progress.get_by_role("listitem").filter(has_text="Verified").first).to_be_visible(timeout=30_000)
+    # When the run ends, the stage folds to one line; the matrix below is where the results are read.
+    expect(progress.get_by_text(re.compile(r"^Finished in \d+:\d\d$"))).to_be_visible(timeout=30_000)
+    expect(progress.get_by_role("table")).to_have_count(0)
 
     matrix = page.get_by_role("region", name="Evidence matrix")
     expect(matrix).to_be_visible(timeout=30_000)

@@ -192,7 +192,15 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
         />
       ) : null}
       {running || events.length > 0 ? (
-        <RunProgress events={events} claims={current?.claims ?? []} done={finished} />
+        <RunProgress
+          events={events}
+          steps={steps}
+          claims={current?.claims ?? []}
+          competitors={current?.competitors?.map((c) => c.name) ?? []}
+          done={finished}
+          finishedAt={current?.finished_at ?? null}
+          runId={runId ?? ""}
+        />
       ) : null}
       {running && current?.pending_question ? (
         <DirectionQuestion

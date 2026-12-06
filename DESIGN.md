@@ -50,7 +50,7 @@ text; links are cobalt ink with a soft underline.
 - Content width up to 1440 px with 16 / 32 / 48 px gutters; prose capped at 52-70ch. Body text 15 px.
 - Radius: 4 px labels and tags (stamp-like), 6 px controls, 8 px panels, 12 px the composer.
 - Hairline borders carry structure. Shadows only on things that float: the composer, the side panel, pop-ups,
-  the open checkpoint, tokens on the hand-off line.
+  the open checkpoint, fact slips on the run's pipeline stage.
 
 ## The five labels
 
@@ -68,21 +68,40 @@ screen reader (`web/src/components/LabelTag.tsx`).
 
 ## Motion
 
-State only, 150-250 ms, exponential ease-out (`cubic-bezier(0.16, 1, 0.3, 1)`).
+State only. By default 150-250 ms with the exponential ease-out token `--ease-out`
+(`cubic-bezier(0.16, 1, 0.3, 1)`).
 
 - A claim landing in the matrix drops in (240 ms, 8 px, fade).
 - The citation side panel slides in from the right (220 ms).
-- A claim's details pop up as a dialog (shadcn zoom-in-95 + fade, 200 ms).
-- The two agents bob gently while they hold a claim. Claims move along the line between them (handed over
-  above the line in a cobalt outline; sent back below it, dashed ink, with a left arrow).
-- Everything collapses to 1 ms under `prefers-reduced-motion`.
+- On the run's pipeline stage (#41): a new fact slip pops in (240 ms); a changed line of text fades in
+  (240 ms).
+
+Longer motions, each on the run page only, and why:
+
+| Motion | Duration, easing | Why it is longer |
+|---|---|---|
+| A fact slip's long glide between stations (over 140 px; FLIP, `web/src/useGlide.ts`): it lifts (scale 1.045, a deeper shadow) half-way and settles | 760 ms, `--ease-glide` | The eye has to follow one fact across the screen |
+| Short glides: neighbours closing a gap, a fact fading into its cell of the small table | 456 ms, `--ease-glide` | Matches the long glide so moves read as one |
+| A label stamped onto a slip (from scale 2.2, ending tilted 3°) | 420 ms, `--ease-out` | The stamp is the evaluator agent's verdict landing |
+| The evaluator agent's hop when it stamps a label | 550 ms, `--ease-glide` | Ties the stamp to who made it |
+| Step bars and the current competitor card's border changing colour | 500 ms transition | A calm change of step, not a flash |
+
+`--ease-glide` (`cubic-bezier(0.22, 1, 0.36, 1)`) is a softer ease-out, for these longer moves.
+
+The agents' faces (`AgentAvatar`): both blink once every few seconds (5.5 s, a brief closing of the eyes)
+as a quiet sign of life, busy or not. Only while that agent is busy do the other loops run: its cobalt ring,
+the main agent's eyes looking left and right (2.8 s loop), the evaluator agent's peering (2.4 s loop), and a
+faster blink (3.2 s).
+
+Everything collapses to 1 ms under `prefers-reduced-motion`: the faces stay still and slips do not glide.
 
 ## Components
 
 shadcn/ui (new-york style, MIT) in `web/src/components/ui/`: Button, Input, Textarea, Dialog,
 DropdownMenu. Button and the dialog overlay were changed to `forwardRef` because the app is on React 18.
 Product components: `Shell` (wordmark slot + nav), `Composer` (screen 1 text box), `LabelTag` and
-`CiteNumber`.
+`CiteNumber`, `AgentAvatar` (the agents' faces: white, ink outline; the main agent with dot eyes and a smile,
+the evaluator agent with round glasses and a flat mouth).
 
 ## Screens
 
@@ -96,11 +115,26 @@ Product components: `Shell` (wordmark slot + nav), `Composer` (screen 1 text box
    list with an elapsed timer in mono on top; each tool call is one plain line, the current one with a cobalt
    spinner, a finished one with a check and its time since the start, a failed one with a muted cross.
    Screen readers hear only the current step, in one short sentence.
-3. **Run (#13)**: two line-drawn agents joined by a line; claims travel along it; one plain caption under
-   them; a list of claims with the agent holding each; labelled claims drop into the matrix below; any claim
-   opens a pop-up with its timeline. A direction question (#12) appears below the progress view as a white
-   panel with a cobalt outline and left rule, a pulsing cobalt dot, the question, one outline button per
-   option and "Other" in cobalt text.
+3. **Run (#13, #41)**: a pipeline (variant C on branch `prototype-agent-handoff`, picked by the owner on
+   2026-12-06). On top a "now" line: each agent's face and what it does now in plain words, and the elapsed
+   time in mono, counted in the browser from the search's first step. Then one card per confirmed competitor:
+   its name, "n/m checked" in mono, four bars (Finding the page, Reading, Checking facts, Done; done steps
+   ink, the current one cobalt) and the step's name; the competitor being worked on has a cobalt border.
+   Then three stations: "1. Finds facts" (the main agent's tray of fact slips, the newest 4), "2. Checks
+   each one" (a dashed desk with the slips being checked, at most 3, and the line waiting, at most 3, each
+   with "+N more"), and "3. Your evidence table" (a small grid: the matrix's row kinds that have a fact by
+   the confirmed competitors; at most 2 facts a cell). Arrows between them count facts handed, sent back
+   and landed. A slip shows company · plan, the fact, the value, then its label stamped on; a sent-back slip
+   is dashed and shows the evaluator agent's reason, and goes back to the tray. A slip or a cell opens the
+   citation panel. A card says Done only once that competitor's search has ended (the server says so); one
+   the run's limits skipped says "Not checked:" and why; one not started shows no count. When the run
+   ends, the stage folds to one line ("Finished in m:ss · N facts checked · M sent back", counted from the
+   same start as the live timer to the run's real end) with a "See the evidence" button that scrolls to the
+   full matrix below, where results are read. Screen readers hear one line, the
+   current step in plain words. Below 1280 px the stations stack, with the arrows pointing down; the small
+   table scrolls inside its station on a phone. A direction question (#12) appears below the progress view
+   as a white panel with a cobalt outline and left rule, a pulsing cobalt dot, the question, one outline
+   button per option and "Other" in cobalt text.
 4. **Evidence (#3)**: the matrix (sticky row headers, scrolls sideways on a phone) with a legend of the five
    labels under it, and the citation side panel.
 5. **Your review (#14)**: at the end of a run the market price range and unit prices come first (the number

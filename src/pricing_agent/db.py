@@ -163,17 +163,27 @@ ALTER TABLE claims ADD COLUMN IF NOT EXISTS inclusion TEXT
 -- Progress while the main agent proposes competitors (ticket #32): run-level steps with no claim. Each tool
 -- call is two events, `tool_start` and `tool_done` (or `tool_failed`), joined by `tool_call` (the n-th call
 -- of the run).
+-- Live steps while it searches and checks (ticket #41): `competitor` names the competitor a step or a claim
+-- event belongs to (its confirmed name, or its page's host; None on the proposal's steps), and
+-- `competitor_done` says one competitor's search has ended, its caption how ("Done", or why it was not
+-- checked). The constraints are kept here, in one place: adding them again further down would fail on rows
+-- that use the newer steps.
 ALTER TABLE progress_events ALTER COLUMN claim_id DROP NOT NULL;
 ALTER TABLE progress_events ADD COLUMN IF NOT EXISTS tool_call INTEGER;
+ALTER TABLE progress_events ADD COLUMN IF NOT EXISTS competitor TEXT;
+ALTER TABLE claims ADD COLUMN IF NOT EXISTS competitor TEXT;  -- the competitor whose search recorded it
 ALTER TABLE progress_events DROP CONSTRAINT IF EXISTS progress_events_step_check;
 ALTER TABLE progress_events ADD CONSTRAINT progress_events_step_check
     CHECK (step IN (
-        'found', 'handed', 'checking', 'sentback', 'labelled', 'tool_start', 'tool_done', 'tool_failed'
+        'found', 'handed', 'checking', 'sentback', 'labelled', 'tool_start', 'tool_done', 'tool_failed',
+        'competitor_done'
     ));
 ALTER TABLE progress_events DROP CONSTRAINT IF EXISTS progress_events_claim_or_tool_call;
 ALTER TABLE progress_events ADD CONSTRAINT progress_events_claim_or_tool_call CHECK (
     CASE WHEN step IN ('tool_start', 'tool_done', 'tool_failed')
          THEN claim_id IS NULL AND tool_call IS NOT NULL
+         WHEN step = 'competitor_done'
+         THEN claim_id IS NULL AND tool_call IS NULL AND competitor IS NOT NULL
          ELSE claim_id IS NOT NULL AND tool_call IS NULL END
 );
 """
