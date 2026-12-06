@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { ProgressEvent, ProgressStep } from "./api";
+import type { Claim, ProgressEvent, ProgressStep } from "./api";
 import { RunProgress } from "./RunProgress";
 import { useRunProgress } from "./useRunProgress";
 
@@ -50,6 +50,34 @@ describe("RunProgress", () => {
 
     rerender(<RunProgress events={events} claims={[]} />);
     expect(screen.getByRole("img", { name: "Sent back to the main agent" }).textContent).toBe("←");
+  });
+
+  it("tells two claims of one company apart by their plan and value", () => {
+    const claim = (id: string, plan: string, value_text: string) =>
+      ({ id, company: "Tidio", plan, kind: "price", value_text }) as Claim;
+    render(
+      <RunProgress
+        events={[
+          ev("c1", "labelled", "Labelled verified", "verified"),
+          ev("c2", "labelled", "Labelled verified", "verified"),
+        ]}
+        claims={[claim("c1", "Starter", "$29 / month"), claim("c2", "Growth", "$59 / month")]}
+      />,
+    );
+    const [c1, c2] = screen.getAllByRole("listitem").map((li) => li.textContent);
+    expect(c1).toContain("Starter: $29 / month");
+    expect(c2).toContain("Growth: $59 / month");
+    expect(c1).not.toBe(c2);
+  });
+
+  it("tells a screen reader only the current state in one short line, not every event", () => {
+    const { container, rerender } = render(<RunProgress events={script()} claims={[]} />);
+    expect(container.querySelectorAll("[aria-live]")).toHaveLength(0);
+    const status = screen.getByRole("status");
+    expect(status.textContent).toBe("Reading pricing pages: 1 of 2 claims labelled.");
+
+    rerender(<RunProgress events={script()} claims={[]} done />);
+    expect(screen.getByRole("status").textContent).toBe("Run finished: 1 of 2 claims labelled.");
   });
 
   it("opens a claim's steps when it is clicked", () => {

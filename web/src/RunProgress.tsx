@@ -182,6 +182,13 @@ function ProgressRow({ row, onOpen }: { row: Row; onOpen: () => void }) {
         )}
         <span className="min-w-0 truncate">
           {row.claim ? <span className="font-semibold text-ink-strong">{row.claim.company} · </span> : null}
+          {/* The plan and value, so two claims of one company with the same step do not look alike. */}
+          {row.claim ? (
+            <span className="text-ink-strong">
+              {row.claim.plan ? `${row.claim.plan}: ` : ""}
+              {row.claim.value_text} ·{" "}
+            </span>
+          ) : null}
           <span className={cn(row.current.step === "sentback" && "font-semibold text-ink-strong")}>
             {row.current.caption}
           </span>
@@ -278,7 +285,6 @@ export function RunProgress({
       <div className="grid gap-5 rounded-lg border border-border bg-card px-4 py-6 sm:px-8">
         <Stage rows={rows} done={done} onOpen={setOpenId} />
         <p
-          aria-live="polite"
           className={cn(
             "mx-auto min-h-6 max-w-[60ch] text-center text-[0.9375rem]",
             last?.step === "sentback" && !done ? "font-semibold text-ink-strong" : "text-foreground",
@@ -286,6 +292,11 @@ export function RunProgress({
         >
           {caption}
         </p>
+        {/* A screen reader hears only where the run stands, in one short line, not every move of every
+            claim. */}
+        <output className="sr-only">
+          {done ? "Run finished" : "Reading pricing pages"}: {labelled} of {rows.length} claims labelled.
+        </output>
       </div>
 
       {rows.length ? (
