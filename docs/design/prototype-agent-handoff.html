@@ -30,11 +30,14 @@ h1{font-size:20px;font-weight:600;letter-spacing:-0.01em;margin:0;color:var(--in
 /* avatars: three plain styles, picked from the bar */
 .av{--s:40px;width:var(--s);height:var(--s);border-radius:50%;display:inline-grid;place-items:center;flex:none;position:relative;transition:box-shadow .25s var(--ease)}
 .av svg{width:55%;height:55%}
-.av .g,.av .l,.av .m{display:none}
+.av .g,.av .s,.av .f,.av .m{display:none}
 body[data-avatar="glyph"] .av{background:var(--ink);color:#fff} body[data-avatar="glyph"] .av .g{display:block}
-body[data-avatar="letter"] .av{background:var(--muted);color:var(--ink);border:1px solid var(--border);font-weight:600;font-size:calc(var(--s)*.42)} body[data-avatar="letter"] .av .l{display:block}
-body[data-avatar="mark"] .av{background:#fff;color:var(--ink);border:1.5px solid var(--ink)} body[data-avatar="mark"] .av .m{display:block}
-body[data-avatar="mark"] .av.eval{border-radius:30%}
+body[data-avatar="soft"] .av{background:var(--muted);color:var(--ink);border:1px solid var(--border);border-radius:30%} body[data-avatar="soft"] .av .s{display:block}
+body[data-avatar="soft"] .av svg{width:70%;height:70%}
+body[data-avatar="face"] .av{background:#fff;color:var(--ink);border:1.5px solid var(--ink)} body[data-avatar="face"] .av .f{display:block}
+body[data-avatar="face"] .av svg{width:96%;height:96%}
+body[data-avatar="mark"] .av{background:transparent;color:var(--ink)} body[data-avatar="mark"] .av .m{display:block}
+body[data-avatar="mark"] .av svg{width:100%;height:100%}
 .av.busy{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--brand)}
 .av.busy::after{content:"";position:absolute;inset:-7px;border-radius:inherit;border:2px solid var(--brand);opacity:.6;animation:ping 1.6s var(--ease) infinite}
 @keyframes ping{from{transform:scale(.9);opacity:.6}to{transform:scale(1.25);opacity:0}}
@@ -186,7 +189,7 @@ mark{background:var(--hl);box-shadow:inset 0 -2px var(--hl-edge);color:var(--ink
   <button id="restart" aria-label="Restart">&#8635;</button>
   <span class="sep"></span>
   <span style="opacity:.7;padding:0 4px">Avatar</span>
-  <button data-av="glyph" class="on">Icon</button><button data-av="letter">Letter</button><button data-av="mark">Shape</button>
+  <button data-av="glyph" class="on">Icon</button><button data-av="soft">Soft</button><button data-av="face">Face</button><button data-av="mark">Shape</button>
 </div>
 
 <script>
@@ -211,9 +214,16 @@ const ICON={
  "unknown":'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01"/>',"checking":'<path d="M21 12a9 9 0 1 1-6.2-8.6"/>'};
 const svg=(p,sw=2.2)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 const tag=l=>`<span class="tag ${l}">${svg(ICON[l],2.6)}${LABEL_TEXT[l]}</span>`;
-const AV={main:{g:svg('<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>'),l:"M",m:svg('<circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/>')},
-          eval:{g:svg('<path d="M20 6 9 17l-5-5"/>'),l:"E",m:svg('<path d="M6 9h12M6 15h8"/>')}};
-const av=(r,busy)=>`<span class="av ${r}${busy?" busy":""}" data-role="${r}" aria-hidden="true"><span class="g">${AV[r].g}</span><span class="l">${AV[r].l}</span><span class="m">${AV[r].m}</span></span>`;
+const AV={
+ main:{g:svg('<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>'),
+       s:svg('<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',1.8),
+       f:svg('<circle cx="9" cy="10.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="10.5" r="1.1" fill="currentColor" stroke="none"/><path d="M9 14.5c1.6 1.4 4.4 1.4 6 0"/>',1.6),
+       m:svg('<circle cx="12" cy="12" r="10.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="#fff" stroke-width="2"/><circle cx="12" cy="12" r="1.8" fill="#fff" stroke="none"/>')},
+ eval:{g:svg('<path d="M20 6 9 17l-5-5"/>'),
+       s:svg('<path d="M5 21h14"/><path d="M19 17H5v-2.5A2.5 2.5 0 0 1 7.5 12H10V9a2 2 0 1 1 4 0v3h2.5a2.5 2.5 0 0 1 2.5 2.5z"/>',1.8),
+       f:svg('<circle cx="8.5" cy="10.5" r="2.3"/><circle cx="15.5" cy="10.5" r="2.3"/><path d="M10.8 10.5h2.4"/><path d="M10 15.5h4"/>',1.5),
+       m:svg('<rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="currentColor" stroke="none"/><path d="m7.5 12.3 3 3 6-6.3" stroke="#fff" stroke-width="2.4"/>')}};
+const av=(r,busy)=>`<span class="av ${r}${busy?" busy":""}" data-role="${r}" aria-hidden="true"><span class="g">${AV[r].g}</span><span class="s">${AV[r].s}</span><span class="f">${AV[r].f}</span><span class="m">${AV[r].m}</span></span>`;
 const comp=id=>COMPS.find(c=>c.id===id);
 const claim=id=>CLAIMS.find(c=>c.id===id);
 const $=(s,r=document)=>r.querySelector(s);
