@@ -29,7 +29,7 @@ from pricing_agent.labels import OFFICIAL_PAGE
 log = logging.getLogger(__name__)
 
 Step = Literal["found", "handed", "checking", "sentback", "labelled"]
-ToolStep = Literal["tool_start", "tool_done", "tool_failed"]
+ToolStep = Literal["tool_start", "tool_done", "tool_failed"]  # and "competitor_done", with no tool call
 
 # Which agent holds the claim after each step; a labelled claim is done.
 AGENT_OF: dict[str, str | None] = {
@@ -41,6 +41,7 @@ AGENT_OF: dict[str, str | None] = {
     "tool_start": "main",
     "tool_done": "main",
     "tool_failed": "main",
+    "competitor_done": "main",
 }
 
 HANDED = "Handed to the evaluator agent"
@@ -59,10 +60,10 @@ def _lock_run(conn: Any, run_id: str) -> None:
 
 def add(conn: Any, run_id: str, claim_id: int, step: Step, caption: str, label: str | None = None) -> None:
     _lock_run(conn, run_id)
-    # The claim's competitor is the column it lands in: its company.
+    # The competitor whose search recorded the claim: the same key as its steps (#41).
     conn.execute(
         "INSERT INTO progress_events (run_id, claim_id, step, caption, label, competitor) "
-        "VALUES (%s, %s, %s, %s, %s, (SELECT company FROM claims WHERE id = %s))",
+        "VALUES (%s, %s, %s, %s, %s, (SELECT COALESCE(competitor, company) FROM claims WHERE id = %s))",
         (run_id, claim_id, step, caption, label, claim_id),
     )
 
@@ -111,6 +112,10 @@ def labelled(conn: Any, run_id: str, claim_id: int, label: str, reason: str | No
 RANKING_CAPTION = "Ranking competitors by the tags they share with you"
 RECORDING_CAPTION = "Recording a fact"
 ASKING_CAPTION = "Asking you a question"
+HANDING_CAPTION = "Handing facts to the evaluator agent"
+CHECKING_CAPTION = "Checking a fact against its saved page"
+RELAYING_CAPTION = "Passing on a question for you"
+DONE_CAPTION = "Done"
 OTHER_CAPTION = "Taking another step"
 CAPTION_CHARS = 80
 
@@ -166,6 +171,12 @@ def tool_caption(name: str, args: dict[str, Any]) -> str:
             return RECORDING_CAPTION
         case "ask_founder":
             return ASKING_CAPTION
+        case "delegate_task":
+            return HANDING_CAPTION
+        case "check_support":
+            return CHECKING_CAPTION
+        case "relay_question":
+            return RELAYING_CAPTION
         case _:
             return OTHER_CAPTION
 
@@ -190,62 +201,96 @@ def _failed(result: Any) -> bool:
     return isinstance(result, dict) and "error" in result
 
 
+class _Numbers:
+    """The run's tool call numbers, shared by the proposal's and each competitor's steps."""
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.last: int | None = None  # read from the run's steps so far at the first step
+
+
 class ToolSteps:
     """Turns the main agent's tool calls into run-level progress: `started` and `done` take the arguments of
     Hermes' `tool_start_callback` and `tool_complete_callback`. Calls are numbered as they start, after the
-    run's earlier steps (under parallel calls, their events may be stored in a slightly different order). A
-    call whose result is our tools' `{"error": ...}` ends as `tool_failed`: Hermes calls the complete callback
-    on an error too. A finished call is matched to the earliest open call with the same id and tool (some
-    models reuse ids). `competitor` names the competitor every step belongs to (None while proposing).
+    run's earlier steps, and a number is never used twice in a run: when the earlier steps cannot be read, the
+    step is not shown rather than given a number that may be taken (under parallel calls, their events may be
+    stored in a slightly different order). A call whose result is our tools' `{"error": ...}` ends as
+    `tool_failed`: Hermes calls the complete callback on an error too. A finished call is matched to the
+    earliest open call with the same id and tool (some models reuse ids). `competitor` names the competitor
+    every step belongs to (None while proposing); `for_competitor` gives one that shares the numbering.
 
     `step` is a step the run's code takes itself, such as opening a pricing page, with a caption of its own:
-    use it as a context manager; it ends as failed when the code inside says so (`failed()`) or raises."""
+    use it as a context manager; it ends as failed when the code inside says so (`failed()`) or raises.
+    `begin` and `end` are the same for any key the caller picks."""
 
-    def __init__(self, db: Database, run_id: str, competitor: str | None = None) -> None:
+    def __init__(
+        self, db: Database, run_id: str, competitor: str | None = None, numbers: _Numbers | None = None
+    ) -> None:
         self.db = db
         self.run_id = run_id
         self.competitor = competitor
+        self._numbers = numbers or _Numbers()
         self._lock = threading.Lock()
-        self._count: int | None = None  # read from the run's steps so far at the first step
         self._open: dict[tuple[str | None, str], list[tuple[int, str]]] = {}
 
-    def started(self, call_id: str | None, name: str, args: dict[str, Any] | None, /) -> None:
-        self._start((call_id, name), tool_caption(name, args or {}))
+    def for_competitor(self, name: str) -> ToolSteps:
+        return ToolSteps(self.db, self.run_id, name, self._numbers)
 
-    def _start(self, key: tuple[str | None, str], caption: str) -> None:
+    def started(self, call_id: str | None, name: str, args: dict[str, Any] | None, /) -> None:
+        self.begin((call_id, name), tool_caption(name, args or {}))
+
+    def done(self, call_id: str | None, name: str, args: dict[str, Any] | None, result: Any, /) -> None:
+        self.end((call_id, name), _failed(result))
+
+    def begin(self, key: tuple[str | None, str], caption: str) -> None:
+        number = self._next_number()
+        if number is None:
+            return  # the step is not shown: its end then finds no open call either
         with self._lock:
-            if self._count is None:
-                self._count = self._last_number()
-            self._count += 1
-            number = self._count
             self._open.setdefault(key, []).append((number, caption))
         self._write(number, "tool_start", caption)
 
-    def _last_number(self) -> int:
-        try:
-            with self.db.connect() as conn:
-                row = conn.execute(
-                    "SELECT COALESCE(max(tool_call), 0) AS n FROM progress_events WHERE run_id = %s",
-                    (self.run_id,),
-                ).fetchone()
-        except Exception:
-            log.exception("run %s: could not read the progress steps so far", self.run_id)
-            return 0
-        return int(row["n"]) if row else 0
-
-    def step(self, caption: str) -> _CodeStep:
-        return _CodeStep(self, caption)
-
-    def done(self, call_id: str | None, name: str, args: dict[str, Any] | None, result: Any, /) -> None:
-        self._end((call_id, name), _failed(result))
-
-    def _end(self, key: tuple[str | None, str], failed: bool) -> None:
+    def end(self, key: tuple[str | None, str], failed: bool) -> None:
         with self._lock:
             calls = self._open.get(key)
             if not calls:
                 return
             number, caption = calls.pop(0)
         self._write(number, "tool_failed" if failed else "tool_done", caption)
+
+    def step(self, caption: str) -> CodeStep:
+        return CodeStep(self, caption)
+
+    def competitor_done(self, caption: str) -> None:
+        """This competitor's search has ended: `caption` says how ("Done", or why it was not checked)."""
+        if self.competitor is None:
+            return
+        try:
+            with self.db.connect() as conn:
+                _lock_run(conn, self.run_id)
+                conn.execute(
+                    "INSERT INTO progress_events (run_id, step, caption, competitor) "
+                    "VALUES (%s, 'competitor_done', %s, %s)",
+                    (self.run_id, caption, self.competitor),
+                )
+        except Exception:
+            log.exception("run %s: could not store the end of a competitor's search", self.run_id)
+
+    def _next_number(self) -> int | None:
+        with self._numbers.lock:
+            if self._numbers.last is None:
+                try:
+                    with self.db.connect() as conn:
+                        row = conn.execute(
+                            "SELECT COALESCE(max(tool_call), 0) AS n FROM progress_events WHERE run_id = %s",
+                            (self.run_id,),
+                        ).fetchone()
+                except Exception:
+                    log.exception("run %s: could not read the progress steps so far", self.run_id)
+                    return None
+                self._numbers.last = int(row["n"]) if row else 0
+            self._numbers.last += 1
+            return self._numbers.last
 
     def _write(self, number: int, step: ToolStep, caption: str) -> None:
         # Hermes drops a callback's error into its debug log, so it is logged here.
@@ -261,7 +306,7 @@ class ToolSteps:
             log.exception("run %s: could not store a progress step", self.run_id)
 
 
-class _CodeStep:
+class CodeStep:
     """One step the run's code takes itself (see `ToolSteps.step`)."""
 
     def __init__(self, steps: ToolSteps, caption: str) -> None:
@@ -273,12 +318,12 @@ class _CodeStep:
     def failed(self) -> None:
         self._failed = True
 
-    def __enter__(self) -> _CodeStep:
-        self.steps._start(self._key, self.caption)
+    def __enter__(self) -> CodeStep:
+        self.steps.begin(self._key, self.caption)
         return self
 
     def __exit__(self, kind: object, *_: object) -> None:
-        self.steps._end(self._key, self._failed or kind is not None)
+        self.steps.end(self._key, self._failed or kind is not None)
 
 
 def run_status(db: Database, *, session_id: str, run_id: str) -> str | None:
