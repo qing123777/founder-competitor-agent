@@ -38,8 +38,11 @@ const isWeb = (i: Item) => !i.proposed || i.proposed.origin === "web search";
 /* ------------------------------------------------------------------ the overlap map */
 
 const C = 200;
-/** Ring radius by tags shared: 3 → inner ring, 2 → middle, 1 or 0 → outer. */
-const RING: Record<number, number> = { 3: 72, 2: 124, 1: 172, 0: 172 };
+/** The rings' outer edges, outermost first: 1 or 0 shared, 2 shared, 3 shared. The "You" disc has radius 26. */
+const EDGES = [172, 124, 72];
+/** Where a dot sits, by tags shared: in the middle of its ring's band (26-72, 72-124, 124-172), never on an
+ * edge, so a 2-of-3 company cannot look like it is in the outer ring. */
+const RING: Record<number, number> = { 3: 49, 2: 98, 1: 148, 0: 148 };
 
 function place(items: Item[]) {
   const byRing = new Map<number, Item[]>();
@@ -75,7 +78,7 @@ function OverlapMap({
     <figure className="grid gap-3">
       <div className="relative mx-auto aspect-square w-full max-w-[420px]">
         <svg viewBox="0 0 400 400" aria-hidden="true" className="absolute inset-0 size-full select-none">
-          {[172, 124, 72].map((r, n) => (
+          {EDGES.map((r, n) => (
             <circle
               key={r}
               cx={C}
@@ -86,9 +89,9 @@ function OverlapMap({
             />
           ))}
           {[
-            { r: 172, text: "1 or 0 shared" },
-            { r: 124, text: "2 shared" },
-            { r: 72, text: "3 shared" },
+            { r: EDGES[0], text: "1 or 0 shared" },
+            { r: EDGES[1], text: "2 shared" },
+            { r: EDGES[2], text: "3 shared" },
           ].map(({ r, text }) => (
             <text
               key={r}

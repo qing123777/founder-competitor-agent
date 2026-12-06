@@ -16,6 +16,16 @@ const ARROW = {
   sentback: { symbol: "←", text: "Sent back to the main agent" },
 } as const;
 
+/** What a screen reader hears for the step the run is at. */
+const SAID_STEP: Record<ProgressEvent["step"] | "start", string> = {
+  start: "Starting: the main agent is reading the pricing pages.",
+  found: "The main agent is reading the pricing pages.",
+  handed: "The main agent is handing a claim to the evaluator agent.",
+  checking: "The evaluator agent is checking a quote on the saved page.",
+  sentback: "The evaluator agent sent a claim back to the main agent.",
+  labelled: "The evaluator agent labelled a claim.",
+};
+
 /* ------------------------------------------------------------------ the two characters */
 
 const stroke = {
@@ -182,6 +192,13 @@ function ProgressRow({ row, onOpen }: { row: Row; onOpen: () => void }) {
         )}
         <span className="min-w-0 truncate">
           {row.claim ? <span className="font-semibold text-ink-strong">{row.claim.company} · </span> : null}
+          {/* The plan and value, so two claims of one company with the same step do not look alike. */}
+          {row.claim ? (
+            <span className="text-ink-strong">
+              {row.claim.plan ? `${row.claim.plan}: ` : ""}
+              {row.claim.value_text} ·{" "}
+            </span>
+          ) : null}
           <span className={cn(row.current.step === "sentback" && "font-semibold text-ink-strong")}>
             {row.current.caption}
           </span>
@@ -278,7 +295,6 @@ export function RunProgress({
       <div className="grid gap-5 rounded-lg border border-border bg-card px-4 py-6 sm:px-8">
         <Stage rows={rows} done={done} onOpen={setOpenId} />
         <p
-          aria-live="polite"
           className={cn(
             "mx-auto min-h-6 max-w-[60ch] text-center text-[0.9375rem]",
             last?.step === "sentback" && !done ? "font-semibold text-ink-strong" : "text-foreground",
@@ -286,6 +302,9 @@ export function RunProgress({
         >
           {caption}
         </p>
+        {/* A screen reader hears the current step in plain words. The line depends on the step only, so it
+            changes (and is read out) when the step changes, not on every claim or count. */}
+        <output className="sr-only">{done ? "Run finished." : SAID_STEP[last?.step ?? "start"]}</output>
       </div>
 
       {rows.length ? (

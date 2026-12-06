@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { LabelTag } from "@/components/LabelTag";
+import { CiteButton, LabelLegend, LabelTag } from "@/components/LabelTag";
 import { cn } from "@/lib/utils";
 import { type Claim, getSavedPage } from "./api";
 import { CitationPanel } from "./CitationPanel";
@@ -22,9 +22,6 @@ function rowOf(c: Claim): Row {
 const SHOW_REASON = new Set(["unknown", "outdated", "conflicting"]);
 // In a cell, the current value comes first and an outdated one after it, as a note.
 const notesLast = (a: Claim, b: Claim) => Number(a.label === "outdated") - Number(b.label === "outdated");
-
-const citeButton =
-  "ml-1.5 rounded-sm px-1 font-mono text-xs tabular-nums text-muted-foreground underline decoration-line-strong underline-offset-2 transition-colors hover:bg-secondary hover:text-foreground hover:decoration-foreground aria-expanded:bg-brand aria-expanded:text-brand-foreground aria-expanded:no-underline cursor-pointer";
 
 interface Props {
   runId: string;
@@ -100,18 +97,14 @@ export function EvidenceMatrix({ runId, claims, loadSavedPage: load }: Props) {
                               >
                                 {c.value_text}
                               </span>
-                              <button
-                                type="button"
-                                className={citeButton}
-                                aria-label={`Citation ${c.citation}`}
-                                aria-expanded={openId === c.id}
-                                onClick={(e) => {
-                                  opener.current = e.currentTarget;
+                              <CiteButton
+                                n={c.citation}
+                                open={openId === c.id}
+                                onOpen={(button) => {
+                                  opener.current = button;
                                   setOpenId(c.id);
                                 }}
-                              >
-                                [{c.citation}]
-                              </button>
+                              />
                             </div>
                             <LabelTag label={c.label} />
                             {c.label === "conflicting" && c.founder_pick != null ? (
@@ -124,22 +117,13 @@ export function EvidenceMatrix({ runId, claims, loadSavedPage: load }: Props) {
                             {c.label && SHOW_REASON.has(c.label) ? (
                               <div className="max-w-[32ch] text-xs text-muted-foreground">{c.reason}</div>
                             ) : null}
-                            {c.replaced_by && byId.has(c.replaced_by) ? (
-                              <div className="text-xs text-muted-foreground">
-                                Replaced by
-                                <button
-                                  type="button"
-                                  className={citeButton}
-                                  aria-label={`Replaced by citation ${byId.get(c.replaced_by)?.citation}`}
-                                  onClick={(e) => {
-                                    opener.current = e.currentTarget;
-                                    setOpenId(c.replaced_by ?? null);
-                                  }}
-                                >
-                                  [{byId.get(c.replaced_by)?.citation}]
-                                </button>
-                              </div>
-                            ) : null}
+                            <ReplacedBy
+                              newer={c.replaced_by ? byId.get(c.replaced_by) : undefined}
+                              onOpen={(button, newer) => {
+                                opener.current = button;
+                                setOpenId(newer.id);
+                              }}
+                            />
                           </div>
                         ))}
                       </div>
@@ -151,7 +135,39 @@ export function EvidenceMatrix({ runId, claims, loadSavedPage: load }: Props) {
           </tbody>
         </table>
       </div>
+      <LabelLegend />
       {open ? <CitationPanel claim={open} loadSavedPage={loadSavedPage} onClose={close} /> : null}
     </>
+  );
+}
+
+/** Under an outdated value: the citation of the claim that replaces it, which opens that claim. */
+function ReplacedBy({
+  newer,
+  onOpen,
+}: {
+  newer: Claim | undefined;
+  onOpen: (opener: HTMLButtonElement, newer: Claim) => void;
+}) {
+  if (!newer) return null;
+  return (
+    <div className="text-xs text-muted-foreground">
+      Replaced by
+      <CiteButton
+        n={newer.citation}
+        label={`Replaced by citation ${newer.citation}`}
+        onOpen={(button) => onOpen(button, newer)}
+      />
+    </div>
+  );
+}
+
+/** The evidence matrix under its heading, as the run page and the review show it. */
+export function EvidenceSection(props: Props) {
+  return (
+    <section aria-label="Evidence matrix" className="grid grid-cols-1 gap-3">
+      <h2 className="text-base font-semibold text-ink-strong">Evidence matrix</h2>
+      <EvidenceMatrix {...props} />
+    </section>
   );
 }

@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { ProgressEvent, ProgressStep } from "./api";
+import type { Claim, ProgressEvent, ProgressStep } from "./api";
 import { RunProgress } from "./RunProgress";
 import { useRunProgress } from "./useRunProgress";
 
@@ -50,6 +50,46 @@ describe("RunProgress", () => {
 
     rerender(<RunProgress events={events} claims={[]} />);
     expect(screen.getByRole("img", { name: "Sent back to the main agent" }).textContent).toBe("←");
+  });
+
+  it("tells two claims of one company apart by their plan and value", () => {
+    const claim = (id: string, plan: string, value_text: string) =>
+      ({ id, company: "Tidio", plan, kind: "price", value_text }) as Claim;
+    render(
+      <RunProgress
+        events={[
+          ev("c1", "labelled", "Labelled verified", "verified"),
+          ev("c2", "labelled", "Labelled verified", "verified"),
+        ]}
+        claims={[claim("c1", "Starter", "$29 / month"), claim("c2", "Growth", "$59 / month")]}
+      />,
+    );
+    const [c1, c2] = screen.getAllByRole("listitem").map((li) => li.textContent);
+    expect(c1).toContain("Starter: $29 / month");
+    expect(c2).toContain("Growth: $59 / month");
+    expect(c1).not.toBe(c2);
+  });
+
+  it("tells a screen reader the current step in plain words, changing only when the step changes", () => {
+    const events = script(); // ..., c1 checking, c2 checking, c1 labelled, c2 sentback
+    const { container, rerender } = render(<RunProgress events={[]} claims={[]} />);
+    expect(container.querySelectorAll("[aria-live]")).toHaveLength(0);
+    const status = screen.getByRole("status");
+    expect(status.textContent).toBe("Starting: the main agent is reading the pricing pages.");
+
+    rerender(<RunProgress events={events.slice(0, 5)} claims={[]} />);
+    expect(status.textContent).toBe("The evaluator agent is checking a quote on the saved page.");
+    // A second claim at the same step leaves the line as it was, so nothing is read out again.
+    const node = status.firstChild;
+    rerender(<RunProgress events={events.slice(0, 6)} claims={[]} />);
+    expect(status.textContent).toBe("The evaluator agent is checking a quote on the saved page.");
+    expect(status.firstChild).toBe(node);
+    expect(status.textContent).not.toMatch(/\d/);
+
+    rerender(<RunProgress events={events} claims={[]} />);
+    expect(status.textContent).toBe("The evaluator agent sent a claim back to the main agent.");
+    rerender(<RunProgress events={events} claims={[]} done />);
+    expect(status.textContent).toBe("Run finished.");
   });
 
   it("opens a claim's steps when it is clicked", () => {

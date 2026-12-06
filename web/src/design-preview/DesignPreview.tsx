@@ -3,7 +3,7 @@
 import { type FormEvent, useMemo, useState } from "react";
 import { CompetitorProposal } from "@/CompetitorProposal";
 import { Composer } from "@/components/Composer";
-import { EvidenceMatrix } from "@/EvidenceMatrix";
+import { EvidenceMatrix, EvidenceSection } from "@/EvidenceMatrix";
 import { cn } from "@/lib/utils";
 import { RunReview } from "@/RunReview";
 import { LiveProgress } from "./LiveProgress";
@@ -115,7 +115,14 @@ function Review() {
         <h2 className="text-xl font-semibold tracking-tight text-ink-strong">Your review</h2>
         <p className="text-[0.8125rem] text-muted-foreground">{PRODUCT_DESCRIPTION}</p>
       </div>
-      <RunReview runId="preview" onOpenRun={() => {}} api={api} />
+      <RunReview
+        runId="preview"
+        onOpenRun={() => {}}
+        api={api}
+        claims={MATRIX_CLAIMS}
+        loadSavedPage={loadStubPage}
+        evidence={<EvidenceSection runId="preview" claims={MATRIX_CLAIMS} loadSavedPage={loadStubPage} />}
+      />
     </div>
   );
 }

@@ -56,6 +56,7 @@ Code tries each chain in order and moves on after an error or a used-up quota. E
 | Radix UI (`radix-ui`) | MIT | Accessible primitives under the shadcn components |
 | class-variance-authority, clsx, tailwind-merge | Apache-2.0, MIT, MIT | Class name helpers used by shadcn |
 | Lucide (`lucide-react`) | ISC | Icons |
+| react-markdown, remark-gfm | MIT, MIT | Follow-up answers as safe markdown (bold, lists, tables); raw HTML is never rendered |
 | Public Sans, JetBrains Mono (via Fontsource, self-hosted) | OFL-1.1 | UI font and data font |
 
 The two agent characters on the live progress view are our own inline SVG, drawn in code.

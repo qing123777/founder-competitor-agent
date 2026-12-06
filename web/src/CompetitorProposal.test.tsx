@@ -111,4 +111,22 @@ describe("CompetitorProposal", () => {
     expect(within(region).getByText("3 is the most per run.")).toBeTruthy();
     expect(confirmButton.disabled).toBe(false);
   });
+
+  it("places each dot inside its ring's band, not on a ring's edge", () => {
+    const { region } = setup();
+    // The map is 400 units wide with the centre at 200; rings end at 72 (3 shared), 124 (2) and 172 (1 or 0).
+    const radius = (name: RegExp) => {
+      const dot = within(region).getByRole("button", { name }) as HTMLButtonElement;
+      const pct = (v: string) => (Number.parseFloat(v) / 100) * 400;
+      const x = dot.style.left ? pct(dot.style.left) : 400 - pct(dot.style.right);
+      const y = pct(dot.style.top);
+      return Math.hypot(x - 200, y - 200);
+    };
+    const tidio = radius(/^Tidio, 2 of 3/);
+    expect(tidio).toBeGreaterThan(72 + 10);
+    expect(tidio).toBeLessThan(124 - 10);
+    const replydesk = radius(/^Replydesk, 1 of 3/);
+    expect(replydesk).toBeGreaterThan(124 + 10);
+    expect(replydesk).toBeLessThan(172 - 10);
+  });
 });

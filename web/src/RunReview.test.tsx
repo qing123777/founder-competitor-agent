@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { FollowUp, Review, ReviewCard, UnitPrice } from "./api";
+import type { Claim, FollowUp, Review, ReviewCard, UnitPrice } from "./api";
 import { type ReviewApi, RunReview } from "./RunReview";
 
 const followUp = (over: Partial<FollowUp>): FollowUp => ({
@@ -62,20 +62,44 @@ describe("RunReview", () => {
     expect(api.checkIn).toHaveBeenCalledWith("r1", null);
   });
 
-  it("stores a typed decision", async () => {
+  it("signs off with the typed decision in one click, so the text is never thrown away", async () => {
     const api = fakeApi({ checkpoint: null, followups: [], unit_prices: [], ranges: [] });
     render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
 
     const checkpoint = await screen.findByRole("region", { name: "Human checkpoint" });
-    const save = within(checkpoint).getByRole("button", { name: "Save my decision" }) as HTMLButtonElement;
-    expect(save.disabled).toBe(true);
+    // One sign-off action: no second button that could save without the decision.
+    expect(
+      within(checkpoint)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Go to it", "I've reviewed this"]);
     fireEvent.change(within(checkpoint).getByLabelText("Your decision (optional)"), {
       target: { value: "Per resolved ticket" },
     });
-    fireEvent.click(save);
+    fireEvent.click(within(checkpoint).getByRole("button", { name: "I've reviewed this" }));
 
     expect(await within(checkpoint).findByText("Per resolved ticket")).toBeTruthy();
     expect(api.checkIn).toHaveBeenCalledWith("r1", "Per resolved ticket");
+  });
+
+  it("changes a stored decision and signs off again with the new text", async () => {
+    const api = fakeApi({
+      checkpoint: { decision: "Per seat", reviewed_at: "2026-11-22T10:00:00Z" },
+      followups: [],
+      unit_prices: [],
+      ranges: [],
+    });
+    render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Change my decision" }));
+    const checkpoint = screen.getByRole("region", { name: "Human checkpoint" });
+    const box = within(checkpoint).getByLabelText("Your decision (optional)") as HTMLTextAreaElement;
+    expect(box.value).toBe("Per seat");
+    fireEvent.change(box, { target: { value: "Per resolved ticket" } });
+    fireEvent.click(within(checkpoint).getByRole("button", { name: "I've reviewed this" }));
+
+    expect(await screen.findByText("Per resolved ticket")).toBeTruthy();
+    expect(api.checkIn).toHaveBeenLastCalledWith("r1", "Per resolved ticket");
   });
 
   it("shows a stored checkpoint when the run is opened again", async () => {
@@ -100,10 +124,66 @@ describe("RunReview", () => {
     });
     fireEvent.click(within(box).getByRole("button", { name: "Ask" }));
 
-    expect(await within(box).findByText("Per seat on its Pro plan.")).toBeTruthy();
-    expect(within(box).getByText("[1]")).toBeTruthy();
+    // No claims are loaded here, so the citation stays a plain number after the answer.
+    expect(await within(box).findByText("Per seat on its Pro plan. [1]")).toBeTruthy();
     // Asked in the currency on screen, so a reply may quote the unit price the founder is reading (#38).
     expect(api.askFollowUp).toHaveBeenCalledWith("r1", "How does Fernly charge?", "USD");
+  });
+
+  it("renders an answer as markdown, with a copyable table and citations that open their source", async () => {
+    const claim: Claim = {
+      id: "c1",
+      company: "Fernly",
+      plan: "Pro",
+      kind: "price",
+      value_text: "$49 per seat / month",
+      quote: "$49 per seat / month",
+      label: "verified",
+      reason: null,
+      citation: 1,
+      support_check: null,
+      source: {
+        id: 7,
+        url: "https://fernly.example/pricing",
+        source_type: "official",
+        access_state: "readable",
+        read_at: "2026-11-22T09:30:00+00:00",
+        has_saved_page: true,
+      },
+    };
+    const api = fakeApi({
+      checkpoint: null,
+      followups: [
+        followUp({
+          answer:
+            "**Fernly** charges per seat [1].\n\n| Plan | Price |\n|---|---|\n| Pro | $49 |\n\n<b>raw</b>",
+          citations: [1, 2],
+        }),
+      ],
+      unit_prices: [],
+      ranges: [],
+    });
+    render(
+      <RunReview
+        runId="r1"
+        onOpenRun={() => {}}
+        api={api}
+        claims={[claim]}
+        loadSavedPage={async () => "Pro: $49 per seat / month"}
+      />,
+    );
+
+    const box = await screen.findByRole("region", { name: "Follow-up questions" });
+    expect(within(box).getByText("Fernly").tagName).toBe("STRONG");
+    const table = within(box).getByRole("table");
+    expect(within(table).getByRole("columnheader", { name: "Price" })).toBeTruthy();
+    expect(within(table).getByRole("cell", { name: "$49" })).toBeTruthy();
+    // Raw HTML is never rendered as HTML.
+    expect(box.querySelector("b")).toBeNull();
+    // [2] has no claim in this run, so it is a plain number; [1] opens the citation side panel.
+    expect(within(box).queryByRole("button", { name: "Citation 2" })).toBeNull();
+    fireEvent.click(within(box).getByRole("button", { name: "Citation 1" }));
+    expect(await screen.findByRole("dialog", { name: "Citation 1" })).toBeTruthy();
   });
 
   it("offers to open the new run a follow-up started", async () => {
@@ -157,6 +237,35 @@ describe("unit prices on the review", () => {
 
 describe("market price range on the review", () => {
   afterEach(cleanup);
+
+  it("puts the range and unit prices first, then the evidence, and the checkpoint after the review cards", async () => {
+    const api = fakeApi({
+      checkpoint: null,
+      followups: [],
+      unit_prices: [{ unit: "seat", prices: [unitPrice({ low: "29", high: "29" })] }],
+      ranges: [],
+      cards: [card()],
+    });
+    render(
+      <RunReview
+        runId="r1"
+        onOpenRun={() => {}}
+        api={api}
+        evidence={<section aria-label="Evidence matrix">matrix</section>}
+      />,
+    );
+
+    const prices = await screen.findByRole("region", { name: "Unit prices" });
+    const matrix = screen.getByRole("region", { name: "Evidence matrix" });
+    const cards = screen.getByText("1 value needs your judgment");
+    const checkpoint = screen.getByRole("region", { name: "Human checkpoint" });
+    const comesFirst = (a: Element, b: Element) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(comesFirst(prices, matrix)).toBe(true);
+    expect(comesFirst(matrix, cards)).toBe(true);
+    // In page order (a phone's order), nobody is asked to sign off before seeing the evidence.
+    expect(comesFirst(cards, checkpoint)).toBe(true);
+  });
 
   it("shows each range next to its group, with how many competitors it covers and the unknown ones", async () => {
     const api = fakeApi({

@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Composer } from "@/components/Composer";
-import { Shell } from "@/components/Shell";
+import { PageWidth, Shell } from "@/components/Shell";
 import { DesignPreview } from "@/design-preview/DesignPreview";
 import {
   answerQuestion,
@@ -15,8 +15,9 @@ import {
 import { CompetitorProposal } from "./CompetitorProposal";
 import { DirectionQuestion } from "./DirectionQuestion";
 import { Directory } from "./Directory";
-import { EvidenceMatrix } from "./EvidenceMatrix";
+import { EvidenceSection } from "./EvidenceMatrix";
 import { ProposalSteps } from "./ProposalSteps";
+import { RunFailed } from "./RunFailed";
 import { RunHistory } from "./RunHistory";
 import { RunProgress } from "./RunProgress";
 import { RunReview } from "./RunReview";
@@ -50,14 +51,19 @@ export function App() {
   return (
     <Shell
       nav={[
-        { href: "#/", label: "New run", current: page !== "directory" },
+        // "New run" is the current page only on the start page, not while a past run is open.
+        { href: "#/", label: "New run", current: page === "run" && runId === null },
         { href: DIRECTORY, label: "Company directory", current: page === "directory" },
       ]}
     >
       {page === "directory" ? (
-        <Directory />
+        <PageWidth>
+          <Directory />
+        </PageWidth>
       ) : page === "preview" ? (
-        <DesignPreview hash={hash} />
+        <PageWidth>
+          <DesignPreview hash={hash} />
+        </PageWidth>
       ) : (
         <RunHistory currentId={runId} onOpen={openRun}>
           {/* A fresh page per run, so opening one from the history shows what a reload of it shows. */}
@@ -144,6 +150,9 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
     }
   };
   const labelledClaims = current?.claims.filter((c) => c.label !== null) ?? [];
+  const matrix = current ? (
+    <EvidenceSection runId={current.id} claims={running ? labelledClaims : current.claims} />
+  ) : null;
 
   return (
     <div className="flex flex-1 flex-col gap-8">
@@ -176,10 +185,11 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
       {status === "awaiting_confirmation" && current?.proposal ? (
         <CompetitorProposal key={current.id} proposal={current.proposal} onConfirm={confirm} />
       ) : null}
-      {status === "failed" ? (
-        <p role="alert" className="text-sm text-destructive">
-          The run failed: {current?.error}
-        </p>
+      {status === "failed" && current ? (
+        <RunFailed
+          reason={current.error ?? null}
+          onRetry={async () => openRun(await startRun(current.product_description))}
+        />
       ) : null}
       {running || events.length > 0 ? (
         <RunProgress events={events} claims={current?.claims ?? []} done={finished} />
@@ -191,16 +201,14 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
           onAnswer={answer}
         />
       ) : null}
-      {current && searching && (!running || labelledClaims.length > 0) ? (
-        <section aria-label="Evidence matrix" className="grid gap-3">
-          <h2 className="text-base font-semibold text-ink-strong">Evidence matrix</h2>
-          <EvidenceMatrix runId={current.id} claims={running ? labelledClaims : current.claims} />
-        </section>
-      ) : null}
+      {current && searching && (!running || labelledClaims.length > 0) && !finished ? matrix : null}
       {current && finished ? (
+        // At the end the review puts the market range and unit prices above the matrix (decided by the owner).
         <RunReview
           runId={current.id}
           onOpenRun={openRun}
+          claims={current.claims}
+          evidence={matrix}
           onCardAnswered={(card) => {
             const ids = new Set(card.sides.flatMap((s) => s.claim_ids));
             setRun((r) =>
