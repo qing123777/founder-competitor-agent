@@ -9,7 +9,11 @@ for; this page adds the run's path through them, the tests, and the Hermes code 
 2. `runs.py` `RunService.start` → `_propose` → `agent.find_competitors` (main agent proposes, `proposal.py`
    ranks; each of its tool calls streams as a step with no claim: Hermes' tool callbacks → `progress.ToolSteps`,
    captions from `progress.tool_caption`, #32). The founder confirms: `RunService.confirm` → `_execute`.
-3. `_execute` → `_search_and_check` per competitor. That one method holds the run's core as nested functions:
+3. `_execute` → `_search_and_check` per competitor. Its steps stream live like the proposal's, before any claim
+   exists (#41): `progress.ToolSteps(..., competitor=name)` gets the main agent's tool calls, and its `step()`
+   wraps what code does itself (opening the pricing page, reading it); every step and claim event carries
+   its `competitor`, and tool calls are numbered across the run. That one method holds the run's core as
+   nested functions:
    `read` (fetch and save a page: `fetching.py`, `pages.py`), `record` (store a claim), `hand` / `check`
    (evaluator agent: `evaluator.py` support check), `run_agents` (calls `agent.find_and_check_claims`),
    `cross_check` (`crosscheck.py`). Then `_settle`, `_evidence` and the labels (`labels.py`).
@@ -52,10 +56,12 @@ src/pricing_agent/nli_server.py`, then `NLI_URL=http://127.0.0.1:8765`.
   fixture pages), `settings`, and the API helpers `start_run`, `propose`, `confirm`, `read_progress`.
 - One test file per feature, named after it: `test_run.py` (the main flow), `test_proposal.py`,
   `test_direction_questions.py`, `test_crosscheck.py`, `test_plan_includes.py`, `test_progress.py`, `test_proposal_progress.py`,
-  `test_checkpoint.py`, `test_limits.py`, `test_llm_pace.py`, `test_run_providers.py`, `test_e2e.py`
+  `test_search_progress.py`, `test_checkpoint.py`, `test_limits.py`, `test_llm_pace.py`, `test_run_providers.py`, `test_e2e.py`
   (Playwright), `test_text_fragments.py` (Playwright: the live page links from `web/src/citation.ts` match in
   Chromium).
-- Frontend: each `web/src/X.tsx` has `X.test.tsx` beside it. `web/src/design-preview/` is the stub-data preview
+- Frontend: each `web/src/X.tsx` has `X.test.tsx` beside it. The run page's live progress (#41) is
+  `RunProgress.tsx` (the pipeline stage) over `pipeline.ts` (pure: where each fact slip is, each
+  competitor's step, what each agent does now), with `AgentAvatar.tsx` and `useGlide.ts` (the slips' motion). `web/src/design-preview/` is the stub-data preview
   at `#/design-preview/<screen>`, useful for screenshots without a backend.
 
 ## Hermes
@@ -69,7 +75,7 @@ All our Hermes calls are in `src/pricing_agent/agent.py` (and `llm_chain.py` for
 | We use | In Hermes | For |
 |---|---|---|
 | `AIAgent(fallback_model=..., status_callback=...)` | `run_agent.py` | The agents; the LLM fallback chain |
-| `AIAgent(tool_start_callback=..., tool_complete_callback=...)` | `run_agent.py` | The proposal's live steps (#32): called as `(call_id, name, args)` and `(call_id, name, args, result)`; `agent.ToolSink` writes this shape down, `progress.ToolSteps` implements it |
+| `AIAgent(tool_start_callback=..., tool_complete_callback=...)` | `run_agent.py` | The main agent's live steps while it proposes (#32) and while it searches and checks (#41): called as `(call_id, name, args)` and `(call_id, name, args, result)`; `agent.ToolSink` writes this shape down, `progress.ToolSteps` implements it |
 | `registry.register(...)` | `tools/registry.py` | Our tools: `record_claim`, `read_page`, `ask_founder`, ... |
 | `delegate_task` | `tools/delegate_tool.py` | Spawning an evaluator agent |
 | `has_live_for_session`, `interrupt_for_session` | `tools/async_delegation.py` | Waiting for and stopping evaluator agents |
