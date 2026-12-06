@@ -98,5 +98,9 @@ class VisitorLimit:
         with self.db.connect() as conn:
             row = conn.execute("SELECT count(*) AS n FROM followups WHERE run_id = %s", (run_id,)).fetchone()
         if row is not None and row["n"] >= FOLLOWUPS_PER_RUN:
-            return f"This demo allows {FOLLOWUPS_PER_RUN} follow-up questions per run, {TRY_TOMORROW}"
+            # A day's wait gives this run no more questions; a new run (if the visitor has one left) does.
+            return (
+                f"This demo allows {FOLLOWUPS_PER_RUN} follow-up questions per run, so its free model quotas "
+                "last for everyone. Start a new run to ask more."
+            )
         return None
