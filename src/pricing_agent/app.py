@@ -154,7 +154,11 @@ def create_app(settings: Settings) -> FastAPI:
         rates=Rates(db, settings.rates_url),
     )
     kb = KnowledgeBase(db)
-    visitor_limit = VisitorLimit(db, settings.runs_per_visitor_per_day)
+    # Without a set secret, address hashes last only until the next restart; the per-visitor count stays.
+    secret = (
+        settings.visitor_hash_secret.encode() if settings.visitor_hash_secret else secrets.token_bytes(32)
+    )
+    visitor_limit = VisitorLimit(db, settings.runs_per_visitor_per_day, secret)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -192,16 +196,20 @@ def create_app(settings: Settings) -> FastAPI:
     @app.post("/api/runs", status_code=201)
     def start_run(body: StartRun, request: Request) -> dict[str, str]:
         # Behind the host's proxy, uvicorn's --proxy-headers puts the visitor's address in request.client.
-        ip = request.client.host if request.client else ""
-        if refusal := visitor_limit.take(request.state.session_id, ip):
-            raise HTTPException(status_code=429, detail=refusal)
-        if isinstance(nli, HttpNLI):  # a hosted NLI service sleeps when idle: start it while the run proposes
-            threading.Thread(target=nli.wake, daemon=True).start()
-        run_id = runs.start(
-            session_id=request.state.session_id,
-            product_description=body.product_description,
-            competitor_url=body.competitor_url,
-        )
+        taken = visitor_limit.take(request.state.session_id, request.client.host if request.client else None)
+        if taken.refusal:
+            raise HTTPException(status_code=429, detail=taken.refusal)
+        try:
+            run_id = runs.start(
+                session_id=request.state.session_id,
+                product_description=body.product_description,
+                competitor_url=body.competitor_url,
+            )
+        except BaseException:
+            visitor_limit.refund(taken)
+            raise
+        # A hosted NLI service sleeps when idle: start it while the run proposes competitors.
+        threading.Thread(target=nli.wake, daemon=True).start()
         return {"id": run_id}
 
     @app.get("/api/runs")
@@ -319,6 +327,11 @@ def create_app(settings: Settings) -> FastAPI:
     @app.post("/api/runs/{run_id}/followups", status_code=201)
     def ask(run_id: str, body: FollowUp, request: Request) -> dict:
         sid = request.state.session_id
+        # Another visitor's run is refused as not found by `ask` below, never by the limit.
+        if progress.run_status(db, session_id=sid, run_id=run_id) is not None and (
+            refusal := visitor_limit.followup_refusal(run_id)
+        ):
+            raise HTTPException(status_code=429, detail=refusal)
         try:
             return _after_run(
                 lambda: checkpoints.ask(

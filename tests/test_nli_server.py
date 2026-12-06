@@ -50,6 +50,12 @@ def test_scoring_without_the_key_is_refused(nli_url: str) -> None:
     assert httpx.post(nli_url, json={"inputs": {"text": "a", "text_pair": "b"}}).status_code == 401
 
 
+def test_a_key_with_non_ascii_characters_is_refused_not_a_crash(nli_url: str) -> None:
+    body = {"inputs": {"text": "a", "text_pair": "b"}}
+    res = httpx.post(nli_url, json=body, headers={b"Authorization": "Bearer clé-ü".encode()})
+    assert res.status_code == 401
+
+
 @pytest.mark.parametrize(
     "body",
     [{"inputs": {"text": "a"}}, {"inputs": {"text": 1, "text_pair": "b"}}, {"wrong": 1}],

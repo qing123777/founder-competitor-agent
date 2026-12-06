@@ -33,6 +33,8 @@ class Settings:
     # Runs one visitor may start in 24 hours on the hosted demo (visitor_limit.py). None: no limit.
     # From the environment: RUNS_PER_VISITOR_PER_DAY.
     runs_per_visitor_per_day: int | None = None
+    # Secret for the HMAC that stores a visitor's address (VISITOR_HASH_SECRET). None: a random one per start.
+    visitor_hash_secret: str | None = field(default=None, repr=False)
     # Seed file that rebuilds the knowledge base at every start. None leaves it empty.
     knowledge_seed: Path | None = None
     # Provider chains (see provider_config.py). Keys come only from the server's environment.
@@ -94,6 +96,7 @@ class Settings:
             secure_cookies=os.environ.get("SECURE_COOKIES") == "1",
             nli_url=os.environ.get("NLI_URL") or None,
             nli_api_key=os.environ.get("NLI_API_KEY") or None,
+            visitor_hash_secret=os.environ.get("VISITOR_HASH_SECRET") or None,
             runs_per_visitor_per_day=int(limit)
             if (limit := os.environ.get("RUNS_PER_VISITOR_PER_DAY"))
             else None,

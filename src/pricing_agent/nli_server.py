@@ -4,8 +4,9 @@ GET answers "ready": the app sends one when a run starts, to wake a hosted copy 
 
 The model is `cross-encoder/nli-deberta-v3-small` (Apache-2.0) in ONNX form, 8-bit
 (`Xenova/nli-deberta-v3-small`, `onnx/model_uint8.onnx`), run by onnxruntime on the CPU with no PyTorch, so
-the service fits a 512 MB free host (about 360 MB measured; #16). Its scores stay within 0.05 of the
-full-precision model on our pricing pairs.
+the service fits a 512 MB free host. Measured on 2026-12-05 (issue #16 comments): 346 MB of RAM for this
+server on a Windows laptop, and entailment scores within 0.03 of the full-precision ONNX model on 5 pricing
+pairs. Five pairs is a spot check, not an evaluation.
 
 The deployed copy runs from `nli.Dockerfile`, apart from the app. Locally, start it and set
 NLI_URL=http://127.0.0.1:8765 in .env (`-P` keeps this folder off the import path: its `numbers.py` would
@@ -84,9 +85,9 @@ def handler(classify: Classify, api_key: str | None) -> type[BaseHTTPRequestHand
             self._send(200, {"status": "ready"})
 
         def do_POST(self) -> None:  # noqa: N802 (http.server's name)
-            if api_key and not hmac.compare_digest(
-                self.headers.get("Authorization", ""), f"Bearer {api_key}"
-            ):
+            # As bytes: compare_digest refuses a str with non-ASCII characters, which a caller can send.
+            given = self.headers.get("Authorization", "").encode("utf-8", "replace")
+            if api_key and not hmac.compare_digest(given, f"Bearer {api_key}".encode()):
                 self._send(401, {"error": "missing or wrong key"})
                 return
             try:

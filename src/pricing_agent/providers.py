@@ -119,6 +119,10 @@ class NLI(Protocol):
         """Probability, from 0 to 1, that the premise (the quote) supports the hypothesis (the claim)."""
         ...
 
+    def wake(self) -> None:
+        """Start a provider that sleeps when idle, before a run needs it. Never raises."""
+        ...
+
 
 class HttpNLI:
     """An NLI model behind HTTP, in the Hugging Face text-classification format: it takes
@@ -163,3 +167,6 @@ class NoNLI:
 
     def entailment(self, premise: str, hypothesis: str) -> float:
         raise NLIError("No NLI provider is configured.")
+
+    def wake(self) -> None:
+        pass
