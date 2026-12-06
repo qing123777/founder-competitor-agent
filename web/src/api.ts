@@ -145,8 +145,17 @@ export async function startRun(productDescription: string): Promise<string> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ product_description: productDescription }),
   });
+  await throwIfLimited(res);
   if (!res.ok) throw new Error(`Could not start the run (${res.status}).`);
   return (await res.json()).id;
+}
+
+/** The hosted demo's limits (#16: runs per visitor a day, follow-ups per run) answer 429 with the reason in
+ * words to show. */
+async function throwIfLimited(res: Response): Promise<void> {
+  if (res.status !== 429) return;
+  const detail = (await res.json().catch(() => null))?.detail;
+  throw new Error(typeof detail === "string" ? detail : "This demo's daily limit is reached.");
 }
 
 /** Confirm the competitor list (as proposed or edited); the price search starts. */
@@ -349,6 +358,7 @@ export async function askFollowUp(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ message, currency: currency ?? null }),
   });
+  await throwIfLimited(res);
   if (!res.ok) throw new Error(`Could not send your question (${res.status}).`);
   return res.json();
 }

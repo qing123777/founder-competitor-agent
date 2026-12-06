@@ -19,4 +19,7 @@ COPY --from=web /web/dist ./web/dist
 COPY data/knowledge_base/seed.json ./data/knowledge_base/seed.json
 ENV WEB_DIST=/app/web/dist HERMES_HOME=/app/.hermes-home PORT=8000 KNOWLEDGE_SEED=/app/data/knowledge_base/seed.json
 EXPOSE 8000
-CMD ["sh", "-c", "uv run --no-dev uvicorn --factory pricing_agent.main:build --host 0.0.0.0 --port $PORT"]
+# --proxy-headers: behind the host's proxy, the visitor's address (for the run limit per visitor, #16)
+# comes from X-Forwarded-For. A visitor who fakes that header and clears cookies starts a fresh count:
+# good enough for a demo. The NLI model runs apart, from nli.Dockerfile.
+CMD ["sh", "-c", "uv run --no-dev uvicorn --factory pricing_agent.main:build --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips '*'"]

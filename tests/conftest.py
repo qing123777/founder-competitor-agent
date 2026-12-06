@@ -525,12 +525,19 @@ class FakeNLI:
     entailment: Callable[[str, str], float] = lambda premise, hypothesis: 0.97
     before_answer: Callable[[], None] = lambda: None
     requests: list[dict] = field(default_factory=list)
+    wakes: int = 0  # GET requests: the app waking the NLI service before it needs it
 
 
 def _nli_handler_for(nli: FakeNLI) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args: object) -> None:
             pass
+
+        def do_GET(self) -> None:
+            nli.wakes += 1
+            self.send_response(200)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
 
         def do_POST(self) -> None:
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
