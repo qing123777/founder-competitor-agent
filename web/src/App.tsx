@@ -17,6 +17,7 @@ import { DirectionQuestion } from "./DirectionQuestion";
 import { Directory } from "./Directory";
 import { EvidenceMatrix } from "./EvidenceMatrix";
 import { ProposalSteps } from "./ProposalSteps";
+import { RunFailed } from "./RunFailed";
 import { RunHistory } from "./RunHistory";
 import { RunProgress } from "./RunProgress";
 import { RunReview } from "./RunReview";
@@ -183,10 +184,11 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
       {status === "awaiting_confirmation" && current?.proposal ? (
         <CompetitorProposal key={current.id} proposal={current.proposal} onConfirm={confirm} />
       ) : null}
-      {status === "failed" ? (
-        <p role="alert" className="text-sm text-destructive">
-          The run failed: {current?.error}
-        </p>
+      {status === "failed" && current ? (
+        <RunFailed
+          reason={current.error ?? null}
+          onRetry={async () => openRun(await startRun(current.product_description))}
+        />
       ) : null}
       {running || events.length > 0 ? (
         <RunProgress events={events} claims={current?.claims ?? []} done={finished} />
