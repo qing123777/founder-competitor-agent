@@ -70,14 +70,26 @@ describe("RunProgress", () => {
     expect(c1).not.toBe(c2);
   });
 
-  it("tells a screen reader only the current state in one short line, not every event", () => {
-    const { container, rerender } = render(<RunProgress events={script()} claims={[]} />);
+  it("tells a screen reader the current step in plain words, changing only when the step changes", () => {
+    const events = script(); // ..., c1 checking, c2 checking, c1 labelled, c2 sentback
+    const { container, rerender } = render(<RunProgress events={[]} claims={[]} />);
     expect(container.querySelectorAll("[aria-live]")).toHaveLength(0);
     const status = screen.getByRole("status");
-    expect(status.textContent).toBe("Reading pricing pages: 1 of 2 claims labelled.");
+    expect(status.textContent).toBe("Starting: the main agent is reading the pricing pages.");
 
-    rerender(<RunProgress events={script()} claims={[]} done />);
-    expect(screen.getByRole("status").textContent).toBe("Run finished: 1 of 2 claims labelled.");
+    rerender(<RunProgress events={events.slice(0, 5)} claims={[]} />);
+    expect(status.textContent).toBe("The evaluator agent is checking a quote on the saved page.");
+    // A second claim at the same step leaves the line as it was, so nothing is read out again.
+    const node = status.firstChild;
+    rerender(<RunProgress events={events.slice(0, 6)} claims={[]} />);
+    expect(status.textContent).toBe("The evaluator agent is checking a quote on the saved page.");
+    expect(status.firstChild).toBe(node);
+    expect(status.textContent).not.toMatch(/\d/);
+
+    rerender(<RunProgress events={events} claims={[]} />);
+    expect(status.textContent).toBe("The evaluator agent sent a claim back to the main agent.");
+    rerender(<RunProgress events={events} claims={[]} done />);
+    expect(status.textContent).toBe("Run finished.");
   });
 
   it("opens a claim's steps when it is clicked", () => {

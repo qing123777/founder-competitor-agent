@@ -16,6 +16,16 @@ const ARROW = {
   sentback: { symbol: "←", text: "Sent back to the main agent" },
 } as const;
 
+/** What a screen reader hears for the step the run is at. */
+const SAID_STEP: Record<ProgressEvent["step"] | "start", string> = {
+  start: "Starting: the main agent is reading the pricing pages.",
+  found: "The main agent is reading the pricing pages.",
+  handed: "The main agent is handing a claim to the evaluator agent.",
+  checking: "The evaluator agent is checking a quote on the saved page.",
+  sentback: "The evaluator agent sent a claim back to the main agent.",
+  labelled: "The evaluator agent labelled a claim.",
+};
+
 /* ------------------------------------------------------------------ the two characters */
 
 const stroke = {
@@ -292,11 +302,9 @@ export function RunProgress({
         >
           {caption}
         </p>
-        {/* A screen reader hears only where the run stands, in one short line, not every move of every
-            claim. */}
-        <output className="sr-only">
-          {done ? "Run finished" : "Reading pricing pages"}: {labelled} of {rows.length} claims labelled.
-        </output>
+        {/* A screen reader hears the current step in plain words. The line depends on the step only, so it
+            changes (and is read out) when the step changes, not on every claim or count. */}
+        <output className="sr-only">{done ? "Run finished." : SAID_STEP[last?.step ?? "start"]}</output>
       </div>
 
       {rows.length ? (
