@@ -1,0 +1,430 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Three ways to show the main agent and the evaluator agent working during a run,
+     switchable with ?variant=A|B|C and the floating bar. Stub data, no backend. Open the file in a browser. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent hand-off prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:oklch(0.995 0.002 262);--fg:oklch(0.21 0.02 262);--ink:oklch(0.17 0.03 262);--card:#fff;
+  --muted:oklch(0.975 0.006 262);--muted-fg:oklch(0.47 0.03 262);--border:oklch(0.91 0.01 262);
+  --line:oklch(0.78 0.015 262);--brand:oklch(0.49 0.2 262);--brand-soft:oklch(0.965 0.02 262);
+  --brand-ink:oklch(0.42 0.18 262);--conflict:oklch(0.47 0.11 65);--conflict-tint:oklch(0.96 0.04 85);
+  --hl:oklch(0.92 0.12 95);--hl-edge:oklch(0.7 0.14 85);--ease:cubic-bezier(0.16,1,0.3,1);
+  --sans:"Public Sans",ui-sans-serif,system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans);font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit}
+.mono{font-family:var(--mono)}
+.muted{color:var(--muted-fg)}
+.wrap{max-width:1240px;margin:0 auto;padding:28px 24px 120px}
+h1{font-size:20px;font-weight:600;letter-spacing:-0.01em;margin:0;color:var(--ink)}
+.sub{font-size:13px;color:var(--muted-fg);margin:2px 0 0}
+.card{background:var(--card);border:1px solid var(--border);border-radius:8px}
+
+/* avatars: three plain styles, picked from the bar */
+.av{--s:40px;width:var(--s);height:var(--s);border-radius:50%;display:inline-grid;place-items:center;flex:none;position:relative;transition:box-shadow .25s var(--ease)}
+.av svg{width:55%;height:55%}
+.av .g,.av .l,.av .m{display:none}
+body[data-avatar="glyph"] .av{background:var(--ink);color:#fff} body[data-avatar="glyph"] .av .g{display:block}
+body[data-avatar="letter"] .av{background:var(--muted);color:var(--ink);border:1px solid var(--border);font-weight:600;font-size:calc(var(--s)*.42)} body[data-avatar="letter"] .av .l{display:block}
+body[data-avatar="mark"] .av{background:#fff;color:var(--ink);border:1.5px solid var(--ink)} body[data-avatar="mark"] .av .m{display:block}
+body[data-avatar="mark"] .av.eval{border-radius:30%}
+.av.busy{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--brand)}
+.av.busy::after{content:"";position:absolute;inset:-7px;border-radius:inherit;border:2px solid var(--brand);opacity:.6;animation:ping 1.6s var(--ease) infinite}
+@keyframes ping{from{transform:scale(.9);opacity:.6}to{transform:scale(1.25);opacity:0}}
+
+/* labels: fill + border + icon + name, never colour alone */
+.tag{display:inline-flex;align-items:center;gap:4px;border-radius:4px;padding:1px 6px;font-size:11px;font-weight:600;line-height:18px;white-space:nowrap;border:1px solid var(--ink)}
+.tag svg{width:11px;height:11px}
+.tag.verified{background:var(--ink);color:#fff}
+.tag.company-claimed{background:#fff;color:var(--ink)}
+.tag.outdated{background:var(--muted);color:var(--muted-fg);border-color:var(--line)}
+.tag.conflicting{background:var(--conflict-tint);color:var(--conflict);border-color:var(--conflict)}
+.tag.unknown{background:#fff;color:var(--muted-fg);border:1px dashed var(--line)}
+.tag.checking{background:#fff;color:var(--muted-fg);border-color:var(--border)}
+.tag.checking svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.stamp-in{animation:stamp .42s var(--ease)}
+@keyframes stamp{0%{transform:scale(2.2) rotate(-8deg);opacity:0}60%{transform:scale(.92) rotate(-3deg);opacity:1}100%{transform:scale(1) rotate(-3deg)}}
+
+/* a claim slip */
+.slip{background:#fff;border:1px solid var(--border);border-radius:6px;padding:7px 9px;box-shadow:0 4px 14px -8px oklch(0 0 0/.25);cursor:pointer;width:200px;font-size:12px;line-height:1.35;text-align:left;display:block}
+.slip:hover{border-color:var(--line)}
+.slip:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.slip .co{font-weight:600;color:var(--ink)}
+.slip .val{font-size:13px;font-weight:600;color:var(--ink);margin-top:2px}
+.slip .lab{margin-top:5px;min-height:20px;display:flex;gap:6px;align-items:center}
+.slip.back{border-style:dashed;border-color:var(--ink)}
+.slip .why{font-size:11px;color:var(--fg);margin-top:4px;border-top:1px dashed var(--line);padding-top:4px}
+.slip.out .val{text-decoration:line-through;color:var(--muted-fg)}
+
+/* steps per competitor */
+.comps{display:flex;gap:10px;flex-wrap:wrap}
+.comp{flex:1;min-width:200px;padding:10px 12px}
+.comp .nm{font-weight:600;color:var(--ink);font-size:14px;display:flex;justify-content:space-between}
+.comp .st{font-size:12px;color:var(--muted-fg)}
+.dots{display:flex;gap:4px;margin:6px 0 4px}
+.dots i{flex:1;height:4px;border-radius:2px;background:var(--border)}
+.dots i.on{background:var(--ink)} .dots i.now{background:var(--brand)}
+.comp.now{border-color:var(--brand)}
+
+/* the floating prototype bar (not part of the design) */
+.bar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#111;color:#fff;border-radius:999px;padding:6px 8px;display:flex;align-items:center;gap:6px;box-shadow:0 10px 30px -8px #0008;font-size:13px;z-index:50;white-space:nowrap}
+.bar button{background:transparent;border:0;color:#fff;padding:5px 9px;border-radius:999px;cursor:pointer}
+.bar button:hover{background:#ffffff1f} .bar button.on{background:#fff;color:#111}
+.bar .sep{width:1px;height:18px;background:#ffffff33;margin:0 2px}
+.bar .vn{min-width:170px;text-align:center;font-weight:600}
+
+/* side panel: the source of a claim */
+.scrim{position:fixed;inset:0;background:oklch(0 0 0/.12);opacity:0;pointer-events:none;transition:opacity .2s}
+.scrim.open{opacity:1;pointer-events:auto}
+.panel{position:fixed;top:0;right:0;height:100%;width:min(420px,100%);background:#fff;border-left:1px solid var(--border);box-shadow:-12px 0 32px -16px #0004;transform:translateX(100%);transition:transform .22s var(--ease);z-index:40;padding:22px;overflow:auto}
+.panel.open{transform:none}
+.panel h2{font-size:16px;margin:0 0 4px;color:var(--ink)}
+.page{background:var(--muted);border:1px solid var(--border);border-radius:6px;padding:14px;font-size:13px;margin-top:14px}
+mark{background:var(--hl);box-shadow:inset 0 -2px var(--hl-edge);color:var(--ink);padding:0 2px}
+.x{float:right;border:1px solid var(--border);background:#fff;border-radius:6px;padding:2px 8px;cursor:pointer}
+
+.done-banner{display:none;margin:14px 0 0;padding:12px 14px;border:1px solid var(--ink);border-radius:8px;background:#fff;font-size:14px;align-items:center;gap:10px}
+.done-banner.show{display:flex}
+.done-banner b{color:var(--ink)}
+.btn{background:var(--brand);color:#fff;border:0;border-radius:6px;padding:7px 12px;font-weight:600;cursor:pointer;margin-left:auto}
+
+/* ---------- A: two lanes ---------- */
+.A-head{display:grid;grid-template-columns:1fr 120px 1fr;gap:0;position:sticky;top:0;background:var(--bg);z-index:5;padding:12px 0;border-bottom:1px solid var(--border)}
+.A-who{display:flex;gap:10px;align-items:center}
+.A-who.r{justify-content:flex-end;text-align:right}
+.A-who .n{font-weight:600;color:var(--ink)} .A-who .d{font-size:12px;color:var(--muted-fg);max-width:330px}
+.A-mid{text-align:center;align-self:center;font-size:12px}
+.A-feed{position:relative;height:540px;overflow:auto;padding:12px 0 40px;scroll-behavior:smooth}
+.A-lanes{position:relative}
+.A-lanes::before,.A-lanes::after{content:"";position:absolute;top:0;bottom:0;width:calc(50% - 60px);background:oklch(0.985 0.004 262);border-radius:10px}
+.A-lanes::before{left:0}.A-lanes::after{right:0}
+.A-row{position:relative;z-index:1;display:grid;grid-template-columns:1fr 120px 1fr;align-items:center;min-height:38px;margin:4px 0;animation:drop .3s var(--ease)}
+@keyframes drop{from{opacity:0;transform:translateY(8px)}}
+.A-note{font-size:13px;padding:6px 12px;display:flex;gap:8px;align-items:center}
+.A-note.r{grid-column:3}
+.A-note .t{font-size:11px;color:var(--muted-fg);font-family:var(--mono);margin-left:auto}
+.A-hand{grid-column:1/4;display:flex;align-items:center;justify-content:center;gap:12px}
+.A-hand .arrow{font-size:11px;color:var(--brand-ink);font-weight:600;display:flex;align-items:center;gap:6px}
+.A-hand .ln{width:60px;height:1.5px;background:var(--brand)}
+.A-hand.back .arrow{color:var(--ink)} .A-hand.back .ln{background:none;border-top:1.5px dashed var(--ink)}
+.A-row.go .slip{animation:goR .7s var(--ease)} .A-row.ret .slip{animation:goL .7s var(--ease)}
+@keyframes goR{from{transform:translateX(-160px);opacity:.2}} @keyframes goL{from{transform:translateX(160px);opacity:.2}}
+
+/* ---------- B: live map ---------- */
+.B-grid{display:grid;grid-template-columns:1fr 300px;gap:16px;margin-top:16px}
+.B-map{position:relative;height:420px;overflow:hidden}
+.B-map>svg{position:absolute;inset:0;width:100%;height:100%}
+.B-node{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:6px;width:130px;text-align:center}
+.B-node .n{font-size:13px;font-weight:600;color:var(--ink)}
+.B-node .box{width:64px;height:64px;border-radius:16px;border:1.5px solid var(--line);background:#fff;display:grid;place-items:center;transition:box-shadow .25s,border-color .25s}
+.B-node .box svg{width:30px;height:30px}
+.B-node .box.busy{border-color:var(--brand);box-shadow:0 0 0 4px var(--brand-soft)}
+.B-node .av{--s:58px}
+.bubble{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);background:#fff;border:1px solid var(--border);border-radius:10px;padding:6px 10px;font-size:12px;width:200px;box-shadow:0 6px 18px -10px #0005;opacity:0;transition:opacity .2s}
+.bubble.show{opacity:1}
+.bubble::after{content:"";position:absolute;top:100%;left:50%;margin-left:-6px;border:6px solid transparent;border-top-color:var(--border)}
+.cnt{font-family:var(--mono);font-size:11px;fill:var(--muted-fg)}
+.cnt-b{font-family:var(--mono);font-size:11px;background:#fff;border:1px solid var(--border);border-radius:999px;padding:1px 7px;position:absolute;transform:translate(-50%,-50%);color:var(--ink)}
+.B-side .card{padding:14px;margin-bottom:12px}
+.kv{display:flex;justify-content:space-between;font-size:13px;padding:3px 0}
+.kv b{font-family:var(--mono);font-weight:500;color:var(--ink)}
+.B-log{max-height:250px;overflow:auto;font-size:12px}
+.B-log div{display:flex;gap:8px;padding:5px 0;border-bottom:1px solid var(--border);align-items:flex-start;animation:drop .3s var(--ease)}
+.B-log .av{--s:20px} .B-log .click{cursor:pointer;text-decoration:underline;text-decoration-color:var(--line)}
+
+/* ---------- C: pipeline ---------- */
+.C-now{display:flex;gap:18px;align-items:center;padding:12px 16px;margin-top:14px;flex-wrap:wrap}
+.C-now .who{display:flex;gap:8px;align-items:center;font-size:13px;flex:1;min-width:260px}
+.C-now .av{--s:28px}
+.C-now .timer{font-family:var(--mono);font-size:13px;color:var(--ink);margin-left:auto}
+.C-stations{display:grid;grid-template-columns:230px 76px 260px 76px 1fr;margin-top:16px;align-items:stretch}
+.C-st{padding:14px;display:flex;flex-direction:column;gap:10px;min-height:400px}
+.C-st h3{margin:0;font-size:13px;font-weight:600;color:var(--ink);display:flex;gap:8px;align-items:center}
+.C-st .av{--s:34px}
+.C-st .doing{font-size:12px;color:var(--muted-fg);min-height:34px}
+.tray{display:flex;flex-direction:column;gap:8px;align-items:flex-start;flex:1}
+.more{font-size:12px;color:var(--muted-fg);font-family:var(--mono)}
+.desk{border:1.5px dashed var(--line);border-radius:8px;min-height:116px;display:grid;place-items:center;padding:8px;position:relative}
+.desk .hint{font-size:12px;color:var(--muted-fg)}
+.C-arrow{text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:40px;color:var(--brand-ink);font-size:11px}
+.C-arrow .f{display:flex;flex-direction:column;align-items:center}
+.C-arrow .bk{color:var(--ink)}
+.mx{width:100%;border-collapse:separate;border-spacing:0;font-size:12px}
+.mx th{font-weight:600;color:var(--muted-fg);text-align:left;padding:6px;font-size:11px}
+.mx td{border-top:1px solid var(--border);padding:6px;vertical-align:top;height:66px;width:31%}
+.mx td.rh{width:auto;font-weight:600;color:var(--muted-fg);font-size:11px}
+.cell{cursor:pointer;border-radius:4px;padding:2px}
+.cell:hover{background:var(--muted)}
+.cell .v{font-weight:600;color:var(--ink);font-size:12px}
+.cell.flash{animation:flash 1s var(--ease)}
+@keyframes flash{from{background:var(--brand-soft)}}
+.slip.mini{width:auto;box-shadow:none;border:0;padding:0}
+@media (max-width:900px){.C-stations{grid-template-columns:minmax(0,1fr)}.C-st{min-height:0}.wrap{padding:20px 16px 120px}.bar{max-width:calc(100% - 16px);overflow-x:auto}.C-arrow{flex-direction:row;padding:6px}.B-grid{grid-template-columns:1fr}.A-head,.A-row{grid-template-columns:1fr 40px 1fr}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:1ms!important;transition-duration:1ms!important}}
+</style>
+</head>
+<body data-avatar="glyph">
+<div class="wrap" id="root"></div>
+<div class="scrim" id="scrim"></div>
+<aside class="panel" id="panel" aria-label="Source"></aside>
+
+<div class="bar" role="toolbar" aria-label="Prototype controls">
+  <button id="prev" aria-label="Previous variant">&larr;</button>
+  <span class="vn" id="vname"></span>
+  <button id="next" aria-label="Next variant">&rarr;</button>
+  <span class="sep"></span>
+  <button id="play">Pause</button>
+  <button data-speed="1" class="on">1&times;</button><button data-speed="2">2&times;</button><button data-speed="4">4&times;</button>
+  <button id="restart" aria-label="Restart">&#8635;</button>
+  <span class="sep"></span>
+  <span style="opacity:.7;padding:0 4px">Avatar</span>
+  <button data-av="glyph" class="on">Icon</button><button data-av="letter">Letter</button><button data-av="mark">Shape</button>
+</div>
+
+<script>
+/* ---------- stub data (made up) ---------- */
+const COMPS=[{id:"tidio",name:"Tidio",url:"tidio.com/pricing"},{id:"rep",name:"REP AI",url:"hellorep.ai/pricing"},{id:"hay",name:"Hay.chat",url:"hay.chat/pricing"}];
+const FACTS=["Plan price","Included","Each extra"];
+const CLAIMS=[
+ {id:"t1",comp:"tidio",fact:"Plan price",value:"$29 / month",plan:"Starter",label:"verified",quote:"Starter: $29 per month, billed monthly"},
+ {id:"t2",comp:"tidio",fact:"Included",value:"100 conversations",plan:"Starter",label:"verified",quote:"Includes 100 billable conversations per month"},
+ {id:"t3",comp:"tidio",fact:"Each extra",value:"$0.50 / conversation",plan:"Lyro AI",label:"conflicting",quote:"$0.50 per additional Lyro conversation",reason:"The help centre says $0.45. The two pages disagree."},
+ {id:"r1",comp:"rep",fact:"Plan price",first:"$15 / month",value:"$19 / month",plan:"Support",label:"verified",quote:"Support: $19 billed monthly, or $15 a month billed yearly",back:"$15 is the yearly-billing price. Use the monthly price or say it is yearly."},
+ {id:"r2",comp:"rep",fact:"Included",value:"500 sessions",plan:"Support",label:"company-claimed",quote:"Up to 500 AI sessions included",reason:"Only the company says this. No second source found."},
+ {id:"r3",comp:"rep",fact:"Each extra",value:"$1.20 / resolution",plan:"Support",label:"verified",quote:"$1.20 per AI-resolved conversation"},
+ {id:"h1",comp:"hay",fact:"Plan price",value:"€50 / month",plan:"Solo",label:"verified",quote:"Solo: €50 / month"},
+ {id:"h2",comp:"hay",fact:"Included",value:"500 resolutions",plan:"Solo",label:"outdated",quote:"500 resolutions included",reason:"From a 2025 copy of the page. Today's page no longer says it."},
+ {id:"h3",comp:"hay",fact:"Each extra",value:"Not on the page",plan:"Solo",label:"unknown",quote:null,reason:"The pricing page does not say what extra resolutions cost."},
+];
+const LABEL_TEXT={"verified":"Verified","company-claimed":"Company says","outdated":"Outdated","conflicting":"Conflicting","unknown":"Unknown","checking":"Checking"};
+const ICON={
+ "verified":'<path d="M20 6 9 17l-5-5"/>',"company-claimed":'<path d="M7 7h4v4c0 3-2 5-4 5M14 7h4v4c0 3-2 5-4 5"/>',
+ "outdated":'<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/>',"conflicting":'<path d="M12 3v6M12 9 6 21M12 9l6 12"/>',
+ "unknown":'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01"/>',"checking":'<path d="M21 12a9 9 0 1 1-6.2-8.6"/>'};
+const svg=(p,sw=2.2)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const tag=l=>`<span class="tag ${l}">${svg(ICON[l],2.6)}${LABEL_TEXT[l]}</span>`;
+const AV={main:{g:svg('<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>'),l:"M",m:svg('<circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/>')},
+          eval:{g:svg('<path d="M20 6 9 17l-5-5"/>'),l:"E",m:svg('<path d="M6 9h12M6 15h8"/>')}};
+const av=(r,busy)=>`<span class="av ${r}${busy?" busy":""}" data-role="${r}" aria-hidden="true"><span class="g">${AV[r].g}</span><span class="l">${AV[r].l}</span><span class="m">${AV[r].m}</span></span>`;
+const comp=id=>COMPS.find(c=>c.id===id);
+const claim=id=>CLAIMS.find(c=>c.id===id);
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const clock=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,"0")}`;
+
+/* ---------- the run as a timeline of events (simulated seconds) ---------- */
+function script(){
+  const ev=[];const at=(t,type,d={})=>ev.push({t,type,...d});
+  let main=0,evalFree=0;
+  for(const c of COMPS){
+    at(main,"step",{comp:c.id,step:1,text:`Looking for ${c.name}'s pricing page`});main+=3;
+    at(main,"step",{comp:c.id,step:2,text:`Reading ${c.url}`});main+=2.5;
+    let lastEnd=main;
+    for(const k of CLAIMS.filter(x=>x.comp===c.id)){
+      main+=2;at(main,"found",{id:k.id,value:k.first||k.value});
+      let hand=main+.7;at(hand,"hand",{id:k.id});
+      let s=Math.max(hand+1,evalFree);at(s,"check",{id:k.id,comp:c.id});let e=s+2.6;
+      if(k.first){
+        at(e,"back",{id:k.id});const re=e+1.2;at(re,"step",{comp:c.id,step:2,text:`Reading ${c.name}'s page again for the monthly price`});
+        const f2=re+2;at(f2,"found",{id:k.id,value:k.value,again:true});hand=f2+.7;at(hand,"hand",{id:k.id});
+        s=Math.max(hand+1,e+.4);at(s,"check",{id:k.id,comp:c.id});e=s+2.6;main=Math.max(main,f2);
+      }
+      at(e,"label",{id:k.id});at(e+.9,"land",{id:k.id});evalFree=e+.3;lastEnd=Math.max(lastEnd,e+.9);
+    }
+    at(lastEnd,"compdone",{comp:c.id});main+=1;
+  }
+  const end=Math.max(...ev.map(e=>e.t))+.5;at(end,"end");
+  return ev.sort((a,b)=>a.t-b.t);
+}
+
+/* ---------- shared state + clock ---------- */
+let S,EV,idx,V,speed=1,playing=true,last=0;
+function fresh(){
+  S={t:0,done:false,main:{text:"Starting the run",busy:true},eval:{text:"Waiting for the first fact",busy:false},
+     comp:Object.fromEntries(COMPS.map(c=>[c.id,{step:0,checked:0}])),cur:null,
+     st:Object.fromEntries(CLAIMS.map(c=>[c.id,{status:"none",value:null}])),
+     n:{tools:0,hand:0,back:0,labelled:0,pages:0},stepSince:0};
+  EV=script();idx=0;
+}
+function apply(e){
+  const k=e.id&&claim(e.id);
+  switch(e.type){
+    case"step":S.main={text:e.text,busy:true};S.comp[e.comp].step=e.step;S.cur=e.comp;S.n.tools++;S.n.pages++;S.stepSince=S.t;break;
+    case"found":S.st[e.id]={status:"found",value:e.value};S.main={text:`Found ${comp(k.comp).name}'s ${k.fact.toLowerCase()}: ${e.value}`,busy:true};S.n.tools++;break;
+    case"hand":S.st[e.id].status="queued";S.n.hand++;break;
+    case"check":S.st[e.id].status="checking";S.eval={text:`Checking ${comp(k.comp).name}'s ${k.fact.toLowerCase()} against the saved page`,busy:true};if(S.comp[k.comp].step<3)S.comp[k.comp].step=3;S.stepSince=S.t;break;
+    case"back":S.st[e.id].status="back";S.eval={text:`Sent it back: ${k.back}`,busy:true};S.n.back++;break;
+    case"label":S.st[e.id].status="labelled";S.eval={text:`${LABEL_TEXT[k.label]}: ${comp(k.comp).name}'s ${k.fact.toLowerCase()}`,busy:true};S.n.labelled++;S.comp[k.comp].checked++;break;
+    case"land":S.st[e.id].status="landed";break;
+    case"compdone":S.comp[e.comp].step=4;break;
+    case"end":S.done=true;S.main={text:"Finished",busy:false};S.eval={text:"Finished",busy:false};break;
+  }
+  V.on(e,k);V.sync();
+}
+function frame(ts){
+  const dt=last?(ts-last)/1000:0;last=ts;
+  if(playing&&!S.done){S.t+=dt*speed;while(idx<EV.length&&EV[idx].t<=S.t)apply(EV[idx++]);}
+  document.querySelectorAll(".js-timer").forEach(n=>n.textContent=clock(S.t));
+  document.querySelectorAll(".js-since").forEach(n=>n.textContent=clock(S.t-S.stepSince));
+  requestAnimationFrame(frame);
+}
+
+/* ---------- pieces shared by the variants ---------- */
+function slip(k,value,extra=""){
+  const b=document.createElement("button");b.className="slip "+extra;b.dataset.id=k.id;
+  b.innerHTML=`<div class="co">${esc(comp(k.comp).name)} <span class="muted" style="font-weight:400">· ${esc(k.plan)}</span></div><div class="muted">${esc(k.fact)}</div><div class="val">${esc(value)}</div><div class="lab"></div>`;
+  b.addEventListener("click",()=>openPanel(k));return b;
+}
+function stampOn(el,k){const l=el.querySelector(".lab");if(!l)return;l.innerHTML=tag(k.label);l.firstChild.classList.add("stamp-in");if(k.label==="outdated")el.classList.add("out");}
+function compSteps(){
+  const names=["Waiting","Finding the page","Reading","Checking facts","Done"];
+  return `<div class="comps">${COMPS.map(c=>{const s=S.comp[c.id].step;const n=CLAIMS.filter(x=>x.comp===c.id).length;
+    return `<div class="card comp ${S.cur===c.id&&s<4?"now":""}"><div class="nm">${c.name}<span class="mono muted" style="font-size:11px;font-weight:400">${S.comp[c.id].checked}/${n} checked</span></div>
+    <div class="dots">${[1,2,3,4].map(i=>`<i class="${i<s||s===4?"on":i===s?"now":""}"></i>`).join("")}</div><div class="st">${names[s]}</div></div>`}).join("")}</div>`;
+}
+function doneBanner(){return `<div class="done-banner ${S.done?"show":""}">${svg(ICON.verified,2.4).replace("<svg",'<svg width="18" height="18"')}<span><b>Finished in <span class="js-timer"></span>.</b> ${S.n.labelled} facts checked, ${S.n.back} sent back once and fixed.</span><button class="btn">See the evidence</button></div>`;}
+function openPanel(k){
+  const st=S.st[k.id];const before="Plans and pricing. Pick the plan that fits your team. All plans include the inbox and live chat.";
+  $("#panel").innerHTML=`<button class="x" id="px">Close</button><div class="muted" style="font-size:12px">${esc(comp(k.comp).name)} · ${esc(k.plan)}</div>
+  <h2>${esc(k.fact)}: ${esc(st.value||k.value)}</h2>${st.status==="labelled"||st.status==="landed"?tag(k.label):tag("checking")}
+  ${k.reason?`<p style="font-size:13px">${esc(k.reason)}</p>`:""}
+  ${k.back?`<p style="font-size:13px;border-left:2px dashed var(--ink);padding-left:8px"><b>Sent back once:</b> ${esc(k.back)}</p>`:""}
+  <div class="page"><div class="mono muted" style="font-size:11px;margin-bottom:8px">Our saved copy · ${esc(comp(k.comp).url)}</div>
+  ${k.quote?`${before} <mark>${esc(k.quote)}</mark>. Cancel any time.`:`${before} <span class="muted">(Nothing on this page says it.)</span>`}</div>`;
+  $("#panel").classList.add("open");$("#scrim").classList.add("open");$("#px").onclick=closePanel;$("#px").focus();
+}
+function closePanel(){$("#panel").classList.remove("open");$("#scrim").classList.remove("open");}
+$("#scrim").onclick=closePanel;
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closePanel();});
+function flip(el,parent,before=null){
+  const a=el.isConnected?el.getBoundingClientRect():null;parent.insertBefore(el,before);
+  const b=el.getBoundingClientRect();if(!a||!a.width||!b.width)return;
+  el.animate([{transform:`translate(${a.left-b.left}px,${a.top-b.top}px)`},{transform:"none"}],{duration:650/Math.sqrt(speed),easing:"cubic-bezier(0.16,1,0.3,1)"});el.style.zIndex=10;el.style.position="relative";
+}
+
+/* ---------- A: two lanes, like a chat between the agents ---------- */
+const A={name:"Two lanes",mount(r){
+  r.innerHTML=`<h1>Checking your competitors' prices</h1><p class="sub">The main agent finds facts on pricing pages. The evaluator agent checks each one against the page before it counts.</p>
+  <div style="margin-top:14px" id="Asteps"></div>
+  <div class="A-head"><div class="A-who">${av("main")}<div><div class="n">Main agent</div><div class="d" id="Amain"></div></div></div>
+  <div class="A-mid mono js-timer"></div>
+  <div class="A-who r"><div><div class="n">Evaluator agent</div><div class="d" id="Aeval"></div></div>${av("eval")}</div></div>
+  <div class="A-feed" id="Afeed"><div class="A-lanes" id="Alanes"></div></div><div id="Adone"></div>`;
+},row(html,cls=""){const d=document.createElement("div");d.className="A-row "+cls;d.innerHTML=html;$("#Alanes").appendChild(d);const f=$("#Afeed");f.scrollTop=f.scrollHeight;return d;},
+on(e,k){
+  const t=`<span class="t">${clock(e.t)}</span>`;
+  if(e.type==="step")this.row(`<div class="A-note">${esc(e.text)}${t}</div>`);
+  if(e.type==="found")this.row(`<div class="A-note">${e.again?"Found it again":"Found a fact"}: <b>${esc(e.value)}</b>${t}</div>`);
+  if(e.type==="hand"){const d=this.row(`<div class="A-hand"><span class="arrow"><span class="ln"></span>Handed over</span></div>`,"go");d.firstChild.prepend(slip(k,S.st[k.id].value));}
+  if(e.type==="check")this.row(`<div class="A-note r" data-c="${k.id}">${tag("checking")} ${esc(comp(k.comp).name)} · ${esc(k.fact.toLowerCase())}${t}</div>`);
+  if(e.type==="back"){const d=this.row(`<div class="A-hand back"><span class="arrow">Sent back<span class="ln"></span></span></div>`,"ret");const s=slip(k,S.st[k.id].value,"back");s.querySelector(".lab").outerHTML=`<div class="why">${esc(k.back)}</div>`;d.firstChild.append(s);}
+  if(e.type==="label"){const n=document.querySelector(`[data-c="${k.id}"]:last-of-type`);const d=this.row(`<div class="A-note r"></div>`);const s=slip(k,S.st[k.id].value);d.firstChild.append(s);stampOn(s,k);}
+},sync(){$("#Asteps").innerHTML=compSteps();$("#Amain").textContent=S.main.text;$("#Aeval").textContent=S.eval.text;
+  document.querySelectorAll(".av[data-role=main]").forEach(a=>a.classList.toggle("busy",S.main.busy&&!S.done));
+  document.querySelectorAll(".av[data-role=eval]").forEach(a=>a.classList.toggle("busy",S.eval.busy&&!S.done&&S.eval.text.startsWith("Checking")));
+  $("#Adone").innerHTML=doneBanner();}};
+
+/* ---------- B: live map ---------- */
+const NODES={web:{x:12,y:50,name:"Pricing pages"},main:{x:38,y:50,name:"Main agent"},eval:{x:64,y:50,name:"Evaluator agent"},table:{x:89,y:50,name:"Evidence table"}};
+const B={name:"Live map",mount(r){
+  r.innerHTML=`<h1>Checking your competitors' prices</h1><p class="sub">Who is working right now, and what passes between them.</p>
+  <div style="margin-top:14px" id="Bsteps"></div>
+  <div class="B-grid"><div class="card B-map" id="Bmap">
+   <svg viewBox="0 0 1000 420" preserveAspectRatio="none" aria-hidden="true">
+    <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="oklch(0.78 0.015 262)"/></marker></defs>
+    <path id="e1" d="M175 210 H325" stroke="var(--line)" stroke-width="2" marker-end="url(#ah)"/>
+    <path id="e2" d="M435 210 H585" stroke="var(--line)" stroke-width="2" marker-end="url(#ah)"/>
+    <path id="e3" d="M695 210 H835" stroke="var(--line)" stroke-width="2" marker-end="url(#ah)"/>
+    <path id="e4" d="M640 260 C600 350 420 350 380 260" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="5 5" marker-end="url(#ah)"/>
+    <circle id="dot" r="7" fill="var(--brand)" opacity="0"/>
+   </svg>
+   ${Object.entries(NODES).map(([id,n])=>`<div class="B-node" style="left:${n.x}%;top:${n.y}%" id="N${id}"><div class="bubble" id="b${id}"></div>${id==="main"||id==="eval"?av(id):`<div class="box">${id==="web"?svg('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',1.6):svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>',1.6)}</div>`}<div class="n">${n.name}</div></div>`).join("")}
+   <span class="cnt-b" style="left:25%;top:44%" id="c1">read 0</span><span class="cnt-b" style="left:51%;top:44%" id="c2">facts 0</span>
+   <span class="cnt-b" style="left:76.5%;top:44%" id="c3">labelled 0</span><span class="cnt-b" style="left:51%;top:83%" id="c4">sent back 0</span>
+  </div>
+  <div class="B-side"><div class="card"><div class="muted" style="font-size:12px;margin-bottom:6px">Working now</div>
+   <div style="display:flex;gap:10px;align-items:center" id="Bwho"></div>
+   <div class="kv" style="margin-top:8px"><span>On this step for</span><b class="js-since"></b></div>
+   <div class="kv"><span>Whole run</span><b class="js-timer"></b></div><div class="kv"><span>Tool calls</span><b id="Btools"></b></div><div class="kv"><span>Hand-offs</span><b id="Bhand"></b></div></div>
+   <div class="card"><div class="muted" style="font-size:12px;margin-bottom:6px">What they said</div><div class="B-log" id="Blog"></div></div></div></div><div id="Bdone"></div>`;
+},pulse(path,ms=700){const p=$("#"+path),d=$("#dot");if(!p)return;const L=p.getTotalLength(),t0=performance.now(),dur=ms/Math.sqrt(speed);
+  const step=now=>{const f=Math.min(1,(now-t0)/dur),pt=p.getPointAtLength(L*f);d.setAttribute("cx",pt.x);d.setAttribute("cy",pt.y);d.setAttribute("opacity",f<1?1:0);if(f<1)requestAnimationFrame(step);};requestAnimationFrame(step);},
+log(role,text,k){const d=document.createElement("div");d.innerHTML=`${av(role)}<span ${k?`class="click"`:""}>${esc(text)}</span><span class="mono muted" style="margin-left:auto;font-size:11px">${clock(S.t)}</span>`;if(k)d.querySelector(".click").onclick=()=>openPanel(k);$("#Blog").prepend(d);},
+on(e,k){
+  if(e.type==="step"){this.pulse("e1");this.log("main",e.text);}
+  if(e.type==="found")this.log("main",`Found ${comp(k.comp).name}'s ${k.fact.toLowerCase()}: ${e.value}`,k);
+  if(e.type==="hand")this.pulse("e2");
+  if(e.type==="back"){this.pulse("e4",900);this.log("eval",`Sent back: ${k.back}`,k);}
+  if(e.type==="label")this.log("eval",`${LABEL_TEXT[k.label]}: ${comp(k.comp).name}'s ${k.fact.toLowerCase()}`,k);
+  if(e.type==="land")this.pulse("e3");
+},sync(){
+  $("#Bsteps").innerHTML=compSteps();
+  const mainBusy=S.main.busy&&!S.done,evalBusy=!S.done&&S.eval.text.startsWith("Checking");
+  $("#bmain").textContent=S.main.text;$("#bmain").classList.toggle("show",mainBusy);
+  $("#beval").textContent=S.eval.text;$("#beval").classList.toggle("show",!S.done&&S.st&&S.eval.busy);
+  document.querySelectorAll(".av[data-role=main]").forEach(a=>a.classList.toggle("busy",mainBusy));
+  document.querySelectorAll(".av[data-role=eval]").forEach(a=>a.classList.toggle("busy",evalBusy));
+  $("#c1").textContent=`read ${S.n.pages}`;$("#c2").textContent=`facts ×${S.n.hand}`;$("#c3").textContent=`labelled ×${S.n.labelled}`;$("#c4").textContent=`sent back ×${S.n.back}`;
+  const who=evalBusy?"eval":"main";$("#Bwho").innerHTML=`${av(who)}<div><div style="font-weight:600;color:var(--ink)">${who==="main"?"Main agent":"Evaluator agent"}</div><div style="font-size:12px" class="muted">${esc(who==="main"?S.main.text:S.eval.text)}</div></div>`;
+  $("#Btools").textContent=S.n.tools;$("#Bhand").textContent=S.n.hand;$("#Bdone").innerHTML=doneBanner();}};
+
+/* ---------- C: the suggested pipeline: find, stamp, land in the table ---------- */
+const C={name:"Suggested: pipeline",slips:{},mount(r){
+  this.slips={};
+  r.innerHTML=`<h1>Checking your competitors' prices</h1><p class="sub">Every fact is checked against the page it came from, then lands in your evidence table. Click any fact to see its source.</p>
+  <div class="card C-now"><div class="who">${av("main")}<span><b style="color:var(--ink)">Main agent</b> <span id="Cmain"></span></span></div>
+   <div class="who">${av("eval")}<span><b style="color:var(--ink)">Evaluator</b> <span id="Ceval"></span></span></div><span class="timer js-timer"></span></div>
+  <div style="margin-top:12px" id="Csteps"></div>
+  <div class="C-stations">
+   <div class="card C-st"><h3>${av("main")}1. Finds facts</h3><div class="doing" id="Cdo1"></div><div class="tray" id="Ctray"></div></div>
+   <div class="C-arrow"><div class="f">${svg('<path d="M5 12h14M13 6l6 6-6 6"/>')}<span id="Ch">0</span></div><div class="f bk">${svg('<path d="M19 12H5M11 6l-6 6 6 6"/>')}<span id="Cb">0</span></div></div>
+   <div class="card C-st"><h3>${av("eval")}2. Checks each one</h3><div class="doing" id="Cdo2"></div>
+     <div class="desk" id="Cdesk"><span class="hint">Nothing to check yet</span></div>
+     <div class="muted" style="font-size:12px">Waiting in line</div><div class="tray" id="Cq"></div><div class="more" id="Cmore"></div></div>
+   <div class="C-arrow"><div class="f">${svg('<path d="M5 12h14M13 6l6 6-6 6"/>')}<span id="Cl">0</span></div></div>
+   <div class="card C-st"><h3>${svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>',1.8).replace("<svg",'<svg width="22" height="22"')}3. Your evidence table</h3>
+     <table class="mx"><thead><tr><th></th>${COMPS.map(c=>`<th>${c.name}</th>`).join("")}</tr></thead>
+     <tbody>${FACTS.map(f=>`<tr><td class="rh">${f}</td>${COMPS.map(c=>`<td id="cell-${c.id}-${FACTS.indexOf(f)}"></td>`).join("")}</tr>`).join("")}</tbody></table></div>
+  </div><div id="Cdone"></div>`;
+},queue(){const q=$("#Cq");[...q.children].forEach((c,i)=>c.style.display=i<3?"":"none");const extra=q.children.length-3;$("#Cmore").textContent=extra>0?`+${extra} more waiting`:"";},
+on(e,k){
+  if(e.type==="found"){const old=this.slips[k.id];if(old)old.remove();const s=slip(k,e.value);s.style.animation="drop .3s var(--ease)";this.slips[k.id]=s;$("#Ctray").append(s);}
+  if(e.type==="hand"){flip(this.slips[k.id],$("#Cq"));this.queue();}
+  if(e.type==="check"){const desk=$("#Cdesk");const h=desk.querySelector(".hint");if(h)h.remove();const s=this.slips[k.id];s.style.display="";s.querySelector(".lab").innerHTML=tag("checking");flip(s,desk);this.queue();}
+  if(e.type==="back"){const s=this.slips[k.id];s.classList.add("back");s.querySelector(".lab").outerHTML=`<div class="why">${esc(k.back)}</div>`;setTimeout(()=>{flip(s,$("#Ctray"));if(!$("#Cdesk").children.length)$("#Cdesk").innerHTML=`<span class="hint">Nothing to check yet</span>`;},700/speed);}
+  if(e.type==="label"){const s=this.slips[k.id];if(!s.querySelector(".lab")){s.querySelector(".why")?.remove();s.insertAdjacentHTML("beforeend",'<div class="lab"></div>');s.classList.remove("back");}stampOn(s,k);}
+  if(e.type==="land"){const s=this.slips[k.id];const cell=$(`#cell-${k.comp}-${FACTS.indexOf(k.fact)}`);
+    flip(s,cell);setTimeout(()=>{const c=document.createElement("div");c.className="cell flash";c.tabIndex=0;c.innerHTML=`<div class="v" style="${k.label==="outdated"?"text-decoration:line-through;color:var(--muted-fg)":""}">${esc(k.value)}</div>${tag(k.label)}`;c.onclick=()=>openPanel(k);c.onkeydown=ev=>{if(ev.key==="Enter")openPanel(k)};cell.innerHTML="";cell.append(c);
+      if(!$("#Cdesk").children.length)$("#Cdesk").innerHTML=`<span class="hint">Nothing to check yet</span>`;},650/Math.sqrt(speed));}
+},sync(){$("#Csteps").innerHTML=compSteps();$("#Cmain").textContent=S.main.text.toLowerCase().startsWith("finished")?"is finished":"· "+S.main.text;
+  $("#Ceval").textContent="· "+S.eval.text;$("#Cdo1").textContent=S.main.text;$("#Cdo2").textContent=S.eval.text;
+  $("#Ch").textContent=`handed ${S.n.hand}`;$("#Cb").textContent=`sent back ${S.n.back}`;$("#Cl").textContent=`landed ${S.n.labelled}`;
+  document.querySelectorAll(".av[data-role=main]").forEach(a=>a.classList.toggle("busy",S.main.busy&&!S.done));
+  document.querySelectorAll(".av[data-role=eval]").forEach(a=>a.classList.toggle("busy",!S.done&&S.eval.text.startsWith("Checking")));
+  if(S.done){$("#Cdesk").innerHTML=`<span class="hint">All facts checked</span>`;}
+  $("#Cdone").innerHTML=doneBanner();}};
+
+/* ---------- switcher ---------- */
+const VARS={A,B,C},KEYS=["A","B","C"];
+let key=(new URLSearchParams(location.search).get("variant")||"C").toUpperCase();if(!VARS[key])key="C";
+function start(){fresh();V=VARS[key];closePanel();V.mount($("#root"));V.sync();$("#vname").textContent=`${key} · ${V.name}`;
+  try{history.replaceState(null,"",`?variant=${key}`)}catch{}}
+function go(d){key=KEYS[(KEYS.indexOf(key)+d+KEYS.length)%KEYS.length];start();}
+$("#prev").onclick=()=>go(-1);$("#next").onclick=()=>go(1);
+document.addEventListener("keydown",e=>{if(e.target.closest("input,textarea,[contenteditable]"))return;if(e.key==="ArrowLeft")go(-1);if(e.key==="ArrowRight")go(1);});
+$("#play").onclick=()=>{playing=!playing;$("#play").textContent=playing?"Pause":"Play";};
+$("#restart").onclick=()=>{playing=true;$("#play").textContent="Pause";start();};
+document.querySelectorAll("[data-speed]").forEach(b=>b.onclick=()=>{speed=+b.dataset.speed;document.querySelectorAll("[data-speed]").forEach(x=>x.classList.toggle("on",x===b));});
+document.querySelectorAll("[data-av]").forEach(b=>b.onclick=()=>{document.body.dataset.avatar=b.dataset.av;document.querySelectorAll("[data-av]").forEach(x=>x.classList.toggle("on",x===b));});
+start();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
