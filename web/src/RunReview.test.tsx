@@ -171,6 +171,29 @@ describe("RunReview", () => {
     expect(within(box).getByText("Checked: no price advice")).toBeTruthy();
   });
 
+  it("tells screen readers the answer's words, without markdown's marks", async () => {
+    const api = fakeApi(
+      { checkpoint: null, followups: [], unit_prices: [], ranges: [] },
+      followUp({
+        answer: "**Fernly** charges per seat [1].\n\n| Plan | Price |\n|---|---|\n| Pro | $49 |",
+        citations: [],
+      }),
+    );
+    render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
+
+    const box = await screen.findByRole("region", { name: "Follow-up questions" });
+    fireEvent.change(within(box).getByLabelText("Ask about the evidence"), {
+      target: { value: "How does Fernly charge?" },
+    });
+    fireEvent.click(within(box).getByRole("button", { name: "Ask" }));
+
+    await waitFor(() =>
+      expect(within(box).getByRole("status").textContent).toBe(
+        "Answer: Fernly charges per seat [1]. Plan, Price Pro, $49",
+      ),
+    );
+  });
+
   it("types the no-price pointer without the checked tag", async () => {
     const pointer = "I don't suggest a price for your product.";
     const api = fakeApi(

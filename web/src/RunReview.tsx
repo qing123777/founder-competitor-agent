@@ -196,7 +196,7 @@ function FollowUps({
       // Marked before it enters the list, in the same render, so it mounts typing.
       setTyped((t) => new Set(t).add(f.id));
       onAnswered(f);
-      setSaid(`Answer: ${f.answer}`);
+      setSaid(`Answer: ${spoken(f.answer)}`);
       setMessage("");
     } catch (err) {
       setSaid("");
@@ -297,6 +297,28 @@ function FollowUps({
 const WRITING = "Writing and checking the answer…";
 /** How long each word of a new answer takes to appear (#42). */
 export const WORD_MS = 28;
+
+/** An answer as a screen reader should hear it: its words and table cells, without markdown's marks. */
+function spoken(markdown: string): string {
+  return markdown
+    .split("\n")
+    .filter((line) => !/^\s*\|?\s*:?-{3,}/.test(line)) // a table's divider row
+    .map((line) =>
+      line
+        .trim()
+        .replace(/^[-*+]\s+/, "")
+        .replace(/^\||\|$/g, "")
+        .split("|")
+        .map((cell) => cell.trim())
+        .filter(Boolean)
+        .join(", "),
+    )
+    .join(" ")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1") // a link: its text
+    .replace(/[*_`#>]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
 const Question = ({ text }: { text: string }) => (
   <p className="flex items-start gap-2 font-medium text-ink-strong">
