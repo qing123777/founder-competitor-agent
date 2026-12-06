@@ -115,7 +115,19 @@ function Review() {
         <h2 className="text-xl font-semibold tracking-tight text-ink-strong">Your review</h2>
         <p className="text-[0.8125rem] text-muted-foreground">{PRODUCT_DESCRIPTION}</p>
       </div>
-      <RunReview runId="preview" onOpenRun={() => {}} api={api} />
+      <RunReview
+        runId="preview"
+        onOpenRun={() => {}}
+        api={api}
+        claims={MATRIX_CLAIMS}
+        loadSavedPage={loadStubPage}
+        evidence={
+          <section aria-label="Evidence matrix" className="grid grid-cols-1 gap-3">
+            <h2 className="text-base font-semibold text-ink-strong">Evidence matrix</h2>
+            <EvidenceMatrix runId="preview" claims={MATRIX_CLAIMS} loadSavedPage={loadStubPage} />
+          </section>
+        }
+      />
     </div>
   );
 }
