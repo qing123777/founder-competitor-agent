@@ -26,7 +26,12 @@ const claim = (over: Partial<Claim>): Claim => ({
 });
 
 describe("EvidenceMatrix", () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   it("shows one column per competitor and the claim's value, label and citation in its cell", () => {
     render(<EvidenceMatrix runId="r1" claims={[claim({})]} />);
@@ -45,16 +50,29 @@ describe("EvidenceMatrix", () => {
       .map((t) => t.textContent);
     expect(terms).toEqual(["verified", "company-claimed", "outdated", "conflicting", "unknown"]);
     expect(within(legend as HTMLElement).getByText(/a newer source replaces it/)).toBeTruthy();
+    expect(within(legend as HTMLElement).getByText(/open the label to see why/)).toBeTruthy();
   });
 
-  it("shows the reason next to an unknown label", () => {
+  it("keeps an unknown label's reason behind the label, and the label shows it inline", () => {
     render(
       <EvidenceMatrix
         runId="r1"
         claims={[claim({ label: "unknown", reason: "Quote not found on the page" })]}
       />,
     );
+    expect(screen.queryByText("Quote not found on the page")).toBeNull();
+    const why = screen.getByRole("button", { name: "unknown, show details" });
+    expect(why.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(why);
+    expect(why.getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByText("Quote not found on the page")).toBeTruthy();
+    fireEvent.click(why);
+    expect(screen.queryByText("Quote not found on the page")).toBeNull();
+  });
+
+  it("shows a verified label with nothing behind it as a plain tag, not a button", () => {
+    render(<EvidenceMatrix runId="r1" claims={[claim({})]} />);
+    expect(screen.queryByRole("button", { name: /show details/ })).toBeNull();
   });
 
   it("opens the citation side panel with the highlighted quote, and closing it returns to the matrix", async () => {
@@ -77,10 +95,10 @@ describe("EvidenceMatrix", () => {
     vi.unstubAllGlobals();
   });
 
-  it("shows the newer value first and the outdated one as a note linking to the claim that replaces it", async () => {
+  it("shows only the newer value, with the outdated one and its reason behind the newer value's label", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => Response.json({ text: "Pro: $59 per seat / month" })),
+      vi.fn(async () => Response.json({ text: "Pro: $49 per seat / month" })),
     );
     const reason =
       "Replaced by a newer official page: $59 per seat / month (fernly.example/pricing, 2026-10-01)";
@@ -105,30 +123,72 @@ describe("EvidenceMatrix", () => {
       />,
     );
     const cell = screen.getByRole("cell", { name: /\$59 per seat/ });
-    const values = within(cell).getAllByText(/per seat \/ month$/, { selector: ".value" });
-    expect(values.map((v) => v.textContent)).toEqual(["$59 per seat / month", "$49 per seat / month"]);
-    expect(within(cell).getByText(reason)).toBeTruthy();
+    const values = () => within(cell).getAllByText(/per seat \/ month$/, { selector: ".value" });
+    expect(values().map((v) => v.textContent)).toEqual(["$59 per seat / month"]);
+    expect(within(cell).queryByText(reason)).toBeNull();
 
-    fireEvent.click(within(cell).getByRole("button", { name: "Replaced by citation 2" }));
-    expect(screen.getByRole("dialog", { name: "Citation 2" })).toBeTruthy();
-    vi.unstubAllGlobals();
+    fireEvent.click(within(cell).getByRole("button", { name: "verified, show details" }));
+    expect(values().map((v) => v.textContent)).toEqual(["$59 per seat / month", "$49 per seat / month"]);
+    expect(within(cell).getByText(reason)).toBeTruthy();
+    expect(within(cell).getByText("outdated")).toBeTruthy();
+
+    fireEvent.click(within(cell).getByRole("button", { name: "Citation 1" }));
+    expect(screen.getByRole("dialog", { name: "Citation 1" })).toBeTruthy();
   });
 
-  it("shows the reason of a conflicting claim in its cell", () => {
+  it("links an outdated value whose newer claim sits elsewhere to it, behind its label", () => {
+    render(
+      <EvidenceMatrix
+        runId="r1"
+        claims={[
+          claim({ id: "c1", label: "outdated", reason: "Old", replaced_by: "c2" }),
+          claim({ id: "c2", citation: 2, company: "Tallowbot" }),
+        ]}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Replaced by citation 2" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "outdated, show details" }));
+    fireEvent.click(screen.getByRole("button", { name: "Replaced by citation 2" }));
+    expect(screen.getByRole("dialog", { name: "Citation 2" })).toBeTruthy();
+  });
+
+  it("keeps a conflicting claim's reason and the founder's pick behind its label", () => {
     const reason =
       "Official pages disagree: $59 (fernly.example/pricing, no date); $49 (fernly.example/faq, no date)";
-    render(<EvidenceMatrix runId="r1" claims={[claim({ label: "conflicting", reason })]} />);
-    expect(within(screen.getByRole("cell", { name: /\$49 per seat/ })).getByText(reason)).toBeTruthy();
+    render(<EvidenceMatrix runId="r1" claims={[claim({ label: "conflicting", reason, founder_pick: 7 })]} />);
+    const cell = screen.getByRole("cell", { name: /\$49 per seat/ });
+    expect(within(cell).queryByText(reason)).toBeNull();
+    fireEvent.click(within(cell).getByRole("button", { name: "conflicting, show details" }));
+    expect(within(cell).getByText(reason)).toBeTruthy();
+    expect(within(cell).getByText("Your pick on its review card; not verified by the agent")).toBeTruthy();
   });
 
-  it("says not found for a competitor with no claim in a row", () => {
+  it("shows a quiet dash, named not found, for a competitor with no claim in a row", () => {
     render(
       <EvidenceMatrix
         runId="r1"
         claims={[claim({}), claim({ id: "c2", company: "Tallowbot", kind: "included", citation: 2 })]}
       />,
     );
-    expect(screen.getAllByText("Not found").length).toBe(2);
+    const cells = screen.getAllByRole("cell", { name: "Not found" });
+    expect(cells.length).toBe(2);
+    expect(cells.every((c) => c.textContent === "Not found—")).toBe(true);
+  });
+
+  it("sums up each row in its header: how many competitors it was found for", () => {
+    render(
+      <EvidenceMatrix
+        runId="r1"
+        claims={[claim({}), claim({ id: "c2", company: "Tallowbot", kind: "included", citation: 2 })]}
+      />,
+    );
+    const price = screen.getByRole("rowheader", { name: /Plan price/ });
+    expect(within(price).getByText("1 of 2 found")).toBeTruthy();
+  });
+
+  it("keeps the competitor names in a header row that sticks while the table scrolls", () => {
+    render(<EvidenceMatrix runId="r1" claims={[claim({})]} />);
+    expect(screen.getByRole("columnheader", { name: "Fernly" }).className).toMatch(/sticky top-0/);
   });
 
   it("shows rows for price, included usage, free quota and key features, each value with its plan", () => {
@@ -163,7 +223,7 @@ describe("EvidenceMatrix", () => {
         ]}
       />,
     );
-    const rows = screen.getAllByRole("rowheader").map((h) => h.textContent);
+    const rows = screen.getAllByRole("rowheader").map((h) => h.firstChild?.textContent);
     expect(rows).toEqual(["Plan price", "Included usage", "Free quota", "Key features"]);
     const usage = screen.getByRole("row", { name: /Included usage/ });
     expect(within(usage).getByText("2,000 conversations / month")).toBeTruthy();
@@ -174,5 +234,120 @@ describe("EvidenceMatrix", () => {
     const features = screen.getByRole("row", { name: /Key features/ });
     expect(within(features).getByText("Custom branding")).toBeTruthy();
     expect(within(features).getByText("verified")).toBeTruthy();
+  });
+
+  describe("the needs-attention filter", () => {
+    const mixed = () => [
+      claim({}),
+      claim({
+        id: "c2",
+        citation: 2,
+        kind: "basic",
+        value_text: "Loved by 10k teams",
+        label: "company-claimed",
+      }),
+      claim({
+        id: "c3",
+        citation: 3,
+        company: "Tallowbot",
+        value_text: "No public price",
+        label: "unknown",
+        reason: "Contact sales",
+      }),
+      claim({ id: "c4", citation: 4, company: "Tallowbot", kind: "included", value_text: "5 seats" }),
+    ];
+    const pressed = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
+    const rowNames = () => screen.getAllByRole("rowheader").map((h) => h.firstChild?.textContent);
+
+    it("shows everything at first, with how many facts need attention", () => {
+      render(<EvidenceMatrix runId="r1" claims={mixed()} />);
+      expect(pressed("Everything")).toBe("true");
+      expect(screen.getByText("2 facts need attention")).toBeTruthy();
+      expect(screen.getByText("5 seats")).toBeTruthy();
+    });
+
+    it("hides rows and cells without a conflicting, outdated, unknown or company-claimed fact", () => {
+      render(<EvidenceMatrix runId="r1" claims={mixed()} />);
+      fireEvent.click(screen.getByRole("button", { name: "Needs attention" }));
+      expect(pressed("Needs attention")).toBe("true");
+      expect(screen.queryByText("5 seats")).toBeNull();
+      expect(screen.queryByText("$49 per seat / month")).toBeNull();
+      expect(screen.getByText("Loved by 10k teams")).toBeTruthy();
+      expect(screen.getByText("No public price")).toBeTruthy();
+      expect(rowNames()).toEqual(["Plan price", "Company facts"]);
+      // The found count is about every fact, so it hides while filtered.
+      expect(screen.queryByText(/of 2 found/)).toBeNull();
+    });
+
+    it("remembers the choice in the browser", () => {
+      render(<EvidenceMatrix runId="r1" claims={mixed()} />);
+      fireEvent.click(screen.getByRole("button", { name: "Needs attention" }));
+      cleanup();
+      render(<EvidenceMatrix runId="r1" claims={mixed()} />);
+      expect(pressed("Needs attention")).toBe("true");
+    });
+
+    it("still works when the browser blocks storage", () => {
+      const blocked = () => {
+        throw new Error("blocked");
+      };
+      vi.spyOn(Storage.prototype, "getItem").mockImplementation(blocked);
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(blocked);
+      render(<EvidenceMatrix runId="r1" claims={mixed()} />);
+      fireEvent.click(screen.getByRole("button", { name: "Needs attention" }));
+      expect(screen.queryByText("5 seats")).toBeNull();
+    });
+
+    it("says so when nothing needs attention", () => {
+      render(<EvidenceMatrix runId="r1" claims={[claim({})]} />);
+      fireEvent.click(screen.getByRole("button", { name: "Needs attention" }));
+      expect(screen.getByText("No fact needs attention.")).toBeTruthy();
+      expect(screen.queryByRole("table")).toBeNull();
+    });
+  });
+
+  describe("on a phone", () => {
+    const phone = () =>
+      vi.stubGlobal("matchMedia", (query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+
+    it("shows one card per competitor listing its rows, with the same labels and cites, instead of a table", () => {
+      phone();
+      render(
+        <EvidenceMatrix
+          runId="r1"
+          claims={[claim({}), claim({ id: "c2", company: "Tallowbot", kind: "included", citation: 2 })]}
+        />,
+      );
+      expect(screen.queryByRole("table")).toBeNull();
+      const fernly = screen.getByRole("article", { name: "Fernly" });
+      expect(within(fernly).getByText("Plan price")).toBeTruthy();
+      expect(within(fernly).getByText("$49 per seat / month")).toBeTruthy();
+      expect(within(fernly).getByText("verified")).toBeTruthy();
+      expect(within(fernly).getByRole("button", { name: "Citation 1" })).toBeTruthy();
+      expect(within(fernly).getByText("Not found")).toBeTruthy();
+      expect(within(fernly).getByText("1 of 2 found")).toBeTruthy();
+      expect(screen.getByRole("article", { name: "Tallowbot" })).toBeTruthy();
+    });
+
+    it("applies the same filter to the cards", () => {
+      phone();
+      render(
+        <EvidenceMatrix
+          runId="r1"
+          claims={[
+            claim({}),
+            claim({ id: "c2", citation: 2, company: "Tallowbot", label: "unknown", reason: "Contact sales" }),
+          ]}
+        />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Needs attention" }));
+      expect(screen.queryByRole("article", { name: "Fernly" })).toBeNull();
+      expect(screen.getByRole("article", { name: "Tallowbot" })).toBeTruthy();
+    });
   });
 });

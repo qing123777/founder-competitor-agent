@@ -135,8 +135,12 @@ the evaluator agent with round glasses and a flat mouth).
    table scrolls inside its station on a phone. A direction question (#12) appears below the progress view
    as a white panel with a cobalt outline and left rule, a pulsing cobalt dot, the question, one outline
    button per option and "Other" in cobalt text.
-4. **Evidence (#3)**: the matrix (sticky row headers, scrolls sideways on a phone) with a legend of the five
-   labels under it, and the citation side panel.
+4. **Evidence (#3, #44)**: the matrix (owner's decision 2026-12-06: keep the table, trim the content). A cell
+   shows value, cite and label; the reason, the founder's pick and replaced values open inline from the label
+   (a button with a chevron). "Not found" is a light dash. Above it, "Everything" / "Needs attention" (not
+   verified; a replaced outdated value does not count) with a count, remembered by the browser. "3 of 4
+   found" (mono) per row, hidden while filtered. Header row and row names stick inside a frame 80% of the
+   window high. Below 768 px, one card per competitor. Legend under it; cites open the citation panel.
 5. **Your review (#14)**: at the end of a run the market price range and unit prices come first (the number
    the founder came for, owner's decision 2026-12-06), then the matrix, then the review cards and follow-up
    questions (answers as safe markdown, each [n] a cite button) on the left and the checkpoint in a side

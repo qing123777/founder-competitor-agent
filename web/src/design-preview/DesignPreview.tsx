@@ -99,7 +99,7 @@ function Evidence() {
         <h2 className="text-xl font-semibold tracking-tight text-ink-strong">Evidence matrix</h2>
         <p className="max-w-[70ch] text-[0.8125rem] text-muted-foreground">
           Every value links to the page it came from. Click a bracketed number to see the quote on our saved
-          copy.
+          copy, or a label to see why it has that label.
         </p>
       </div>
       <EvidenceMatrix runId="preview" claims={MATRIX_CLAIMS} loadSavedPage={loadStubPage} />

@@ -85,7 +85,7 @@ const MEANING: Record<Label, string> = {
   "company-claimed": "The company says it, and no independent source settles it.",
   outdated: "True at an earlier date; a newer source replaces it.",
   conflicting: "Two usable sources disagree, and neither replaces the other.",
-  unknown: "No source could settle it; the reason is shown beside the label.",
+  unknown: "No source could settle it; open the label to see why.",
 };
 
 export function LabelLegend() {
