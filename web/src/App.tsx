@@ -198,6 +198,7 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
           claims={current?.claims ?? []}
           competitors={current?.competitors?.map((c) => c.name) ?? []}
           done={finished}
+          finishedAt={current?.finished_at ?? null}
           runId={runId ?? ""}
         />
       ) : null}

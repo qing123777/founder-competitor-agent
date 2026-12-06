@@ -108,7 +108,7 @@ export type ScriptEvent =
       t: number;
       kind: "step";
       call: number;
-      step: "tool_start" | "tool_done";
+      step: "tool_start" | "tool_done" | "competitor_done";
       caption: string;
       competitor: string;
     }
@@ -122,8 +122,13 @@ function script(): ScriptEvent[] {
   const out: ScriptEvent[] = [];
   let main = 0.5;
   let call = 0;
-  const step = (t: number, s: "tool_start" | "tool_done", n: number, caption: string, competitor: string) =>
-    out.push({ t, kind: "step", call: n, step: s, caption, competitor });
+  const step = (
+    t: number,
+    s: "tool_start" | "tool_done" | "competitor_done",
+    n: number,
+    caption: string,
+    competitor: string,
+  ) => out.push({ t, kind: "step", call: n, step: s, caption, competitor });
   const fact = (t: number, claim: ScriptClaim, s: ProgressStep, caption: string) =>
     out.push({ t, kind: "claim", claim, step: s, caption });
   for (const comp of COMPETITORS) {
@@ -155,6 +160,7 @@ function script(): ScriptEvent[] {
       end = Math.max(end, checked + 1);
     }
     step(end + 0.3, "tool_done", reading, `Reading ${comp.page}`, comp.name);
+    step(end + 0.5, "competitor_done", 0, "Done", comp.name);
     main = end + 0.8;
   }
   return out.sort((a, b) => a.t - b.t);

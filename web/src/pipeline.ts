@@ -3,10 +3,11 @@
 // (found, waiting in line, on the evaluator's desk, or landed in the evidence table). Pure functions over the
 // streamed events, so the view only draws them.
 import type { AgentStepEvent, Claim, ProgressEvent } from "./api";
-import { ROW_NAMES, ROW_ORDER, type Row, rowOf } from "./EvidenceMatrix";
+import { ROW_NAMES, ROW_ORDER, type Row, rowOf } from "./rows";
 import { type ClaimProgress, claimProgress } from "./useRunProgress";
 
-export type Phase = "waiting" | "finding" | "reading" | "checking" | "done";
+/** `skipped`: the run ended before this competitor was checked (its note says why). */
+export type Phase = "waiting" | "finding" | "reading" | "checking" | "done" | "skipped";
 
 export const PHASE_NAME: Record<Phase, string> = {
   waiting: "Waiting",
@@ -14,6 +15,7 @@ export const PHASE_NAME: Record<Phase, string> = {
   reading: "Reading",
   checking: "Checking facts",
   done: "Done",
+  skipped: "Not checked",
 };
 /** The four steps a competitor goes through, after waiting. */
 export const PHASES: Phase[] = ["finding", "reading", "checking", "done"];
@@ -24,8 +26,12 @@ export interface CompetitorStep {
   /** Facts found for it so far, and how many of them have a label. */
   found: number;
   checked: number;
+  /** Its search has begun. */
+  started: boolean;
   /** The competitor the agents work on right now. */
   current: boolean;
+  /** How its search ended when that was not "Done", such as "Not checked: tool call limit reached". */
+  note: string | null;
 }
 
 /** Where a fact slip sits. */
@@ -52,12 +58,13 @@ export interface Pipeline {
   /** The rows of the evidence table that have a fact, in the matrix's order. */
   rows: Row[];
   counts: { handed: number; sentBack: number; landed: number; checked: number };
-  /** When the search began (the first step with a competitor, or the first claim event), and its last event. */
+  /** When the search began (the first step with a competitor, or the first claim event), and its last event.
+   * The live timer and the summary both count from `startedAt`. */
   startedAt: string | null;
   lastAt: string | null;
 }
 
-const isSearchStep = (s: AgentStepEvent) => Boolean(s.competitor);
+const isSearchStep = (s: AgentStepEvent) => Boolean(s.competitor) && s.step !== "competitor_done";
 
 /** Each search step's start event that has not ended yet, by tool call. */
 function openSteps(steps: AgentStepEvent[]): AgentStepEvent[] {
@@ -89,11 +96,15 @@ export function pipeline({
 }): Pipeline {
   const search = steps.filter(isSearchStep);
   const open = openSteps(search);
+  const ended = new Map(
+    steps.filter((s) => s.step === "competitor_done").map((s) => [s.competitor ?? "", s.caption]),
+  );
   const byId = new Map(claims.map((c) => [c.id, c]));
 
   const slips: Slip[] = claimProgress(events).map((p) => {
     const claim = byId.get(p.claimId);
-    const competitor = claim?.company ?? p.events.find((e) => e.competitor)?.competitor ?? "";
+    // The competitor whose search found it: the same key as its steps and its step card.
+    const competitor = p.events.find((e) => e.competitor)?.competitor ?? claim?.company ?? "";
     const step = p.current.step;
     const recent = fresh(p.current.id);
     const place: Place =
@@ -119,7 +130,7 @@ export function pipeline({
 
   // Competitors in the order confirmed, then any the events name that were not (a run on a bare page).
   const names = [...competitors];
-  for (const n of [...search.map((s) => s.competitor), ...slips.map((s) => s.competitor)]) {
+  for (const n of [...search.map((s) => s.competitor), ...ended.keys(), ...slips.map((s) => s.competitor)]) {
     if (n && !names.includes(n)) names.push(n);
   }
   const latest = [...search, ...events].sort((a, b) => b.id - a.id)[0];
@@ -132,21 +143,32 @@ export function pipeline({
     const facts = slips.filter((s) => s.competitor === name);
     const checked = facts.filter((s) => s.label).length;
     const checking = facts.some((s) => !s.label && s.current.step !== "found");
+    const end = ended.get(name);
+    const started = own.length > 0 || facts.length > 0 || end !== undefined;
     let phase: Phase;
-    if (done) phase = own.length || facts.length ? "done" : "waiting";
+    let note: string | null = null;
+    // Done only once its search has really ended: between its pages it may look idle.
+    if (end !== undefined) {
+      phase = end.startsWith("Not checked") ? "skipped" : "done";
+      note = phase === "skipped" ? end : null;
+    } else if (done) {
+      phase = "skipped"; // the run ended before this competitor's search did
+      note = "Not checked: the run ended first";
+    } else if (!started) phase = "waiting";
     else if (checking) phase = "checking";
     else if (ownOpen.length) {
       const first = own.find((s) => s.step === "tool_start");
       const onlyFirst = ownOpen.length === 1 && ownOpen[0].tool_call === first?.tool_call;
       phase = onlyFirst && facts.length === 0 ? "finding" : "reading";
-    } else if (facts.some((s) => !s.label)) phase = "checking";
-    else phase = own.length || facts.length ? "done" : "waiting";
+    } else phase = "checking"; // between its pages: the facts it found are checked, or cross-checked
     return {
       name,
       phase,
       found: facts.length,
       checked,
-      current: !done && name === latestCompetitor && phase !== "done",
+      started,
+      current: !done && name === latestCompetitor && end === undefined,
+      note,
     };
   });
 

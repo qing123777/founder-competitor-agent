@@ -100,6 +100,8 @@ export interface Run {
   error: string | null;
   /** When the run started (ISO time): the page's elapsed timer counts from here. */
   started_at: string;
+  /** When the run ended (ISO time); null while it runs. */
+  finished_at?: string | null;
   claims: Claim[];
   proposal?: Proposal | null;
   /** The competitors the founder confirmed, in the order the price search reads them. */
@@ -135,8 +137,11 @@ export interface ProgressEvent {
  * `caption` says what the step does in plain words, such as "Reading tidio.com/pricing". */
 export type AgentStepEvent = Omit<ProgressEvent, "claim_id" | "step" | "agent" | "label"> & {
   claim_id: null;
-  tool_call: number;
-  step: "tool_start" | "tool_done" | "tool_failed";
+  /** Null on `competitor_done`, which is no tool call. */
+  tool_call: number | null;
+  /** `competitor_done`: that competitor's search has ended; its caption says how ("Done", or "Not checked:
+   * " and why). */
+  step: "tool_start" | "tool_done" | "tool_failed" | "competitor_done";
   agent: "main";
   label: null;
 };

@@ -43,6 +43,8 @@
   --highlight-edge: oklch(0.7 0.14 85);
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  /* A softer ease-out with no overshoot for the longer moves on the run page: slips gliding, the hop. */
+  --ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
   color-scheme: light;
 }
 
@@ -252,13 +254,13 @@
   animation-duration: 3.2s;
 }
 .agent-avatar[data-agent="main"][data-busy] .agent-eyes {
-  animation: agent-look 2.8s cubic-bezier(0.45, 0, 0.2, 1) infinite;
+  animation: agent-look 2.8s ease-in-out infinite;
 }
 .agent-avatar[data-agent="evaluator"][data-busy] .agent-eyes {
   animation: agent-peer 2.4s ease-in-out infinite;
 }
 .animate-agent-hop {
-  animation: agent-hop 550ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: agent-hop 550ms var(--ease-glide);
 }
 @media (prefers-reduced-motion: reduce) {
   *,

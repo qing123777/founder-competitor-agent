@@ -85,7 +85,7 @@ describe("RunProgress", () => {
     expect(view.textContent).toContain("Evaluator agent Waiting for the first fact");
     expect(screen.getByRole("timer", { name: "Elapsed time" }).textContent).toBe("0:50"); // since 10:00:10
     const cards = within(screen.getByRole("list", { name: "Competitors" })).getAllByRole("listitem");
-    expect(cards.map((c) => c.textContent)).toEqual(["Tidio0/0 checkedReading", "Hay0/0 checkedWaiting"]);
+    expect(cards.map((c) => c.textContent)).toEqual(["Tidio0/0 checkedReading", "HayWaiting"]);
     expect(cards[0].getAttribute("aria-current")).toBe("step");
     expect(screen.getByRole("status").textContent).toBe("Now: Reading tidio.com/pricing");
   });
@@ -129,7 +129,7 @@ describe("RunProgress", () => {
         name: "Tidio Starter, plan price: $29 / month. verified. Open its source",
       }),
     ).toBeTruthy();
-    expect(table.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Tidio", "Hay"]);
+    expect(table.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Fact", "Tidio", "Hay"]);
     expect(screen.getByText("landed 1")).toBeTruthy();
     expect(screen.getByText("1/1 checked")).toBeTruthy();
   });
@@ -197,8 +197,30 @@ describe("RunProgress", () => {
       />,
     );
     const view = screen.getByRole("region", { name: "Live progress" });
-    expect(view.textContent).toBe("Finished in 1:25·1 fact checked·1 sent backRun finished.");
+    expect(view.textContent).toBe("Finished in 1:25·1 fact checked·1 sent backSee the evidenceRun finished.");
     expect(within(view).queryByRole("table")).toBeNull();
+  });
+
+  it("counts the summary from where the live timer counted to when the run really ended", () => {
+    const steps = opening(); // the timer counts from 10:00:10
+    const scroll = vi.fn();
+    const matrix = document.createElement("section");
+    matrix.id = "evidence-matrix";
+    matrix.scrollIntoView = scroll;
+    document.body.append(matrix);
+    render(<RunProgress events={[]} steps={steps} claims={[]} done finishedAt={at(130)} />);
+    // A direction question kept the run waiting after its last step: the wait counts.
+    expect(screen.getByText("Finished in 2:00")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "See the evidence" }));
+    expect(scroll).toHaveBeenCalled();
+    matrix.remove();
+  });
+
+  it("says what the empty tray and desk wait for once facts exist", () => {
+    const events = [ev("c1", "found"), ev("c1", "handed")];
+    render(<RunProgress events={events} claims={[claim("c1", "$29 / month")]} competitors={competitors} />);
+    expect(within(station(/1\. Finds facts/)).getByText("Looking for the next fact")).toBeTruthy();
+    expect(within(station(/2\. Checks each one/)).getByText("Waiting for an evaluator agent")).toBeTruthy();
   });
 
   it("tells a screen reader the current step in one line, with no live region chatter", () => {

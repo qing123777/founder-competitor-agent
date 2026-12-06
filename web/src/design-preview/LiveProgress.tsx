@@ -27,7 +27,7 @@ function eventsAt(t: number, startedAt: number) {
       steps.push({
         id: i + 1,
         claim_id: null,
-        tool_call: e.call,
+        tool_call: e.step === "competitor_done" ? null : e.call,
         step: e.step,
         agent: "main",
         caption: e.caption,

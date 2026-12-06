@@ -5,15 +5,16 @@
 // back with a reason. 3: the labelled fact lands in its cell of a small evidence table. Clicking a slip or a
 // cell opens the fact's source. When the run ends, the stage folds to one line: the evidence matrix below is
 // the place to read the results.
-import { ArrowLeft, ArrowRight, Table2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, Table2 } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { LabelTag } from "@/components/LabelTag";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { AgentAvatar } from "./AgentAvatar";
 import { type AgentStepEvent, type Claim, getSavedPage, type ProgressEvent } from "./api";
 import { CitationPanel } from "./CitationPanel";
-import { ROW_NAMES } from "./EvidenceMatrix";
 import { type CompetitorStep, PHASE_NAME, PHASES, type Pipeline, pipeline, type Slip } from "./pipeline";
+import { ROW_NAMES } from "./rows";
 import { useGlide } from "./useGlide";
 
 /** How long a just-labelled or just-sent-back slip stays on the desk before it moves on. */
@@ -94,10 +95,15 @@ const factOf = (slip: Slip) => (slip.row ? ROW_NAMES[slip.row] : "Fact");
 const shownValue = (slip: Slip) => slip.claim?.value_text ?? slip.current.caption;
 const stateOf = (slip: Slip) =>
   slip.label ?? (slip.sentBack ? "sent back" : slip.place === "desk" ? "being checked" : "not checked yet");
+/** What a slip or a cell says to a screen reader: the same words wherever the fact is. */
+const factLabel = (slip: Slip) =>
+  `${slip.competitor}${slip.claim?.plan ? ` ${slip.claim.plan}` : ""}, ${factOf(slip).toLowerCase()}: ${shownValue(slip)}. ${stateOf(slip)}. Open its source`;
+/** An outdated value is struck through, as in the matrix. */
+const valueLook = (slip: Slip) =>
+  slip.label === "outdated" && "font-normal text-muted-foreground line-through";
 
 function SlipCard({ slip, onOpen }: { slip: Slip; onOpen: (claimId: string) => void }) {
   const { claim } = slip;
-  const outdated = slip.label === "outdated";
   const body = (
     <>
       <span className="block truncate">
@@ -108,7 +114,7 @@ function SlipCard({ slip, onOpen }: { slip: Slip; onOpen: (claimId: string) => v
       <span
         className={cn(
           "mt-0.5 block break-words text-[0.8125rem] font-semibold text-ink-strong",
-          outdated && "font-normal text-muted-foreground line-through",
+          valueLook(slip),
         )}
       >
         {shownValue(slip)}
@@ -137,7 +143,7 @@ function SlipCard({ slip, onOpen }: { slip: Slip; onOpen: (claimId: string) => v
       type="button"
       data-glide={slip.claimId}
       className={cn(look, "cursor-pointer transition-colors hover:border-line-strong")}
-      aria-label={`${slip.competitor}${claim.plan ? ` ${claim.plan}` : ""}, ${factOf(slip).toLowerCase()}: ${shownValue(slip)}. ${stateOf(slip)}. Open its source`}
+      aria-label={factLabel(slip)}
       onClick={() => onOpen(slip.claimId)}
     >
       {body}
@@ -200,7 +206,9 @@ function MiniTable({
       >
         <thead>
           <tr>
-            <td className="w-[5.5rem]" />
+            <th scope="col" className="w-[5.5rem] px-1.5 py-1 text-left">
+              <span className="sr-only">Fact</span>
+            </th>
             {competitors.map((name) => (
               <th
                 key={name}
@@ -236,15 +244,10 @@ function MiniTable({
                           data-glide={s.claimId}
                           data-glide-fade=""
                           onClick={() => onOpen(s.claimId)}
-                          aria-label={`${name}${s.claim?.plan ? ` ${s.claim.plan}` : ""}, ${ROW_NAMES[row].toLowerCase()}: ${shownValue(s)}. ${s.label}. Open its source`}
+                          aria-label={factLabel(s)}
                           className="grid cursor-pointer justify-items-start gap-0.5 rounded-sm bg-card p-1 text-left transition-colors hover:bg-muted"
                         >
-                          <span
-                            className={cn(
-                              "w-full truncate font-semibold text-ink-strong",
-                              s.label === "outdated" && "font-normal text-muted-foreground line-through",
-                            )}
-                          >
+                          <span className={cn("w-full truncate font-semibold text-ink-strong", valueLook(s))}>
                             {shownValue(s)}
                           </span>
                           <LabelTag label={s.label} className="text-[0.6875rem] leading-4" />
@@ -288,9 +291,11 @@ function StepCards({ competitors }: { competitors: CompetitorStep[] }) {
           >
             <div className="flex items-baseline justify-between gap-2">
               <span className="truncate text-sm font-semibold text-ink-strong">{c.name}</span>
-              <span className="shrink-0 font-mono text-[0.6875rem] tabular-nums text-muted-foreground">
-                {c.checked}/{c.found} checked
-              </span>
+              {c.started ? (
+                <span className="shrink-0 font-mono text-[0.6875rem] tabular-nums text-muted-foreground">
+                  {c.checked}/{c.found} checked
+                </span>
+              ) : null}
             </div>
             <div aria-hidden="true" className="flex gap-1">
               {PHASES.map((phase, i) => (
@@ -298,12 +303,16 @@ function StepCards({ competitors }: { competitors: CompetitorStep[] }) {
                   key={phase}
                   className={cn(
                     "h-1 flex-1 rounded-full transition-colors duration-500",
-                    c.phase === "done" || i < at ? "bg-ink-strong" : i === at ? "bg-brand" : "bg-border",
+                    c.phase === "done" || (at >= 0 && i < at)
+                      ? "bg-ink-strong"
+                      : i === at
+                        ? "bg-brand"
+                        : "bg-border",
                   )}
                 />
               ))}
             </div>
-            <Swap text={PHASE_NAME[c.phase]} className="text-xs text-muted-foreground" />
+            <Swap text={c.note ?? PHASE_NAME[c.phase]} className="text-xs text-muted-foreground" />
           </li>
         );
       })}
@@ -356,6 +365,7 @@ export function RunProgress({
   claims,
   competitors = [],
   done = false,
+  finishedAt = null,
   runId = "",
   loadSavedPage,
 }: {
@@ -367,6 +377,8 @@ export function RunProgress({
   competitors?: string[];
   /** The run has ended: the stage folds to one line. */
   done?: boolean;
+  /** When the run ended: the summary's duration counts to here, from where the live timer counted. */
+  finishedAt?: string | null;
   runId?: string;
   /** Loads a source's saved page; defaults to the API. The design preview passes stub text. */
   loadSavedPage?: (sourceId: number) => Promise<string>;
@@ -374,7 +386,8 @@ export function RunProgress({
   const fresh = useFresh(events);
   const p = pipeline({ steps, events, claims, competitors, done, fresh });
   const root = useRef<HTMLDivElement>(null);
-  useGlide(root);
+  // The slips' glide runs only when a slip moves or the table changes shape.
+  useGlide(root, `${p.slips.map((s) => `${s.claimId}:${s.place}`).join()}|${p.rows.join()}`);
 
   const [openId, setOpenId] = useState<string | null>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -406,7 +419,13 @@ export function RunProgress({
       ? `Now: ${p.main.text}`
       : SAID_STEP[lastClaimEvent?.step ?? "start"];
 
-  const took = p.startedAt && p.lastAt ? (Date.parse(p.lastAt) - Date.parse(p.startedAt)) / 1000 : 0;
+  // The same start as the live timer; the end is when the run really ended, a question's wait included.
+  const end = finishedAt ?? p.lastAt;
+  const took = p.startedAt && end ? (Date.parse(end) - Date.parse(p.startedAt)) / 1000 : 0;
+  const seeEvidence = () => {
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById("evidence-matrix")?.scrollIntoView({ behavior: still ? "auto" : "smooth" });
+  };
 
   return (
     <section aria-label="Live progress" className="grid gap-4">
@@ -423,6 +442,10 @@ export function RunProgress({
             ·
           </span>
           <span>{p.counts.sentBack} sent back</span>
+          <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={seeEvidence}>
+            <ArrowDown aria-hidden="true" />
+            See the evidence
+          </Button>
         </p>
       ) : (
         <>
@@ -473,7 +496,12 @@ export function RunProgress({
                 max={TRAY_MAX}
                 newest
                 more={(n) => `+${n} more found`}
-                empty={<p className="text-xs text-muted-foreground">No facts yet.</p>}
+                empty={
+                  <Swap
+                    text={p.slips.length ? "Looking for the next fact" : "No facts yet"}
+                    className="text-xs text-muted-foreground"
+                  />
+                }
                 onOpen={onOpen}
               />
             </Station>
@@ -496,7 +524,12 @@ export function RunProgress({
                   slips={desk}
                   max={DESK_MAX}
                   more={(n) => `+${n} more being checked`}
-                  empty={<Swap text="Nothing to check yet" className="text-xs text-muted-foreground" />}
+                  empty={
+                    <Swap
+                      text={at("queue").length ? "Waiting for an evaluator agent" : "Nothing to check yet"}
+                      className="text-xs text-muted-foreground"
+                    />
+                  }
                   onOpen={onOpen}
                 />
               </div>

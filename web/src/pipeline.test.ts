@@ -130,14 +130,48 @@ describe("pipeline", () => {
     expect(p.competitors[1]).toMatchObject({ name: "Hay", found: 1 });
   });
 
-  it("marks every competitor done when the run ends, and a competitor whose page failed as done", () => {
+  it("marks a competitor done only once its search has ended, not between its pages", () => {
+    const claims = [claim("c1", "Tidio", "$29 / month")];
+    const events = [ev("c1", "Tidio", "found"), ev("c1", "Tidio", "handed"), ev("c1", "Tidio", "labelled")];
     const steps = [
       step("Tidio", 1, "tool_start", "Opening tidio.com/pricing"),
-      step("Tidio", 1, "tool_failed", "Opening tidio.com/pricing"),
+      step("Tidio", 1, "tool_done", "Opening tidio.com/pricing"),
+      step("Tidio", 2, "tool_start", "Reading tidio.com/pricing"),
+      step("Tidio", 2, "tool_done", "Reading tidio.com/pricing"),
     ];
-    expect(run(steps).competitors[0].phase).toBe("done");
-    const p = run(steps, [], [], true);
-    expect(p.competitors.map((c) => c.phase)).toEqual(["done", "waiting"]);
+    // Its first page is read and its fact checked; the cross-check may still read another page.
+    expect(run(steps, events, claims).competitors[0]).toMatchObject({ phase: "checking", started: true });
+    const ended = { ...step("Tidio", 0, "competitor_done", "Done"), tool_call: null };
+    expect(run([...steps, ended], events, claims).competitors[0]).toMatchObject({
+      phase: "done",
+      note: null,
+    });
+  });
+
+  it("says why a competitor was not checked, and a competitor not started has not started", () => {
+    const skipped = {
+      ...step("Hay", 0, "competitor_done", "Not checked: tool call limit reached"),
+      tool_call: null,
+    };
+    let p = run([skipped]);
+    expect(p.competitors[1]).toMatchObject({
+      phase: "skipped",
+      note: "Not checked: tool call limit reached",
+    });
+    expect(p.competitors[0]).toMatchObject({ phase: "waiting", started: false });
+
+    // The run ended (an error) before Tidio's search did.
+    p = run([step("Tidio", 1, "tool_start", "Opening tidio.com/pricing")], [], [], true);
+    expect(p.competitors.map((c) => [c.phase, c.note])).toEqual([
+      ["skipped", "Not checked: the run ended first"],
+      ["skipped", "Not checked: the run ended first"],
+    ]);
     expect(p.main).toEqual({ text: "Finished", busy: false });
+  });
+
+  it("puts a fact under the competitor whose search found it, whatever company the model wrote", () => {
+    const p = run([], [ev("c1", "Tidio", "found")], [claim("c1", "Tidio Inc", "$29 / month")]);
+    expect(p.slips[0].competitor).toBe("Tidio");
+    expect(p.competitors.map((c) => c.name)).toEqual(["Tidio", "Hay"]);
   });
 });

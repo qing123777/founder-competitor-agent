@@ -3,22 +3,8 @@ import { CiteButton, LabelLegend, LabelTag } from "@/components/LabelTag";
 import { cn } from "@/lib/utils";
 import { type Claim, getSavedPage } from "./api";
 import { CitationPanel } from "./CitationPanel";
+import { ROW_NAMES, ROW_ORDER, rowOf } from "./rows";
 
-export type Row = "price" | "usage" | "free quota" | "feature" | "basic";
-export const ROW_NAMES: Record<Row, string> = {
-  price: "Plan price",
-  usage: "Included usage",
-  "free quota": "Free quota",
-  feature: "Key features",
-  basic: "Company facts",
-};
-export const ROW_ORDER: Row[] = ["price", "usage", "free quota", "feature", "basic"];
-/** Which row a claim goes in. What a plan includes splits by kind of inclusion; a seat limit is usage. */
-export function rowOf(c: Pick<Claim, "kind" | "inclusion">): Row {
-  if (c.kind !== "included") return c.kind;
-  if (c.inclusion === "free quota" || c.inclusion === "feature") return c.inclusion;
-  return "usage";
-}
 const SHOW_REASON = new Set(["unknown", "outdated", "conflicting"]);
 // In a cell, the current value comes first and an outdated one after it, as a note.
 const notesLast = (a: Claim, b: Claim) => Number(a.label === "outdated") - Number(b.label === "outdated");
@@ -165,7 +151,8 @@ function ReplacedBy({
 /** The evidence matrix under its heading, as the run page and the review show it. */
 export function EvidenceSection(props: Props) {
   return (
-    <section aria-label="Evidence matrix" className="grid grid-cols-1 gap-3">
+    // The id lets the run page's "See the evidence" button scroll here.
+    <section id="evidence-matrix" aria-label="Evidence matrix" className="grid scroll-mt-4 grid-cols-1 gap-3">
       <h2 className="text-base font-semibold text-ink-strong">Evidence matrix</h2>
       <EvidenceMatrix {...props} />
     </section>
