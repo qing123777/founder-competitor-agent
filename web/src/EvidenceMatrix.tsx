@@ -4,10 +4,8 @@ import { CiteButton, LabelLegend, LabelTag } from "@/components/LabelTag";
 import { cn } from "@/lib/utils";
 import { type Claim, getSavedPage } from "./api";
 import { CitationPanel } from "./CitationPanel";
-import { buildMatrix, type Entry, type Matrix } from "./evidence";
+import { buildMatrix, type Entry, type Matrix, reasonOf } from "./evidence";
 import { ROW_NAMES } from "./rows";
-
-const SHOW_REASON = new Set(["unknown", "outdated", "conflicting"]);
 
 type Filter = "everything" | "attention";
 
@@ -162,7 +160,8 @@ function MatrixTable({ matrix, cell }: { matrix: Matrix; cell: CellProps }) {
                 className="sticky left-0 z-[1] w-36 border-b border-border bg-muted px-4 py-4 align-top font-normal"
               >
                 <span className="block text-xs font-medium text-muted-foreground">{ROW_NAMES[row.kind]}</span>
-                <RowSummary found={row.found} of={companies.length} />
+                {/* The count is about every fact, so it hides while the filter shows only some. */}
+                {cell.filtered ? null : <FoundCount found={row.found} of={companies.length} />}
               </th>
               {companies.map((company) => (
                 <td key={company} className="border-b border-border px-4 py-4 align-top">
@@ -196,11 +195,15 @@ function MatrixCards({ matrix, cell }: { matrix: Matrix; cell: CellProps }) {
 
 function CompanyCard({ company, rows, cell }: { company: string; rows: Matrix["rows"]; cell: CellProps }) {
   const id = useId();
+  const found = rows.filter((row) => (row.cells.get(company) ?? []).length > 0).length;
   return (
     <article aria-labelledby={id} className="rounded-lg border border-border bg-card">
-      <h3 id={id} className="border-b border-border px-4 py-3 text-sm font-semibold text-ink-strong">
-        {company}
-      </h3>
+      <div className="flex items-baseline justify-between gap-3 border-b border-border px-4 py-3">
+        <h3 id={id} className="text-sm font-semibold text-ink-strong">
+          {company}
+        </h3>
+        {cell.filtered ? null : <FoundCount found={found} of={rows.length} />}
+      </div>
       <dl className="divide-y divide-border">
         {rows.map((row) => {
           const entries = row.cells.get(company) ?? [];
@@ -225,7 +228,9 @@ function CompanyCard({ company, rows, cell }: { company: string; rows: Matrix["r
   );
 }
 
-function RowSummary({ found, of }: { found: number; of: number }) {
+/** "3 of 4 found": in a row header, competitors with a fact in that row; on a phone card, that competitor's
+ * rows with a fact. */
+function FoundCount({ found, of }: { found: number; of: number }) {
   return (
     <span className="mt-1 block font-mono text-[0.6875rem] text-muted-foreground tabular-nums">
       {found} of {of} found
@@ -261,7 +266,7 @@ function EntryView({ entry, openId, onCite, byId }: Omit<CellProps, "filtered"> 
   const [shown, setShown] = useState(false);
   const detailsId = useId();
   const c = entry.claim;
-  const reason = c.label && SHOW_REASON.has(c.label) ? c.reason : null;
+  const reason = reasonOf(c);
   const pick =
     c.label === "conflicting" && c.founder_pick != null
       ? c.founder_pick === c.source.id
@@ -305,7 +310,7 @@ function EntryView({ entry, openId, onCite, byId }: Omit<CellProps, "filtered"> 
               <span>Earlier value</span>
               <Value claim={o} openId={openId} onCite={onCite} />
               <LabelTag label={o.label} />
-              {o.reason ? <p>{o.reason}</p> : null}
+              {reasonOf(o) ? <p>{reasonOf(o)}</p> : null}
             </div>
           ))}
           {newer ? (

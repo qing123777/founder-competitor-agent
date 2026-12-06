@@ -50,6 +50,7 @@ describe("EvidenceMatrix", () => {
       .map((t) => t.textContent);
     expect(terms).toEqual(["verified", "company-claimed", "outdated", "conflicting", "unknown"]);
     expect(within(legend as HTMLElement).getByText(/a newer source replaces it/)).toBeTruthy();
+    expect(within(legend as HTMLElement).getByText(/open the label to see why/)).toBeTruthy();
   });
 
   it("keeps an unknown label's reason behind the label, and the label shows it inline", () => {
@@ -274,6 +275,8 @@ describe("EvidenceMatrix", () => {
       expect(screen.getByText("Loved by 10k teams")).toBeTruthy();
       expect(screen.getByText("No public price")).toBeTruthy();
       expect(rowNames()).toEqual(["Plan price", "Company facts"]);
+      // The found count is about every fact, so it hides while filtered.
+      expect(screen.queryByText(/of 2 found/)).toBeNull();
     });
 
     it("remembers the choice in the browser", () => {
@@ -327,6 +330,7 @@ describe("EvidenceMatrix", () => {
       expect(within(fernly).getByText("verified")).toBeTruthy();
       expect(within(fernly).getByRole("button", { name: "Citation 1" })).toBeTruthy();
       expect(within(fernly).getByText("Not found")).toBeTruthy();
+      expect(within(fernly).getByText("1 of 2 found")).toBeTruthy();
       expect(screen.getByRole("article", { name: "Tallowbot" })).toBeTruthy();
     });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Claim } from "./api";
-import { buildMatrix, cellEntries } from "./evidence";
+import { buildMatrix, cellEntries, reasonOf } from "./evidence";
 
 const claim = (over: Partial<Claim>): Claim =>
   ({
@@ -31,6 +31,15 @@ describe("cellEntries", () => {
       claim({ id: "b" }),
     ]);
     expect(entries.map((e) => e.claim.id)).toEqual(["b", "old"]);
+  });
+});
+
+describe("reasonOf", () => {
+  it("gives the reason only for labels the agent could not settle by a source", () => {
+    expect(reasonOf(claim({ label: "unknown", reason: "Contact sales" }))).toBe("Contact sales");
+    expect(reasonOf(claim({ label: "outdated", reason: "Archived" }))).toBe("Archived");
+    expect(reasonOf(claim({ label: "verified", reason: "Official page" }))).toBeNull();
+    expect(reasonOf(claim({ label: "company-claimed", reason: "Own site" }))).toBeNull();
   });
 });
 

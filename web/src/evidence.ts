@@ -3,13 +3,14 @@
 import type { Claim, Label } from "./api";
 import { ROW_ORDER, type Row, rowOf } from "./rows";
 
-/** The labels the "Needs attention" filter keeps: everything the agent could not settle as verified. */
-const ATTENTION: ReadonlySet<Label> = new Set<Label>([
-  "conflicting",
-  "outdated",
-  "unknown",
-  "company-claimed",
-]);
+/** The labels whose reason the matrix shows (behind the label): the ones a source did not settle. */
+const WITH_REASON: ReadonlySet<Label> = new Set<Label>(["conflicting", "outdated", "unknown"]);
+
+/** The labels the "Needs attention" filter keeps: everything not verified. */
+const ATTENTION: ReadonlySet<Label> = new Set<Label>([...WITH_REASON, "company-claimed"]);
+
+/** The reason to show behind a claim's label, or null. */
+export const reasonOf = (c: Claim) => (c.label && WITH_REASON.has(c.label) ? c.reason : null);
 
 export const needsAttention = (c: Claim) => c.label != null && ATTENTION.has(c.label);
 
