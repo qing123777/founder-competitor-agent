@@ -202,14 +202,24 @@ function CompanyCard({ company, rows, cell }: { company: string; rows: Matrix["r
         {company}
       </h3>
       <dl className="divide-y divide-border">
-        {rows.map((row) => (
-          <div key={row.kind} className="grid gap-2 px-4 py-3">
-            <dt className="text-xs font-medium text-muted-foreground">{ROW_NAMES[row.kind]}</dt>
-            <dd>
-              <Cell entries={row.cells.get(company) ?? []} {...cell} />
-            </dd>
-          </div>
-        ))}
+        {rows.map((row) => {
+          const entries = row.cells.get(company) ?? [];
+          return (
+            // A row with nothing found takes one short line: its name and the dash side by side.
+            <div
+              key={row.kind}
+              className={cn(
+                "px-4",
+                entries.length === 0 ? "flex items-baseline gap-3 py-2" : "grid gap-2 py-3",
+              )}
+            >
+              <dt className="text-xs font-medium text-muted-foreground">{ROW_NAMES[row.kind]}</dt>
+              <dd>
+                <Cell entries={entries} {...cell} />
+              </dd>
+            </div>
+          );
+        })}
       </dl>
     </article>
   );
