@@ -1,18 +1,22 @@
 import { ArrowRight, CircleCheck, UserRound } from "lucide-react";
-import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { AnswerText } from "./AnswerText";
 import {
   answerCard,
   askFollowUp,
   type CheckIn,
+  type Claim,
   checkIn,
   type FollowUp,
   getReview,
+  getSavedPage,
   type Review,
   type ReviewCard,
 } from "./api";
+import { CitationPanel } from "./CitationPanel";
 import { ReviewCards } from "./ReviewCards";
 import { UnitPrices } from "./UnitPrices";
 
@@ -35,10 +39,24 @@ interface Props {
   /** Told after each card answer, so the evidence matrix can show the founder's pick. */
   onCardAnswered?: (card: ReviewCard) => void;
   api?: ReviewApi;
+  /** The run's claims, so a citation in a follow-up answer opens its source. */
+  claims?: Claim[];
+  /** Loads a source's saved page; defaults to the API. */
+  loadSavedPage?: (sourceId: number) => Promise<string>;
+  /** The evidence matrix, shown under the market range and unit prices. */
+  evidence?: ReactNode;
 }
 
 /** After a run: follow-up questions about its evidence, then the human checkpoint that ends it. */
-export function RunReview({ runId, onOpenRun, onCardAnswered, api = realApi }: Props) {
+export function RunReview({
+  runId,
+  onOpenRun,
+  onCardAnswered,
+  api = realApi,
+  claims = [],
+  loadSavedPage,
+  evidence,
+}: Props) {
   const [review, setReview] = useState<Review | null>(null);
   const [error, setError] = useState<string | null>(null);
   // The currency unit prices and ranges are shown in; null: as the pages show them.
@@ -66,66 +84,92 @@ export function RunReview({ runId, onOpenRun, onCardAnswered, api = realApi }: P
   }, [runId, api, currency]);
 
   if (!review)
-    return error ? (
-      <p role="alert" className="text-sm text-destructive">
-        {error}
-      </p>
-    ) : null;
+    return (
+      <>
+        {evidence}
+        {error ? (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        ) : null}
+      </>
+    );
 
   return (
-    // Follow-ups on the left, the checkpoint in a side column that stays in view; stacked on a phone, the
-    // checkpoint first.
-    <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_380px] xl:gap-16">
-      <div className="order-2 grid gap-10 lg:order-1">
-        <ReviewCards
-          cards={review.cards}
-          signedOff={review.checkpoint !== null}
-          onAnswer={async (card, sourceId) => {
-            const saved = await api.answerCard(runId, card.id, sourceId);
-            // The unit prices follow the pick, so read the review again.
-            const fresh = await api.getReview(runId, currency);
-            setReview(fresh);
-            onCardAnswered?.(saved);
-          }}
-        />
-        <UnitPrices
-          groups={review.unit_prices}
-          ranges={review.ranges}
-          inCurrency={review.currency}
-          currencies={review.currencies}
-          onCurrency={setCurrency}
-        />
-        <FollowUps
-          followups={review.followups}
-          onAsk={async (message) => {
-            const f = await api.askFollowUp(runId, message, currency);
-            setReview((r) => (r ? { ...r, followups: [...r.followups, f] } : r));
-          }}
-          onOpenRun={onOpenRun}
-        />
+    // The market range and unit prices first: they are the number the founder came for (decided by the owner).
+    // Then the evidence, then the review cards and follow-ups beside the checkpoint, which stays in view. On a
+    // phone the checkpoint comes after the cards, so nobody signs off before seeing the evidence.
+    <div className="grid grid-cols-1 gap-10">
+      <UnitPrices
+        groups={review.unit_prices}
+        ranges={review.ranges}
+        inCurrency={review.currency}
+        currencies={review.currencies}
+        onCurrency={setCurrency}
+      />
+      {evidence}
+      <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[auto_1fr] xl:gap-x-16">
+        <div className="lg:col-start-1">
+          <ReviewCards
+            cards={review.cards}
+            signedOff={review.checkpoint !== null}
+            onAnswer={async (card, sourceId) => {
+              const saved = await api.answerCard(runId, card.id, sourceId);
+              // The unit prices follow the pick, so read the review again.
+              const fresh = await api.getReview(runId, currency);
+              setReview(fresh);
+              onCardAnswered?.(saved);
+            }}
+          />
+        </div>
+        <aside className="lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <Checkpoint
+            checkpoint={review.checkpoint}
+            onCheckIn={async (decision) => {
+              const c = await api.checkIn(runId, decision);
+              setReview((r) => (r ? { ...r, checkpoint: c } : r));
+            }}
+          />
+        </aside>
+        <div className="lg:col-start-1">
+          <FollowUps
+            followups={review.followups}
+            claims={claims}
+            loadSavedPage={loadSavedPage ?? ((sourceId) => getSavedPage(runId, sourceId))}
+            onAsk={async (message) => {
+              const f = await api.askFollowUp(runId, message, currency);
+              setReview((r) => (r ? { ...r, followups: [...r.followups, f] } : r));
+            }}
+            onOpenRun={onOpenRun}
+          />
+        </div>
       </div>
-      <aside className="order-1 lg:sticky lg:top-24 lg:order-2">
-        <Checkpoint
-          checkpoint={review.checkpoint}
-          onCheckIn={async (decision) => {
-            const c = await api.checkIn(runId, decision);
-            setReview((r) => (r ? { ...r, checkpoint: c } : r));
-          }}
-        />
-      </aside>
     </div>
   );
 }
 
 function FollowUps({
   followups,
+  claims,
+  loadSavedPage,
   onAsk,
   onOpenRun,
 }: {
   followups: FollowUp[];
+  claims: Claim[];
+  loadSavedPage: (sourceId: number) => Promise<string>;
   onAsk: (message: string) => Promise<void>;
   onOpenRun: (runId: string) => void;
 }) {
+  // The open citation, as the follow-up it was clicked in and its number; the side panel shows its claim.
+  const [open, setOpen] = useState<{ followUp: string; n: number } | null>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const claimFor = (n: number) => claims.find((c) => c.citation === n);
+  const openClaim = open ? claimFor(open.n) : undefined;
+  const close = useCallback(() => {
+    setOpen(null);
+    opener.current?.focus();
+  }, []);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -161,14 +205,18 @@ function FollowUps({
                 <UserRound aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                 {f.question}
               </p>
-              <p className="max-w-[70ch] pl-6 text-foreground">
-                {f.answer}
-                {f.citations.map((c) => (
-                  <span key={c} className="ml-1 font-mono text-xs tabular-nums text-muted-foreground">
-                    [{c}]
-                  </span>
-                ))}
-              </p>
+              <div className="pl-6">
+                <AnswerText
+                  text={f.answer}
+                  citations={f.citations}
+                  openCitation={open?.followUp === f.id ? open.n : null}
+                  canOpen={(n) => claimFor(n) !== undefined}
+                  onOpen={(n, button) => {
+                    opener.current = button;
+                    setOpen({ followUp: f.id, n });
+                  }}
+                />
+              </div>
               {f.new_run_id ? (
                 <Button
                   type="button"
@@ -208,6 +256,7 @@ function FollowUps({
           {error}
         </p>
       ) : null}
+      {openClaim ? <CitationPanel claim={openClaim} loadSavedPage={loadSavedPage} onClose={close} /> : null}
     </section>
   );
 }
@@ -342,31 +391,22 @@ function Checkpoint({
             value={decision}
             onChange={(e) => setDecision(e.target.value)}
             placeholder="Price per resolved ticket, because…"
-            className="border-white/30 bg-white/[0.08] text-brand-foreground placeholder:text-brand-foreground/70 focus-visible:border-white/70 focus-visible:ring-white/25"
+            // A sunken field: on bg-black/15 the 75% white placeholder is about 5.3:1, the typed text higher.
+            className="border-white/40 bg-black/15 text-brand-foreground placeholder:text-brand-foreground/75 focus-visible:border-white/70 focus-visible:ring-white/25"
           />
         </li>
         <li className="grid gap-2">
           <Step n={3}>Sign off. The run ends here; the agent never suggests a price.</Step>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-            <Button
-              type="button"
-              disabled={busy}
-              onClick={() => save(null)}
-              className="h-10 bg-brand-foreground text-brand hover:bg-brand-foreground/90"
-            >
-              <CircleCheck aria-hidden="true" />
-              I've reviewed this
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy || !decision.trim()}
-              onClick={() => save(decision)}
-              className="h-10 border-white/50 bg-transparent text-brand-foreground hover:bg-white/10 hover:text-brand-foreground disabled:opacity-60"
-            >
-              Save my decision
-            </Button>
-          </div>
+          {/* One sign-off action: it saves the decision when one is typed, so the text is never lost. */}
+          <Button
+            type="button"
+            disabled={busy}
+            onClick={() => save(decision.trim() || null)}
+            className="h-10 bg-brand-foreground text-brand hover:bg-brand-foreground/90 disabled:opacity-100"
+          >
+            <CircleCheck aria-hidden="true" />
+            {busy ? "Signing off…" : "I've reviewed this"}
+          </Button>
         </li>
       </ol>
       {error ? (

@@ -145,6 +145,12 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
     }
   };
   const labelledClaims = current?.claims.filter((c) => c.label !== null) ?? [];
+  const matrix = current ? (
+    <section aria-label="Evidence matrix" className="grid grid-cols-1 gap-3">
+      <h2 className="text-base font-semibold text-ink-strong">Evidence matrix</h2>
+      <EvidenceMatrix runId={current.id} claims={running ? labelledClaims : current.claims} />
+    </section>
+  ) : null;
 
   return (
     <div className="flex flex-1 flex-col gap-8">
@@ -192,16 +198,14 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
           onAnswer={answer}
         />
       ) : null}
-      {current && searching && (!running || labelledClaims.length > 0) ? (
-        <section aria-label="Evidence matrix" className="grid gap-3">
-          <h2 className="text-base font-semibold text-ink-strong">Evidence matrix</h2>
-          <EvidenceMatrix runId={current.id} claims={running ? labelledClaims : current.claims} />
-        </section>
-      ) : null}
+      {current && searching && (!running || labelledClaims.length > 0) && !finished ? matrix : null}
       {current && finished ? (
+        // At the end the review puts the market range and unit prices above the matrix (decided by the owner).
         <RunReview
           runId={current.id}
           onOpenRun={openRun}
+          claims={current.claims}
+          evidence={matrix}
           onCardAnswered={(card) => {
             const ids = new Set(card.sides.flatMap((s) => s.claim_ids));
             setRun((r) =>
