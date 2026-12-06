@@ -1,4 +1,4 @@
-import { Menu, Plus } from "lucide-react";
+import { Menu, PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { isLive, listRuns, type RunSummary } from "./api";
 import { cn } from "./lib/utils";
@@ -17,6 +17,26 @@ const STATUS: Record<RunSummary["status"], { text: string; dot: string }> = {
   done: { text: "Finished", dot: "bg-ink-strong" },
   failed: { text: "Stopped", dot: "bg-destructive" },
 };
+
+/** Where the browser remembers that the founder folded the sidebar to a rail. */
+const COLLAPSED_KEY = "run-history-collapsed";
+
+function readCollapsed(): boolean {
+  try {
+    return localStorage.getItem(COLLAPSED_KEY) === "1";
+  } catch {
+    return false; // storage blocked: start open
+  }
+}
+
+function writeCollapsed(collapsed: boolean) {
+  try {
+    if (collapsed) localStorage.setItem(COLLAPSED_KEY, "1");
+    else localStorage.removeItem(COLLAPSED_KEY);
+  } catch {
+    // storage blocked: the choice lasts for this page only
+  }
+}
 
 /** How often the list is checked again while one of its runs goes on by itself, so its status does not go stale. */
 const POLL_MS = 5_000;
@@ -119,6 +139,11 @@ export function RunHistory({
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(readCollapsed);
+  const fold = (next: boolean) => {
+    setCollapsed(next);
+    writeCollapsed(next);
+  };
   const trigger = useRef<HTMLButtonElement>(null);
   const drawer = useRef<HTMLDivElement>(null);
 
@@ -178,12 +203,50 @@ export function RunHistory({
       onRetry={() => setAttempt((a) => a + 1)}
     />
   );
+  const railButton =
+    "grid size-9 place-items-center rounded-md text-muted-foreground no-underline hover:bg-secondary hover:text-foreground";
   return (
-    <div className="flex flex-1 gap-8">
-      <aside className="hidden w-64 shrink-0 lg:block">
-        <div className="sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto">{list}</div>
+    // At wide widths the sidebar sits flush with the window's left edge, below the header; the page beside it
+    // keeps its own centred width. The founder can fold it to a narrow rail (remembered in this browser).
+    <div className="flex flex-1">
+      <aside
+        aria-label="Run history"
+        className={cn(
+          "sticky top-16 hidden h-[calc(100dvh-4rem)] shrink-0 border-r border-border lg:block",
+          collapsed ? "w-14" : "w-72",
+        )}
+      >
+        {collapsed ? (
+          <div className="flex flex-col items-center gap-2 py-4">
+            <button
+              type="button"
+              aria-label="Show your runs"
+              title="Show your runs"
+              onClick={() => fold(false)}
+              className={railButton}
+            >
+              <PanelLeftOpen aria-hidden="true" className="size-4" />
+            </button>
+            <a href="#/" aria-label="New run" title="New run" className={railButton}>
+              <Plus aria-hidden="true" className="size-4" />
+            </a>
+          </div>
+        ) : (
+          <div className="flex h-full flex-col gap-2 overflow-y-auto px-4 py-4">
+            <button
+              type="button"
+              aria-label="Hide your runs"
+              title="Hide your runs"
+              onClick={() => fold(true)}
+              className={cn(railButton, "self-end")}
+            >
+              <PanelLeftClose aria-hidden="true" className="size-4" />
+            </button>
+            {list}
+          </div>
+        )}
       </aside>
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="mx-auto flex w-full min-w-0 max-w-[1440px] flex-1 flex-col px-4 py-8 sm:px-8 sm:py-10 lg:px-12">
         <button
           ref={trigger}
           type="button"

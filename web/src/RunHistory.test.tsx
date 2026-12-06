@@ -183,3 +183,31 @@ describe("RunHistory", () => {
     expect(await screen.findByText("No runs yet.")).toBeTruthy();
   });
 });
+
+describe("collapsing the sidebar", () => {
+  afterEach(() => {
+    try {
+      localStorage.clear();
+    } catch {
+      // nothing stored
+    }
+  });
+
+  it("folds to a narrow rail, opens again, and remembers the choice", async () => {
+    const { unmount } = render(<RunHistory currentId={null} onOpen={() => {}} api={fakeApi()} />);
+    const sidebar = screen.getByRole("complementary", { name: "Run history" });
+    await within(sidebar).findByRole("navigation", { name: "Your runs" });
+
+    fireEvent.click(within(sidebar).getByRole("button", { name: "Hide your runs" }));
+    expect(within(sidebar).queryByRole("navigation", { name: "Your runs" })).toBeNull();
+    // The rail still starts a new run.
+    expect(within(sidebar).getByRole("link", { name: "New run" }).getAttribute("href")).toBe("#/");
+
+    unmount();
+    render(<RunHistory currentId={null} onOpen={() => {}} api={fakeApi()} />);
+    const again = screen.getByRole("complementary", { name: "Run history" });
+    expect(within(again).queryByRole("navigation", { name: "Your runs" })).toBeNull();
+    fireEvent.click(within(again).getByRole("button", { name: "Show your runs" }));
+    expect(await within(again).findByRole("navigation", { name: "Your runs" })).toBeTruthy();
+  });
+});

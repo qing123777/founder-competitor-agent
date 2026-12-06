@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Composer } from "@/components/Composer";
-import { Shell } from "@/components/Shell";
+import { PageWidth, Shell } from "@/components/Shell";
 import { DesignPreview } from "@/design-preview/DesignPreview";
 import {
   answerQuestion,
@@ -57,9 +57,13 @@ export function App() {
       ]}
     >
       {page === "directory" ? (
-        <Directory />
+        <PageWidth>
+          <Directory />
+        </PageWidth>
       ) : page === "preview" ? (
-        <DesignPreview hash={hash} />
+        <PageWidth>
+          <DesignPreview hash={hash} />
+        </PageWidth>
       ) : (
         <RunHistory currentId={runId} onOpen={openRun}>
           {/* A fresh page per run, so opening one from the history shows what a reload of it shows. */}

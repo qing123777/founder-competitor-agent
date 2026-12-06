@@ -9,18 +9,20 @@ interface NavItem {
   current: boolean;
 }
 
-/** Top bar: the wordmark slot on the left, the two pages on the right, then the page. */
+/** Top bar across the full width: the wordmark on the left, above the run history sidebar, and the two pages
+ * on the right. The page below sets its own width: run pages sit beside the sidebar (`RunHistory`), the others
+ * in a centred `PageWidth`. */
 export function Shell({ nav, children }: { nav: NavItem[]; children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-8 lg:px-12">
+        <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-6">
           <a
             href="#/"
-            className="flex items-center gap-2 text-[0.9375rem] font-bold tracking-tight text-ink-strong no-underline"
+            className="flex items-center gap-2.5 text-lg font-semibold tracking-tight text-ink-strong no-underline"
           >
-            <span aria-hidden="true" className="grid size-6 place-items-center rounded-sm bg-brand">
-              <span className="size-2 rounded-full bg-background" />
+            <span aria-hidden="true" className="grid size-7 place-items-center rounded-sm bg-brand">
+              <span className="size-2.5 rounded-full bg-background" />
             </span>
             {PRODUCT_NAME}
           </a>
@@ -38,9 +40,16 @@ export function Shell({ nav, children }: { nav: NavItem[]; children: ReactNode }
           </nav>
         </div>
       </header>
-      <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-4 py-8 sm:px-8 sm:py-10 lg:px-12">
-        {children}
-      </main>
+      <main className="flex w-full flex-1 flex-col">{children}</main>
+    </div>
+  );
+}
+
+/** A page without the run history: centred, up to 1440 px wide. */
+export function PageWidth({ children }: { children: ReactNode }) {
+  return (
+    <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-4 py-8 sm:px-8 sm:py-10 lg:px-12">
+      {children}
     </div>
   );
 }

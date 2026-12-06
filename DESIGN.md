@@ -101,18 +101,23 @@ Product components: `Shell` (wordmark slot + nav), `Composer` (screen 1 text box
    opens a pop-up with its timeline. A direction question (#12) appears below the progress view as a white
    panel with a cobalt outline and left rule, a pulsing cobalt dot, the question, one outline button per
    option and "Other" in cobalt text.
-4. **Evidence (#3)**: the matrix (sticky row headers, scrolls sideways on a phone) and the citation side
-   panel.
-5. **Your review (#14)**: follow-up questions as a plain Q&A list on the left; the checkpoint in a side
-   column that stays in view (first on a phone). Open: a cobalt panel with three steps (check the matrix,
-   write a decision, sign off) and a white "I've reviewed this" button. Signed off: a white receipt with a
+4. **Evidence (#3)**: the matrix (sticky row headers, scrolls sideways on a phone) with a legend of the five
+   labels under it, and the citation side panel.
+5. **Your review (#14)**: at the end of a run the market price range and unit prices come first (the number
+   the founder came for, owner's decision 2026-12-06), then the matrix, then the review cards and follow-up
+   questions (answers as safe markdown, each [n] a cite button) on the left and the checkpoint in a side
+   column that stays in view (after the cards on a phone, so nobody signs off before seeing the evidence).
+   Open: a cobalt panel with three steps (check the matrix, write a decision, sign off) and one white
+   "I've reviewed this" button, which saves the decision if one is typed. Signed off: a white receipt with a
    "SIGNED OFF" stamp, the time and the decision.
 
 Beside every run screen, the **run history (#33)**: a left sidebar like a chat app's conversation list
 (variant A on branch `prototype-33-history`, picked by the owner on 2026-12-04). "New run" on top, then
 "Your runs" newest first: the description's first words, a status dot and text, and the start time in mono.
-The open run has the soft cobalt fill; the dot is cobalt only for "Waiting for you". Below 1024 px it hides
-behind a "Your runs" button that opens it as a drawer.
+The open run has the soft cobalt fill; the dot is cobalt only for "Waiting for you". At 1024 px and wider it
+sits flush with the window's left edge under a full-width header, and folds to a narrow rail ("Show your
+runs", "New run") that the browser remembers (owner's decision 2026-12-06). Below 1024 px it hides behind a
+"Your runs" button that opens it as a drawer.
 
 ## Do not
 
