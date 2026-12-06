@@ -1,9 +1,11 @@
 """Usage per run (#43): what one run used, for the run page and the AI disclosure's usage estimate.
 
-Counted per run: model requests and tokens per model (`llm_pace.py` reads them from each reply, so a fallback
-model that answered is the one counted), tool calls per tool name (the agents' tools, code spawning an
-evaluator agent, and steps the run's code takes itself), outside services (web searches, pages fetched,
-retries through Scrapfly, Wayback copies, NLI checks, exchange-rate calls). The run time is the run's own.
+Counted per run: model requests and tokens per model (`llm_pace.py` reads them from each reply and names the
+model the reply names, so a fallback model that answered is the one counted; a request that failed or was
+refused counts with no tokens), tool calls per tool name (the agents' tools, code spawning an evaluator agent,
+and steps the run's code takes itself), outside services (web searches, pages fetched, retries through
+Scrapfly, Wayback copies, NLI checks, exchange-rate calls). The run's time is not kept here: the page counts
+it from the run's `started_at` to its `finished_at`.
 
 The run being counted rides in a context variable: a run's thread sets it (`counting`), and Hermes copies
 context variables into every thread it starts (agent turns, parallel tool calls, evaluator agents, model
@@ -92,10 +94,6 @@ def _add(kind: str, name: str, calls: int = 1, input_tokens: int = 0, output_tok
     meter = _current.get()
     if meter is not None:
         meter.add(kind, name, calls, input_tokens, output_tokens)
-
-
-def count_model(name: str, input_tokens: int = 0, output_tokens: int = 0) -> None:
-    _add(MODEL, name, 1, input_tokens, output_tokens)
 
 
 def count_tool(name: str) -> None:

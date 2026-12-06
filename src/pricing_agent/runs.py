@@ -9,7 +9,7 @@ import uuid
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import date
 from decimal import Decimal
 from typing import Any
 
@@ -1101,17 +1101,10 @@ class RunService:
             "pending_question": self._pending_question(questions),
             "claims": [_claim_out(c, i) for i, c in enumerate(claims, start=1)],
             "provider_switches": list_switches(self.db, run_id),
-            # What the run used so far (#43): model calls and tokens, tool calls, outside services, run time.
-            "usage": {**usage.read(self.db, run_id), "seconds": _seconds(run)},
+            # What the run used so far (#43): model calls and tokens, tool calls, outside services. Its
+            # time is `started_at` to `finished_at`, as the page counts it.
+            "usage": usage.read(self.db, run_id),
         }
-
-
-def _seconds(run: dict[str, Any]) -> float:
-    """The run's time: its own, once it has ended; while it goes on, the time since it started."""
-    if run["status"] in ("done", "failed") and run["run_seconds"] is not None:
-        return float(run["run_seconds"])
-    end = run["finished_at"] or datetime.now(UTC)
-    return round((end - run["created_at"]).total_seconds(), 3)
 
 
 def _as_shown(fields: dict[str, Any]) -> dict[str, Any]:

@@ -98,7 +98,7 @@ class Rates:
             failed = self._failed.get(run_id)
             if failed is not None and time.monotonic() - failed < RETRY_AFTER:
                 return None
-            if self.url and made:
+            if self.url:  # every call, the "latest" one too
                 usage.RunUsage(self.db, run_id).add(usage.SERVICE, usage.RATES)
             fetched = self._fetch(made["day"].isoformat() if made else "latest")
             if fetched is None:

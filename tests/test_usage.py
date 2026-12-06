@@ -3,6 +3,7 @@ time, counted while the run goes on and kept with it."""
 
 from __future__ import annotations
 
+import gzip
 import json
 import threading
 from collections.abc import Iterator
@@ -61,7 +62,6 @@ def test_a_run_counts_its_model_requests_tokens_tool_calls_and_outside_services(
         0,
         0,
     )
-    assert run["usage"]["seconds"] > 0
 
 
 def test_a_follow_ups_model_calls_count_to_its_run(
@@ -92,8 +92,10 @@ def test_the_model_that_answered_is_counted_when_the_first_one_fails(
     answered = _model(run, "backup-model")
     assert answered["calls"] == len(backup_llm.requests)
     assert answered["output_tokens"] == 4 * answered["calls"]
-    failed = [m for m in run["usage"]["models"] if m["name"] == "fake-model"]
-    assert all(m["input_tokens"] == 0 for m in failed)  # asked, but it never answered
+    # Asked, but it never answered: each request sent counts, with no tokens.
+    failed = _model(run, "fake-model")
+    assert failed["calls"] == len(fake_llm.rate_limited) + len(fake_llm.requests) > 0
+    assert failed["input_tokens"] == failed["output_tokens"] == 0
 
 
 def test_counts_from_parallel_threads_all_add_up(settings: Settings) -> None:
@@ -110,7 +112,7 @@ def test_counts_from_parallel_threads_all_add_up(settings: Settings) -> None:
     def work() -> None:
         with usage.counting(meter):
             for _ in range(5):
-                usage.count_model("m", input_tokens=3, output_tokens=2)
+                meter.add(usage.MODEL, "m", 1, 3, 2)
                 usage.count_tool("read_page")
 
     threads = [threading.Thread(target=work) for _ in range(8)]
@@ -138,12 +140,14 @@ class _Recorder:
         self.added.append((kind, name, calls, input_tokens, output_tokens))
 
 
-def _reply_with(body: bytes, content_type: str) -> httpx.MockTransport:
+def _reply_with(
+    body: bytes, content_type: str, status: int = 200, headers: dict[str, str] | None = None
+) -> httpx.MockTransport:
     """A provider whose reply streams in two pieces, as a real one's does."""
     half = len(body) // 2
-    headers = {"content-type": content_type}
+    sent = {"content-type": content_type, **(headers or {})}
     return httpx.MockTransport(
-        lambda request: httpx.Response(200, stream=_Pieces([body[:half], body[half:]]), headers=headers)
+        lambda request: httpx.Response(status, stream=_Pieces([body[:half], body[half:]]), headers=sent)
     )
 
 
@@ -155,27 +159,49 @@ class _Pieces(httpx.SyncByteStream):
         yield from self.pieces
 
 
-def _send(transport: httpx.BaseTransport, model: str) -> None:
-    with httpx.Client(transport=llm_pace.PacedTransport(transport)) as client:  # pyright: ignore[reportArgumentType]
+def _send(transport: httpx.BaseTransport, model: str) -> list[tuple[str, str, int, int, int]]:
+    """One chat request through the paced client, as a run sends it; returns what it counted."""
+    recorder = _Recorder()
+    with usage.counting(recorder), httpx.Client(transport=llm_pace.PacedTransport(transport)) as client:  # pyright: ignore[reportArgumentType]
         res = client.post("http://llm.test/v1/chat/completions", json={"model": model, "messages": []})
         res.read()
+    return recorder.added
+
+
+def _stream(*chunks: dict) -> bytes:
+    return ("".join(f"data: {json.dumps(c)}\n\n" for c in chunks) + "data: [DONE]\n\n").encode()
 
 
 def test_the_paced_client_reads_usage_from_a_streamed_reply() -> None:
-    chunks = [
-        {"choices": [{"delta": {"content": "the usage of it"}}]},
+    body = _stream(
+        {"model": "small-model-0425", "choices": [{"delta": {"content": "the usage of it"}}]},
         {"choices": [], "usage": {"prompt_tokens": 120, "completion_tokens": 7}},
+    )
+    # The model the reply names is the one that answered.
+    assert _send(_reply_with(body, "text/event-stream"), "small-model") == [
+        ("model", "small-model-0425", 1, 120, 7)
     ]
-    body = "".join(f"data: {json.dumps(c)}\n\n" for c in chunks) + "data: [DONE]\n\n"
-    recorder = _Recorder()
-    with usage.counting(recorder):
-        _send(_reply_with(body.encode(), "text/event-stream"), "small-model")
-    assert recorder.added == [("model", "small-model", 1, 120, 7)]
 
 
-def test_the_paced_client_reads_usage_from_a_plain_reply() -> None:
-    body = json.dumps({"choices": [], "usage": {"prompt_tokens": 9, "completion_tokens": 3}})
-    recorder = _Recorder()
-    with usage.counting(recorder):
-        _send(_reply_with(body.encode(), "application/json"), "big-model")
-    assert recorder.added == [("model", "big-model", 1, 9, 3)]
+def test_the_paced_client_reads_usage_from_a_plain_reply_on_several_lines() -> None:
+    body = json.dumps({"choices": [], "usage": {"prompt_tokens": 9, "completion_tokens": 3}}, indent=2)
+    assert _send(_reply_with(body.encode(), "application/json"), "big-model") == [
+        ("model", "big-model", 1, 9, 3)
+    ]
+
+
+def test_the_paced_client_reads_usage_from_a_compressed_reply() -> None:
+    body = gzip.compress(
+        _stream({"model": "m", "choices": [], "usage": {"prompt_tokens": 5, "completion_tokens": 2}})
+    )
+    assert _send(_reply_with(body, "text/event-stream", headers={"content-encoding": "gzip"}), "m") == [
+        ("model", "m", 1, 5, 2)
+    ]
+
+
+def test_a_request_that_fails_or_is_refused_still_counts_with_no_tokens() -> None:
+    error = json.dumps({"error": {"message": "down"}}).encode()
+    assert _send(_reply_with(error, "application/json", 500), "m") == [("model", "m", 1, 0, 0)]
+    # A 429 the client gives up on (it asks for a wait longer than allowed) is a request sent too.
+    refused = _reply_with(error, "application/json", 429, headers={"retry-after": "100000"})
+    assert _send(refused, "m") == [("model", "m", 1, 0, 0)]
