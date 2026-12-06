@@ -14,17 +14,20 @@ at once (`agent._spawn_evaluator`).
 
 from __future__ import annotations
 
+import json
 import logging
 import math
 import threading
 import time
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from email.utils import parsedate_to_datetime
 from typing import Any
 
 import httpx
+
+from pricing_agent import usage
 
 log = logging.getLogger(__name__)
 
@@ -124,13 +127,14 @@ class PacedTransport(httpx.BaseTransport):
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:
         provider = f"{request.url.host}:{request.url.port or ''}"
+        meter = usage.current()  # the run this request counts to (#43), read on the sending thread
         attempt, waited = 0, 0.0
         while True:
             _take_turn(provider)
             response = self.inner.handle_request(request)
             pace = _pace
             if response.status_code != 429 or attempt >= pace.max_retries:
-                return response
+                return _metered(request, response, meter)
             wait = cooldown_seconds(response.headers)
             if wait is None or waited + wait > pace.max_wait_seconds:
                 return response
@@ -142,6 +146,80 @@ class PacedTransport(httpx.BaseTransport):
 
     def close(self) -> None:
         pass  # the inner transport's connection pool is shared by every client
+
+
+def _chat_model(request: httpx.Request) -> str | None:
+    """The model a chat request asks for, or None for any other request (Hermes probes endpoints too)."""
+    if request.method != "POST":
+        return None
+    try:
+        body = json.loads(request.content)
+    except (ValueError, httpx.RequestNotRead):
+        return None
+    if not isinstance(body, dict) or "messages" not in body:
+        return None
+    return str(body.get("model") or request.url.host)
+
+
+def _metered(request: httpx.Request, response: httpx.Response, meter: usage.Meter | None) -> httpx.Response:
+    """The response, counting one request of its model to the run once its body has been read, with the
+    tokens its `usage` reports (the last streamed chunk's, or a plain reply's)."""
+    model = _chat_model(request) if meter is not None else None
+    if meter is None or model is None:
+        return response
+    response.stream = _UsageStream(response.stream, meter, model)
+    return response
+
+
+class _UsageStream(httpx.SyncByteStream):
+    """Passes a reply through as it is read, and keeps the token counts of the last `usage` in it."""
+
+    MAX_LINE = 1 << 20  # a plain reply is one line; longer than this, it is not scanned
+
+    def __init__(self, inner: Any, meter: usage.Meter, model: str) -> None:
+        self.inner = inner
+        self.meter = meter
+        self.model = model
+        self.tokens = (0, 0)
+        self.rest = b""
+        self.counted = False
+
+    def __iter__(self) -> Iterator[bytes]:
+        for chunk in self.inner:
+            self._scan(chunk)
+            yield chunk
+
+    def _scan(self, chunk: bytes) -> None:
+        *lines, self.rest = (self.rest + chunk).split(b"\n")
+        if len(self.rest) > self.MAX_LINE:
+            self.rest = b""
+        for line in lines:
+            self._read_line(line)
+
+    def _read_line(self, line: bytes) -> None:
+        if b'"usage"' not in line:
+            return
+        text = line.strip().removeprefix(b"data:").strip()
+        try:
+            found = json.loads(text).get("usage")
+        except (ValueError, AttributeError):
+            return
+        if isinstance(found, dict):
+            tokens_in = found.get("prompt_tokens", found.get("input_tokens")) or 0
+            tokens_out = found.get("completion_tokens", found.get("output_tokens")) or 0
+            if isinstance(tokens_in, int) and isinstance(tokens_out, int):
+                self.tokens = (tokens_in, tokens_out)
+
+    def close(self) -> None:
+        try:
+            closer = getattr(self.inner, "close", None)
+            if closer is not None:
+                closer()
+        finally:
+            if not self.counted:
+                self.counted = True
+                self._read_line(self.rest)
+                self.meter.add(usage.MODEL, self.model, 1, *self.tokens)
 
 
 _inner: dict[Any, httpx.HTTPTransport] = {}

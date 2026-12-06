@@ -12,6 +12,7 @@ from typing import Any, Protocol
 
 import httpx
 
+from pricing_agent import usage
 from pricing_agent.fallback import NONE_LEFT, ProviderSwitch, log_switch
 
 
@@ -108,6 +109,7 @@ class SearchChain:
         switches: list[ProviderSwitch] = []
         reasons: list[str] = []
         for i, provider in enumerate(self.providers):
+            usage.count_service(usage.SEARCHES)
             try:
                 return SearchResult(provider.search(query, limit), tuple(switches))
             except SearchError as exc:

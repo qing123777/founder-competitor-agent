@@ -12,7 +12,7 @@ import uuid
 from typing import Any
 from urllib.parse import urlparse
 
-from pricing_agent import followup, no_price
+from pricing_agent import followup, no_price, usage
 from pricing_agent.currency import CURRENCIES, Rates, convert
 from pricing_agent.db import Database
 from pricing_agent.provider_records import record_switches
@@ -191,14 +191,15 @@ class CheckpointService:
             prompt = followup.evidence_prompt(
                 run["product_description"], claims, history, message, shown["unit_prices"]
             )
-            choice, text = followup.choose(
-                llm=self.llm,
-                fallbacks=self.llm_fallbacks,
-                hermes_home=self.hermes_home,
-                prompt=prompt,
-                # Stored with the run the follow-up belongs to, next to the run's own switches.
-                on_switch=lambda switch: record_switches(self.db, run_id, (switch,)),
-            )
+            with usage.counting(usage.RunUsage(self.db, run_id)):  # a follow-up's calls count to its run
+                choice, text = followup.choose(
+                    llm=self.llm,
+                    fallbacks=self.llm_fallbacks,
+                    hermes_home=self.hermes_home,
+                    prompt=prompt,
+                    # Stored with the run the follow-up belongs to, next to the run's own switches.
+                    on_switch=lambda switch: record_switches(self.db, run_id, (switch,)),
+                )
             if choice.tool == "off_topic":
                 kind, answer = "off_topic", OFF_TOPIC_REPLY
             elif choice.tool == "start_new_search":

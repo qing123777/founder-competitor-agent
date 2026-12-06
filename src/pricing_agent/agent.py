@@ -8,6 +8,7 @@ working while claims are checked; this needs the long-running app process (see `
 
 from __future__ import annotations
 
+import contextvars
 import json
 import logging
 import os
@@ -18,7 +19,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol, cast
 
-from pricing_agent import llm_pace
+from pricing_agent import llm_pace, usage
 from pricing_agent.includes import INCLUSIONS, MAX_FEATURES
 from pricing_agent.knowledge import SEARCH_TOOL_SCHEMA, search_tool
 from pricing_agent.limits import TIME_LIMIT, RunBudget
@@ -383,6 +384,7 @@ def _spawn_evaluator(run: _Run, claim_id: int, claim: dict[str, Any]) -> str | N
         result = delegate_task(
             tasks=[evaluator_task(claim_id, claim)], background=True, parent_agent=run.agent
         )
+    usage.count_tool("delegate_task")  # code spawning the evaluator agent, not a model's tool call
     try:
         status = json.loads(result).get("status")
     except ValueError:
@@ -626,36 +628,22 @@ def _ensure_hermes(hermes_home: str) -> None:
     builder = bootstrap.build_keepalive_http_client
     bootstrap.build_keepalive_http_client = llm_pace.paced_client_builder(builder)
     _trim_hermes_prompts()
-    registry.register(
-        name="record_claim", toolset=CLAIM_TOOLSET, schema=RECORD_CLAIM_SCHEMA, handler=_record_claim
-    )
-    registry.register(name="read_page", toolset=TOOLSET, schema=READ_PAGE_SCHEMA, handler=_read_page)
-    registry.register(name="ask_founder", toolset=TOOLSET, schema=ASK_FOUNDER_SCHEMA, handler=_ask_founder)
-    registry.register(
-        name="relay_question",
-        toolset=EVALUATOR_TOOLSET,
-        schema=RELAY_QUESTION_SCHEMA,
-        handler=_relay_question,
-    )
-    registry.register(
-        name="check_support", toolset=EVALUATOR_TOOLSET, schema=CHECK_SUPPORT_SCHEMA, handler=_check_support
-    )
+
+    def register(name: str, toolset: str, schema: dict[str, Any], handler: Callable[..., str]) -> None:
+        # Each call is counted to the run's usage (#43).
+        registry.register(
+            name=name, toolset=toolset, schema=schema, handler=usage.counted_tool(name, handler)
+        )
+
+    register("record_claim", CLAIM_TOOLSET, RECORD_CLAIM_SCHEMA, _record_claim)
+    register("read_page", TOOLSET, READ_PAGE_SCHEMA, _read_page)
+    register("ask_founder", TOOLSET, ASK_FOUNDER_SCHEMA, _ask_founder)
+    register("relay_question", EVALUATOR_TOOLSET, RELAY_QUESTION_SCHEMA, _relay_question)
+    register("check_support", EVALUATOR_TOOLSET, CHECK_SUPPORT_SCHEMA, _check_support)
     # Read only: the knowledge base's own connection refuses writes.
-    registry.register(
-        name="search_knowledge_base",
-        toolset=KNOWLEDGE_TOOLSET,
-        schema=SEARCH_TOOL_SCHEMA,
-        handler=_search_knowledge_base,
-    )
-    registry.register(
-        name="search_web", toolset=PROPOSAL_TOOLSET, schema=SEARCH_WEB_SCHEMA, handler=_search_web
-    )
-    registry.register(
-        name="propose_competitors",
-        toolset=PROPOSAL_TOOLSET,
-        schema=PROPOSE_TOOL_SCHEMA,
-        handler=_propose_competitors,
-    )
+    register("search_knowledge_base", KNOWLEDGE_TOOLSET, SEARCH_TOOL_SCHEMA, _search_knowledge_base)
+    register("search_web", PROPOSAL_TOOLSET, SEARCH_WEB_SCHEMA, _search_web)
+    register("propose_competitors", PROPOSAL_TOOLSET, PROPOSE_TOOL_SCHEMA, _propose_competitors)
     _registered = True
 
 
@@ -766,7 +754,8 @@ def _converse(agent: Any, session: str, message: str, budget: RunBudget) -> list
         except BaseException as exc:  # raised again on the run's thread below
             crashed.append(exc)
 
-    main = threading.Thread(target=converse, daemon=True)
+    # With the caller's context, so the run's usage counter (`usage.counting`) reaches the agent's requests.
+    main = threading.Thread(target=contextvars.copy_context().run, args=(converse,), daemon=True)
     main.start()
     try:
         while main.is_alive() and not budget.limit_reached():

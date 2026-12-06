@@ -14,6 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any, cast
 
+from pricing_agent import usage
 from pricing_agent.currency import converted_figure
 from pricing_agent.llm_chain import LLMChain, SwitchSink
 from pricing_agent.providers import LLMConfig
@@ -101,8 +102,9 @@ def _ensure_tools(hermes_home: str) -> None:
     from tools.registry import registry
 
     for schema in (ANSWER_SCHEMA, NEW_SEARCH_SCHEMA, OFF_TOPIC_SCHEMA):
+        name = schema["name"]
         registry.register(
-            name=schema["name"], toolset=TOOLSET, schema=schema, handler=_handler(schema["name"])
+            name=name, toolset=TOOLSET, schema=schema, handler=usage.counted_tool(name, _handler(name))
         )
     _registered = True
 

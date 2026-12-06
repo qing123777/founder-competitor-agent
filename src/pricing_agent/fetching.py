@@ -15,6 +15,7 @@ from urllib.robotparser import RobotFileParser
 
 import httpx
 
+from pricing_agent import usage
 from pricing_agent.fallback import NONE_LEFT, ProviderSwitch, log_switch
 from pricing_agent.providers import ArchivedCopy, FetchedPage, FetchError, wayback_day
 
@@ -172,6 +173,7 @@ class LiveFetcher:
 
         switches = (log_switch(ProviderSwitch("fetch", PLAIN, SCRAPFLY, BOT_CHECK)),)
         try:
+            usage.count_service(usage.SCRAPFLY)
             retried = self.scrapfly.get(url)
         except ScrapflyError as exc:
             raise FetchError(
