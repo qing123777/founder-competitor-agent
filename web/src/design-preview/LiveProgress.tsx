@@ -1,12 +1,12 @@
-// Screen 3 (#13): the real RunProgress and EvidenceMatrix, fed by a scripted fake run on a clock, with pause
-// and replay for the preview.
+// Screen 3 (#13, #41): the real RunProgress and EvidenceMatrix, fed by a scripted fake run on a clock, with
+// pause and replay for the preview.
 import { Pause, Play, RotateCcw } from "lucide-react";
-import type { Claim, ProgressEvent, ProgressStep } from "@/api";
+import type { AgentStepEvent, Claim, ProgressEvent, ProgressStep } from "@/api";
 import { Button } from "@/components/ui/button";
-import { EvidenceMatrix } from "@/EvidenceMatrix";
+import { EvidenceSection } from "@/EvidenceMatrix";
 import { RunProgress } from "@/RunProgress";
 import { loadStubPage, MATRIX_CLAIMS } from "./previewData";
-import { CLAIMS, clock, useRunClock } from "./progressScript";
+import { CLAIMS, COMPETITORS, clock, SCRIPT, useRunClock } from "./progressScript";
 
 const AGENT: Record<ProgressStep, ProgressEvent["agent"]> = {
   found: "main",
@@ -16,49 +16,70 @@ const AGENT: Record<ProgressStep, ProgressEvent["agent"]> = {
   labelled: null,
 };
 
-/** The script's events up to time t, in the API's shape. "Searching again" is not a real step: dropped. */
-function eventsAt(t: number): ProgressEvent[] {
-  return CLAIMS.flatMap((c) =>
-    c.events.filter((e) => e.t <= t && e.step !== "searching").map((e) => ({ e, c })),
-  )
-    .sort((a, b) => a.e.t - b.e.t)
-    .map(({ e, c }, i) => {
-      const step = e.step as ProgressStep;
-      return {
+/** The script's events up to time t, in the API's shape: the main agent's steps and the facts' steps. */
+function eventsAt(t: number, startedAt: number) {
+  const steps: AgentStepEvent[] = [];
+  const events: ProgressEvent[] = [];
+  SCRIPT.forEach((e, i) => {
+    if (e.t > t) return;
+    const at = new Date(startedAt + e.t * 1000).toISOString();
+    if (e.kind === "step") {
+      steps.push({
         id: i + 1,
-        claim_id: c.id,
-        step,
-        agent: AGENT[step],
+        claim_id: null,
+        tool_call: e.call,
+        step: e.step,
+        agent: "main",
         caption: e.caption,
-        label: step === "labelled" ? c.label : null,
-        at: "2026-11-23T10:00:00Z",
-      };
-    });
+        label: null,
+        competitor: e.competitor,
+        at,
+      });
+    } else {
+      const label = e.step === "labelled" ? e.claim.label : null;
+      events.push({
+        id: i + 1,
+        claim_id: e.claim.id,
+        step: e.step,
+        agent: AGENT[e.step],
+        caption: label ? e.caption[0].toUpperCase() + e.caption.slice(1) : e.caption,
+        label,
+        competitor: e.claim.company,
+        at,
+      });
+    }
+  });
+  return { steps, events };
 }
 
+/** The claims found by time t, labelled once their label is stamped. */
 function claimsAt(t: number): Claim[] {
-  const source = MATRIX_CLAIMS[0].source;
-  return CLAIMS.map((c) => {
-    const labelled = c.events.some((e) => e.t <= t && e.step === "labelled");
-    return {
-      id: c.id,
-      company: c.company,
-      plan: c.plan,
-      kind: c.kind,
-      value_text: c.value,
-      quote: c.quote,
-      label: labelled ? c.label : null,
-      reason: labelled ? c.reason : null,
-      citation: c.citation,
-      support_check: null,
-      source,
-    };
+  return CLAIMS.flatMap((c) => {
+    const past = SCRIPT.filter((e) => e.kind === "claim" && e.claim === c && e.t <= t);
+    if (past.length === 0) return [];
+    const labelled = past.some((e) => e.kind === "claim" && e.step === "labelled");
+    const source = (MATRIX_CLAIMS.find((m) => m.id === c.id) ?? MATRIX_CLAIMS[0]).source;
+    return [
+      {
+        id: c.id,
+        company: c.company,
+        plan: c.plan,
+        kind: c.kind,
+        value_text: c.value,
+        quote: c.quote,
+        label: labelled ? c.label : null,
+        reason: labelled ? c.reason : null,
+        citation: c.citation,
+        support_check: null,
+        source,
+      },
+    ];
   });
 }
 
 export function LiveProgress() {
   const c = useRunClock();
-  const events = eventsAt(c.t);
+  const { steps, events } = eventsAt(c.t, c.startedAt);
   const claims = claimsAt(c.t);
   const labelled = claims.filter((x) => x.label !== null);
 
@@ -77,12 +98,18 @@ export function LiveProgress() {
           Replay
         </Button>
       </div>
-      <RunProgress events={events} claims={claims} done={c.done} />
+      <RunProgress
+        // A replay starts a fresh view, so its slips move and stamp again.
+        key={c.startedAt}
+        events={events}
+        steps={steps}
+        claims={claims}
+        competitors={COMPETITORS.map((x) => x.name)}
+        done={c.done}
+        loadSavedPage={loadStubPage}
+      />
       {labelled.length ? (
-        <section aria-label="Evidence matrix" className="grid gap-3">
-          <h2 className="text-base font-semibold text-ink-strong">Evidence matrix</h2>
-          <EvidenceMatrix runId="preview" claims={labelled} loadSavedPage={loadStubPage} />
-        </section>
+        <EvidenceSection runId="preview" claims={labelled} loadSavedPage={loadStubPage} />
       ) : null}
     </div>
   );
