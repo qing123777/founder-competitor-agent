@@ -135,8 +135,19 @@ the evaluator agent with round glasses and a flat mouth).
    table scrolls inside its station on a phone. A direction question (#12) appears below the progress view
    as a white panel with a cobalt outline and left rule, a pulsing cobalt dot, the question, one outline
    button per option and "Other" in cobalt text.
-4. **Evidence (#3)**: the matrix (sticky row headers, scrolls sideways on a phone) with a legend of the five
-   labels under it, and the citation side panel.
+4. **Evidence (#3, #44)**: the matrix, trimmed so it scans (owner's decision 2026-12-06: keep the table, trim
+   the content). Above it a two-way filter, "Everything" / "Needs attention" (conflicting, outdated, unknown,
+   company-claimed; the selected one has the soft cobalt fill), and the count ("4 facts need attention"); the
+   browser remembers the choice. Needs attention hides rows and cells with no such fact. A cell shows the
+   value, its cite and its label only. Whatever explains the label (the reason, the founder's pick on a
+   review card, the earlier values it replaced, struck through with their cites, or "Replaced by [n]") sits
+   behind the label: the label is a button with a small chevron that opens it inline below, in a thin grey
+   left rule, so it works by keyboard, by touch and to a screen reader, and nothing is hover-only. A label
+   with nothing behind it is a plain tag. "Not found" is a light grey dash, read out as "Not found". Each row
+   header gives "3 of 4 found" in mono. The competitor names stick to the top while the table scrolls inside
+   its frame (at most 80% of the window high), and the row names stick to the left. Below 768 px (md) the
+   table becomes one card per competitor listing its rows, with the same cells, labels, cites and filter.
+   The legend of the five labels is under it, and cites open the citation side panel.
 5. **Your review (#14)**: at the end of a run the market price range and unit prices come first (the number
    the founder came for, owner's decision 2026-12-06), then the matrix, then the review cards and follow-up
    questions (answers as safe markdown, each [n] a cite button) on the left and the checkpoint in a side
