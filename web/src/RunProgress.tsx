@@ -1,257 +1,350 @@
-// The live progress view (#13): the main agent and the evaluator agent joined by a line. Claims travel along
-// it (→ handed over, ← sent back), a plain caption says what just happened, and each claim's steps open in a
-// pop-up. Labelled claims drop into the evidence matrix below, which the run page renders.
-import { ArrowLeft, ArrowRight } from "lucide-react";
-import { useState } from "react";
+// The live progress of the price search (#13), as a pipeline (#41, variant C on branch
+// `prototype-agent-handoff`, picked by the owner on 2026-12-06): what each agent does now, a step card per
+// competitor, then three stations. 1: the main agent finds facts, each a slip in its tray. 2: the evaluator
+// agent checks each one on its desk (real runs check several at once) and stamps a label on it, or sends it
+// back with a reason. 3: the labelled fact lands in its cell of a small evidence table. Clicking a slip or a
+// cell opens the fact's source. When the run ends, the stage folds to one line: the evidence matrix below is
+// the place to read the results.
+import { ArrowLeft, ArrowRight, Table2 } from "lucide-react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { LabelTag } from "@/components/LabelTag";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import type { Claim, ProgressEvent } from "./api";
-import { type ClaimProgress, claimProgress } from "./useRunProgress";
+import { AgentAvatar } from "./AgentAvatar";
+import { type AgentStepEvent, type Claim, getSavedPage, type ProgressEvent } from "./api";
+import { CitationPanel } from "./CitationPanel";
+import { ROW_NAMES } from "./EvidenceMatrix";
+import { type CompetitorStep, PHASE_NAME, PHASES, type Pipeline, pipeline, type Slip } from "./pipeline";
+import { useGlide } from "./useGlide";
 
-const AGENT_NAME = { main: "Main agent", evaluator: "Evaluator agent" } as const;
-
-const ARROW = {
-  handed: { symbol: "→", text: "Handed to the evaluator agent" },
-  sentback: { symbol: "←", text: "Sent back to the main agent" },
-} as const;
+/** How long a just-labelled or just-sent-back slip stays on the desk before it moves on. */
+export const DWELL_MS = 1100;
+/** An event this old (by the server's clock) when it streams in is a replay, such as after a reload. */
+const REPLAY_MS = 10_000;
+const TRAY_MAX = 4;
+const QUEUE_MAX = 3;
+const DESK_MAX = 3;
+const CELL_MAX = 2;
 
 /** What a screen reader hears for the step the run is at. */
 const SAID_STEP: Record<ProgressEvent["step"] | "start", string> = {
-  start: "Starting: the main agent is reading the pricing pages.",
-  found: "The main agent is reading the pricing pages.",
-  handed: "The main agent is handing a claim to the evaluator agent.",
-  checking: "The evaluator agent is checking a quote on the saved page.",
-  sentback: "The evaluator agent sent a claim back to the main agent.",
-  labelled: "The evaluator agent labelled a claim.",
+  start: "Starting: the main agent is opening the pricing pages.",
+  found: "The main agent found a fact.",
+  handed: "The main agent is handing a fact to the evaluator agent.",
+  checking: "The evaluator agent is checking a fact on the saved page.",
+  sentback: "The evaluator agent sent a fact back to the main agent.",
+  labelled: "The evaluator agent labelled a fact.",
 };
 
-/* ------------------------------------------------------------------ the two characters */
+/** Seconds as m:ss. */
+const clock = (seconds: number) => {
+  const s = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
 
-const stroke = {
-  stroke: "currentColor",
-  strokeWidth: 3,
-  strokeLinecap: "round",
-  strokeLinejoin: "round",
-} as const;
+/** Whether each event streamed in a moment ago. Events already there when the view opens, and replayed old
+ * ones, never are. Renders again when the newest moment is over. */
+function useFresh(events: ProgressEvent[]): (id: number) => boolean {
+  const seen = useRef<Map<number, number> | null>(null);
+  const [, setTick] = useState(0);
+  const now = Date.now();
+  if (seen.current === null) seen.current = new Map(events.map((e) => [e.id, Number.NEGATIVE_INFINITY]));
+  for (const e of events) {
+    if (seen.current.has(e.id)) continue;
+    const replay = now - Date.parse(e.at) > REPLAY_MS;
+    seen.current.set(e.id, replay ? Number.NEGATIVE_INFINITY : now);
+  }
+  const ends = [...seen.current.values()].map((t) => t + DWELL_MS).filter((t) => t > now);
+  const next = ends.length ? Math.min(...ends) : null;
+  useEffect(() => {
+    if (next === null) return;
+    const id = setTimeout(() => setTick((n) => n + 1), next - Date.now() + 20);
+    return () => clearTimeout(id);
+  }, [next]);
+  return (id) => now - (seen.current?.get(id) ?? Number.NEGATIVE_INFINITY) < DWELL_MS;
+}
 
-/** The main agent: a round-cornered head, an antenna, and a magnifier for reading pages. */
-function MainAgent({ busy }: { busy: boolean }) {
+/** The elapsed time since the search began, counted here in the browser. */
+function Elapsed({ since }: { since: string | null }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
   return (
-    <svg
-      viewBox="0 0 96 96"
-      aria-hidden="true"
-      className={cn("w-full text-ink-strong", busy && "animate-agent-work")}
+    <span
+      role="timer"
+      aria-label="Elapsed time"
+      className="ml-auto font-mono text-[0.8125rem] tabular-nums text-ink-strong"
     >
-      <ellipse cx="44" cy="90" rx="26" ry="3" className="fill-secondary" />
-      <line x1="44" y1="10" x2="44" y2="22" {...stroke} />
-      <circle cx="44" cy="8" r="4" className="fill-brand" />
-      <rect x="14" y="22" width="60" height="56" rx="20" className="fill-background" {...stroke} />
-      <circle cx="34" cy="48" r="4" className="fill-ink-strong" />
-      <circle cx="54" cy="48" r="4" className="fill-ink-strong" />
-      <path d="M38 60 q6 5 12 0" fill="none" {...stroke} />
-      <circle cx="80" cy="62" r="9" className="fill-brand-soft" {...stroke} />
-      <line x1="86" y1="69" x2="92" y2="76" {...stroke} strokeWidth={4} />
-    </svg>
+      {clock(since ? (now - Date.parse(since)) / 1000 : 0)}
+    </span>
   );
 }
 
-/** The evaluator agent: the same head, round glasses, and a check badge for labelling. */
-function EvaluatorAgent({ busy }: { busy: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 96 96"
-      aria-hidden="true"
-      className={cn("w-full text-ink-strong", busy && "animate-agent-work")}
+/** A line of text that fades in when it changes. */
+const Swap = ({ text, className }: { text: string; className?: string }) => (
+  <span key={text} className={cn("animate-swap-in", className)}>
+    {text}
+  </span>
+);
+
+/* ------------------------------------------------------------------ slips and cells */
+
+const factOf = (slip: Slip) => (slip.row ? ROW_NAMES[slip.row] : "Fact");
+const shownValue = (slip: Slip) => slip.claim?.value_text ?? slip.current.caption;
+const stateOf = (slip: Slip) =>
+  slip.label ?? (slip.sentBack ? "sent back" : slip.place === "desk" ? "being checked" : "not checked yet");
+
+function SlipCard({ slip, onOpen }: { slip: Slip; onOpen: (claimId: string) => void }) {
+  const { claim } = slip;
+  const outdated = slip.label === "outdated";
+  const body = (
+    <>
+      <span className="block truncate">
+        <span className="font-semibold text-ink-strong">{slip.competitor || "A competitor"}</span>
+        {claim?.plan ? <span className="text-muted-foreground"> · {claim.plan}</span> : null}
+      </span>
+      <span className="block text-muted-foreground">{factOf(slip)}</span>
+      <span
+        className={cn(
+          "mt-0.5 block break-words text-[0.8125rem] font-semibold text-ink-strong",
+          outdated && "font-normal text-muted-foreground line-through",
+        )}
+      >
+        {shownValue(slip)}
+      </span>
+      {slip.sentBack ? (
+        <span className="mt-1 block border-t border-dashed border-line-strong pt-1 text-foreground">
+          {slip.sentBack}
+        </span>
+      ) : slip.label || slip.place === "desk" ? (
+        <span className="mt-1.5 flex min-h-5 items-center">
+          <LabelTag
+            key={slip.label ?? "checking"}
+            label={slip.label}
+            className={cn(slip.stamped && "animate-stamp")}
+          />
+        </span>
+      ) : null}
+    </>
+  );
+  const look = cn(
+    "block w-full max-w-[13rem] rounded-md border bg-card px-2.5 py-2 text-left text-xs leading-snug shadow-[0_4px_14px_-8px_rgb(0_0_0/0.25)]",
+    slip.sentBack ? "border-dashed border-ink-strong" : "border-border",
+  );
+  return claim ? (
+    <button
+      type="button"
+      data-glide={slip.claimId}
+      className={cn(look, "cursor-pointer transition-colors hover:border-line-strong")}
+      aria-label={`${slip.competitor}${claim.plan ? ` ${claim.plan}` : ""}, ${factOf(slip).toLowerCase()}: ${shownValue(slip)}. ${stateOf(slip)}. Open its source`}
+      onClick={() => onOpen(slip.claimId)}
     >
-      <ellipse cx="52" cy="90" rx="26" ry="3" className="fill-secondary" />
-      <rect x="22" y="22" width="60" height="56" rx="20" className="fill-background" {...stroke} />
-      <path d="M34 22 l4 -10 l6 10" className="fill-background" {...stroke} />
-      <path d="M60 22 l6 -10 l4 10" className="fill-background" {...stroke} />
-      <circle cx="42" cy="48" r="8" className="fill-background" {...stroke} strokeWidth={2.5} />
-      <circle cx="62" cy="48" r="8" className="fill-background" {...stroke} strokeWidth={2.5} />
-      <line x1="50" y1="48" x2="54" y2="48" {...stroke} strokeWidth={2.5} />
-      <circle cx="42" cy="48" r="2.5" className="fill-ink-strong" />
-      <circle cx="62" cy="48" r="2.5" className="fill-ink-strong" />
-      <path d="M46 63 q6 4 12 0" fill="none" {...stroke} />
-      <circle cx="14" cy="64" r="10" className="fill-brand" />
-      <path
-        d="M9 64 l4 4 l7 -8"
-        fill="none"
-        stroke="white"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
+      {body}
+    </button>
+  ) : (
+    <div data-glide={slip.claimId} className={look}>
+      {body}
+    </div>
+  );
+}
+
+function Stack({
+  slips,
+  max,
+  newest = false,
+  more,
+  empty,
+  onOpen,
+}: {
+  slips: Slip[];
+  max: number;
+  /** Show the newest ones (the tray) rather than the first in line (the queue). */
+  newest?: boolean;
+  more: (n: number) => string;
+  empty?: ReactNode;
+  onOpen: (claimId: string) => void;
+}) {
+  const shown = newest ? slips.slice(-max) : slips.slice(0, max);
+  const hidden = slips.length - shown.length;
+  return (
+    <div className="grid content-start justify-items-start gap-2">
+      {shown.length === 0 ? empty : null}
+      {shown.map((s) => (
+        <SlipCard key={s.claimId} slip={s} onOpen={onOpen} />
+      ))}
+      {hidden > 0 ? <p className="font-mono text-xs text-muted-foreground">{more(hidden)}</p> : null}
+    </div>
+  );
+}
+
+function MiniTable({
+  p,
+  competitors,
+  onOpen,
+}: {
+  p: Pipeline;
+  competitors: string[];
+  onOpen: (claimId: string) => void;
+}) {
+  const landed = p.slips.filter((s) => s.place === "cell" && s.claim);
+  if (p.rows.length === 0) {
+    return <p className="text-xs text-muted-foreground">Checked facts land here.</p>;
+  }
+  return (
+    <div className="-mx-1 overflow-x-auto px-1">
+      <table
+        className="w-full table-fixed border-separate border-spacing-0 text-xs"
+        // On a phone the table scrolls sideways inside its station, never the page.
+        style={{ minWidth: `${5.5 + competitors.length * 7.5}rem` }}
+      >
+        <thead>
+          <tr>
+            <td className="w-[5.5rem]" />
+            {competitors.map((name) => (
+              <th
+                key={name}
+                scope="col"
+                className="truncate px-1.5 py-1 text-left font-semibold text-ink-strong"
+              >
+                {name}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {p.rows.map((row) => (
+            <tr key={row}>
+              <th
+                scope="row"
+                className="border-t border-border px-1.5 py-1.5 text-left align-top text-[0.6875rem] font-medium text-muted-foreground"
+              >
+                {ROW_NAMES[row]}
+              </th>
+              {competitors.map((name) => {
+                const inCell = landed
+                  .filter((s) => s.row === row && s.competitor === name)
+                  .sort((a, b) => a.current.id - b.current.id);
+                const shown = inCell.slice(-CELL_MAX);
+                return (
+                  <td key={name} className="border-t border-border px-1 py-1 align-top">
+                    <div className="grid gap-1">
+                      {shown.map((s) => (
+                        <button
+                          key={s.claimId}
+                          type="button"
+                          data-glide={s.claimId}
+                          data-glide-fade=""
+                          onClick={() => onOpen(s.claimId)}
+                          aria-label={`${name}${s.claim?.plan ? ` ${s.claim.plan}` : ""}, ${ROW_NAMES[row].toLowerCase()}: ${shownValue(s)}. ${s.label}. Open its source`}
+                          className="grid cursor-pointer justify-items-start gap-0.5 rounded-sm bg-card p-1 text-left transition-colors hover:bg-muted"
+                        >
+                          <span
+                            className={cn(
+                              "w-full truncate font-semibold text-ink-strong",
+                              s.label === "outdated" && "font-normal text-muted-foreground line-through",
+                            )}
+                          >
+                            {shownValue(s)}
+                          </span>
+                          <LabelTag label={s.label} className="text-[0.6875rem] leading-4" />
+                        </button>
+                      ))}
+                      {inCell.length > shown.length ? (
+                        <span className="px-1 font-mono text-[0.6875rem] text-muted-foreground">
+                          +{inCell.length - shown.length} more
+                        </span>
+                      ) : null}
+                    </div>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
 /* ------------------------------------------------------------------ the stage */
 
-interface Row extends ClaimProgress {
-  claim: Claim | undefined;
-}
-
-const short = (r: Row) => r.claim?.company ?? "Claim";
-
-function Stage({ rows, done, onOpen }: { rows: Row[]; done: boolean; onOpen: (id: string) => void }) {
-  const atMain = rows.filter((r) => r.current.step === "found");
-  const atEval = rows.filter((r) => r.current.step === "checking");
-  const moving = rows.filter((r) => r.current.step === "handed" || r.current.step === "sentback");
-
-  const held = (list: Row[]) => (
-    <div className="flex min-h-7 flex-wrap justify-center gap-1">
-      {list.map((r) => (
-        <button
-          key={r.claimId}
-          type="button"
-          tabIndex={-1}
-          onClick={() => onOpen(r.claimId)}
-          className="cursor-pointer rounded-sm border border-border bg-background px-1.5 py-px text-[11px] transition-colors hover:border-brand"
-        >
-          {short(r)}
-        </button>
-      ))}
-    </div>
-  );
-
+function StepCards({ competitors }: { competitors: CompetitorStep[] }) {
   return (
-    <div className="grid grid-cols-[72px_1fr_72px] items-start gap-3 sm:grid-cols-[112px_1fr_112px] sm:gap-6">
-      <div className="grid justify-items-center gap-1.5">
-        <MainAgent busy={atMain.length > 0 && !done} />
-        <span className="text-center text-xs font-semibold text-ink-strong">Main agent</span>
-        {held(atMain)}
-      </div>
-
-      <div aria-hidden="true" className="relative mt-[22px] h-16 sm:mt-[38px]">
-        <div className="absolute inset-x-0 top-1/2 h-px bg-line-strong" />
-        <div className="absolute left-0 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink-strong" />
-        <div className="absolute right-0 top-1/2 size-2 translate-x-1/2 -translate-y-1/2 rounded-full bg-ink-strong" />
-        {moving.map((r, n) => {
-          const back = r.current.step === "sentback";
-          return (
-            <span
-              // A new move restarts the trip along the line.
-              key={`${r.claimId}-${r.current.id}`}
-              className={cn(
-                "absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-sm border bg-background px-1.5 py-0.5 text-[11px] font-medium shadow-[0_2px_6px_-2px_oklch(0_0_0/0.2)]",
-                back
-                  ? "animate-travel-left border-dashed border-ink-strong text-ink-strong"
-                  : "animate-travel-right border-brand text-brand-ink",
-              )}
-              style={{ top: `${(back ? 78 : 22) + (n % 2) * (back ? -10 : 10)}%` }}
-            >
-              {back ? <ArrowLeft className="size-3" /> : null}
-              {short(r)}
-              {r.claim ? (
-                <span className="hidden text-muted-foreground sm:inline">{r.claim.value_text}</span>
-              ) : null}
-              {back ? null : <ArrowRight className="size-3" />}
-            </span>
-          );
-        })}
-      </div>
-
-      <div className="grid justify-items-center gap-1.5">
-        <EvaluatorAgent busy={atEval.length > 0 && !done} />
-        <span className="text-center text-xs font-semibold text-ink-strong">Evaluator agent</span>
-        {held(atEval)}
-      </div>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ one claim, in the list and the pop-up */
-
-function ProgressRow({ row, onOpen }: { row: Row; onOpen: () => void }) {
-  const arrow = row.agent && row.arrow ? ARROW[row.arrow] : null;
-  return (
-    <li data-agent={row.agent ?? "done"} data-step={row.current.step}>
-      <button
-        type="button"
-        onClick={onOpen}
-        className="grid w-full cursor-pointer grid-cols-[7.5rem_1.25rem_1fr_auto] items-center gap-2 px-4 py-2.5 text-left text-[0.8125rem] transition-colors hover:bg-muted"
-      >
-        <span className={cn("text-xs", row.agent ? "font-medium text-ink-strong" : "text-muted-foreground")}>
-          {row.agent ? AGENT_NAME[row.agent] : "Done"}
-        </span>
-        {arrow ? (
-          <span
-            role="img"
-            aria-label={arrow.text}
+    <ol
+      aria-label="Competitors"
+      className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]"
+    >
+      {competitors.map((c) => {
+        const at = PHASES.indexOf(c.phase);
+        return (
+          <li
+            key={c.name}
+            aria-current={c.current ? "step" : undefined}
             className={cn(
-              "text-center font-semibold",
-              row.arrow === "handed" ? "text-brand" : "text-ink-strong",
+              "grid gap-1.5 rounded-lg border bg-card px-3 py-2.5 transition-colors duration-500",
+              c.current ? "border-brand" : "border-border",
             )}
           >
-            {arrow.symbol}
-          </span>
-        ) : (
-          <span />
-        )}
-        <span className="min-w-0 truncate">
-          {row.claim ? <span className="font-semibold text-ink-strong">{row.claim.company} · </span> : null}
-          {/* The plan and value, so two claims of one company with the same step do not look alike. */}
-          {row.claim ? (
-            <span className="text-ink-strong">
-              {row.claim.plan ? `${row.claim.plan}: ` : ""}
-              {row.claim.value_text} ·{" "}
-            </span>
-          ) : null}
-          <span className={cn(row.current.step === "sentback" && "font-semibold text-ink-strong")}>
-            {row.current.caption}
-          </span>
-        </span>
-        {row.label ? <LabelTag label={row.label} /> : <span />}
-      </button>
-    </li>
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="truncate text-sm font-semibold text-ink-strong">{c.name}</span>
+              <span className="shrink-0 font-mono text-[0.6875rem] tabular-nums text-muted-foreground">
+                {c.checked}/{c.found} checked
+              </span>
+            </div>
+            <div aria-hidden="true" className="flex gap-1">
+              {PHASES.map((phase, i) => (
+                <i
+                  key={phase}
+                  className={cn(
+                    "h-1 flex-1 rounded-full transition-colors duration-500",
+                    c.phase === "done" || i < at ? "bg-ink-strong" : i === at ? "bg-brand" : "bg-border",
+                  )}
+                />
+              ))}
+            </div>
+            <Swap text={PHASE_NAME[c.phase]} className="text-xs text-muted-foreground" />
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
-function ClaimDialog({ row, onClose }: { row: Row | null; onClose: () => void }) {
-  const claim = row?.claim;
+function Station({
+  title,
+  children,
+  className,
+}: {
+  title: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
-    <Dialog open={row !== null} onOpenChange={(o) => (o ? null : onClose())}>
-      {row ? (
-        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
-          <DialogHeader>
-            <DialogDescription className="text-xs">
-              {claim ? [claim.company, claim.plan].filter(Boolean).join(" · ") : "What each agent did"}
-            </DialogDescription>
-            <DialogTitle className="text-lg text-ink-strong">
-              {claim ? claim.value_text : `Claim ${row.claimId}`}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-4 text-[0.8125rem]">
-            <LabelTag label={row.label} />
-            {claim?.quote ? (
-              <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5 border-y border-border py-3">
-                <dt className="text-muted-foreground">Quote</dt>
-                <dd>“{claim.quote}”</dd>
-              </dl>
-            ) : null}
-            <section aria-label="What happened" className="grid gap-2">
-              <h3 className="font-semibold">What happened</h3>
-              <ol className="grid">
-                {row.events.map((e) => (
-                  <li
-                    key={e.id}
-                    className={cn(
-                      "border-b border-border py-1.5 last:border-b-0",
-                      e.step === "sentback" && "font-semibold text-ink-strong",
-                    )}
-                  >
-                    {e.step === "handed" || e.step === "sentback" ? `${ARROW[e.step].symbol} ` : ""}
-                    {e.caption}
-                  </li>
-                ))}
-              </ol>
-            </section>
-          </div>
-        </DialogContent>
-      ) : null}
-    </Dialog>
+    <div className={cn("grid content-start gap-3 rounded-lg border border-border bg-card p-3.5", className)}>
+      <h3 className="flex items-center gap-2 text-[0.8125rem] font-semibold text-ink-strong">{title}</h3>
+      {children}
+    </div>
+  );
+}
+
+/** The arrows between two stations, with how many facts went each way: down when the stations stack. */
+function Arrows({ items }: { items: { back?: boolean; text: string }[] }) {
+  return (
+    <div className="flex items-center justify-center gap-6 py-1 text-[0.6875rem] xl:flex-col xl:gap-10 xl:py-0">
+      {items.map(({ back, text }) => {
+        const Icon = back ? ArrowLeft : ArrowRight;
+        return (
+          <span
+            key={text}
+            className={cn("flex items-center gap-1 xl:flex-col", back ? "text-ink-strong" : "text-brand-ink")}
+          >
+            <Icon aria-hidden="true" className="size-4 rotate-90 xl:rotate-0" />
+            <span className="whitespace-nowrap font-mono tabular-nums">{text}</span>
+          </span>
+        );
+      })}
+    </div>
   );
 }
 
@@ -259,67 +352,180 @@ function ClaimDialog({ row, onClose }: { row: Row | null; onClose: () => void })
 
 export function RunProgress({
   events,
+  steps = [],
   claims,
+  competitors = [],
   done = false,
+  runId = "",
+  loadSavedPage,
 }: {
   events: ProgressEvent[];
+  /** The main agent's steps with no claim; those that name a competitor are the search's (#41). */
+  steps?: AgentStepEvent[];
   claims: Claim[];
-  /** The run has ended; the agents stop moving. */
+  /** The confirmed competitors' names, in the order the search reads them. */
+  competitors?: string[];
+  /** The run has ended: the stage folds to one line. */
   done?: boolean;
+  runId?: string;
+  /** Loads a source's saved page; defaults to the API. The design preview passes stub text. */
+  loadSavedPage?: (sourceId: number) => Promise<string>;
 }) {
+  const fresh = useFresh(events);
+  const p = pipeline({ steps, events, claims, competitors, done, fresh });
+  const root = useRef<HTMLDivElement>(null);
+  useGlide(root);
+
   const [openId, setOpenId] = useState<string | null>(null);
-  const rows: Row[] = claimProgress(events).map((r) => ({
-    ...r,
-    claim: claims.find((c) => c.id === r.claimId),
-  }));
-  const labelled = rows.filter((r) => r.label).length;
-  const last = events[events.length - 1];
-  const lastRow = last ? rows.find((r) => r.claimId === last.claim_id) : undefined;
-  const caption = done
-    ? "Run finished. Every claim has a label and a source."
-    : last
-      ? `${lastRow?.claim ? `${lastRow.claim.company}: ` : ""}${last.caption}`
-      : "Starting: the main agent is reading the pricing pages.";
+  const opener = useRef<HTMLElement | null>(null);
+  const open = claims.find((c) => c.id === openId);
+  const onOpen = (claimId: string) => {
+    opener.current = document.activeElement as HTMLElement | null;
+    setOpenId(claimId);
+  };
+  const close = useCallback(() => {
+    setOpenId(null);
+    opener.current?.focus();
+  }, []);
+  const load = useCallback(
+    (sourceId: number) => (loadSavedPage ? loadSavedPage(sourceId) : getSavedPage(runId, sourceId)),
+    [runId, loadSavedPage],
+  );
+
+  const names = p.competitors.map((c) => c.name);
+  const at = (place: Slip["place"]) => p.slips.filter((s) => s.place === place);
+  const desk = at("desk");
+  const hop = [...events].reverse().find((e) => e.step === "labelled" && fresh(e.id))?.id ?? null;
+
+  // A screen reader hears the current step in plain words: one line that changes only when the step does.
+  const lastClaimEvent = events.at(-1);
+  const openStep = steps.filter((s) => s.competitor && s.step === "tool_start").at(-1);
+  const said = done
+    ? "Run finished."
+    : openStep && (!lastClaimEvent || openStep.id > lastClaimEvent.id) && p.main.busy
+      ? `Now: ${p.main.text}`
+      : SAID_STEP[lastClaimEvent?.step ?? "start"];
+
+  const took = p.startedAt && p.lastAt ? (Date.parse(p.lastAt) - Date.parse(p.startedAt)) / 1000 : 0;
 
   return (
-    <section aria-label="Live progress" className="grid gap-6">
-      <div className="grid gap-0.5">
-        <h2 className="text-xl font-semibold tracking-tight text-ink-strong">
-          {done ? "Run finished" : "Reading pricing pages"}
-        </h2>
-        <p className="font-mono text-xs tabular-nums text-muted-foreground">
-          {labelled} of {rows.length} claims labelled
+    <section aria-label="Live progress" className="grid gap-4">
+      {done ? (
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border bg-card px-4 py-3 text-sm">
+          <span className="font-semibold text-ink-strong">Finished in {clock(took)}</span>
+          <span aria-hidden="true" className="text-muted-foreground">
+            ·
+          </span>
+          <span>
+            {p.counts.checked} {p.counts.checked === 1 ? "fact" : "facts"} checked
+          </span>
+          <span aria-hidden="true" className="text-muted-foreground">
+            ·
+          </span>
+          <span>{p.counts.sentBack} sent back</span>
         </p>
-      </div>
+      ) : (
+        <>
+          <div className="grid gap-0.5">
+            <h2 className="text-xl font-semibold tracking-tight text-ink-strong">
+              Checking your competitors' prices
+            </h2>
+            <p className="max-w-[70ch] text-[0.8125rem] text-muted-foreground">
+              Every fact is checked against the page it came from, then lands in your evidence table. Click a
+              fact to see its source.
+            </p>
+          </div>
 
-      <div className="grid gap-5 rounded-lg border border-border bg-card px-4 py-6 sm:px-8">
-        <Stage rows={rows} done={done} onOpen={setOpenId} />
-        <p
-          className={cn(
-            "mx-auto min-h-6 max-w-[60ch] text-center text-[0.9375rem]",
-            last?.step === "sentback" && !done ? "font-semibold text-ink-strong" : "text-foreground",
-          )}
-        >
-          {caption}
-        </p>
-        {/* A screen reader hears the current step in plain words. The line depends on the step only, so it
-            changes (and is read out) when the step changes, not on every claim or count. */}
-        <output className="sr-only">{done ? "Run finished." : SAID_STEP[last?.step ?? "start"]}</output>
-      </div>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg border border-border bg-card px-4 py-3 text-[0.8125rem]">
+            <div className="flex min-w-[15rem] flex-1 items-center gap-2.5">
+              <AgentAvatar agent="main" busy={p.main.busy} className="size-7" />
+              <span className="min-w-0">
+                <span className="font-semibold text-ink-strong">Main agent</span>{" "}
+                <Swap text={p.main.text} className="text-foreground" />
+              </span>
+            </div>
+            <div className="flex min-w-[15rem] flex-1 items-center gap-2.5">
+              <AgentAvatar agent="evaluator" busy={p.evaluator.busy} hop={hop} className="size-7" />
+              <span className="min-w-0">
+                <span className="font-semibold text-ink-strong">Evaluator agent</span>{" "}
+                <Swap text={p.evaluator.text} className="text-foreground" />
+              </span>
+            </div>
+            <Elapsed since={p.startedAt} />
+          </div>
 
-      {rows.length ? (
-        <div className="grid gap-2">
-          <h3 className="text-sm font-semibold text-ink-strong">Claims</h3>
-          <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
-            {rows.map((row) => (
-              <ProgressRow key={row.claimId} row={row} onOpen={() => setOpenId(row.claimId)} />
-            ))}
-          </ul>
-          <p className="text-xs text-muted-foreground">Click a claim to see what each agent did with it.</p>
-        </div>
-      ) : null}
+          {p.competitors.length ? <StepCards competitors={p.competitors} /> : null}
 
-      <ClaimDialog row={rows.find((r) => r.claimId === openId) ?? null} onClose={() => setOpenId(null)} />
+          <div
+            ref={root}
+            className="grid grid-cols-1 gap-2 xl:grid-cols-[minmax(0,13.5rem)_5.5rem_minmax(0,15rem)_5.5rem_minmax(0,1fr)] xl:gap-0"
+          >
+            <Station
+              title={
+                <>
+                  <AgentAvatar agent="main" busy={p.main.busy} />
+                  1. Finds facts
+                </>
+              }
+            >
+              <Stack
+                slips={at("tray")}
+                max={TRAY_MAX}
+                newest
+                more={(n) => `+${n} more found`}
+                empty={<p className="text-xs text-muted-foreground">No facts yet.</p>}
+                onOpen={onOpen}
+              />
+            </Station>
+            <Arrows
+              items={[
+                { text: `handed ${p.counts.handed}` },
+                { back: true, text: `sent back ${p.counts.sentBack}` },
+              ]}
+            />
+            <Station
+              title={
+                <>
+                  <AgentAvatar agent="evaluator" busy={p.evaluator.busy} hop={hop} />
+                  2. Checks each one
+                </>
+              }
+            >
+              <div className="grid min-h-28 place-items-center rounded-lg border-[1.5px] border-dashed border-line-strong p-2">
+                <Stack
+                  slips={desk}
+                  max={DESK_MAX}
+                  more={(n) => `+${n} more being checked`}
+                  empty={<Swap text="Nothing to check yet" className="text-xs text-muted-foreground" />}
+                  onOpen={onOpen}
+                />
+              </div>
+              <div className="grid gap-2">
+                <p className="text-xs text-muted-foreground">Waiting in line</p>
+                <Stack
+                  slips={at("queue")}
+                  max={QUEUE_MAX}
+                  more={(n) => `+${n} more waiting`}
+                  onOpen={onOpen}
+                />
+              </div>
+            </Station>
+            <Arrows items={[{ text: `landed ${p.counts.landed}` }]} />
+            <Station
+              title={
+                <>
+                  <Table2 aria-hidden="true" className="size-5" strokeWidth={1.8} />
+                  3. Your evidence table
+                </>
+              }
+            >
+              <MiniTable p={p} competitors={names} onOpen={onOpen} />
+            </Station>
+          </div>
+        </>
+      )}
+      <output className="sr-only">{said}</output>
+      {open ? <CitationPanel claim={open} loadSavedPage={load} onClose={close} /> : null}
     </section>
   );
 }

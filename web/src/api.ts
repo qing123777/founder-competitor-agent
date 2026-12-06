@@ -102,6 +102,8 @@ export interface Run {
   started_at: string;
   claims: Claim[];
   proposal?: Proposal | null;
+  /** The competitors the founder confirmed, in the order the price search reads them. */
+  competitors?: CompetitorChoice[];
   /** Set while an agent waits for the founder's answer. */
   pending_question?: PendingQuestion | null;
 }
@@ -121,13 +123,16 @@ export interface ProgressEvent {
   caption: string;
   /** Set on a labelled event. */
   label: Label | null;
+  /** The competitor the claim belongs to (its company), when known (#41). */
+  competitor?: string | null;
   at: string;
 }
 
-/** One step of the main agent while it proposes competitors (#32): a tool call, with no claim. Each call
- * streams twice, as it starts and as it ends (done, or failed when the tool answered an error), with the same
- * `tool_call` number. Its `caption` says what the call does in plain words, such as "Searching the web: AI
- * support agent pricing". */
+/** One step of the main agent with no claim: a tool call while it proposes competitors (#32), or while it
+ * searches and checks one competitor's prices (#41), when `competitor` names that competitor. Opening and
+ * reading a competitor's pricing page are steps too. Each step streams twice, as it starts and as it ends
+ * (done, or failed when the tool answered an error), with the same `tool_call` number, unique in the run. Its
+ * `caption` says what the step does in plain words, such as "Reading tidio.com/pricing". */
 export type AgentStepEvent = Omit<ProgressEvent, "claim_id" | "step" | "agent" | "label"> & {
   claim_id: null;
   tool_call: number;
