@@ -1,5 +1,7 @@
 // A follow-up answer as safe markdown: bold, lists, links and tables (GFM), never raw HTML or images. Each
 // citation number in it, written inline as [n] or listed with the answer, opens its source like the matrix's.
+// While a new answer is typed out (#42), only its first `words` are drawn: the rendered answer is cut, not the
+// markdown, so bold text, tables and cite buttons appear as they are while it grows.
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { CiteButton } from "@/components/LabelTag";
@@ -45,12 +47,66 @@ function remarkCites({ canOpen }: { canOpen: (n: number) => boolean }) {
   return (tree: MdNode) => walk(tree);
 }
 
+const SPACE = /(\s+)/;
+const wordsIn = (value: string) => value.split(SPACE).filter((t) => t.trim()).length;
+/** The first `n` words of `value`, with the spaces between them. */
+const firstWords = (value: string, n: number) => {
+  const out: string[] = [];
+  let left = n;
+  for (const token of value.split(SPACE)) {
+    if (!token.trim()) {
+      out.push(token);
+      continue;
+    }
+    if (left === 0) break;
+    out.push(token);
+    left -= 1;
+  }
+  return out.join("").trimEnd();
+};
+/** A node whose `value` is words: text and code. */
+const isText = (node: MdNode) =>
+  ["text", "inlineCode", "code"].includes(node.type) && node.value !== undefined;
+
+/** Counts the answer's words (a cite button is one) for `count`, then, when `words` is set, keeps only the
+ * first that many, in reading order: every node after the cut is dropped, the one at the cut is shortened. */
+function remarkUpTo({ words, count }: { words?: number; count?: (total: number) => void }) {
+  const total = (node: MdNode): number =>
+    node.type === "cite"
+      ? 1
+      : isText(node)
+        ? wordsIn(node.value ?? "")
+        : (node.children ?? []).reduce((n, c) => n + total(c), 0);
+  return (tree: MdNode) => {
+    count?.(total(tree));
+    if (words === undefined) return;
+    let left = words;
+    const cut = (node: MdNode) => {
+      const kept: MdNode[] = [];
+      for (const child of node.children ?? []) {
+        if (left <= 0) break;
+        if (child.type === "cite") left -= 1;
+        else if (isText(child)) {
+          const n = wordsIn(child.value ?? "");
+          if (n > left) child.value = firstWords(child.value ?? "", left);
+          left -= Math.min(n, left);
+        } else cut(child);
+        kept.push(child);
+      }
+      if (node.children) node.children = kept;
+    };
+    cut(tree);
+  };
+}
+
 export function AnswerText({
   text,
   citations,
   openCitation,
   canOpen,
   onOpen,
+  words,
+  onWords,
 }: {
   text: string;
   /** The citations the answer lists; any not written inline are added at its end. */
@@ -60,6 +116,10 @@ export function AnswerText({
   /** Whether a citation number has a claim to open. */
   canOpen: (n: number) => boolean;
   onOpen: (n: number, opener: HTMLButtonElement) => void;
+  /** Draw only the answer's first this many words (a cite button is one); all of it when not set. */
+  words?: number;
+  /** Told how many words the whole answer has, each time it is drawn. */
+  onWords?: (total: number) => void;
 }) {
   const inline = new Set([...text.matchAll(CITE)].map((m) => Number(m[1])));
   const rest = citations.filter((c) => !inline.has(c));
@@ -92,7 +152,7 @@ export function AnswerText({
   return (
     <div className="grid max-w-[70ch] gap-2 text-foreground [&_ol]:list-decimal [&_ol]:pl-5 [&_strong]:font-semibold [&_strong]:text-ink-strong [&_ul]:list-disc [&_ul]:pl-5">
       <Markdown
-        remarkPlugins={[remarkGfm, [remarkCites, { canOpen }]]}
+        remarkPlugins={[remarkGfm, [remarkCites, { canOpen }], [remarkUpTo, { words, count: onWords }]]}
         components={components}
         disallowedElements={["img"]}
       >

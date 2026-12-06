@@ -1,8 +1,9 @@
-import { ArrowRight, CircleCheck, UserRound } from "lucide-react";
+import { ArrowRight, CircleCheck, ShieldCheck, UserRound } from "lucide-react";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 import { AnswerText } from "./AnswerText";
 import {
   answerCard,
@@ -139,8 +140,8 @@ export function RunReview({
             followups={review.followups}
             claims={claims}
             loadSavedPage={loadSavedPage ?? ((sourceId) => getSavedPage(runId, sourceId))}
-            onAsk={async (message) => {
-              const f = await api.askFollowUp(runId, message, currency);
+            ask={(message) => api.askFollowUp(runId, message, currency)}
+            onAnswered={(f) => {
               setReview((r) => (r ? { ...r, followups: [...r.followups, f] } : r));
               onFollowUp?.();
             }}
@@ -156,13 +157,16 @@ function FollowUps({
   followups,
   claims,
   loadSavedPage,
-  onAsk,
+  ask,
+  onAnswered,
   onOpenRun,
 }: {
   followups: FollowUp[];
   claims: Claim[];
   loadSavedPage: (sourceId: number) => Promise<string>;
-  onAsk: (message: string) => Promise<void>;
+  ask: (message: string) => Promise<FollowUp>;
+  /** Adds the answered follow-up to the list. */
+  onAnswered: (f: FollowUp) => void;
   onOpenRun: (runId: string) => void;
 }) {
   // The open citation, as the follow-up it was clicked in and its number; the side panel shows its claim.
@@ -175,21 +179,33 @@ function FollowUps({
     opener.current?.focus();
   }, []);
   const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
+  // The question waiting for its answer, which the server writes and checks in full before sending (#42).
+  const [asking, setAsking] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Answers that arrived on this page are typed out; those loaded with the run show at once.
+  const [typed, setTyped] = useState<Set<string>>(() => new Set());
+  // What screen readers hear: the wait, then the whole answer once.
+  const [said, setSaid] = useState("");
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!message.trim()) return;
-    setBusy(true);
+    const question = message.trim();
+    if (!question) return;
+    setAsking(question);
     setError(null);
+    setSaid(WRITING);
     try {
-      await onAsk(message.trim());
+      const f = await ask(question);
+      // Marked before it enters the list, in the same render, so it mounts typing.
+      setTyped((t) => new Set(t).add(f.id));
+      onAnswered(f);
+      setSaid(`Answer: ${f.answer}`);
       setMessage("");
     } catch (err) {
+      setSaid("");
       setError((err as Error).message);
     } finally {
-      setBusy(false);
+      setAsking(null);
     }
   };
 
@@ -201,18 +217,18 @@ function FollowUps({
           Answers come from the evidence above. Asking to add a competitor starts a new run.
         </p>
       </div>
-      {followups.length > 0 ? (
+      {followups.length > 0 || asking ? (
         <ol className="grid divide-y divide-border border-y border-border">
           {followups.map((f) => (
-            <li key={f.id} className="grid justify-items-start gap-1.5 py-4 animate-drop-in">
-              <p className="flex items-start gap-2 font-medium text-ink-strong">
-                <UserRound aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                {f.question}
-              </p>
-              <div className="pl-6">
-                <AnswerText
-                  text={f.answer}
-                  citations={f.citations}
+            <li
+              key={f.id}
+              className={cn("grid justify-items-start gap-1.5 py-4", !typed.has(f.id) && "animate-drop-in")}
+            >
+              <Question text={f.question} />
+              <div className="grid justify-items-start gap-2 pl-6">
+                <Answer
+                  followUp={f}
+                  typing={typed.has(f.id)}
                   openCitation={open?.followUp === f.id ? open.n : null}
                   canOpen={(n) => claimFor(n) !== undefined}
                   onOpen={(n, button) => {
@@ -235,8 +251,24 @@ function FollowUps({
               ) : null}
             </li>
           ))}
+          {asking ? (
+            <li className="grid justify-items-start gap-1.5 py-4 animate-drop-in">
+              <Question text={asking} />
+              <p className="flex items-center gap-2 pl-6 text-[0.8125rem] text-muted-foreground">
+                <span aria-hidden="true" className="flex items-center gap-1">
+                  <span className="typing-dot size-1.5 rounded-full bg-brand" />
+                  <span className="typing-dot size-1.5 rounded-full bg-brand" />
+                  <span className="typing-dot size-1.5 rounded-full bg-brand" />
+                </span>
+                {WRITING}
+              </p>
+            </li>
+          ) : null}
         </ol>
       ) : null}
+      <output aria-live="polite" className="sr-only">
+        {said}
+      </output>
       <form className="grid gap-1.5" onSubmit={submit}>
         <label htmlFor="followup" className="text-xs font-medium text-muted-foreground">
           Ask about the evidence
@@ -250,8 +282,8 @@ function FollowUps({
             maxLength={2000}
             className="flex-1"
           />
-          <Button type="submit" variant="outline" disabled={busy || !message.trim()}>
-            {busy ? "Thinking…" : "Ask"}
+          <Button type="submit" variant="outline" disabled={asking !== null || !message.trim()}>
+            Ask
           </Button>
         </div>
       </form>
@@ -262,6 +294,74 @@ function FollowUps({
       ) : null}
       {openClaim ? <CitationPanel claim={openClaim} loadSavedPage={loadSavedPage} onClose={close} /> : null}
     </section>
+  );
+}
+
+const WRITING = "Writing and checking the answer…";
+/** How long each word of a new answer takes to appear (#42). */
+export const WORD_MS = 28;
+
+const Question = ({ text }: { text: string }) => (
+  <p className="flex items-start gap-2 font-medium text-ink-strong">
+    <UserRound aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+    {text}
+  </p>
+);
+
+const stillPreferred = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+
+/** A follow-up's answer. One that just arrived is typed out word by word, its rendered markdown growing, and
+ * hidden from screen readers until whole (they hear it once, from the status line). Answers loaded with the
+ * run, and every answer under reduced motion, show at once. A model's answer passed the no-price check before
+ * it was sent, so it ends with a tag saying so; the no-price pointer that replaced one does not. */
+function Answer({
+  followUp: f,
+  typing,
+  openCitation,
+  canOpen,
+  onOpen,
+}: {
+  followUp: FollowUp;
+  typing: boolean;
+  openCitation: number | null;
+  canOpen: (n: number) => boolean;
+  onOpen: (n: number, opener: HTMLButtonElement) => void;
+}) {
+  const [still] = useState(stillPreferred);
+  const animate = typing && !still;
+  const total = useRef<number | null>(null);
+  const [shown, setShown] = useState(animate ? 0 : Number.POSITIVE_INFINITY);
+  const done = shown === Number.POSITIVE_INFINITY;
+  useEffect(() => {
+    if (done) return;
+    const id = setInterval(() => {
+      setShown((n) => (total.current !== null && n + 1 >= total.current ? Number.POSITIVE_INFINITY : n + 1));
+    }, WORD_MS);
+    return () => clearInterval(id);
+  }, [done]);
+
+  return (
+    <>
+      <div aria-hidden={done ? undefined : true}>
+        <AnswerText
+          text={f.answer}
+          citations={f.citations}
+          words={done ? undefined : shown}
+          onWords={(n) => {
+            total.current = n;
+          }}
+          openCitation={openCitation}
+          canOpen={canOpen}
+          onOpen={onOpen}
+        />
+      </div>
+      {done && f.kind === "answer" ? (
+        <span className="inline-flex items-center gap-1 rounded-[4px] border border-border px-1.5 py-0.5 text-[0.6875rem] text-muted-foreground animate-swap-in">
+          <ShieldCheck aria-hidden="true" className="size-3" />
+          Checked: no price advice
+        </span>
+      ) : null}
+    </>
   );
 }
 

@@ -75,6 +75,8 @@ State only. By default 150-250 ms with the exponential ease-out token `--ease-ou
 - The citation side panel slides in from the right (220 ms).
 - On the run's pipeline stage (#41): a new fact slip pops in (240 ms); a changed line of text fades in
   (240 ms).
+- A follow-up answer (#42): three dots bounce one after another (1.1 s loop, 150 ms apart) while it is
+  written and checked; the checked answer then appears a word every 28 ms, and the "Checked" tag fades in.
 - The usage card's chevron turns as it opens (200 ms).
 
 Longer motions, each on the run page only, and why:
@@ -94,7 +96,8 @@ as a quiet sign of life, busy or not. Only while that agent is busy do the other
 the main agent's eyes looking left and right (2.8 s loop), the evaluator agent's peering (2.4 s loop), and a
 faster blink (3.2 s).
 
-Everything collapses to 1 ms under `prefers-reduced-motion`: the faces stay still and slips do not glide.
+Everything collapses to 1 ms under `prefers-reduced-motion`: the faces stay still, slips do not glide, and a
+follow-up answer shows whole at once.
 
 ## Components
 
@@ -148,6 +151,13 @@ the evaluator agent with round glasses and a flat mouth).
    the founder came for, owner's decision 2026-12-06), then the matrix, then the review cards and follow-up
    questions (answers as safe markdown, each [n] a cite button) on the left and the checkpoint in a side
    column that stays in view (after the cards on a phone, so nobody signs off before seeing the evidence).
+   A follow-up (#42, variant A: check first, then type out): the server writes the whole answer and runs the
+   no-price check before sending anything, so while it does the question joins the list with a "Writing and
+   checking the answer…" row and three bouncing cobalt dots. The checked answer is then typed out word by
+   word (28 ms a word): the rendered markdown grows, bold, tables and cite buttons included, and ends with a
+   small grey "Checked: no price advice" tag (none on the no-price pointer that replaced an answer).
+   Answers loaded with the run, and every answer under reduced motion, show at once. Screen readers hear the
+   wait, then the whole answer once from a status line; the growing text is hidden from them.
    Open: a cobalt panel with three steps (check the matrix, write a decision, sign off) and one white
    "I've reviewed this" button, which saves the decision if one is typed. Signed off: a white receipt with a
    "SIGNED OFF" stamp, the time and the decision.

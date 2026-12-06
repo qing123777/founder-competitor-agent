@@ -39,6 +39,43 @@ describe("AnswerText", () => {
     expect(container.querySelectorAll("button")).toHaveLength(1);
   });
 
+  it("shows only its first words when asked, with the markdown, tables and cite buttons drawn (#42)", () => {
+    let total = 0;
+    const answer = "**Fernly** charges per seat [1].\n\n| Plan | Price |\n|---|---|\n| Pro | $49 [1] |";
+    const at = (words: number) =>
+      render(
+        <AnswerText
+          text={answer}
+          citations={[]}
+          words={words}
+          onWords={(n) => {
+            total = n;
+          }}
+          openCitation={null}
+          canOpen={(n) => n === 1}
+          onOpen={vi.fn()}
+        />,
+      ).container;
+
+    const three = at(3);
+    expect(three.textContent).toBe("Fernly charges per");
+    expect(three.querySelector("strong")?.textContent).toBe("Fernly");
+    expect(three.querySelector("table")).toBeNull();
+    cleanup();
+
+    const five = at(5);
+    expect(five.textContent).toBe("Fernly charges per seat [1]");
+    expect(five.querySelectorAll("button")).toHaveLength(1);
+    cleanup();
+
+    // The header row and the first cell: the table is drawn as it fills.
+    const nine = at(9);
+    expect(nine.querySelector("thead")?.textContent).toBe("PlanPrice");
+    expect(nine.querySelector("tbody")?.textContent).toBe("Pro");
+    // Fernly charges per seat [1] . Plan Price Pro $49 [1]
+    expect(total).toBe(11);
+  });
+
   it("renders no raw HTML, no image and no javascript: link", () => {
     const { container } = show(
       '<b>bold</b> <script>alert(1)</script> <img src="x" onerror="alert(1)">\n\n![a picture](https://fernly.example/p.png)\n\n[click me](javascript:alert(1))',

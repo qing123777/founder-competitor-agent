@@ -503,13 +503,18 @@ export function stubReviewApi(): ReviewApi {
       review = { ...review, checkpoint: c };
       return c;
     },
-    askFollowUp: async (_id, message) => ({
-      id: `f${Date.now()}`,
-      question: message,
-      kind: "answer",
-      answer: "Stub answer: in the live app this comes from the evidence matrix.",
-      citations: [1],
-      new_run_id: null,
-    }),
+    // Waits like the real server, which writes and checks the whole answer before sending it (#42).
+    askFollowUp: async (_id, message) => {
+      await new Promise((done) => setTimeout(done, 1800));
+      return {
+        id: `f${Date.now()}`,
+        question: message,
+        kind: "answer",
+        answer:
+          "Stub answer (the live app answers from the evidence): **Tidio** and **Replydesk** both state their prices on their own pages.\n\n| Company | Source |\n|---|---|\n| Tidio | [1] |\n| Replydesk | [3] |",
+        citations: [1, 3],
+        new_run_id: null,
+      };
+    },
   };
 }
