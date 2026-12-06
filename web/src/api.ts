@@ -124,6 +124,8 @@ export interface RunUsage {
     nli: number;
     rates: number;
   };
+  /** The run started before usage was counted, so only its later follow-ups are in these numbers. */
+  partial?: boolean;
 }
 
 /** A step an agent takes with a claim: found by the main agent, handed to the evaluator agent, checked,

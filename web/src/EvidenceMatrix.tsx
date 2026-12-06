@@ -350,7 +350,11 @@ function Value({ claim: c, openId, onCite }: { claim: Claim; openId: string | nu
 export function EvidenceSection(props: Props) {
   return (
     // The id lets the run page's "See the evidence" button scroll here.
-    <section id="evidence-matrix" aria-label="Evidence matrix" className="grid scroll-mt-4 grid-cols-1 gap-3">
+    <section
+      id="evidence-matrix"
+      aria-label="Evidence matrix"
+      className="grid scroll-mt-20 grid-cols-1 gap-3"
+    >
       <h2 className="text-base font-semibold text-ink-strong">Evidence matrix</h2>
       <EvidenceMatrix {...props} />
     </section>

@@ -129,7 +129,8 @@ export function RunUsage({
     plural(calls, "model call", "model calls"),
     `${shortCount(tokens)} tokens`,
     plural(toolCalls, "tool call", "tool calls"),
-    clock(seconds),
+    // An older run's counts cover only its later follow-ups, so the run's time would not match them.
+    ...(usage.partial ? ["follow-ups only"] : [clock(seconds)]),
   ];
   return (
     <details className="group rounded-lg border border-border bg-card text-sm">
@@ -161,7 +162,12 @@ export function RunUsage({
             rows={SERVICES.map((s) => [s.name, usage.services[s.key]])}
           />
         </div>
-        <p className="text-xs text-muted-foreground">All on free tiers. Saved with the run.</p>
+        <p className="text-xs text-muted-foreground">
+          {usage.partial
+            ? "This run started before usage was counted: these numbers are only its later follow-ups. "
+            : ""}
+          All on free tiers. Saved with the run.
+        </p>
       </div>
     </details>
   );

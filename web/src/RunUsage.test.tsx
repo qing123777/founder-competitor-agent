@@ -40,6 +40,14 @@ describe("RunUsage", () => {
     expect(summary?.textContent).toBe("Usage · 14 model calls · 50k tokens · 21 tool calls · 3:07");
   });
 
+  it("on a run from before counting, says the numbers are its later follow-ups only, with no run time", () => {
+    const { container } = render(<RunUsage usage={{ ...USAGE, partial: true }} since={START} until={END} />);
+    expect(container.querySelector("summary")?.textContent).toBe(
+      "Usage · 14 model calls · 50k tokens · 21 tool calls · follow-ups only",
+    );
+    expect(container.textContent).toContain("started before usage was counted");
+  });
+
   it("counts the time on while the run goes on, never back", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-06T10:00:05Z"));

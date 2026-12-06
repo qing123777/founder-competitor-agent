@@ -20,11 +20,15 @@ import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from datetime import UTC, datetime
 from typing import Any, Protocol
 
 from pricing_agent.db import Database
 
 log = logging.getLogger(__name__)
+
+# Counting went live with the deploy of 2026-12-06 about 16:20 UTC: an older run has only later follow-ups.
+COUNTED_SINCE = datetime(2026, 12, 6, 16, 20, tzinfo=UTC)
 
 MODEL = "model"
 TOOL = "tool"
@@ -115,13 +119,15 @@ def counted_tool(name: str, handler: Any) -> Any:
 
 
 def read(db: Database, run_id: str) -> dict[str, Any]:
-    """The run's counts as the run API shows them: models and tools most used first, every service named."""
+    """The run's counts as the run API shows them: models and tools most used first, every service named, and
+    whether the run started before counting did (`partial`)."""
     with db.connect() as conn:
         rows = conn.execute(
             "SELECT kind, name, calls, input_tokens, output_tokens FROM run_usage WHERE run_id = %s "
             "ORDER BY calls DESC, name",
             (run_id,),
         ).fetchall()
+        run = conn.execute("SELECT created_at FROM runs WHERE id = %s", (run_id,)).fetchone()
     models = [
         {
             "name": r["name"],
@@ -135,4 +141,5 @@ def read(db: Database, run_id: str) -> dict[str, Any]:
     tools = [{"name": r["name"], "calls": r["calls"]} for r in rows if r["kind"] == TOOL]
     services = dict.fromkeys(SERVICES, 0)
     services.update({r["name"]: r["calls"] for r in rows if r["kind"] == SERVICE})
-    return {"models": models, "tools": tools, "services": services}
+    partial = run is not None and run["created_at"] < COUNTED_SINCE
+    return {"models": models, "tools": tools, "services": services, "partial": partial}

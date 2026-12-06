@@ -80,6 +80,20 @@ def test_a_follow_ups_model_calls_count_to_its_run(
     assert _tools(after)["answer_from_evidence"] == 1
 
 
+def test_a_run_that_started_before_usage_was_counted_says_its_counts_are_partial(
+    settings: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    pricing_page_and_model(pages, fake_llm)
+    with TestClient(create_app(settings)) as client:
+        run = start_run(client)
+        assert run["usage"]["partial"] is False
+        with Database(settings.database_url).connect() as conn:
+            conn.execute("UPDATE runs SET created_at = %s WHERE id = %s", ("2026-12-01T00:00Z", run["id"]))
+        old = client.get(f"/api/runs/{run['id']}").json()
+
+    assert old["usage"]["partial"] is True
+
+
 def test_the_model_that_answered_is_counted_when_the_first_one_fails(
     settings: Settings, fake_llm: FakeLLM, backup_llm: FakeLLM, pages: Pages
 ) -> None:
