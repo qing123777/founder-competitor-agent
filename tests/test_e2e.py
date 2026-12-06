@@ -209,12 +209,25 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
         "answer_from_evidence", {"answer": "Fernly charges per seat on its Pro plan.", "citations": [1]}
     )
     followups = page.get_by_role("region", name="Follow-up questions")
+    answers = followups.get_by_role("list")  # a screen reader's status line repeats each answer once
     followups.get_by_label("Ask about the evidence").fill("How does Fernly charge?")
     followups.get_by_role("button", name="Ask").click()
-    expect(followups.get_by_text("Fernly charges per seat on its Pro plan.")).to_be_visible(timeout=60_000)
+    # Checked in full on the server, then typed out, then tagged as checked (#42).
+    expect(answers.get_by_text("Fernly charges per seat on its Pro plan.")).to_be_visible(timeout=60_000)
+    expect(answers.get_by_text("Checked: no price advice")).to_be_visible()
     followups.get_by_label("Ask about the evidence").fill("What should I charge?")
     followups.get_by_role("button", name="Ask").click()
-    expect(followups.get_by_text("I don't suggest a price for your product", exact=False)).to_be_visible()
+    expect(answers.get_by_text("I don't suggest a price for your product", exact=False)).to_be_visible()
+    expect(answers.get_by_text("Checked: no price advice")).to_have_count(1)  # the pointer has no tag
+
+    # What the run used, follow-ups included (#43): folded to one line, opened to its tables.
+    usage = page.locator("details", has=page.get_by_text("Usage", exact=True))
+    expect(usage.locator("summary")).to_contain_text("model calls")
+    usage.locator("summary").click()
+    expect(usage.get_by_role("table", name="Models").get_by_role("cell", name="fake-model")).to_be_visible()
+    expect(
+        usage.get_by_role("table", name="Tools").get_by_role("cell", name="answer_from_evidence")
+    ).to_be_visible()
 
     # The two pages that disagree make one review card, left in doubt; the founder trusts the FAQ page. The
     # matrix keeps both claims conflicting, with the founder's pick noted.

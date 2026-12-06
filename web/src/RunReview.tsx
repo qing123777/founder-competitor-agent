@@ -87,68 +87,65 @@ export function RunReview({
     };
   }, [runId, api, currency]);
 
-  if (!review)
-    return (
-      <>
-        {evidence}
-        {error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        ) : null}
-      </>
-    );
-
   return (
     // The market range and unit prices first: they are the number the founder came for (decided by the owner).
     // Then the evidence, then the review cards and follow-ups beside the checkpoint, which stays in view. On a
-    // phone the checkpoint comes after the cards, so nobody signs off before seeing the evidence.
+    // phone the checkpoint comes after the cards, so nobody signs off before seeing the evidence. The evidence
+    // keeps its place while the review loads, so a citation panel opened meanwhile stays open.
     <div className="grid grid-cols-1 gap-10">
-      <UnitPrices
-        groups={review.unit_prices}
-        ranges={review.ranges}
-        inCurrency={review.currency}
-        currencies={review.currencies}
-        onCurrency={setCurrency}
-      />
+      {review ? (
+        <UnitPrices
+          groups={review.unit_prices}
+          ranges={review.ranges}
+          inCurrency={review.currency}
+          currencies={review.currencies}
+          onCurrency={setCurrency}
+        />
+      ) : null}
       {evidence}
-      <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[auto_1fr] xl:gap-x-16">
-        <div className="lg:col-start-1">
-          <ReviewCards
-            cards={review.cards}
-            signedOff={review.checkpoint !== null}
-            onAnswer={async (card, sourceId) => {
-              const saved = await api.answerCard(runId, card.id, sourceId);
-              // The unit prices follow the pick, so read the review again.
-              const fresh = await api.getReview(runId, currency);
-              setReview(fresh);
-              onCardAnswered?.(saved);
-            }}
-          />
+      {review ? (
+        <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[auto_1fr] xl:gap-x-16">
+          <div className="lg:col-start-1">
+            <ReviewCards
+              cards={review.cards}
+              signedOff={review.checkpoint !== null}
+              onAnswer={async (card, sourceId) => {
+                const saved = await api.answerCard(runId, card.id, sourceId);
+                // The unit prices follow the pick, so read the review again.
+                const fresh = await api.getReview(runId, currency);
+                setReview(fresh);
+                onCardAnswered?.(saved);
+              }}
+            />
+          </div>
+          <aside className="lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+            <Checkpoint
+              checkpoint={review.checkpoint}
+              onCheckIn={async (decision) => {
+                const c = await api.checkIn(runId, decision);
+                setReview((r) => (r ? { ...r, checkpoint: c } : r));
+              }}
+            />
+          </aside>
+          <div className="lg:col-start-1">
+            <FollowUps
+              followups={review.followups}
+              claims={claims}
+              loadSavedPage={loadSavedPage ?? ((sourceId) => getSavedPage(runId, sourceId))}
+              ask={(message) => api.askFollowUp(runId, message, currency)}
+              onAnswered={(f) => {
+                setReview((r) => (r ? { ...r, followups: [...r.followups, f] } : r));
+                onFollowUp?.();
+              }}
+              onOpenRun={onOpenRun}
+            />
+          </div>
         </div>
-        <aside className="lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          <Checkpoint
-            checkpoint={review.checkpoint}
-            onCheckIn={async (decision) => {
-              const c = await api.checkIn(runId, decision);
-              setReview((r) => (r ? { ...r, checkpoint: c } : r));
-            }}
-          />
-        </aside>
-        <div className="lg:col-start-1">
-          <FollowUps
-            followups={review.followups}
-            claims={claims}
-            loadSavedPage={loadSavedPage ?? ((sourceId) => getSavedPage(runId, sourceId))}
-            ask={(message) => api.askFollowUp(runId, message, currency)}
-            onAnswered={(f) => {
-              setReview((r) => (r ? { ...r, followups: [...r.followups, f] } : r));
-              onFollowUp?.();
-            }}
-            onOpenRun={onOpenRun}
-          />
-        </div>
-      </div>
+      ) : error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }
