@@ -159,9 +159,10 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
       ) : (
         <div className="mx-auto grid w-full max-w-3xl flex-1 content-center gap-2 py-10 text-center">
           <h1 className="text-2xl font-semibold tracking-tight text-ink-strong">What are you pricing?</h1>
-          <p className="mx-auto max-w-[52ch] text-muted-foreground">
-            Describe your product. The agent finds the competitors closest to it, reads their pricing pages
-            and labels every claim with its source. It never suggests a price.
+          <p className="mx-auto max-w-[68ch] text-muted-foreground">
+            Your closest competitors' prices,{" "}
+            <strong className="font-semibold text-ink-strong">every claim linked to its source</strong>.{" "}
+            <strong className="font-semibold text-ink-strong">No suggested price.</strong>
           </p>
         </div>
       )}

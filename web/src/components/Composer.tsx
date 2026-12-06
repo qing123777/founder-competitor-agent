@@ -32,8 +32,7 @@ export function Composer({ description, onDescription, onSubmit, submitLabel, di
         className="min-h-20 w-full resize-none bg-transparent px-1 text-[0.9375rem] leading-relaxed outline-none placeholder:text-muted-foreground focus-visible:outline-none"
       />
       {children}
-      <div className="flex items-center justify-between gap-3 border-t border-border pt-2">
-        <p className="px-1 text-xs text-muted-foreground">Say what it does and who pays for it.</p>
+      <div className="flex items-center justify-end gap-3 border-t border-border pt-2">
         <Button type="submit" disabled={disabled}>
           {submitLabel}
           <ArrowUp aria-hidden="true" />
