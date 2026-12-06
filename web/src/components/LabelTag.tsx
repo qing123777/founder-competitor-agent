@@ -48,3 +48,60 @@ export function LabelTag({ label, className }: { label: Label | null; className?
 export function CiteNumber({ n }: { n: number }) {
   return <span className="font-mono text-[0.75rem] tabular-nums">[{n}]</span>;
 }
+
+export const citeButtonClass =
+  "ml-1.5 rounded-sm px-1 font-mono text-xs tabular-nums text-muted-foreground underline decoration-line-strong underline-offset-2 transition-colors hover:bg-secondary hover:text-foreground hover:decoration-foreground aria-expanded:bg-brand aria-expanded:text-brand-foreground aria-expanded:no-underline cursor-pointer";
+
+/** A citation number that opens its source in the citation side panel: the matrix and follow-up answers use
+ * the same one. */
+export function CiteButton({
+  n,
+  open,
+  onOpen,
+  label = `Citation ${n}`,
+}: {
+  n: number;
+  /** Whether its panel is open; leave out for a button that only jumps to another citation. */
+  open?: boolean;
+  onOpen: (opener: HTMLButtonElement) => void;
+  label?: string;
+}) {
+  return (
+    <button
+      type="button"
+      className={citeButtonClass}
+      aria-label={label}
+      aria-expanded={open}
+      onClick={(e) => onOpen(e.currentTarget)}
+    >
+      [{n}]
+    </button>
+  );
+}
+
+/** The five labels with one plain line each, beside the evidence matrix (wording from GLOSSARY.md). */
+const MEANING: Record<Label, string> = {
+  verified: "A source that can settle this kind of fact says so, such as the company's own price page.",
+  "company-claimed": "The company says it, and no independent source settles it.",
+  outdated: "True at an earlier date; a newer source replaces it.",
+  conflicting: "Two usable sources disagree, and neither replaces the other.",
+  unknown: "No source could settle it; the reason is shown beside the label.",
+};
+
+export function LabelLegend() {
+  return (
+    <dl
+      aria-label="What the labels mean"
+      className="grid gap-x-4 gap-y-1.5 text-xs sm:grid-cols-[max-content_1fr]"
+    >
+      {(Object.keys(MEANING) as Label[]).map((label) => (
+        <div key={label} className="contents">
+          <dt>
+            <LabelTag label={label} />
+          </dt>
+          <dd className="self-center text-muted-foreground">{MEANING[label]}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}

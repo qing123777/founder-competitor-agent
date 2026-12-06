@@ -36,6 +36,17 @@ describe("EvidenceMatrix", () => {
     expect(within(cell).getByRole("button", { name: "Citation 1" })).toBeTruthy();
   });
 
+  it("explains each of the five labels in one plain line next to the matrix", () => {
+    const { container } = render(<EvidenceMatrix runId="r1" claims={[claim({})]} />);
+    const legend = container.querySelector('dl[aria-label="What the labels mean"]');
+    expect(legend).toBeTruthy();
+    const terms = within(legend as HTMLElement)
+      .getAllByRole("term")
+      .map((t) => t.textContent);
+    expect(terms).toEqual(["verified", "company-claimed", "outdated", "conflicting", "unknown"]);
+    expect(within(legend as HTMLElement).getByText(/a newer source replaces it/)).toBeTruthy();
+  });
+
   it("shows the reason next to an unknown label", () => {
     render(
       <EvidenceMatrix
