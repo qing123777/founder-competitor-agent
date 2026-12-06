@@ -36,6 +36,8 @@ const realApi: ReviewApi = { getReview, checkIn, askFollowUp, answerCard };
 interface Props {
   runId: string;
   onOpenRun: (runId: string) => void;
+  /** Told after each follow-up is answered, so the run's usage can be read again. */
+  onFollowUp?: () => void;
   /** Told after each card answer, so the evidence matrix can show the founder's pick. */
   onCardAnswered?: (card: ReviewCard) => void;
   api?: ReviewApi;
@@ -51,6 +53,7 @@ interface Props {
 export function RunReview({
   runId,
   onOpenRun,
+  onFollowUp,
   onCardAnswered,
   api = realApi,
   claims = [],
@@ -139,6 +142,7 @@ export function RunReview({
             onAsk={async (message) => {
               const f = await api.askFollowUp(runId, message, currency);
               setReview((r) => (r ? { ...r, followups: [...r.followups, f] } : r));
+              onFollowUp?.();
             }}
             onOpenRun={onOpenRun}
           />

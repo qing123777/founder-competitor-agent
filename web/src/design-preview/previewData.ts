@@ -1,7 +1,7 @@
 // Stub data for the design preview (#/design-preview). Nothing here talks to the API. Company names and
 // tags come from data/knowledge_base/seed.json; "Replydesk" and "Helpwave" are made up to stand for
 // web-search finds. Prices and quotes are invented for the mock and are not real claims.
-import type { Claim, ClaimKind, FollowUp, Label, Review } from "@/api";
+import type { Claim, ClaimKind, FollowUp, Label, Review, RunUsage } from "@/api";
 import type { ReviewApi } from "@/RunReview";
 
 export const PRODUCT_DESCRIPTION =
@@ -314,6 +314,42 @@ const PAGES: Record<number, string> = {
 };
 
 export const loadStubPage = async (sourceId: number) => PAGES[sourceId] ?? "";
+
+/* ------------------------------------------------------------------ screen 3: usage (#43) */
+
+/** The run's usage after `steps` progress events and `seconds`: it grows with the scripted run. */
+export function usageAt(steps: number, seconds: number): RunUsage {
+  const n = (per: number) => Math.round(steps * per);
+  return {
+    models: [
+      {
+        name: "openai/gpt-oss-120b:free",
+        calls: n(0.6),
+        input_tokens: n(0.6) * 3_400,
+        output_tokens: n(0.6) * 180,
+      },
+      ...(steps > 20
+        ? [{ name: "llama-3.3-70b-versatile", calls: 2, input_tokens: 6_100, output_tokens: 240 }]
+        : []),
+    ],
+    tools: [
+      { name: "record_claim", calls: n(0.2) },
+      { name: "check_support", calls: n(0.18) },
+      { name: "delegate_task", calls: n(0.2) },
+      { name: "read_page", calls: n(0.05) },
+      { name: "open_page", calls: Math.min(3, n(0.1)) },
+    ].filter((t) => t.calls > 0),
+    services: {
+      searches: n(0.04),
+      pages: Math.min(3, n(0.1)) + n(0.05),
+      scrapfly: steps > 10 ? 1 : 0,
+      wayback: 0,
+      nli: n(0.18),
+      rates: 0,
+    },
+    seconds,
+  };
+}
 
 /* ------------------------------------------------------------------ screen 5: follow-ups + checkpoint */
 

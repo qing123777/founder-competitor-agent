@@ -75,6 +75,7 @@ State only. By default 150-250 ms with the exponential ease-out token `--ease-ou
 - The citation side panel slides in from the right (220 ms).
 - On the run's pipeline stage (#41): a new fact slip pops in (240 ms); a changed line of text fades in
   (240 ms).
+- The usage card's chevron turns as it opens (200 ms).
 
 Longer motions, each on the run page only, and why:
 
@@ -130,7 +131,13 @@ the evaluator agent with round glasses and a flat mouth).
    the run's limits skipped says "Not checked:" and why; one not started shows no count. When the run
    ends, the stage folds to one line ("Finished in m:ss · N facts checked · M sent back", counted from the
    same start as the live timer to the run's real end) with a "See the evidence" button that scrolls to the
-   full matrix below, where results are read. Screen readers hear one line, the
+   full matrix below, where results are read. Under it (and under the proposal's steps while the main agent
+   proposes), the **usage card (#43, variant A)**: a `<details>` closed by default, one line "Usage · N model
+   calls · Nk tokens · N tool calls · m:ss" with a cobalt chevron and mono numbers; open, three small tables
+   side by side (one column below 768 px): Models (name, calls, tokens in, tokens out), Tools (name, calls) and
+   Outside services (searches, pages fetched, through Scrapfly, Wayback copies, NLI checks, exchange-rate
+   calls), then "All on free tiers. Saved with the run." The numbers move while the run goes on (the page reads
+   the run every second) and after each follow-up. Screen readers hear one line, the
    current step in plain words. Below 1280 px the stations stack, with the arrows pointing down; the small
    table scrolls inside its station on a phone. A direction question (#12) appears below the progress view
    as a white panel with a cobalt outline and left rule, a pulsing cobalt dot, the question, one outline

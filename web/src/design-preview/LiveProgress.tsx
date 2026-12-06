@@ -5,7 +5,8 @@ import type { AgentStepEvent, Claim, ProgressEvent, ProgressStep } from "@/api";
 import { Button } from "@/components/ui/button";
 import { EvidenceSection } from "@/EvidenceMatrix";
 import { RunProgress } from "@/RunProgress";
-import { loadStubPage, MATRIX_CLAIMS } from "./previewData";
+import { RunUsage } from "@/RunUsage";
+import { loadStubPage, MATRIX_CLAIMS, usageAt } from "./previewData";
 import { CLAIMS, COMPETITORS, clock, SCRIPT, useRunClock } from "./progressScript";
 
 const AGENT: Record<ProgressStep, ProgressEvent["agent"]> = {
@@ -108,6 +109,7 @@ export function LiveProgress() {
         done={c.done}
         loadSavedPage={loadStubPage}
       />
+      <RunUsage usage={usageAt(events.length + steps.length, c.t)} />
       {labelled.length ? (
         <EvidenceSection runId="preview" claims={labelled} loadSavedPage={loadStubPage} />
       ) : null}
