@@ -35,6 +35,18 @@ describe("cellEntries", () => {
 });
 
 describe("buildMatrix", () => {
+  it("does not count or keep an outdated value that a newer value in its cell replaced", () => {
+    const claims = [claim({ id: "old", label: "outdated", replaced_by: "new" }), claim({ id: "new" })];
+    expect(buildMatrix(claims, false).attention).toBe(0);
+    expect(buildMatrix(claims, true).rows).toEqual([]);
+  });
+
+  it("counts an outdated value that is still its cell's current value", () => {
+    const m = buildMatrix([claim({ id: "old", label: "outdated", replaced_by: "elsewhere" })], true);
+    expect(m.attention).toBe(1);
+    expect(m.rows.map((r) => r.kind)).toEqual(["price"]);
+  });
+
   it("counts the claims that need attention, and not the ones still being checked", () => {
     const m = buildMatrix(
       [claim({}), claim({ id: "c2", label: "unknown" }), claim({ id: "c3", label: null })],

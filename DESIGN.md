@@ -138,7 +138,8 @@ the evaluator agent with round glasses and a flat mouth).
 4. **Evidence (#3, #44)**: the matrix, trimmed so it scans (owner's decision 2026-12-06: keep the table, trim
    the content). Above it a two-way filter, "Everything" / "Needs attention" (conflicting, outdated, unknown,
    company-claimed; the selected one has the soft cobalt fill), and the count ("4 facts need attention"); the
-   browser remembers the choice. Needs attention hides rows and cells with no such fact. A cell shows the
+   browser remembers the choice. Needs attention hides rows and cells with no such fact; an outdated value counts only while
+   nothing in its cell replaces it. A cell shows the
    value, its cite and its label only. Whatever explains the label (the reason, the founder's pick on a
    review card, the earlier values it replaced, struck through with their cites, or "Replaced by [n]") sits
    behind the label: the label is a button with a small chevron that opens it inline below, in a thin grey

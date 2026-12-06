@@ -53,24 +53,28 @@ export function cellEntries(inCell: Claim[]): Entry[] {
   return shown.map((claim) => ({ claim, older: inCell.filter((c) => c !== claim && newest(c) === claim) }));
 }
 
-const entryNeedsAttention = (e: Entry) => needsAttention(e.claim) || e.older.some(needsAttention);
+// Only a cell's current values count: an outdated value that a newer one in the cell replaced is settled.
+const entryNeedsAttention = (e: Entry) => needsAttention(e.claim);
 
 /** The matrix's columns, rows and cells; with `onlyAttention`, only entries that need attention, and only
  * rows that keep one. */
 export function buildMatrix(claims: Claim[], onlyAttention: boolean): Matrix {
   const companies = [...new Set(claims.map((c) => c.company))];
   const rows: MatrixRow[] = [];
+  let attention = 0;
   for (const kind of ROW_ORDER) {
     const inRow = claims.filter((c) => rowOf(c) === kind);
     if (inRow.length === 0) continue;
     const cells = new Map<string, Entry[]>();
     for (const company of companies) {
       const entries = cellEntries(inRow.filter((c) => c.company === company));
-      cells.set(company, onlyAttention ? entries.filter(entryNeedsAttention) : entries);
+      const needing = entries.filter(entryNeedsAttention);
+      attention += needing.length;
+      cells.set(company, onlyAttention ? needing : entries);
     }
     if (onlyAttention && [...cells.values()].every((e) => e.length === 0)) continue;
     const found = companies.filter((company) => inRow.some((c) => c.company === company)).length;
     rows.push({ kind, found, cells });
   }
-  return { companies, rows, attention: claims.filter(needsAttention).length };
+  return { companies, rows, attention };
 }
