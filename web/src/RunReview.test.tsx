@@ -124,8 +124,8 @@ describe("RunReview", () => {
     });
     fireEvent.click(within(box).getByRole("button", { name: "Ask" }));
 
-    expect(await within(box).findByText("Per seat on its Pro plan.")).toBeTruthy();
-    expect(within(box).getByText("[1]")).toBeTruthy();
+    // No claims are loaded here, so the citation stays a plain number after the answer.
+    expect(await within(box).findByText("Per seat on its Pro plan. [1]")).toBeTruthy();
     // Asked in the currency on screen, so a reply may quote the unit price the founder is reading (#38).
     expect(api.askFollowUp).toHaveBeenCalledWith("r1", "How does Fernly charge?", "USD");
   });

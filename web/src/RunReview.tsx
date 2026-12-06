@@ -391,7 +391,9 @@ function Checkpoint({
             value={decision}
             onChange={(e) => setDecision(e.target.value)}
             placeholder="Price per resolved ticket, because…"
-            // A sunken field: on bg-black/15 the 75% white placeholder is about 5.3:1, the typed text higher.
+            // A sunken field. Measured 2026-12-06: --brand and --brand-foreground converted oklch → sRGB (OKLab
+            // matrices), alpha-composited in sRGB (black 15% over the cobalt panel = #1248b0; placeholder 75%
+            // over that = #c0cfeb), then the WCAG 2 relative-luminance formula: placeholder 5.20:1, typed text 7.95:1.
             className="border-white/40 bg-black/15 text-brand-foreground placeholder:text-brand-foreground/75 focus-visible:border-white/70 focus-visible:ring-white/25"
           />
         </li>

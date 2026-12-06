@@ -2,7 +2,7 @@
 // citation number in it, written inline as [n] or listed with the answer, opens its source like the matrix's.
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { CiteButton, CiteNumber } from "@/components/LabelTag";
+import { CiteButton } from "@/components/LabelTag";
 
 /** The bits of an mdast node this file touches. */
 interface MdNode {
@@ -14,13 +14,16 @@ interface MdNode {
 
 const CITE = /\[(\d+)\]/g;
 
-/** Turns each "[n]" in plain text into a `cite` element carrying n, so `components.cite` can draw it. Code
- * spans are left alone: they are not text nodes. */
-function remarkCites() {
+/** Turns each "[n]" in plain text into a `cite` element carrying n, so `components.cite` can draw it as a
+ * cite button. Only a number with a claim to open becomes one; any other "[n]" stays text. Code spans are left
+ * alone (they are not text nodes), and so are link text (a button inside a link is invalid) and a table's
+ * header row. */
+function remarkCites({ canOpen }: { canOpen: (n: number) => boolean }) {
   const split = (value: string): MdNode[] => {
     const out: MdNode[] = [];
     let last = 0;
     for (const m of value.matchAll(CITE)) {
+      if (!canOpen(Number(m[1]))) continue;
       const at = m.index ?? 0;
       if (at > last) out.push({ type: "text", value: value.slice(last, at) });
       out.push({ type: "cite", children: [], data: { hName: "cite", hProperties: { dataN: m[1] } } });
@@ -29,11 +32,13 @@ function remarkCites() {
     if (last < value.length) out.push({ type: "text", value: value.slice(last) });
     return out;
   };
+  const skip = new Set(["link", "linkReference"]);
   const walk = (node: MdNode) => {
     if (!node.children) return;
-    node.children = node.children.flatMap((child) => {
+    node.children = node.children.flatMap((child, i) => {
       if (child.type === "text" && child.value) return split(child.value);
-      walk(child);
+      const headerRow = node.type === "table" && i === 0;
+      if (!skip.has(child.type) && !headerRow) walk(child);
       return [child];
     });
   };
@@ -61,15 +66,10 @@ export function AnswerText({
   const source = rest.length ? `${text} ${rest.map((c) => `[${c}]`).join("")}` : text;
 
   const components: Components = {
+    // Only numbers with a claim become `cite` (see remarkCites).
     cite: (props) => {
       const n = Number((props as Record<string, unknown>)["data-n"]);
-      return canOpen(n) ? (
-        <CiteButton n={n} open={openCitation === n} onOpen={(button) => onOpen(n, button)} />
-      ) : (
-        <span className="ml-1 text-muted-foreground">
-          <CiteNumber n={n} />
-        </span>
-      );
+      return <CiteButton n={n} open={openCitation === n} onOpen={(button) => onOpen(n, button)} />;
     },
     a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer noopener" />,
     // A real table, so it copies into a spreadsheet as rows and columns; it scrolls sideways on a phone.
@@ -91,7 +91,11 @@ export function AnswerText({
 
   return (
     <div className="grid max-w-[70ch] gap-2 text-foreground [&_ol]:list-decimal [&_ol]:pl-5 [&_strong]:font-semibold [&_strong]:text-ink-strong [&_ul]:list-disc [&_ul]:pl-5">
-      <Markdown remarkPlugins={[remarkGfm, remarkCites]} components={components} disallowedElements={["img"]}>
+      <Markdown
+        remarkPlugins={[remarkGfm, [remarkCites, { canOpen }]]}
+        components={components}
+        disallowedElements={["img"]}
+      >
         {source}
       </Markdown>
     </div>
