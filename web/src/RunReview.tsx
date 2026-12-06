@@ -329,10 +329,12 @@ const Question = ({ text }: { text: string }) => (
 
 const stillPreferred = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
-/** A follow-up's answer. One that just arrived is typed out word by word, its rendered markdown growing, and
- * hidden from screen readers until whole (they hear it once, from the status line). Answers loaded with the
- * run, and every answer under reduced motion, show at once. A model's answer passed the no-price check before
- * it was sent, so it ends with a tag saying so; the no-price pointer that replaced one does not. */
+/** A follow-up's answer. One that just arrived is typed out word by word: it is drawn once with each word in a
+ * `data-w` span, hidden until a timer marks it `data-on`, so the markdown is parsed once and not on every word.
+ * It is hidden from screen readers until whole (they hear it once, from the status line), then drawn plainly.
+ * Answers loaded with the run, and every answer under reduced motion, show at once. A model's answer passed the
+ * no-price check before it was sent, so it ends with a tag saying so; the no-price pointer that replaced one
+ * does not. */
 function Answer({
   followUp: f,
   typing,
@@ -346,29 +348,31 @@ function Answer({
   canOpen: (n: number) => boolean;
   onOpen: (n: number, opener: HTMLButtonElement) => void;
 }) {
-  const [still] = useState(stillPreferred);
-  const animate = typing && !still;
-  const total = useRef<number | null>(null);
-  const [shown, setShown] = useState(animate ? 0 : Number.POSITIVE_INFINITY);
-  const done = shown === Number.POSITIVE_INFINITY;
+  const [done, setDone] = useState(() => !typing || stillPreferred());
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (done) return;
+    if (done || !box.current) return;
+    const words = [...box.current.querySelectorAll("[data-w]")];
+    let next = 0;
     const id = setInterval(() => {
-      setShown((n) => (total.current !== null && n + 1 >= total.current ? Number.POSITIVE_INFINITY : n + 1));
+      if (next >= words.length) {
+        clearInterval(id);
+        setDone(true);
+        return;
+      }
+      words[next].setAttribute("data-on", "");
+      next += 1;
     }, WORD_MS);
     return () => clearInterval(id);
   }, [done]);
 
   return (
     <>
-      <div aria-hidden={done ? undefined : true}>
+      <div ref={box} data-typing={done ? undefined : ""} aria-hidden={done ? undefined : true}>
         <AnswerText
           text={f.answer}
           citations={f.citations}
-          words={done ? undefined : shown}
-          onWords={(n) => {
-            total.current = n;
-          }}
+          typing={!done}
           openCitation={openCitation}
           canOpen={canOpen}
           onOpen={onOpen}

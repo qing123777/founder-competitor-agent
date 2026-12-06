@@ -262,6 +262,10 @@
 .animate-agent-hop {
   animation: agent-hop 550ms var(--ease-glide);
 }
+/* A follow-up answer typed out (#42): each word stays hidden, in its place, until its turn. */
+[data-typing] [data-w]:not([data-on]) {
+  visibility: hidden;
+}
 /* A follow-up answer being written and checked (#42): three dots bouncing one after another. */
 @keyframes typing-dot {
   0%,

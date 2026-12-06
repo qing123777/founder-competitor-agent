@@ -39,41 +39,46 @@ describe("AnswerText", () => {
     expect(container.querySelectorAll("button")).toHaveLength(1);
   });
 
-  it("shows only its first words when asked, with the markdown, tables and cite buttons drawn (#42)", () => {
-    let total = 0;
+  it("puts each word and cite button in its own span when typed, the markdown drawn whole (#42)", () => {
     const answer = "**Fernly** charges per seat [1].\n\n| Plan | Price |\n|---|---|\n| Pro | $49 [1] |";
-    const at = (words: number) =>
+    const draw = (typing: boolean) =>
       render(
         <AnswerText
           text={answer}
           citations={[]}
-          words={words}
-          onWords={(n) => {
-            total = n;
-          }}
+          typing={typing}
           openCitation={null}
           canOpen={(n) => n === 1}
           onOpen={vi.fn()}
         />,
       ).container;
 
-    const three = at(3);
-    expect(three.textContent).toBe("Fernly charges per");
-    expect(three.querySelector("strong")?.textContent).toBe("Fernly");
-    expect(three.querySelector("table")).toBeNull();
+    const typed = draw(true);
+    const words = [...typed.querySelectorAll("[data-w]")].map((w) => w.textContent);
+    // Fernly charges per seat [1] . Plan Price Pro $49 [1], in reading order.
+    expect(words).toEqual([
+      "Fernly",
+      "charges",
+      "per",
+      "seat",
+      "[1]",
+      ".",
+      "Plan",
+      "Price",
+      "Pro",
+      "$49",
+      "[1]",
+    ]);
+    expect(typed.querySelector("strong [data-w]")?.textContent).toBe("Fernly");
+    expect(typed.querySelectorAll("table button")).toHaveLength(1);
+    expect(typed.querySelectorAll("[data-w] > button")).toHaveLength(2);
+    const text = typed.textContent;
     cleanup();
 
-    const five = at(5);
-    expect(five.textContent).toBe("Fernly charges per seat [1]");
-    expect(five.querySelectorAll("button")).toHaveLength(1);
-    cleanup();
-
-    // The header row and the first cell: the table is drawn as it fills.
-    const nine = at(9);
-    expect(nine.querySelector("thead")?.textContent).toBe("PlanPrice");
-    expect(nine.querySelector("tbody")?.textContent).toBe("Pro");
-    // Fernly charges per seat [1] . Plan Price Pro $49 [1]
-    expect(total).toBe(11);
+    // Not typed: the same answer, with no spans.
+    const plain = draw(false);
+    expect(plain.querySelector("[data-w]")).toBeNull();
+    expect(plain.textContent).toBe(text);
   });
 
   it("renders no raw HTML, no image and no javascript: link", () => {

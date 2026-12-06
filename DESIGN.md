@@ -157,7 +157,8 @@ the evaluator agent with round glasses and a flat mouth).
    A follow-up (#42, variant A: check first, then type out): the server writes the whole answer and runs the
    no-price check before sending anything, so while it does the question joins the list with a "Writing and
    checking the answer…" row and three bouncing cobalt dots. The checked answer is then typed out word by
-   word (28 ms a word): the rendered markdown grows, bold, tables and cite buttons included, and ends with a
+   word (28 ms a word): the rendered markdown is drawn once and each word appears in its place, bold, tables
+   and cite buttons included (so nothing below it moves), and it ends with a
    small grey "Checked: no price advice" tag (none on the no-price pointer that replaced an answer).
    Answers loaded with the run, and every answer under reduced motion, show at once. Screen readers hear the
    wait, then the whole answer once from a status line; the growing text is hidden from them.

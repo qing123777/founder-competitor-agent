@@ -155,14 +155,14 @@ describe("RunReview", () => {
 
     const answer = "Fernly charges per seat on its Pro plan, billed each month, with no free tier at all.";
     send(followUp({ answer, citations: [] }));
-    // Typed out: part of it first, hidden from screen readers, which get the whole answer once.
-    await waitFor(() => expect(within(box).getByText(/^Fernly charges/)).toBeTruthy());
+    // Typed out: drawn once, its words shown one after another, hidden from screen readers, which get the
+    // whole answer once.
+    await waitFor(() => expect(box.querySelectorAll("[data-w][data-on]").length).toBeGreaterThan(1));
+    const words = box.querySelectorAll("[data-w]");
+    expect(words.length).toBe(answer.split(" ").length);
+    expect(box.querySelectorAll("[data-w]:not([data-on])").length).toBeGreaterThan(0);
+    expect(words[0].closest("[aria-hidden='true']")).not.toBeNull();
     expect(within(box).queryByText(answer)).toBeNull();
-    expect(
-      within(box)
-        .getByText(/^Fernly charges/)
-        .closest("[aria-hidden='true']"),
-    ).not.toBeNull();
     expect(within(box).getByRole("status").textContent).toBe(`Answer: ${answer}`);
     expect(within(box).queryByText("Checked: no price advice")).toBeNull();
 
