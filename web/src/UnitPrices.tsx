@@ -31,7 +31,7 @@ export function UnitPrices({
 }) {
   if (groups.length === 0) return null;
   return (
-    <section aria-label="Unit prices" className="grid gap-4">
+    <section aria-label="Unit prices" className="grid grid-cols-1 gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="grid gap-1">
           <h2 className="text-base font-semibold text-ink-strong">Unit prices</h2>
@@ -48,13 +48,14 @@ export function UnitPrices({
         ) : null}
       </div>
       {groups.map((g) => (
-        <div key={g.unit} className="grid gap-2">
+        <div key={g.unit} className="grid grid-cols-1 gap-2">
           <h3 className="text-sm font-semibold text-ink-strong">
             {g.unit === "unit not stated" ? "Unit not stated" : `Per ${g.unit}`}
           </h3>
           <Range range={ranges.find((r) => r.unit === g.unit)} />
+          {/* On a phone the working wraps inside the screen; wider, the table may scroll sideways. */}
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[32rem] text-left text-sm">
+            <table className="w-full text-left text-sm sm:min-w-[32rem]">
               <thead className="text-xs text-muted-foreground">
                 <tr className="border-b border-border">
                   <th className="py-2 pr-3 font-medium">Competitor and plan</th>
@@ -72,7 +73,7 @@ export function UnitPrices({
                     <td className="py-2 pr-3 font-mono tabular-nums text-ink-strong">
                       {amount(p) ?? <span className="font-sans text-muted-foreground">Unknown</span>}
                     </td>
-                    <td className="py-2 text-foreground">
+                    <td className="py-2 text-foreground [overflow-wrap:anywhere]">
                       {p.unknown ?? p.working}
                       {p.note ? <span className="block text-xs text-muted-foreground">{p.note}</span> : null}
                       {p.citations.map((c) => (
