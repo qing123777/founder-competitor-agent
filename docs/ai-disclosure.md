@@ -1,4 +1,4 @@
-# AI Disclosure: runtime services and libraries
+# AI Disclosure
 
 The running list for the Devpost AI Disclosure Statement (`docs/submission-checklist.md`). Add every runtime service, model and library here when code starts using it. Every runtime service must be free with no card (`RULES.md`). Free limits were read on 2026-11-22 and are unverified unless a source is given; recheck before the submission.
 
@@ -34,7 +34,7 @@ Code tries each chain in order and moves on after an error or a used-up quota. E
 
 | Library | Licence | Use |
 |---|---|---|
-| Hermes Agent (Nous Research) | MIT | Main agent, LLM fallback chain (`fallback_model`), keyless search |
+| Hermes Agent (Nous Research), commit `a3b993b9`, fetched by `scripts/fetch_hermes.py`, unchanged | MIT | The agents, the LLM fallback chain, keyless search. Always called with our own free models |
 | FastAPI, Uvicorn | MIT, BSD-3 | Web app |
 | psycopg | LGPL-3.0 | Postgres driver |
 | httpx | BSD-3 | Plain fetch, Scrapfly and Tavily calls |
@@ -59,4 +59,16 @@ Code tries each chain in order and moves on after an error or a used-up quota. E
 | react-markdown, remark-gfm | MIT, MIT | Follow-up answers as safe markdown (bold, lists, tables); raw HTML is never rendered |
 | Public Sans, JetBrains Mono (via Fontsource, self-hosted) | OFL-1.1 | UI font and data font |
 
-The two agent characters on the live progress view are our own inline SVG, drawn in code.
+The two agent avatars on the run page are our own inline SVG, drawn in code.
+
+## AI tools used to build the project
+
+| Tool | Plan | Use |
+|---|---|---|
+| Claude Code (Anthropic), in VS Code | Claude Pro | Wrote most of the code, tests and docs with the team, who reviewed and decided |
+
+These tools are not part of the running agent.
+
+## Made before the submission period
+
+Before 2026-11-16 we wrote only planning documents (problem statement, glossary, decision records in `docs/`), project rules (`CLAUDE.md`, `RULES.md`), AI tool settings (`.claude/`) and one throwaway prototype (`prototypes/`). No product code.
