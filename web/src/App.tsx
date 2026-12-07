@@ -86,14 +86,13 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
   const running = status === "running";
   const finished = status !== undefined && isEnded(status);
   const proposing = status === "proposing";
-  const searching = running || finished;
-  // The stream shows the main agent's steps while it proposes (#32), then closes while the founder confirms
-  // the competitors; it opens again for the price search's claims.
-  const { events, steps, ended } = useRunProgress(proposing || searching ? runId : null);
-  // While the founder confirms, the proposal's steps stay above it, folded: a second stream replays them
-  // and ends at once.
   const awaiting = status === "awaiting_confirmation";
-  const proposalSteps = useRunProgress(awaiting ? runId : null).steps;
+  const searching = running || finished;
+  // The stream shows the main agent's steps while it proposes (#32) and ends when the proposal is ready; its
+  // steps stay, folded above the proposal, while the founder confirms (a reload then replays them once). A
+  // new stream opens for the price search's claims.
+  const stage = proposing || awaiting ? "proposal" : searching ? "search" : null;
+  const { events, steps, ended } = useRunProgress(stage ? runId : null, stage ?? "");
   // The matrix fills in as claims are labelled, and a found claim's details can be opened: fetch the run
   // again after each found or labelled claim, and when the run ends.
   const changes = events.filter((e) => e.step === "found" || e.step === "labelled").length;
@@ -186,9 +185,10 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
       {proposing && current ? <ProposalSteps steps={steps} startedAt={current.started_at} /> : null}
       {awaiting && current?.proposal?.proposed_at ? (
         <ProposalSteps
-          steps={proposalSteps}
+          steps={steps}
           startedAt={current.started_at}
           readyAt={current.proposal.proposed_at}
+          competitors={current.proposal.competitors.length}
         />
       ) : null}
       {awaiting && current?.proposal ? (

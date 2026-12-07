@@ -66,6 +66,7 @@ export function ProposalPhase({ onConfirm }: { onConfirm: () => void }) {
         steps={stepsAt(t, start)}
         startedAt={startedAt}
         readyAt={ready ? new Date(start + READY * 1000).toISOString() : null}
+        competitors={PROPOSAL.competitors.length}
       />
       {ready ? <CompetitorProposal proposal={PROPOSAL} onConfirm={onConfirm} /> : null}
     </div>

@@ -33,6 +33,8 @@
   --brand-foreground: oklch(0.99 0.005 262);
   --brand-soft: oklch(0.965 0.02 262);
   --brand-ink: oklch(0.42 0.18 262);
+  /* The light that sweeps the current cobalt bar: the colour of text on cobalt, so it holds in any theme. */
+  --run-glint: color-mix(in oklch, var(--brand-foreground) 85%, transparent);
 
   /* Product roles */
   --ink-strong: oklch(0.17 0.03 262);
@@ -336,7 +338,7 @@
   animation: run-orbit 2.4s linear infinite;
 }
 .run-sweep {
-  background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.85), transparent);
+  background-image: linear-gradient(90deg, transparent, var(--run-glint), transparent);
   background-size: 45% 100%;
   background-repeat: no-repeat;
   animation: run-sweep 1.3s ease-in-out infinite;
