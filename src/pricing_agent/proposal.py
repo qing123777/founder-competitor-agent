@@ -36,8 +36,8 @@ PROPOSE_TOOL_SCHEMA: dict[str, Any] = {
             "product_tags": {
                 "type": "array",
                 "description": "The founder's product as kind:value tags (kinds: does, customer, "
-                "pricing_unit). Use a knowledge base value only when it truly describes the product; "
-                "otherwise write your own plain value, such as does:flashcards.",
+                "pricing_unit). Reuse a knowledge base value, word for word, whenever it describes the "
+                "product; only when none does, write your own plain value, such as does:flashcards.",
                 "items": {"type": "string"},
             },
             "competitors": {

@@ -7,10 +7,10 @@ for; this page adds the run's path through them, the tests, and the Hermes code 
 
 1. `app.py`: HTTP routes call `RunService` in `runs.py`.
 2. `runs.py` `RunService.start` → `_propose` → `agent.find_competitors` (main agent proposes, `proposal.py`
-   ranks, keeping only companies that share the product's "does" tag; with no directory company like it, the
-   proposal's `note` says so, #46; each of its tool calls streams as a step with no claim: Hermes' tool callbacks → `progress.ToolSteps`,
-   captions from `progress.tool_caption`, #32; `web/src/ProposalSteps.tsx` shows them, folded above the
-   proposal from its `proposed_at`). The founder confirms: `RunService.confirm` → `_execute`.
+   ranks, keeping only companies that share the product's "does" tag; with no directory company like it,
+   the proposal's `note` says so, #46; each of its tool calls streams as a step with no claim: Hermes' tool
+   callbacks → `progress.ToolSteps`, captions from `progress.tool_caption`, #32; `web/src/ProposalSteps.tsx`
+   shows them, folded above the proposal from its `proposed_at`). The founder confirms: `RunService.confirm` → `_execute`.
 3. `_execute` → `_search_and_check` per competitor. Its steps stream live like the proposal's, before any claim
    exists (#41): `_execute`'s `progress.ToolSteps` numbers tool calls across the run, and its
    `for_competitor(name)` gets that competitor's tool calls; its `step()` wraps what code does itself

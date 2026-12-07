@@ -70,10 +70,9 @@ log = logging.getLogger(__name__)
 COMPETITOR_QUESTION = "Are these the competitors to compare? Confirm them, or remove, add or replace some."
 NO_SEARCH = "No web search provider is configured"
 NO_PROPOSAL = "No competitors could be proposed. Add the ones you want compared."
-NO_DIRECTORY_MATCH = (
-    "Our company directory has no company like yours. These were found by web search only: "
-    "check them before you confirm."
-)
+NO_DIRECTORY_MATCH = "Our company directory has no company like yours."
+WEB_ONLY = f"{NO_DIRECTORY_MATCH} These were found by web search only: check them before you confirm."
+NONE_LIKE_IT = f"{NO_DIRECTORY_MATCH} Add the competitors you want compared."
 FOUNDER = "founder"
 
 
@@ -229,7 +228,7 @@ class RunService:
         note = None
         kb_rows: list[dict[str, Any]] = []
         try:
-            kb_rows = self.kb.search()
+            kb_rows = self.kb.search()  # the whole directory: no query, no tags
             searched: set[str] = set()
             searched_lock = threading.Lock()
 
@@ -272,10 +271,12 @@ class RunService:
         except Exception:  # the founder can still add competitors by hand
             log.exception("run %s: the competitor proposal failed", run_id)
         product_tags, ranked = proposed[0] if proposed else ([], [])
-        if not ranked:
+        if not proposed:
+            note = NO_PROPOSAL  # the agent never proposed: no reading of the product to judge by
+        elif not directory_has_match(product_tags, kb_rows):  # also when the product has no "does" tag
+            note = WEB_ONLY if ranked else NONE_LIKE_IT
+        elif not ranked:
             note = NO_PROPOSAL
-        elif not directory_has_match(product_tags, kb_rows):
-            note = NO_DIRECTORY_MATCH
         competitors = [c.as_dict() for c in ranked]
         try:
             self._store_proposal(run_id, product_tags, competitors, note, budget)

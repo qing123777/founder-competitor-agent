@@ -424,6 +424,55 @@ def test_with_no_directory_company_like_the_product_only_web_finds_are_proposed_
     )
 
 
+def test_the_model_is_told_to_reuse_the_directorys_does_values_so_a_support_agent_gets_directory_companies(
+    seeded: Settings, fake_llm: FakeLLM
+) -> None:
+    """Only a "does" value spelled as the directory spells it can match (#46 review): the model sees the
+    directory's values and is told to reuse one whenever it fits."""
+    fake_llm.script = _proposal_model([], product_tags=["does:customer support"])
+    with TestClient(create_app(seeded)) as client:
+        run = propose(client, "An AI support agent that answers customer tickets")
+
+    told = json.dumps(fake_llm.requests[0]["messages"])
+    assert "- does: customer support, meeting notes, voice agent" in told
+    assert "reuse" in told
+    proposal = run["proposal"]
+    assert [c["origin"] for c in proposal["competitors"]] == ["knowledge base"] * 3
+    assert proposal["note"] is None
+
+
+def test_the_directory_match_is_judged_on_the_whole_directory_not_on_what_the_model_searched_or_named(
+    seeded: Settings, fake_llm: FakeLLM, fake_web: FakeWeb
+) -> None:
+    hit = {"title": "Notewise", "url": "https://notewise.example/", "content": "x"}
+    settings = with_fake_tavily(seeded, fake_web, [hit])
+    notewise = {"name": "Notewise", "website": "https://notewise.example/", "tags": ["does:meeting notes"]}
+    fake_llm.script = tool_turns(
+        [("search_knowledge_base", {"query": "zzz"}), ("search_web", {"query": "meeting notes AI"})],
+        [("propose_competitors", {"product_tags": ["does:meeting notes"], "competitors": [notewise]})],
+    )
+    with TestClient(create_app(settings)) as client:
+        run = propose(client, "AI meeting notes for teams")
+
+    proposal = run["proposal"]
+    assert {c["name"] for c in proposal["competitors"]} == {"Quillnote", "Notewise"}
+    assert proposal["note"] is None, "Quillnote is in the directory, though the model never named it"
+
+
+def test_a_product_read_with_no_does_tag_gets_the_plain_no_match_message(
+    seeded: Settings, fake_llm: FakeLLM
+) -> None:
+    fake_llm.script = _proposal_model([{"kb_id": "tidio"}], product_tags=["customer:small businesses"])
+    with TestClient(create_app(seeded)) as client:
+        run = propose(client, "Something for small businesses")
+
+    proposal = run["proposal"]
+    assert proposal["competitors"] == []
+    assert proposal["note"] == (
+        "Our company directory has no company like yours. Add the competitors you want compared."
+    )
+
+
 def test_on_a_tie_a_company_that_does_only_what_the_product_does_comes_first() -> None:
     """Many directory companies share the one "does" tag: those that also do other things (an agent
     platform, a knowledge base) come after those focused on it, whatever their names."""

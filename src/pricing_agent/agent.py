@@ -195,8 +195,8 @@ PROPOSAL_PROMPT = (
     "Before any price search, you propose the founder's closest competitors. First read the knowledge base "
     "of AI agent companies with search_knowledge_base, then use search_web to find competitors it lacks. "
     "Several calls in one turn run at the same time. Then call propose_competitors once: the product's tags "
-    "(what it does, customer type, pricing unit), in the knowledge base's own words only when one truly "
-    "describes the product, otherwise in your own plain words (never force a product into a near value), "
+    "(what it does, customer type, pricing unit), reusing the knowledge base's own words whenever one "
+    "describes the product, otherwise your own plain words (never force a product into a near value), "
     "and up to 8 candidates that do what the product does: a knowledge base company by its id, a company "
     "found by web search with its site. When the knowledge base has no company like the product, search "
     "the web for them. "
@@ -860,7 +860,9 @@ def find_competitors(
     vocabulary = "\n".join(f"- {kind}: " + ", ".join(v for k, v in tag_values if k == kind) for kind in kinds)
     message = (
         f"{PROPOSAL_TASK}\n\nThe founder's description of their product and customers:\n"
-        f"{product_description}\n\nTag values in the knowledge base:\n{vocabulary or '- none yet'}"
+        f"{product_description}\n\nTag values in the knowledge base (reuse one, word for word, whenever it "
+        f'describes the product: a company matches only on the same "does" value):\n'
+        f"{vocabulary or '- none yet'}"
     )
     with _lock:
         _proposals[session] = _Proposal(budget, search, propose)
