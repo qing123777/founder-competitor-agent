@@ -14,10 +14,12 @@ export interface RunProgressState {
 }
 
 /** The live progress of a run, over SSE (native EventSource; it reconnects by itself and resumes after the
- * last event id). The stream closes once the run has ended. */
-export function useRunProgress(runId: string | null): RunProgressState {
+ * last event id). The stream closes once the run has ended, or the proposal is ready. What it delivered stays
+ * until `runId` or `stage` changes: a new stage (the price search after the proposal) opens a new stream. */
+export function useRunProgress(runId: string | null, stage = ""): RunProgressState {
   const [state, setState] = useState<RunProgressState>({ events: [], steps: [], ended: null });
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new `stage` opens a new stream.
   useEffect(() => {
     setState({ events: [], steps: [], ended: null });
     if (!runId) return;
@@ -37,7 +39,7 @@ export function useRunProgress(runId: string | null): RunProgressState {
       setState((s) => ({ ...s, ended: status }));
     });
     return () => source.close();
-  }, [runId]);
+  }, [runId, stage]);
 
   return state;
 }

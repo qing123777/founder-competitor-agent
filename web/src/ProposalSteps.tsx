@@ -44,7 +44,7 @@ const SAID: Record<Row["state"], string> = { running: "In progress: ", done: "Do
 
 /** The agent's steps in the order they started: one row per tool call, and a thinking row for each stretch
  * with no tool call running (from the run's start, and after the last of any calls running together ends).
- * The last thinking row ends at `readyAt`, or runs on. */
+ * Once `readyAt` is set, whatever still runs ends then. */
 function rows(steps: AgentStepEvent[], startedAt: string, readyAt: number | null): Row[] {
   const out: Row[] = [];
   const calls = new Map<number, Row>();
@@ -85,9 +85,13 @@ function rows(steps: AgentStepEvent[], startedAt: string, readyAt: number | null
       }
     }
   }
-  if (thinking && readyAt !== null) {
-    thinking.state = "done";
-    thinking.end = readyAt;
+  if (readyAt !== null) {
+    // The proposal is ready, so every step has ended, even a call whose end never streamed.
+    for (const row of out) {
+      if (row.state !== "running") continue;
+      row.state = "done";
+      row.end = readyAt;
+    }
   }
   return out;
 }
@@ -131,11 +135,14 @@ export function ProposalSteps({
   steps,
   startedAt,
   readyAt = null,
+  competitors = 0,
 }: {
   steps: AgentStepEvent[];
   startedAt: string;
   /** When the proposal was ready (ISO time): the steps then fold away. */
   readyAt?: string | null;
+  /** How many competitors were proposed, for the folded line. */
+  competitors?: number;
 }) {
   const ready = readyAt === null ? null : ms(readyAt);
   const now = useNow(ready === null);
@@ -157,7 +164,10 @@ export function ProposalSteps({
             aria-hidden="true"
             className={cn("size-4 shrink-0 transition-transform duration-200", open && "rotate-90")}
           />
-          <span className="flex-1">Found competitors · {all.length} steps</span>
+          <span className="flex-1">
+            {competitors > 0 ? "Found competitors" : "No competitors found"} · {all.length}{" "}
+            {all.length === 1 ? "step" : "steps"}
+          </span>
           <span className="font-mono text-xs font-normal tabular-nums text-muted-foreground">{elapsed}</span>
         </button>
         {open ? <StepList list={all} now={now} /> : null}

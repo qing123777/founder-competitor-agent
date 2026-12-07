@@ -115,7 +115,7 @@ describe("ProposalSteps", () => {
 
   it("once the proposal is ready, folds the steps into one closed line that opens on click", () => {
     const done = [...steps(), step(2, "tool_done", WEB, "2026-12-04T10:01:12Z")];
-    render(<ProposalSteps steps={done} startedAt={STARTED} readyAt="2026-12-04T10:01:40Z" />);
+    render(<ProposalSteps steps={done} startedAt={STARTED} readyAt="2026-12-04T10:01:40Z" competitors={3} />);
     const line = screen.getByRole("button", { name: /Found competitors/ });
     expect(line.textContent).toBe("Found competitors · 5 steps1:40");
     expect(line.getAttribute("aria-expanded")).toBe("false");
@@ -127,6 +127,19 @@ describe("ProposalSteps", () => {
     expect(rows().slice(-2)).toEqual([`Done: ${WEB}0:01`, `Done: ${THINK}0:28`]);
     act(() => vi.advanceTimersByTime(5000));
     expect(line.textContent).toBe("Found competitors · 5 steps1:40");
+  });
+
+  it("says when no competitor was found, and counts one step as one step", () => {
+    render(<ProposalSteps steps={[]} startedAt={STARTED} readyAt="2026-12-04T10:00:20Z" competitors={0} />);
+    expect(screen.getByRole("button").textContent).toBe("No competitors found · 1 step0:20");
+  });
+
+  it("once ready, a call whose end never arrived lasts until the proposal was ready, not until now", () => {
+    render(
+      <ProposalSteps steps={steps()} startedAt={STARTED} readyAt="2026-12-04T10:01:20Z" competitors={2} />,
+    );
+    act(() => screen.getByRole("button").click());
+    expect(rows().at(-1)).toBe(`Done: ${WEB}0:09`);
   });
 });
 
@@ -162,5 +175,23 @@ describe("useRunProgress with the proposal's steps", () => {
 
     source.emit("end", { status: "awaiting_confirmation" });
     expect(result.current.ended).toBe("awaiting_confirmation");
+  });
+
+  it("keeps the proposal's steps while the founder confirms, with no second request; the search opens anew", () => {
+    const { result, rerender } = renderHook(({ stage }) => useRunProgress("r1", stage), {
+      initialProps: { stage: "proposal" },
+    });
+    const first = FakeEventSource.last as FakeEventSource;
+    first.emit("progress", steps()[0]);
+    first.emit("end", { status: "awaiting_confirmation" });
+
+    rerender({ stage: "proposal" }); // the run now awaits confirmation
+    expect(FakeEventSource.last).toBe(first);
+    expect(result.current.steps).toHaveLength(1);
+
+    rerender({ stage: "search" });
+    expect(FakeEventSource.last).not.toBe(first);
+    expect(result.current.steps).toEqual([]);
+    expect(result.current.ended).toBeNull();
   });
 });

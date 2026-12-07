@@ -185,7 +185,9 @@ runs", "New run") that the browser remembers (owner's decision 2026-12-06). Belo
 
 ## Do not
 
-- A second accent colour, gradients, glass, or colour used as decoration.
+- A second accent colour, gradients, glass, or colour used as decoration. One exception: the three running-light
+  effects (orbit, sweep, shimmer). They show state only, on the current item only, and are off under reduced
+  motion.
 - A price suggestion, score or recommendation anywhere.
 - A label shown by colour alone.
 - A second solid cobalt panel: that look belongs to the checkpoint.
