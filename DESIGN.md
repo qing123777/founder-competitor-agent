@@ -77,7 +77,11 @@ State only. By default 150-250 ms with the exponential ease-out token `--ease-ou
   (240 ms).
 - A follow-up answer (#42): three dots bounce one after another (1.1 s loop, 150 ms apart) while it is
   written and checked; the checked answer then appears a word every 28 ms, and the "Checked" tag fades in.
-- The usage card's chevron turns as it opens (200 ms).
+- The usage card's chevron turns as it opens (200 ms), and so does the folded "Found competitors" line's.
+- What is working right now (loops while it lasts): light circles the current competitor card's border
+  (2.4 s), sweeps its current bar (1.3 s), and shimmers over a busy agent's words and the current proposal
+  step (2.2 s). Each row of the proposal's steps counts its own time; a thinking row covers the time between
+  tool calls.
 
 Longer motions, each on the run page only, and why:
 
@@ -96,8 +100,9 @@ as a quiet sign of life, busy or not. Only while that agent is busy do the other
 the main agent's eyes looking left and right (2.8 s loop), the evaluator agent's peering (2.4 s loop), and a
 faster blink (3.2 s).
 
-Everything collapses to 1 ms under `prefers-reduced-motion`: the faces stay still, slips do not glide, and a
-follow-up answer shows whole at once.
+Everything collapses to 1 ms under `prefers-reduced-motion`: the faces stay still, slips do not glide, a
+follow-up answer shows whole at once, and the running light is off (the current card keeps a plain cobalt
+border).
 
 ## Components
 
@@ -180,7 +185,9 @@ runs", "New run") that the browser remembers (owner's decision 2026-12-06). Belo
 
 ## Do not
 
-- A second accent colour, gradients, glass, or colour used as decoration.
+- A second accent colour, gradients, glass, or colour used as decoration. One exception: the three running-light
+  effects (orbit, sweep, shimmer). They show state only, on the current item only, and are off under reduced
+  motion.
 - A price suggestion, score or recommendation anywhere.
 - A label shown by colour alone.
 - A second solid cobalt panel: that look belongs to the checkpoint.

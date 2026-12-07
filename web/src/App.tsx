@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Composer } from "@/components/Composer";
 import { PageWidth, Shell } from "@/components/Shell";
+import { StartIntro } from "@/components/StartIntro";
 import { DesignPreview } from "@/design-preview/DesignPreview";
 import {
   answerQuestion,
@@ -85,10 +86,13 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
   const running = status === "running";
   const finished = status !== undefined && isEnded(status);
   const proposing = status === "proposing";
+  const awaiting = status === "awaiting_confirmation";
   const searching = running || finished;
-  // The stream shows the main agent's steps while it proposes (#32), then closes while the founder confirms
-  // the competitors; it opens again for the price search's claims.
-  const { events, steps, ended } = useRunProgress(proposing || searching ? runId : null);
+  // The stream shows the main agent's steps while it proposes (#32) and ends when the proposal is ready; its
+  // steps stay, folded above the proposal, while the founder confirms (a reload then replays them once). A
+  // new stream opens for the price search's claims.
+  const stage = proposing || awaiting ? "proposal" : searching ? "search" : null;
+  const { events, steps, ended } = useRunProgress(stage ? runId : null, stage ?? "");
   // The matrix fills in as claims are labelled, and a found claim's details can be opened: fetch the run
   // again after each found or labelled claim, and when the run ends.
   const changes = events.filter((e) => e.step === "found" || e.step === "labelled").length;
@@ -170,14 +174,7 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
           ) : null}
         </div>
       ) : (
-        <div className="mx-auto grid w-full max-w-3xl flex-1 content-center gap-2 py-10 text-center">
-          <h1 className="text-2xl font-semibold tracking-tight text-ink-strong">What are you pricing?</h1>
-          <p className="mx-auto max-w-[68ch] text-muted-foreground">
-            Your closest competitors' prices,{" "}
-            <strong className="font-semibold text-ink-strong">every claim linked to its source</strong>.{" "}
-            <strong className="font-semibold text-ink-strong">No suggested price.</strong>
-          </p>
-        </div>
+        <StartIntro />
       )}
 
       {error ? (
@@ -186,7 +183,15 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
         </p>
       ) : null}
       {proposing && current ? <ProposalSteps steps={steps} startedAt={current.started_at} /> : null}
-      {status === "awaiting_confirmation" && current?.proposal ? (
+      {awaiting && current?.proposal?.proposed_at ? (
+        <ProposalSteps
+          steps={steps}
+          startedAt={current.started_at}
+          readyAt={current.proposal.proposed_at}
+          competitors={current.proposal.competitors.length}
+        />
+      ) : null}
+      {awaiting && current?.proposal ? (
         <CompetitorProposal key={current.id} proposal={current.proposal} onConfirm={confirm} />
       ) : null}
       {status === "failed" && current ? (

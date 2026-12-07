@@ -82,10 +82,10 @@ function Elapsed({ since }: { since: string | null }) {
   );
 }
 
-/** A line of text that fades in when it changes. */
-const Swap = ({ text, className }: { text: string; className?: string }) => (
+/** A line of text that fades in when it changes; with `shimmer`, light runs over it while it is going on. */
+const Swap = ({ text, className, shimmer }: { text: string; className?: string; shimmer?: boolean }) => (
   <span key={text} className={cn("animate-swap-in", className)}>
-    {text}
+    {shimmer ? <span className="run-shimmer">{text}</span> : text}
   </span>
 );
 
@@ -286,7 +286,7 @@ function StepCards({ competitors }: { competitors: CompetitorStep[] }) {
             aria-current={c.current ? "step" : undefined}
             className={cn(
               "grid gap-1.5 rounded-lg border bg-card px-3 py-2.5 transition-colors duration-500",
-              c.current ? "border-brand" : "border-border",
+              c.current ? "run-orbit border-brand" : "border-border",
             )}
           >
             <div className="flex items-baseline justify-between gap-2">
@@ -306,7 +306,7 @@ function StepCards({ competitors }: { competitors: CompetitorStep[] }) {
                     c.phase === "done" || (at >= 0 && i < at)
                       ? "bg-ink-strong"
                       : i === at
-                        ? "bg-brand"
+                        ? cn("bg-brand", c.current && "run-sweep")
                         : "bg-border",
                   )}
                 />
@@ -464,14 +464,14 @@ export function RunProgress({
               <AgentAvatar agent="main" busy={p.main.busy} className="size-7" />
               <span className="min-w-0">
                 <span className="font-semibold text-ink-strong">Main agent</span>{" "}
-                <Swap text={p.main.text} className="text-foreground" />
+                <Swap text={p.main.text} className="text-foreground" shimmer={p.main.busy} />
               </span>
             </div>
             <div className="flex min-w-[15rem] flex-1 items-center gap-2.5">
               <AgentAvatar agent="evaluator" busy={p.evaluator.busy} hop={hop} className="size-7" />
               <span className="min-w-0">
                 <span className="font-semibold text-ink-strong">Evaluator agent</span>{" "}
-                <Swap text={p.evaluator.text} className="text-foreground" />
+                <Swap text={p.evaluator.text} className="text-foreground" shimmer={p.evaluator.busy} />
               </span>
             </div>
             <Elapsed since={p.startedAt} />

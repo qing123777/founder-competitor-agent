@@ -8,6 +8,7 @@ import threading
 import time
 from collections.abc import Iterator
 from dataclasses import replace
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -93,7 +94,19 @@ def test_a_description_yields_up_to_three_proposals_ranked_by_tag_overlap_each_w
     assert _tags(tidio["overlap"]) == SUPPORT_SMB_CONVERSATION
     fernly = proposal["competitors"][2]
     assert _tags(fernly["overlap"]) == ["does:customer support", "customer:small businesses"]
+    assert proposal["note"] is None, "directory companies match, so nothing to warn about"
     assert run["claims"] == []
+
+
+def test_the_proposal_says_when_it_was_ready_so_the_page_can_show_how_long_finding_competitors_took(
+    seeded: Settings, fake_llm: FakeLLM
+) -> None:
+    fake_llm.script = _proposal_model([{"kb_id": "tidio"}])
+    with TestClient(create_app(seeded)) as client:
+        run = propose(client)
+
+    ready = datetime.fromisoformat(run["proposal"]["proposed_at"])
+    assert ready >= datetime.fromisoformat(run["started_at"])
 
 
 def test_the_model_sees_our_tools_directly_not_behind_hermes_tool_search(
@@ -348,6 +361,116 @@ def test_a_company_found_by_web_search_but_not_in_the_knowledge_base_can_be_prop
     assert _tags(found["overlap"]) == ["does:customer support", "customer:small businesses"]
     # Ties go to the companies the model named, so Replydesk comes before Fernly (both share two tags).
     assert [c["name"] for c in run["proposal"]["competitors"]] == ["Deskly", "Tidio", "Replydesk"]
+
+
+def test_a_company_must_do_what_the_product_does_sharing_only_customers_or_pricing_unit_is_not_enough() -> (
+    None
+):
+    """Seen live (#46): a note-taking app for students, read as priced per seat, got three support and
+    meeting-notes companies because they also charge per seat."""
+    companies = [
+        kb_company(
+            "quillnote", "Quillnote", ["does:meeting notes", "customer:students", "pricing_unit:seat"]
+        ),
+        kb_company("cardly", "Cardly", ["does:flashcards", "customer:teams", "pricing_unit:credit"]),
+    ]
+    seat_only = {
+        "name": "Seatco",
+        "website": "https://seatco.example",
+        "tags": ["does:customer support", "pricing_unit:seat"],
+    }
+
+    ranked = rank(
+        [("does", "flashcards"), ("customer", "students"), ("pricing_unit", "seat")],
+        [seat_only],
+        companies,
+        {"seatco.example"},
+    )
+
+    assert [c.name for c in ranked] == ["Cardly"]
+
+
+def test_with_no_directory_company_like_the_product_only_web_finds_are_proposed_and_the_page_says_so(
+    seeded: Settings, fake_llm: FakeLLM, fake_web: FakeWeb
+) -> None:
+    hit = {"title": "Studyfox: AI flashcards", "url": "https://studyfox.example/", "content": "x"}
+    settings = with_fake_tavily(seeded, fake_web, [hit])
+    studyfox = {
+        "name": "Studyfox",
+        "website": "https://studyfox.example/",
+        "what_it_does": "AI flashcards from your notes",
+        "tags": ["does:flashcards", "customer:students", "pricing_unit:subscription"],
+    }
+    product = ["does:flashcards", "customer:students", "pricing_unit:seat"]
+    fake_llm.script = tool_turns(
+        [("search_knowledge_base", {"query": "flashcards"}), ("search_web", {"query": "AI flashcards app"})],
+        [
+            (
+                "propose_competitors",
+                # Quillnote shares only the customer type and pricing unit: never proposed.
+                {"product_tags": product, "competitors": [{"kb_id": "quillnote"}, studyfox]},
+            )
+        ],
+    )
+    with TestClient(create_app(settings)) as client:
+        run = propose(client, "A note-taking app for students with AI flashcards")
+
+    proposal = run["proposal"]
+    assert [c["name"] for c in proposal["competitors"]] == ["Studyfox"]
+    assert proposal["competitors"][0]["origin"] == "web search"
+    assert proposal["note"] == (
+        "Our company directory has no company like yours. These were found by web search only: "
+        "check them before you confirm."
+    )
+
+
+def test_the_model_is_told_to_reuse_the_directorys_does_values_so_a_support_agent_gets_directory_companies(
+    seeded: Settings, fake_llm: FakeLLM
+) -> None:
+    """Only a "does" value spelled as the directory spells it can match (#46 review): the model sees the
+    directory's values and is told to reuse one whenever it fits."""
+    fake_llm.script = _proposal_model([], product_tags=["does:customer support"])
+    with TestClient(create_app(seeded)) as client:
+        run = propose(client, "An AI support agent that answers customer tickets")
+
+    told = json.dumps(fake_llm.requests[0]["messages"])
+    assert "- does: customer support, meeting notes, voice agent" in told
+    assert "reuse" in told
+    proposal = run["proposal"]
+    assert [c["origin"] for c in proposal["competitors"]] == ["knowledge base"] * 3
+    assert proposal["note"] is None
+
+
+def test_the_directory_match_is_judged_on_the_whole_directory_not_on_what_the_model_searched_or_named(
+    seeded: Settings, fake_llm: FakeLLM, fake_web: FakeWeb
+) -> None:
+    hit = {"title": "Notewise", "url": "https://notewise.example/", "content": "x"}
+    settings = with_fake_tavily(seeded, fake_web, [hit])
+    notewise = {"name": "Notewise", "website": "https://notewise.example/", "tags": ["does:meeting notes"]}
+    fake_llm.script = tool_turns(
+        [("search_knowledge_base", {"query": "zzz"}), ("search_web", {"query": "meeting notes AI"})],
+        [("propose_competitors", {"product_tags": ["does:meeting notes"], "competitors": [notewise]})],
+    )
+    with TestClient(create_app(settings)) as client:
+        run = propose(client, "AI meeting notes for teams")
+
+    proposal = run["proposal"]
+    assert {c["name"] for c in proposal["competitors"]} == {"Quillnote", "Notewise"}
+    assert proposal["note"] is None, "Quillnote is in the directory, though the model never named it"
+
+
+def test_a_product_read_with_no_does_tag_gets_the_plain_no_match_message(
+    seeded: Settings, fake_llm: FakeLLM
+) -> None:
+    fake_llm.script = _proposal_model([{"kb_id": "tidio"}], product_tags=["customer:small businesses"])
+    with TestClient(create_app(seeded)) as client:
+        run = propose(client, "Something for small businesses")
+
+    proposal = run["proposal"]
+    assert proposal["competitors"] == []
+    assert proposal["note"] == (
+        "Our company directory has no company like yours. Add the competitors you want compared."
+    )
 
 
 def test_on_a_tie_a_company_that_does_only_what_the_product_does_comes_first() -> None:

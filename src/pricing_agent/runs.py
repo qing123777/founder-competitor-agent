@@ -59,7 +59,7 @@ from pricing_agent.pages import (
     quote_from,
     shows_a_price,
 )
-from pricing_agent.proposal import Candidate, host, parse_tags, rank
+from pricing_agent.proposal import Candidate, directory_has_match, host, parse_tags, rank
 from pricing_agent.provider_records import list_switches, record_switches
 from pricing_agent.providers import NLI, Archive, Fetcher, FetchError, LLMConfig, NLIError, NoArchive
 from pricing_agent.search import SearchChain, SearchError
@@ -70,6 +70,9 @@ log = logging.getLogger(__name__)
 COMPETITOR_QUESTION = "Are these the competitors to compare? Confirm them, or remove, add or replace some."
 NO_SEARCH = "No web search provider is configured"
 NO_PROPOSAL = "No competitors could be proposed. Add the ones you want compared."
+NO_DIRECTORY_MATCH = "Our company directory has no company like yours."
+WEB_ONLY = f"{NO_DIRECTORY_MATCH} These were found by web search only: check them before you confirm."
+NONE_LIKE_IT = f"{NO_DIRECTORY_MATCH} Add the competitors you want compared."
 FOUNDER = "founder"
 
 
@@ -223,8 +226,9 @@ class RunService:
         budget = RunBudget(self.limits)
         proposed: list[tuple[list[tuple[str, str]], list[Candidate]]] = []
         note = None
+        kb_rows: list[dict[str, Any]] = []
         try:
-            kb_rows = self.kb.search()
+            kb_rows = self.kb.search()  # the whole directory: no query, no tags
             searched: set[str] = set()
             searched_lock = threading.Lock()
 
@@ -267,7 +271,11 @@ class RunService:
         except Exception:  # the founder can still add competitors by hand
             log.exception("run %s: the competitor proposal failed", run_id)
         product_tags, ranked = proposed[0] if proposed else ([], [])
-        if not ranked:
+        if not proposed:
+            note = NO_PROPOSAL  # the agent never proposed: no reading of the product to judge by
+        elif not directory_has_match(product_tags, kb_rows):  # also when the product has no "does" tag
+            note = WEB_ONLY if ranked else NONE_LIKE_IT
+        elif not ranked:
             note = NO_PROPOSAL
         competitors = [c.as_dict() for c in ranked]
         try:
@@ -1065,7 +1073,9 @@ class RunService:
                 (run_id,),
             ).fetchall()
             proposal = conn.execute(
-                "SELECT product_tags, competitors, note FROM proposals WHERE run_id = %s", (run_id,)
+                "SELECT product_tags, competitors, note, created_at AS proposed_at FROM proposals "
+                "WHERE run_id = %s",
+                (run_id,),
             ).fetchone()
             confirmed = conn.execute(
                 "SELECT name, pricing_url, kb_id, origin FROM run_competitors "
@@ -1093,8 +1103,11 @@ class RunService:
                 "limit_reached": run["limit_reached"],
             },
             # What the main agent proposed (None for a run started on a named pricing page), and the
-            # competitors the founder confirmed.
-            "proposal": dict(proposal) if proposal else None,
+            # competitors the founder confirmed. The proposal's `proposed_at` ends the page's "Finding
+            # competitors" time.
+            "proposal": (
+                {**proposal, "proposed_at": proposal["proposed_at"].isoformat()} if proposal else None
+            ),
             "competitors": [dict(c) for c in confirmed],
             "direction_questions": [dict(q) for q in questions],
             # The question an agent waits on right now, with the options to click (and "Other" to type).
