@@ -227,6 +227,7 @@ class RunService:
         budget = RunBudget(self.limits)
         proposed: list[tuple[list[tuple[str, str]], list[Candidate]]] = []
         note = None
+        kb_rows: list[dict[str, Any]] = []
         try:
             kb_rows = self.kb.search()
             searched: set[str] = set()
