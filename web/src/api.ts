@@ -76,6 +76,8 @@ export interface Proposal {
   competitors: ProposedCompetitor[];
   /** Set when no competitor could be proposed. */
   note: string | null;
+  /** When the proposal was ready (ISO time): ends the page's "Finding competitors" time. */
+  proposed_at?: string;
 }
 
 /** A competitor the founder confirms: as proposed, or added by hand. */

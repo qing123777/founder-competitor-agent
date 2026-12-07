@@ -30,6 +30,8 @@ const rows = () =>
     .getAllByRole("listitem")
     .map((li) => li.textContent);
 
+const THINK = "Deciding what to do next";
+
 describe("ProposalSteps", () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -40,14 +42,17 @@ describe("ProposalSteps", () => {
     vi.useRealTimers();
   });
 
-  it("lists each step in order: finished ones with a check and their time, the current one in progress", () => {
+  it("lists each step in order with how long it took; the current one counts up", () => {
     render(<ProposalSteps steps={steps()} startedAt={STARTED} />);
     expect(screen.getByRole("region", { name: "Finding competitors" })).toBeTruthy();
     expect(rows()).toEqual([
-      "Done: Reading your product description0:00",
-      `Done: ${KB}0:03`,
-      `In progress: ${WEB}1:11`,
+      "Done: Reading your product description0:03",
+      `Done: ${KB}0:01`,
+      `Done: ${THINK}1:07`,
+      `In progress: ${WEB}0:04`,
     ]);
+    act(() => vi.advanceTimersByTime(2000));
+    expect(rows().at(-1)).toBe(`In progress: ${WEB}0:06`);
   });
 
   it("shows the time since the run started, ticking every second", () => {
@@ -57,12 +62,37 @@ describe("ProposalSteps", () => {
     expect(screen.getByLabelText("Elapsed time").textContent).toBe("1:17");
   });
 
-  it("before the first tool call, reads the description; between calls, adds no row of its own", () => {
+  it("while no tool call runs, the agent is thinking: a row of its own, counting up", () => {
     const { rerender } = render(<ProposalSteps steps={[]} startedAt={STARTED} />);
-    expect(rows()).toEqual(["In progress: Reading your product description0:00"]);
+    expect(rows()).toEqual(["In progress: Reading your product description1:15"]);
 
     rerender(<ProposalSteps steps={steps().slice(0, 2)} startedAt={STARTED} />);
-    expect(rows()).toEqual(["Done: Reading your product description0:00", `Done: ${KB}0:03`]);
+    expect(rows()).toEqual([
+      "Done: Reading your product description0:03",
+      `Done: ${KB}0:01`,
+      `In progress: ${THINK}1:11`,
+    ]);
+  });
+
+  it("starts thinking only once every call running at the same time has ended", () => {
+    const parallel: AgentStepEvent[] = [
+      step(1, "tool_start", KB, "2026-12-04T10:00:03Z"),
+      step(2, "tool_start", WEB, "2026-12-04T10:00:03Z"),
+      step(1, "tool_done", KB, "2026-12-04T10:00:05Z"),
+    ];
+    const { rerender } = render(<ProposalSteps steps={parallel} startedAt={STARTED} />);
+    expect(rows()).toEqual([
+      "Done: Reading your product description0:03",
+      `Done: ${KB}0:02`,
+      `In progress: ${WEB}1:12`,
+    ]);
+    rerender(
+      <ProposalSteps
+        steps={[...parallel, step(2, "tool_done", WEB, "2026-12-04T10:00:09Z")]}
+        startedAt={STARTED}
+      />,
+    );
+    expect(rows().slice(2)).toEqual([`Done: ${WEB}0:06`, `In progress: ${THINK}1:06`]);
   });
 
   it("marks a call that failed as failed, with no check", () => {
@@ -71,7 +101,7 @@ describe("ProposalSteps", () => {
       step(1, "tool_failed", KB, "2026-12-04T10:00:05Z"),
     ];
     render(<ProposalSteps steps={failed} startedAt={STARTED} />);
-    expect(rows()).toEqual(["Done: Reading your product description0:00", `Failed: ${KB}0:03`]);
+    expect(rows().slice(0, 2)).toEqual(["Done: Reading your product description0:03", `Failed: ${KB}0:02`]);
   });
 
   it("tells a screen reader only the current step, in one short sentence; the list itself stays quiet", () => {
@@ -80,7 +110,23 @@ describe("ProposalSteps", () => {
     expect(screen.getByRole("status").textContent).toBe(`Now: ${WEB}`);
 
     rerender(<ProposalSteps steps={steps().slice(0, 2)} startedAt={STARTED} />);
-    expect(screen.getByRole("status").textContent).toBe("");
+    expect(screen.getByRole("status").textContent).toBe(`Now: ${THINK}`);
+  });
+
+  it("once the proposal is ready, folds the steps into one closed line that opens on click", () => {
+    const done = [...steps(), step(2, "tool_done", WEB, "2026-12-04T10:01:12Z")];
+    render(<ProposalSteps steps={done} startedAt={STARTED} readyAt="2026-12-04T10:01:40Z" />);
+    const line = screen.getByRole("button", { name: /Found competitors/ });
+    expect(line.textContent).toBe("Found competitors · 5 steps1:40");
+    expect(line.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("list", { name: "Steps" })).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+
+    act(() => line.click());
+    expect(line.getAttribute("aria-expanded")).toBe("true");
+    expect(rows().slice(-2)).toEqual([`Done: ${WEB}0:01`, `Done: ${THINK}0:28`]);
+    act(() => vi.advanceTimersByTime(5000));
+    expect(line.textContent).toBe("Found competitors · 5 steps1:40");
   });
 });
 

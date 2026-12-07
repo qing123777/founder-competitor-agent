@@ -89,6 +89,10 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
   // The stream shows the main agent's steps while it proposes (#32), then closes while the founder confirms
   // the competitors; it opens again for the price search's claims.
   const { events, steps, ended } = useRunProgress(proposing || searching ? runId : null);
+  // While the founder confirms, the proposal's steps stay above it, folded: a second stream replays them
+  // and ends at once.
+  const awaiting = status === "awaiting_confirmation";
+  const proposalSteps = useRunProgress(awaiting ? runId : null).steps;
   // The matrix fills in as claims are labelled, and a found claim's details can be opened: fetch the run
   // again after each found or labelled claim, and when the run ends.
   const changes = events.filter((e) => e.step === "found" || e.step === "labelled").length;
@@ -186,7 +190,14 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
         </p>
       ) : null}
       {proposing && current ? <ProposalSteps steps={steps} startedAt={current.started_at} /> : null}
-      {status === "awaiting_confirmation" && current?.proposal ? (
+      {awaiting && current?.proposal?.proposed_at ? (
+        <ProposalSteps
+          steps={proposalSteps}
+          startedAt={current.started_at}
+          readyAt={current.proposal.proposed_at}
+        />
+      ) : null}
+      {awaiting && current?.proposal ? (
         <CompetitorProposal key={current.id} proposal={current.proposal} onConfirm={confirm} />
       ) : null}
       {status === "failed" && current ? (

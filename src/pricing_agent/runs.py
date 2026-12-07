@@ -1065,7 +1065,9 @@ class RunService:
                 (run_id,),
             ).fetchall()
             proposal = conn.execute(
-                "SELECT product_tags, competitors, note FROM proposals WHERE run_id = %s", (run_id,)
+                "SELECT product_tags, competitors, note, created_at AS proposed_at FROM proposals "
+                "WHERE run_id = %s",
+                (run_id,),
             ).fetchone()
             confirmed = conn.execute(
                 "SELECT name, pricing_url, kb_id, origin FROM run_competitors "
@@ -1093,8 +1095,11 @@ class RunService:
                 "limit_reached": run["limit_reached"],
             },
             # What the main agent proposed (None for a run started on a named pricing page), and the
-            # competitors the founder confirmed.
-            "proposal": dict(proposal) if proposal else None,
+            # competitors the founder confirmed. The proposal's `proposed_at` ends the page's "Finding
+            # competitors" time.
+            "proposal": (
+                {**proposal, "proposed_at": proposal["proposed_at"].isoformat()} if proposal else None
+            ),
             "competitors": [dict(c) for c in confirmed],
             "direction_questions": [dict(q) for q in questions],
             # The question an agent waits on right now, with the options to click (and "Other" to type).

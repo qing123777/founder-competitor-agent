@@ -8,6 +8,7 @@ import threading
 import time
 from collections.abc import Iterator
 from dataclasses import replace
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -94,6 +95,17 @@ def test_a_description_yields_up_to_three_proposals_ranked_by_tag_overlap_each_w
     fernly = proposal["competitors"][2]
     assert _tags(fernly["overlap"]) == ["does:customer support", "customer:small businesses"]
     assert run["claims"] == []
+
+
+def test_the_proposal_says_when_it_was_ready_so_the_page_can_show_how_long_finding_competitors_took(
+    seeded: Settings, fake_llm: FakeLLM
+) -> None:
+    fake_llm.script = _proposal_model([{"kb_id": "tidio"}])
+    with TestClient(create_app(seeded)) as client:
+        run = propose(client)
+
+    ready = datetime.fromisoformat(run["proposal"]["proposed_at"])
+    assert ready >= datetime.fromisoformat(run["started_at"])
 
 
 def test_the_model_sees_our_tools_directly_not_behind_hermes_tool_search(
