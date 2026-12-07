@@ -59,7 +59,7 @@ from pricing_agent.pages import (
     quote_from,
     shows_a_price,
 )
-from pricing_agent.proposal import Candidate, host, parse_tags, rank
+from pricing_agent.proposal import Candidate, directory_has_match, host, parse_tags, rank
 from pricing_agent.provider_records import list_switches, record_switches
 from pricing_agent.providers import NLI, Archive, Fetcher, FetchError, LLMConfig, NLIError, NoArchive
 from pricing_agent.search import SearchChain, SearchError
@@ -70,6 +70,10 @@ log = logging.getLogger(__name__)
 COMPETITOR_QUESTION = "Are these the competitors to compare? Confirm them, or remove, add or replace some."
 NO_SEARCH = "No web search provider is configured"
 NO_PROPOSAL = "No competitors could be proposed. Add the ones you want compared."
+NO_DIRECTORY_MATCH = (
+    "Our company directory has no company like yours. These were found by web search only: "
+    "check them before you confirm."
+)
 FOUNDER = "founder"
 
 
@@ -269,6 +273,8 @@ class RunService:
         product_tags, ranked = proposed[0] if proposed else ([], [])
         if not ranked:
             note = NO_PROPOSAL
+        elif not directory_has_match(product_tags, kb_rows):
+            note = NO_DIRECTORY_MATCH
         competitors = [c.as_dict() for c in ranked]
         try:
             self._store_proposal(run_id, product_tags, competitors, note, budget)

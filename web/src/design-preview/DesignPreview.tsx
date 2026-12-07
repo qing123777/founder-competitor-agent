@@ -2,6 +2,7 @@
 // full build. Screens 4 and 5 use the real components; 1-3 are mocks of work still being built.
 import { type FormEvent, useMemo, useState } from "react";
 import { Composer } from "@/components/Composer";
+import { StartIntro } from "@/components/StartIntro";
 import { EvidenceMatrix, EvidenceSection } from "@/EvidenceMatrix";
 import { cn } from "@/lib/utils";
 import { RunReview } from "@/RunReview";
@@ -68,14 +69,7 @@ function Describe() {
   };
   return (
     <div className="flex min-h-[60dvh] flex-1 flex-col">
-      <div className="mx-auto grid w-full max-w-3xl flex-1 content-center gap-2 py-10 text-center">
-        <h2 className="text-2xl font-semibold tracking-tight text-ink-strong">What are you pricing?</h2>
-        <p className="mx-auto max-w-[68ch] text-muted-foreground">
-          Your closest competitors' prices,{" "}
-          <strong className="font-semibold text-ink-strong">every claim linked to its source</strong>.{" "}
-          <strong className="font-semibold text-ink-strong">No suggested price.</strong>
-        </p>
-      </div>
+      <StartIntro as="h2" />
       <Composer
         description={description}
         onDescription={setDescription}

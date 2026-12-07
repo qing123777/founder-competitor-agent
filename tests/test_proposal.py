@@ -94,6 +94,7 @@ def test_a_description_yields_up_to_three_proposals_ranked_by_tag_overlap_each_w
     assert _tags(tidio["overlap"]) == SUPPORT_SMB_CONVERSATION
     fernly = proposal["competitors"][2]
     assert _tags(fernly["overlap"]) == ["does:customer support", "customer:small businesses"]
+    assert proposal["note"] is None, "directory companies match, so nothing to warn about"
     assert run["claims"] == []
 
 
@@ -360,6 +361,67 @@ def test_a_company_found_by_web_search_but_not_in_the_knowledge_base_can_be_prop
     assert _tags(found["overlap"]) == ["does:customer support", "customer:small businesses"]
     # Ties go to the companies the model named, so Replydesk comes before Fernly (both share two tags).
     assert [c["name"] for c in run["proposal"]["competitors"]] == ["Deskly", "Tidio", "Replydesk"]
+
+
+def test_a_company_must_do_what_the_product_does_sharing_only_customers_or_pricing_unit_is_not_enough() -> (
+    None
+):
+    """Seen live (#46): a note-taking app for students, read as priced per seat, got three support and
+    meeting-notes companies because they also charge per seat."""
+    companies = [
+        kb_company(
+            "quillnote", "Quillnote", ["does:meeting notes", "customer:students", "pricing_unit:seat"]
+        ),
+        kb_company("cardly", "Cardly", ["does:flashcards", "customer:teams", "pricing_unit:credit"]),
+    ]
+    seat_only = {
+        "name": "Seatco",
+        "website": "https://seatco.example",
+        "tags": ["does:customer support", "pricing_unit:seat"],
+    }
+
+    ranked = rank(
+        [("does", "flashcards"), ("customer", "students"), ("pricing_unit", "seat")],
+        [seat_only],
+        companies,
+        {"seatco.example"},
+    )
+
+    assert [c.name for c in ranked] == ["Cardly"]
+
+
+def test_with_no_directory_company_like_the_product_only_web_finds_are_proposed_and_the_page_says_so(
+    seeded: Settings, fake_llm: FakeLLM, fake_web: FakeWeb
+) -> None:
+    hit = {"title": "Studyfox: AI flashcards", "url": "https://studyfox.example/", "content": "x"}
+    settings = with_fake_tavily(seeded, fake_web, [hit])
+    studyfox = {
+        "name": "Studyfox",
+        "website": "https://studyfox.example/",
+        "what_it_does": "AI flashcards from your notes",
+        "tags": ["does:flashcards", "customer:students", "pricing_unit:subscription"],
+    }
+    product = ["does:flashcards", "customer:students", "pricing_unit:seat"]
+    fake_llm.script = tool_turns(
+        [("search_knowledge_base", {"query": "flashcards"}), ("search_web", {"query": "AI flashcards app"})],
+        [
+            (
+                "propose_competitors",
+                # Quillnote shares only the customer type and pricing unit: never proposed.
+                {"product_tags": product, "competitors": [{"kb_id": "quillnote"}, studyfox]},
+            )
+        ],
+    )
+    with TestClient(create_app(settings)) as client:
+        run = propose(client, "A note-taking app for students with AI flashcards")
+
+    proposal = run["proposal"]
+    assert [c["name"] for c in proposal["competitors"]] == ["Studyfox"]
+    assert proposal["competitors"][0]["origin"] == "web search"
+    assert proposal["note"] == (
+        "Our company directory has no company like yours. These were found by web search only: "
+        "check them before you confirm."
+    )
 
 
 def test_on_a_tie_a_company_that_does_only_what_the_product_does_comes_first() -> None:

@@ -7,8 +7,8 @@ knowledge base and from web search. Code decides the rest: a knowledge base comp
 pricing page come from the knowledge base, so the model cannot inflate them; every knowledge base company is
 ranked (not only the ones the model named); and a company not in the knowledge base is kept only when web
 search returned its site or pricing page in this proposal. That company's tags are the model's reading of
-what it found, unchecked, and the UI says so. A candidate sharing no tag is never proposed, since it would
-have no reason shown.
+what it found, unchecked, and the UI says so. A candidate must do what the product does (share a "does"
+tag): sharing only the customer type or pricing unit is no reason to compare prices (#46).
 """
 
 from __future__ import annotations
@@ -36,7 +36,8 @@ PROPOSE_TOOL_SCHEMA: dict[str, Any] = {
             "product_tags": {
                 "type": "array",
                 "description": "The founder's product as kind:value tags (kinds: does, customer, "
-                "pricing_unit), using the knowledge base's own tag values wherever one fits.",
+                "pricing_unit). Use a knowledge base value only when it truly describes the product; "
+                "otherwise write your own plain value, such as does:flashcards.",
                 "items": {"type": "string"},
             },
             "competitors": {
@@ -130,15 +131,28 @@ def _from_kb(company: dict[str, Any]) -> Candidate:
     )
 
 
+def does_match(product_tags: Sequence[tuple[str, str]], candidate: Candidate) -> bool:
+    """Whether the candidate does something the product does."""
+    wanted = {_key(t) for t in product_tags if t[0] == "does"}
+    return any(_key(t) in wanted for t in candidate.tags if t[0] == "does")
+
+
+def directory_has_match(
+    product_tags: Sequence[tuple[str, str]], kb_companies: Sequence[dict[str, Any]]
+) -> bool:
+    """Whether any knowledge base company does what the product does."""
+    return any(does_match(product_tags, _from_kb(c)) for c in kb_companies)
+
+
 def rank(
     product_tags: Sequence[tuple[str, str]],
     proposed: Iterable[dict[str, Any]],
     kb_companies: Sequence[dict[str, Any]],
     searched_hosts: set[str],
 ) -> list[Candidate]:
-    """Up to `MAX_COMPETITORS` candidates, most shared tags first; ties go to the ones the model named, in its
-    order, then to the ones that do least besides what the product does, then by name. `kb_companies` are
-    knowledge base rows as `KnowledgeBase.search` returns them."""
+    """Up to `MAX_COMPETITORS` candidates that do what the product does, most shared tags first; ties go to
+    the ones the model named, in its order, then to the ones that do least besides what the product does,
+    then by name. `kb_companies` are knowledge base rows as `KnowledgeBase.search` returns them."""
     by_id = {c["id"]: c for c in kb_companies}
     by_host = {host(f["value"]): c for c in kb_companies for f in c["facts"] if f["field"] == "website"}
     named: dict[str, int] = {}  # candidate key -> the model's order
@@ -172,7 +186,7 @@ def rank(
     for _, candidate in pool:
         candidate.overlap = [t for t in candidate.tags if _key(t) in wanted]
     ranked = sorted(
-        (item for item in pool if item[1].overlap),
+        (item for item in pool if does_match(product_tags, item[1])),
         key=lambda item: (
             -len(item[1].overlap),
             named.get(item[0], len(named)),
