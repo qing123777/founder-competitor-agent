@@ -7,6 +7,7 @@ import { EvidenceMatrix, EvidenceSection } from "@/EvidenceMatrix";
 import { cn } from "@/lib/utils";
 import { RunReview } from "@/RunReview";
 import { LiveProgress } from "./LiveProgress";
+import { ProposalStepsPrototype } from "./ProposalStepsPrototype";
 import {
   loadStubPage,
   MATRIX_CLAIMS,
@@ -14,6 +15,7 @@ import {
   stubApiProposal,
   stubReviewApi,
 } from "./previewData";
+import { RunGlowPrototype } from "./RunGlowPrototype";
 
 const SCREENS = [
   { id: "describe", label: "Describe" },
@@ -128,6 +130,14 @@ function Review() {
 }
 
 export function DesignPreview({ hash }: { hash: string }) {
+  if (hash === "#/design-preview/run-glow") return <RunGlowPrototype />;
+  if (hash === "#/design-preview/steps") {
+    return (
+      <div className="flex flex-1 flex-col gap-8">
+        <ProposalStepsPrototype />
+      </div>
+    );
+  }
   const id = (SCREENS.find((s) => hash === href(s.id))?.id ?? "describe") as ScreenId;
   return (
     <div className="flex flex-1 flex-col gap-8">
