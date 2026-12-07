@@ -13,3 +13,6 @@ vendor/
 
 # Subagent git worktrees
 .claude/worktrees/
+
+# TypeScript build cache
+*.tsbuildinfo

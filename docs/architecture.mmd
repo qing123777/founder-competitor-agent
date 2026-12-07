@@ -46,15 +46,17 @@ flowchart TB
         guard["limits.py RunBudget + llm_pace.py<br/>tool-call share, time limit, per-minute pace"]
         prog["progress.py<br/>live events"]
         fetch["fetching.py + pages.py<br/>fetch, clean, quote"]
+        usagem["usage.py<br/>usage per run"]
+        vlimit["visitor_limit.py<br/>runs per visitor (hosted demo)"]
     end
 
-    db[("Postgres<br/>runs, sources, claims,<br/>progress, questions, rates")]
+    db[("Postgres<br/>runs, sources, claims, progress,<br/>questions, rates, usage, run starts")]
 
     subgraph ext["Free external services"]
         llm["LLM chain:<br/>NVIDIA Nemotron → Groq → OpenRouter :free"]
         search["Search: Tavily → keyless search"]
         scrape["Pages: direct fetch → Scrapfly<br/>→ Wayback Machine"]
-        nli["NLI model (local,<br/>nli-deberta-v3-small)"]
+        nli["NLI service (own small service,<br/>nli-deberta-v3-small)"]
         fx["Frankfurter<br/>exchange rates"]
         kb[("Knowledge base<br/>seed.json")]
     end
@@ -62,6 +64,7 @@ flowchart TB
     %% founder and UI
     founder <-->|uses| web
     web -->|HTTP + live stream| api
+    api --> vlimit
     api --> runsvc
     ui_start --> ui_steps
     runsvc -->|this browser's runs| ui_history
@@ -112,3 +115,6 @@ flowchart TB
     runsvc --- db
     prog --- db
     ckpt --- db
+    guard -.->|counts calls, tokens| usagem
+    usagem --- db
+    vlimit --- db
