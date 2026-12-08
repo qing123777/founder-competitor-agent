@@ -244,9 +244,18 @@ export async function listRuns(): Promise<RunSummary[]> {
   return (await res.json()).runs;
 }
 
+/** A request the server answered with an error status. */
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 export async function getRun(id: string): Promise<Run> {
   const res = await fetch(`/api/runs/${id}`);
-  if (!res.ok) throw new Error(`Could not load the run (${res.status}).`);
+  if (!res.ok) throw new ApiError(`Could not load the run (${res.status}).`, res.status);
   return res.json();
 }
 
