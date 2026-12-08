@@ -4,10 +4,10 @@ flowchart TB
     subgraph web["Web app (React, web/)"]
         ui_start["Describe product"]
         ui_steps["Live steps + progress"]
-        ui_confirm["Confirm up to 3 competitors<br/>HUMAN CHECKPOINT 1"]
+        ui_confirm["Confirm up to 3 competitors<br/>(direction question: human in the loop)"]
         ui_answer["Answer direction questions"]
-        ui_review["Evidence matrix, unit prices,<br/>market ranges, review cards"]
-        ui_signoff["Sign off<br/>HUMAN CHECKPOINT 2"]
+        ui_review["HUMAN CHECKPOINT: review the evidence matrix,<br/>unit prices, market ranges, review cards"]
+        ui_signoff["Sign off: I have reviewed this,<br/>or a typed decision"]
         ui_follow["Follow-up questions<br/>(any currency)"]
         ui_history["Run history sidebar"]
     end

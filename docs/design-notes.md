@@ -27,7 +27,7 @@ As built in ticket #4 (2026-11-22, not yet reviewed by the user):
 - Inside the app's long-running process (Hermes embedded, no gateway) delegation is non-blocking: a test makes the support check wait until the main agent has ended its turn, and fails if delegation blocks. The run waits for the evaluator agents with `has_live_for_session`, up to 300 seconds (untested number; ticket #8 owns limits). Completion events stay in Hermes' in-memory queue, which nothing reads; harmless at demo scale. Since ticket #8 that wait ends at the run's time limit instead.
 - Children inherit the parent's toolsets in Hermes; since #37 code gives every evaluator agent the `evaluator` toolset only (`check_support`, `relay_question`) and the main agent and page readers do not get it, so no request carries tools its agent never calls. `check_support` still refuses calls from a main agent's session. The models never see `delegate_task` (their toolsets are `pricing`, `claims` and, since #11, `knowledge`), so only code spawns, and nothing steers or continues an evaluator agent.
 - More than `delegation.max_concurrent_children` (default 10) claims at once makes the next spawn fall back to blocking; it still works, only slower.
-- The NLI provider is any HTTP endpoint in the Hugging Face text-classification format (`NLI_URL`, optional `NLI_API_KEY`), meant for a self-hosted `cross-encoder/nli-deberta-v3-small` (Apache-2.0; declared in `docs/ai-disclosure.md`). Where the real model runs is still open. Without `NLI_URL`, no claim can be verified. The support check also compares every number in the claim with the quote in code, and the hypothesis sent to the model states only the value ("It costs $49 per seat / month."), since the quote rarely names the company or plan.
+- The NLI provider is any HTTP endpoint in the Hugging Face text-classification format (`NLI_URL`, optional `NLI_API_KEY`), meant for a self-hosted `cross-encoder/nli-deberta-v3-small` (Apache-2.0; declared in `docs/ai-disclosure.md`). Where the real model runs is still open (superseded 2026-12-08: it runs as its own Render service, `pricing-nli`; see `docs/deploy.md`). Without `NLI_URL`, no claim can be verified. The support check also compares every number in the claim with the quote in code, and the hypothesis sent to the model states only the value ("It costs $49 per seat / month."), since the quote rarely names the company or plan.
 
 As built in ticket #8 (2026-11-22, not yet reviewed by the user):
 - `src/pricing_agent/limits.py` holds the limits (`RunLimits`: 600 s, 100 tool calls, 3 search rounds per claim) and one `RunBudget` per run. Tests pass smaller limits through `Settings.run_limits`.
@@ -148,7 +148,7 @@ Decided 2026-11-22:
 Built in #10 (2026-11-22):
 - Datasets and licences, checked 2026-11-22 on each Hugging Face dataset card (`license: mit`): [DeepNLP/AI-Agent-Marketplace-Index](https://huggingface.co/datasets/DeepNLP/AI-Agent-Marketplace-Index) (MIT, revision `1841a45c`) and [DeepNLP/ai-agent-directory](https://huggingface.co/datasets/DeepNLP/ai-agent-directory) (MIT, revision `7d4b772b`). They are recorded in the seed file too. Only the company name and website are used, to pick candidates. Neither has a price field. Many index rows are articles or blog posts, not vendors, so candidates are picked by hand. The ai-agent-directory rows are directories and large platforms, so none are used yet. Avoided: `Meo-Advisors/ai-platforms-catalog` (CC-BY-NC), `e2b-dev/awesome-ai-agents` ("Other" licence).
 - Pipeline: `scripts/knowledge_drafts.py` holds the drafted rows, with each fact tied to an official pricing or About page plus a quote. `scripts/build_knowledge_seed.py` reads each page and runs the checks in `pricing_agent.knowledge_seed`. It writes only passing facts to `data/knowledge_base/seed.json`, dated with the read day. The app rebuilds the knowledge base from that file at every start.
-- Checks today are code only: known field, no price, and the quote is on the saved page (or the URL is on the site that was read). The evaluator agent's support check (#4, now built) plugs in as one more `Check` once an NLI endpoint runs. Until then, whether the quote supports the drafted value was judged by the agent that drafted it. Each fact's `checked_by` says which checks it passed.
+- Checks today are code only: known field, no price, and the quote is on the saved page (or the URL is on the site that was read). The evaluator agent's support check (#4, now built) plugs in as one more `Check` once an NLI endpoint runs. Until then, whether the quote supports the drafted value was judged by the agent that drafted it. Each fact's `checked_by` says which checks it passed. (Superseded 2026-12-08: an NLI endpoint now runs, the `pricing-nli` Render service.)
 - Read-only for agents: they reach the knowledge base only through the `search_knowledge_base` tool. Its connection is a read-only Postgres transaction, so a write fails.
 - Claims still store `company` text. Since #11 a claim of a confirmed knowledge base competitor also stores its `company_id`.
 
@@ -168,7 +168,7 @@ Draft fields, with an example matrix: https://claude.ai/artifact/Y5qM7agTqaeksQo
 
 Decided 2026-11-22:
 - One fact per claim: a price and what the plan includes are separate claims.
-- What a plan includes is stored two ways: numbers (free quota, usage included in a paid plan, seat limits) as amount and unit, usable in the comparable bill; features without a number as one line of text, at most 5 per plan, picked for their overlap with the founder's product.
+- What a plan includes is stored two ways: numbers (free quota, usage included in a paid plan, seat limits) as amount and unit, usable in the comparable bill; features without a number as one line of text, at most 5 per plan, picked for their overlap with the founder's product. (Superseded: unit prices replaced the comparable bill on 2026-11-29, and #30 cut key features to at most 2 per plan; see "Inclusion" in `GLOSSARY.md`.)
 - Currency is kept as shown in the evidence matrix. ~~No exchange-rate conversion~~ (decided 2026-11-22, reversed 2026-11-29 in spec #21, ticket #26): unit prices and ranges can be shown in a currency the founder picks, converted at the day's reference rate from Frankfurter (ECB), shown with the rate and its date. The rate is fetched once per run and stored with it; a currency with no rate stays as shown, with a note. Unit prices open in USD (decided 2026-11-29); when the rates cannot be fetched they stay as shown, with a red warning under the dropdown. One symbol map (`currency.SYMBOLS`, read by `currency.code_of`) serves the conversion, the label rules and the no-price check. A follow-up takes the same currency as the review (#38): the model sees the converted unit prices, and the price check accepts a converted figure, also rounded to 2 to 6 significant digits, only when the reply names it in that currency.
 - A claim belongs to one run. Each run searches again, since prices change often; older claims are kept as a record, so the founder can see a change (and Module 4 can compare weeks).
 
@@ -236,7 +236,7 @@ Recommended picks from one research pass. Items marked unverified were not found
 
 | Need | Pick | Free limits | Fallback | Watch out |
 |---|---|---|---|---|
-| LLM | Superseded 2026-11-22: Groq first, then OpenRouter `:free`; NVIDIA left out of the default chain (see `docs/ai-disclosure.md`). Was: [NVIDIA API catalog](https://build.nvidia.com/models), Nemotron 3 Ultra | Not published; about 40 requests/min, no time limit (unverified, forum) | [OpenRouter `:free`](https://openrouter.ai/docs/api-reference/limits): 50 requests/day without buying credits; buying credits for more would break the rules. [Groq](https://console.groq.com/docs/rate-limits) gpt-oss-120b | NVIDIA's terms say "prototyping, research, development and testing purposes only"; the user judged on 2026-11-21 that a hackathon demo fits. Licence name differs between sources. Hugging Face Inference Providers is out: no free monthly credits |
+| LLM | Superseded 2026-12-04: the team runs NVIDIA's API catalog first (as the custom endpoint), then Groq, then OpenRouter `:free` (see `docs/ai-disclosure.md`). From 2026-11-22 to 2026-12-04: Groq first, then OpenRouter `:free`. Was: [NVIDIA API catalog](https://build.nvidia.com/models), Nemotron 3 Ultra | Not published; about 40 requests/min, no time limit (unverified, forum) | [OpenRouter `:free`](https://openrouter.ai/docs/api-reference/limits): 50 requests/day without buying credits; buying credits for more would break the rules. [Groq](https://console.groq.com/docs/rate-limits) gpt-oss-120b | NVIDIA's terms say "prototyping, research, development and testing purposes only"; the user judged on 2026-11-21 that a hackathon demo fits. Licence name differs between sources. Hugging Face Inference Providers is out: no free monthly credits |
 | Search | [Tavily](https://docs.tavily.com/documentation/api-credits), with its AI answer turned off | 1,000 credits/month, no card | [Serper](https://serper.dev/): 2,500 queries (one-off or monthly unverified). [Brave](https://brave.com/search/api/) needs a card | 1,000/month may not last through judging; cache results and limit runs per visitor |
 | Blocked pages | Plain fetch first; if blocked, [Scrapfly](https://scrapfly.io/pricing) free tier | 1,000 credits/month, renews; about 40 stealth pages/month (unverified) | [Firecrawl](https://www.firecrawl.dev/pricing), [Jina Reader](https://jina.ai/reader/) (does not get past bot checks) | Chosen 2026-11-22, replaces ScrapingBee (ADR 0004). Follow robots.txt and site terms; log each fetch; use saved pages in the demo |
 | NLI model | Built for [`cross-encoder/nli-deberta-v3-small`](https://huggingface.co/cross-encoder/nli-deberta-v3-small) (ticket #4). Was: [MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli](https://huggingface.co/MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli) | Open-weight, MIT, 0.2B, runs on CPU | The large version (0.4B, ANLI 0.702 against 0.579; slower) | Scores are self-reported on the model card |
@@ -257,7 +257,7 @@ Support only five kinds of messages:
 
 - Asking about the founder's product and customers before the run, with no search.
 - Asking about direction during the search, only when the answer changes what gets searched. The agent decides how many to ask, up to 3 per run, the competitor confirmation counting as the first (0-3 only for a run started on a named page; decided 2026-11-16, backed by "Direction question limit" in `docs/research-summary.md`). Record the count per run. Untested in our domain.
-- Asking the founder for a usage number a comparable bill needs. These do not count toward the 3 direction questions.
+- Asking the founder for a usage number a comparable bill needs. These do not count toward the 3 direction questions. (Superseded 2026-11-29: unit prices need no usage number, so the agent never asks for one.)
 - Follow-up questions on results, using collected evidence first.
 - Off-topic messages, with a short reply that returns to the task.
 
@@ -285,7 +285,7 @@ As built in ticket #22 (2026-11-29, not yet reviewed by the user):
 
 ## Left open after the batch review (2026-11-23)
 
-- #10: the seed rows are not yet checked by the evaluator agent's support check; that needs a running NLI endpoint.
+- #10: the seed rows are not yet checked by the evaluator agent's support check; that needs a running NLI endpoint. (2026-12-08: an NLI endpoint now runs, `pricing-nli`. This note does not record whether the seed rows were checked since.)
 - #11 (fixed in #11): the main agent's prompt did not mention the knowledge base.
 - A `failed` run can still take a checkpoint and follow-ups. Kept on purpose: the founder can still record a decision and ask about what was collected.
 - The fetch timeout is not tied to the run's deadline, so a slow fetch can push a run past 10 minutes.
@@ -308,13 +308,13 @@ Groq's free tier caps a model at 8,000 tokens per minute, and the 2026-11-29 rea
 
 - Programmatic tool calling (decided 2026-11-29: not now). Hermes has it (`execute_code` in `tools/code_execution_tool.py`): the model writes a Python script that calls tools, and only the script's output returns to it, so a chain of dependent steps costs one model call. Its allowed tools are a fixed list (`SANDBOX_ALLOWED_TOOLS`, `_TOOL_STUBS`) without ours; we could patch them in at start-up, as `_ensure_hermes` already does for `_PARALLEL_SAFE_TOOLS`. Revisit only if real runs use up the free model quota.
 
-- A line in the comparable bill for what a human doing the same work would cost, since buyers compare AI agents with hiring. Not in the first version.
+- A line in the comparable bill for what a human doing the same work would cost, since buyers compare AI agents with hiring. Not in the first version. (Superseded 2026-11-29: unit prices replaced the comparable bill.)
 
 ## Golden set
 
 
 - Include all four failures from `docs/problem-statement.md`, plus normal correct cases.
-- Include comparable bill cases with hand-worked answers: mixed pricing units, a conflicting price, and an unknown price.
+- Include comparable bill cases with hand-worked answers: mixed pricing units, a conflicting price, and an unknown price. (Superseded 2026-11-29: these are now unit price cases.)
 - Include one case where most claims are company-claimed or unknown.
 - Later version: decisions with planted flaws for the debate test.
 - Use saved copies of pages, because live prices change.
@@ -324,5 +324,5 @@ Groq's free tier caps a model at 8,000 tokens per minute, and the 2026-11-29 rea
 Decided 2026-11-22 (draft cases: https://claude.ai/artifact/JzF1STwfNHAAyrMHympnej):
 - Mostly real queries on real pages: run a real query once, save every page the system reads, and a team member writes the right answers from those saved pages. Later test runs use the saved pages, so answers stay fixed and scores compare.
 - Planted-trap pages we write ourselves only for the 5-6 cases that real pages rarely show: an unsupported or made-up quote, a price only in an image, two official pages that disagree, an archived copy with an old price.
-- One test founder for every comparable bill case: an AI support agent for SaaS, with a typical customer of 5,000 tickets, 3 seats and 2,000 voice minutes a month. Bills are worked out by hand from that.
+- One test founder for every comparable bill case: an AI support agent for SaaS, with a typical customer of 5,000 tickets, 3 seats and 2,000 voice minutes a month. Bills are worked out by hand from that. (Superseded 2026-11-29: unit prices need no typical customer.)
 - The user picks the real pages while testing about 20 pricing pages for blocking.

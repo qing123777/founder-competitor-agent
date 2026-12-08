@@ -115,7 +115,9 @@ the evaluator agent with round glasses and a flat mouth).
 ## Screens
 
 1. **Describe**: centred question and one line of explanation; the text box is pinned to the bottom like a
-   chat composer. No attachments, no price box.
+   chat composer. No attachments, no price box. A muted line under the explanation says "For AI agent products
+   only." A product that is clearly not one gets the out-of-scope result in place of screen 2: the heading
+   "Outside what I cover", one plain note, and a "Start a new run" link. No competitor search starts.
 2. **Competitors (#11)**: concentric overlap map on the left (you in the centre, rings for 3 / 2 / 1-or-0
    shared tags, web-search-only companies drawn dashed) linked to an overlap table on the right (shared tags
    outlined in ink with a check, others grey); replace and remove per row, add by name and pricing page,
