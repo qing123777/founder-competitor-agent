@@ -32,6 +32,38 @@ Usage per run is recorded (#43), for the usage estimate in the AI Disclosure Sta
 - So the team uses it as the first endpoint (`LLM_BASE_URL=https://integrate.api.nvidia.com/v1`, `LLM_MODEL=nvidia/nemotron-3.5-super-vl-120b-a12b`). `openai/gpt-oss-120b` is no longer served there (HTTP 410, end of life 2026-09-03). The code's default chain without `LLM_BASE_URL` is unchanged.
 - Rejected: Cerebras, because sign-up needs a card and its $5 credit expires after 30 days.
 
+## Environment variables
+
+Every variable the app reads at start (`src/pricing_agent/settings.py`, `provider_config.py`). An empty value counts as unset.
+
+| Variable | Required? | Purpose |
+|---|---|---|
+| `DATABASE_URL` | Yes | Postgres connection string |
+| `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | One LLM is required | LLM 1: any free OpenAI-compatible endpoint. Used only when all three are set |
+| `LLM_NAME` | No | Name shown for LLM 1 in usage and provider switches. Default `LLM` |
+| `GROQ_API_KEY` | One LLM is required | LLM 2: Groq |
+| `GROQ_MODEL` | No | Groq model. Default `openai/gpt-oss-120b` |
+| `OPENROUTER_API_KEY` | One LLM is required | LLM 3: OpenRouter |
+| `OPENROUTER_MODEL` | No | OpenRouter model. Must end in `:free`. Default `nvidia/nemotron-3-ultra-550b-a55b:free` |
+| `NLI_URL` | No, but without it no claim can be verified | The NLI service |
+| `NLI_API_KEY` | No | Key sent to the NLI service. Must match the service's own |
+| `TAVILY_API_KEY` | No | Search 1: Tavily |
+| `KEYLESS_SEARCH` | No | `off` turns off Hermes' keyless search. Default on |
+| `SCRAPFLY_API_KEY` | No | Fetch 2: Scrapfly, once per bot check |
+| `WAYBACK_URL` | No | Wayback Machine endpoint. `off` turns it off. Default on |
+| `RATES_URL` | No | Exchange-rate endpoint. `off` turns it off. Default on |
+| `FETCH_FIXTURE_DIR` | No | A folder of saved pages instead of live fetching |
+| `SECURE_COOKIES` | No | `1` when the site is served over HTTPS |
+| `RUNS_PER_VISITOR_PER_DAY` | No | Runs one visitor may start in 24 hours. Unset: no limit |
+| `VISITOR_HASH_SECRET` | No | Secret for hashing visitors' addresses. Unset: a random one per start |
+| `LLM_REQUESTS_PER_MINUTE` | No | Model requests per minute per provider. Default 20 |
+| `MAX_EVALUATORS` | No | Evaluator agents running at once. Default 3 |
+| `HERMES_HOME` | No | Hermes' working folder. Default `.hermes-home` |
+| `WEB_DIST` | No | The built frontend. Default `web/dist` |
+| `KNOWLEDGE_SEED` | No | Seed file for the knowledge base. Default `data/knowledge_base/seed.json` |
+
+The NLI service (`nli_server.py`) reads its own: `NLI_API_KEY`, `HOST` (default `127.0.0.1`), `PORT` (default `8765`) and `NLI_MODEL_DIR`.
+
 ## Libraries used at runtime
 
 | Library | Licence | Use |
