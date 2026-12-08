@@ -264,6 +264,22 @@ export function CompetitorProposal({ proposal, onConfirm }: CompetitorProposalPr
 
   const cols = "md:grid-cols-[minmax(11rem,1.3fr)_repeat(3,minmax(0,1fr))_auto]";
 
+  if (proposal.outside_scope) {
+    // Not an AI agent product: the agent covers only those, so it says so and offers no hunt (owner, 2026-12-08).
+    return (
+      <section aria-label="Competitor proposal" className="grid max-w-[64ch] gap-2">
+        <h2 className="text-xl font-semibold tracking-tight text-ink-strong">Outside what I cover</h2>
+        <p className="text-[0.8125rem] text-foreground">{proposal.note}</p>
+        <a
+          href="#/"
+          className="justify-self-start text-[0.8125rem] font-medium text-brand-ink underline underline-offset-4 hover:text-brand"
+        >
+          Start a new run
+        </a>
+      </section>
+    );
+  }
+
   return (
     <section aria-label="Competitor proposal" className="grid gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">

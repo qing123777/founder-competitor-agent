@@ -1,18 +1,9 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Composer } from "@/components/Composer";
 import { PageWidth, Shell } from "@/components/Shell";
 import { StartIntro } from "@/components/StartIntro";
 import { DesignPreview } from "@/design-preview/DesignPreview";
-import {
-  answerQuestion,
-  type CompetitorChoice,
-  confirmCompetitors,
-  getRun,
-  isEnded,
-  isLive,
-  type Run,
-  startRun,
-} from "./api";
+import { answerQuestion, type CompetitorChoice, confirmCompetitors, isEnded, startRun } from "./api";
 import { CompetitorProposal } from "./CompetitorProposal";
 import { DirectionQuestion } from "./DirectionQuestion";
 import { Directory } from "./Directory";
@@ -24,10 +15,8 @@ import { RunHistory } from "./RunHistory";
 import { RunProgress } from "./RunProgress";
 import { RunReview } from "./RunReview";
 import { hasUsage, RunUsage } from "./RunUsage";
+import { useRun } from "./useRun";
 import { useRunProgress } from "./useRunProgress";
-
-// While the run goes on, the page polls it for a question from an agent and for the end of the proposal.
-const POLL_MS = 1000;
 
 const DIRECTORY = "#/directory";
 const PREVIEW = "#/design-preview";
@@ -79,8 +68,8 @@ export function App() {
 
 function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: string) => void }) {
   const [description, setDescription] = useState("");
-  const [run, setRun] = useState<Run | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { run, setRun, error: loadError, reconnecting, reload } = useRun(runId);
   const current = run?.id === runId ? run : null;
   const status = current?.status;
   const running = status === "running";
@@ -99,31 +88,15 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
   // A follow-up's model calls count to the run's usage (#43): read the run again after each one.
   const [followUps, setFollowUps] = useState(0);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `changes`, `ended` and `followUps` are refetch triggers.
+  // The triggers come from the stream, which needs the run's status first, so they cannot be passed to
+  // useRun: read the run again when one changes (not on opening: useRun has just read it).
+  const triggers = `${changes}:${ended}:${followUps}`;
+  const seen = useRef(triggers);
   useEffect(() => {
-    if (!runId) {
-      setRun(null);
-      return;
-    }
-    let stop = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const load = async () => {
-      try {
-        const r = await getRun(runId);
-        if (stop) return;
-        setRun(r);
-        // While the run goes on, an agent may ask a question: look for it every second.
-        if (isLive(r.status)) timer = setTimeout(load, POLL_MS);
-      } catch (e) {
-        if (!stop) setError((e as Error).message);
-      }
-    };
-    load();
-    return () => {
-      stop = true;
-      clearTimeout(timer);
-    };
-  }, [runId, changes, ended, followUps]);
+    if (seen.current === triggers) return;
+    seen.current = triggers;
+    reload();
+  }, [triggers, reload]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -177,12 +150,17 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
         <StartIntro />
       )}
 
-      {error ? (
+      {error || loadError ? (
         <p role="alert" className="text-sm text-destructive">
-          {error}
+          {error ?? loadError}
         </p>
       ) : null}
-      {proposing && current ? <ProposalSteps steps={steps} startedAt={current.started_at} /> : null}
+      {reconnecting ? (
+        <output className="block text-[0.8125rem] text-muted-foreground">Reconnecting to the server…</output>
+      ) : null}
+      {proposing && current ? (
+        <ProposalSteps steps={steps} startedAt={current.started_at} paused={reconnecting} />
+      ) : null}
       {awaiting && current?.proposal?.proposed_at ? (
         <ProposalSteps
           steps={steps}
@@ -208,6 +186,7 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
           competitors={current?.competitors?.map((c) => c.name) ?? []}
           done={finished}
           finishedAt={current?.finished_at ?? null}
+          paused={reconnecting}
           runId={runId ?? ""}
         />
       ) : null}

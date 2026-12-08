@@ -201,7 +201,9 @@ PROPOSAL_PROMPT = (
     "found by web search with its site. When the knowledge base has no company like the product, search "
     "the web for them. "
     "Never invent a company. Never suggest a price for the founder's product. Code ranks the candidates by "
-    "shared tags, and the founder confirms or edits the list."
+    "shared tags, and the founder confirms or edits the list. "
+    "Set ai_agent false only when the product is clearly not an AI agent product (no AI model does work "
+    "for its users); when in doubt, true. With false, skip the searches and propose no candidates."
 )
 
 SEARCH_WEB_SCHEMA: dict[str, Any] = {
