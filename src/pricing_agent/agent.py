@@ -192,9 +192,6 @@ READER_PROMPT = _EXTRACTING + _NOT_YOURS
 
 PROPOSAL_TASK = "Propose competitors for this product."
 PROPOSAL_PROMPT = (
-    "This service covers AI agent products only: products in which an AI model does work for its users. "
-    "If the founder's product is not one, do not search: call propose_competitors at once with ai_agent "
-    "false, its tags and no candidates. "
     "Before any price search, you propose the founder's closest competitors. First read the knowledge base "
     "of AI agent companies with search_knowledge_base, then use search_web to find competitors it lacks. "
     "Several calls in one turn run at the same time. Then call propose_competitors once: the product's tags "
@@ -204,7 +201,9 @@ PROPOSAL_PROMPT = (
     "found by web search with its site. When the knowledge base has no company like the product, search "
     "the web for them. "
     "Never invent a company. Never suggest a price for the founder's product. Code ranks the candidates by "
-    "shared tags, and the founder confirms or edits the list."
+    "shared tags, and the founder confirms or edits the list. "
+    "Set ai_agent false only when the product is clearly not an AI agent product (no AI model does work "
+    "for its users); when in doubt, true. With false, skip the searches and propose no candidates."
 )
 
 SEARCH_WEB_SCHEMA: dict[str, Any] = {

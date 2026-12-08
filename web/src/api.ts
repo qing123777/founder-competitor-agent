@@ -78,6 +78,8 @@ export interface Proposal {
   note: string | null;
   /** When the proposal was ready (ISO time): ends the page's "Finding competitors" time. */
   proposed_at?: string;
+  /** The product is not an AI agent: the note says so, and the page offers no competitor hunt. */
+  outside_scope?: boolean;
 }
 
 /** A competitor the founder confirms: as proposed, or added by hand. */

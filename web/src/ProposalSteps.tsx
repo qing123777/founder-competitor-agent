@@ -136,6 +136,7 @@ export function ProposalSteps({
   startedAt,
   readyAt = null,
   competitors = 0,
+  paused = false,
 }: {
   steps: AgentStepEvent[];
   startedAt: string;
@@ -143,9 +144,11 @@ export function ProposalSteps({
   readyAt?: string | null;
   /** How many competitors were proposed, for the folded line. */
   competitors?: number;
+  /** The server is out of reach (#48): the timers stop rather than count on for a run that may be gone. */
+  paused?: boolean;
 }) {
   const ready = readyAt === null ? null : ms(readyAt);
-  const now = useNow(ready === null);
+  const now = useNow(ready === null && !paused);
   const [open, setOpen] = useState(false);
   const all = rows(steps, startedAt, ready);
   const current = all.filter((r) => r.state === "running").at(-1);

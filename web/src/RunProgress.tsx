@@ -65,12 +65,13 @@ function useFresh(events: ProgressEvent[]): (id: number) => boolean {
 }
 
 /** The elapsed time since the search began, counted here in the browser. */
-function Elapsed({ since }: { since: string | null }) {
+function Elapsed({ since, paused }: { since: string | null; paused: boolean }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
+    if (paused) return;
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [paused]);
   return (
     <span
       role="timer"
@@ -366,6 +367,7 @@ export function RunProgress({
   competitors = [],
   done = false,
   finishedAt = null,
+  paused = false,
   runId = "",
   loadSavedPage,
 }: {
@@ -379,6 +381,8 @@ export function RunProgress({
   done?: boolean;
   /** When the run ended: the summary's duration counts to here, from where the live timer counted. */
   finishedAt?: string | null;
+  /** The server is out of reach (#48): the live timer stops. */
+  paused?: boolean;
   runId?: string;
   /** Loads a source's saved page; defaults to the API. The design preview passes stub text. */
   loadSavedPage?: (sourceId: number) => Promise<string>;
@@ -474,7 +478,7 @@ export function RunProgress({
                 <Swap text={p.evaluator.text} className="text-foreground" shimmer={p.evaluator.busy} />
               </span>
             </div>
-            <Elapsed since={p.startedAt} />
+            <Elapsed since={p.startedAt} paused={paused} />
           </div>
 
           {p.competitors.length ? <StepCards competitors={p.competitors} /> : null}

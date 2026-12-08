@@ -90,6 +90,19 @@ describe("RunProgress", () => {
     expect(screen.getByRole("status").textContent).toBe("Now: Reading tidio.com/pricing");
   });
 
+  it("stops the live timer while the server is out of reach, and counts on once it is back (#48)", () => {
+    const view = (paused: boolean) => (
+      <RunProgress events={[]} steps={opening()} claims={[]} competitors={competitors} paused={paused} />
+    );
+    const { rerender } = render(view(true));
+    const timer = () => screen.getByRole("timer", { name: "Elapsed time" }).textContent;
+    act(() => vi.advanceTimersByTime(5000));
+    expect(timer()).toBe("0:50");
+    rerender(view(false));
+    act(() => vi.advanceTimersByTime(1000));
+    expect(timer()).toBe("0:56");
+  });
+
   it("moves a fact from the tray to the line, onto the desk, and into its cell of the table", () => {
     const steps = opening();
     const claims = [claim("c1", "$29 / month")];

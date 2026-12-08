@@ -252,12 +252,13 @@ class RunService:
 
             def propose(args: dict[str, Any]) -> int:
                 product_tags = parse_tags(args.get("product_tags"))
-                ai_agent = (
-                    args.get("ai_agent") is not False
-                )  # outside the service only when the model says so
+                # Outside the service only when the model says so.
+                ai_agent = args.get("ai_agent") is not False
                 with searched_lock:
                     hosts = set(searched)
-                ranked = rank(product_tags, args.get("competitors") or [], kb_rows, hosts) if ai_agent else []
+                ranked = []
+                if ai_agent:
+                    ranked = rank(product_tags, args.get("competitors") or [], kb_rows, hosts)
                 proposed.append((product_tags, ranked, ai_agent))
                 return len(ranked)
 
@@ -1115,8 +1116,15 @@ class RunService:
             # What the main agent proposed (None for a run started on a named pricing page), and the
             # competitors the founder confirmed. The proposal's `proposed_at` ends the page's "Finding
             # competitors" time.
+            # `outside_scope`: the product is not an AI agent, so the page offers no competitor hunt.
             "proposal": (
-                {**proposal, "proposed_at": proposal["proposed_at"].isoformat()} if proposal else None
+                {
+                    **proposal,
+                    "proposed_at": proposal["proposed_at"].isoformat(),
+                    "outside_scope": proposal["note"] == OUTSIDE_SCOPE,
+                }
+                if proposal
+                else None
             ),
             "competitors": [dict(c) for c in confirmed],
             "direction_questions": [dict(q) for q in questions],

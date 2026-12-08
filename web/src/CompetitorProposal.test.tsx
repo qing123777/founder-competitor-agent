@@ -88,6 +88,20 @@ describe("CompetitorProposal", () => {
     ]);
   });
 
+  it("for a product that is not an AI agent, says so and offers only a new run: no hunt, no confirm", () => {
+    const { region } = setup({
+      ...proposal,
+      competitors: [],
+      note: "This is outside what I cover: I compare the prices of AI agent products, and yours does not look like one. If an AI does the work in your product, say so in your description and start a new run.",
+      outside_scope: true,
+    });
+    expect(within(region).getByText(/This is outside what I cover/)).toBeTruthy();
+    expect(within(region).getByRole("link", { name: "Start a new run" }).getAttribute("href")).toBe("#/");
+    expect(within(region).queryByRole("button", { name: "Confirm competitors" })).toBeNull();
+    expect(within(region).queryByRole("form", { name: "Add a competitor" })).toBeNull();
+    expect(within(region).queryByText(/No price search starts until you confirm/)).toBeNull();
+  });
+
   it("asks for a web address and allows at most three competitors", () => {
     const { region } = setup({ ...proposal, competitors: [], note: "No competitors could be proposed." });
     expect(within(region).getByText("No competitors could be proposed.")).toBeTruthy();
@@ -95,6 +109,7 @@ describe("CompetitorProposal", () => {
       name: "Confirm competitors",
     }) as HTMLButtonElement;
     expect(confirmButton.disabled).toBe(true);
+    expect(within(region).getByRole("form", { name: "Add a competitor" })).toBeTruthy();
 
     add(region, "Fernly", "fernly.example");
     fireEvent.click(within(region).getByRole("button", { name: "Add competitor" }));

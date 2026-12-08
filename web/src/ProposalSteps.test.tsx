@@ -62,6 +62,13 @@ describe("ProposalSteps", () => {
     expect(screen.getByLabelText("Elapsed time").textContent).toBe("1:17");
   });
 
+  it("stops its timers while the server is out of reach (#48)", () => {
+    render(<ProposalSteps steps={steps()} startedAt={STARTED} paused />);
+    act(() => vi.advanceTimersByTime(5000));
+    expect(screen.getByLabelText("Elapsed time").textContent).toBe("1:15");
+    expect(rows().at(-1)).toBe(`In progress: ${WEB}0:04`);
+  });
+
   it("while no tool call runs, the agent is thinking: a row of its own, counting up", () => {
     const { rerender } = render(<ProposalSteps steps={[]} startedAt={STARTED} />);
     expect(rows()).toEqual(["In progress: Reading your product description1:15"]);

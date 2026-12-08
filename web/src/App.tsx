@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Composer } from "@/components/Composer";
 import { PageWidth, Shell } from "@/components/Shell";
 import { StartIntro } from "@/components/StartIntro";
@@ -69,9 +69,7 @@ export function App() {
 function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: string) => void }) {
   const [description, setDescription] = useState("");
   const [error, setError] = useState<string | null>(null);
-  // Declared before the stream that feeds its refetch triggers; they are set below.
-  const [refetch, setRefetch] = useState("0:null:0");
-  const { run, setRun, error: loadError, reconnecting } = useRun(runId, refetch);
+  const { run, setRun, error: loadError, reconnecting, reload } = useRun(runId);
   const current = run?.id === runId ? run : null;
   const status = current?.status;
   const running = status === "running";
@@ -90,8 +88,15 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
   // A follow-up's model calls count to the run's usage (#43): read the run again after each one.
   const [followUps, setFollowUps] = useState(0);
 
+  // The triggers come from the stream, which needs the run's status first, so they cannot be passed to
+  // useRun: read the run again when one changes (not on opening: useRun has just read it).
   const triggers = `${changes}:${ended}:${followUps}`;
-  useEffect(() => setRefetch(triggers), [triggers]);
+  const seen = useRef(triggers);
+  useEffect(() => {
+    if (seen.current === triggers) return;
+    seen.current = triggers;
+    reload();
+  }, [triggers, reload]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -153,7 +158,9 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
       {reconnecting ? (
         <output className="block text-[0.8125rem] text-muted-foreground">Reconnecting to the server…</output>
       ) : null}
-      {proposing && current ? <ProposalSteps steps={steps} startedAt={current.started_at} /> : null}
+      {proposing && current ? (
+        <ProposalSteps steps={steps} startedAt={current.started_at} paused={reconnecting} />
+      ) : null}
       {awaiting && current?.proposal?.proposed_at ? (
         <ProposalSteps
           steps={steps}
@@ -179,6 +186,7 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
           competitors={current?.competitors?.map((c) => c.name) ?? []}
           done={finished}
           finishedAt={current?.finished_at ?? null}
+          paused={reconnecting}
           runId={runId ?? ""}
         />
       ) : null}
