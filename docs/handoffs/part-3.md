@@ -80,7 +80,7 @@ Update `docs/problem-statement.md`, `GLOSSARY.md`, `docs/features.md` and the AD
 - `docs/features.md`: button or typed decision.
 - `docs/research-summary.md`: the debate research section.
 - `prototypes/founder-flow-prototype.html`: new.
-- Outside the repo: the `prototype` skill (`C:\Users\Lenovo\.claude\skills\prototype\SKILL.md`, `LOGIC.md`), memory `check-ui-with-real-clicks.md`, and both app copies of the `handoff` skill. The `cache-tax` plugin was uninstalled at user level.
+- Outside the repo: the owner's user-level `prototype` skill (`SKILL.md`, `LOGIC.md`), memory `check-ui-with-real-clicks.md`, and both app copies of the `handoff` skill. The `cache-tax` plugin was uninstalled at user level.
 
 ## How to talk to the user
 

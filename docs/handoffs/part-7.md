@@ -1,5 +1,7 @@
 # Handoff: Founder Competitor Agent, part 7
 
+> Superseded by `docs/handoffs/team-2026-12-07.md`; owner's session notes, kept for history.
+
 Written 2026-11-21, updated the same day. Supersedes `docs/handoffs/part-6.md`. Branch: `main-kyve9g` (`main` does not have this work yet). Stage 1 (docs) is nearly done.
 
 ## Read first
