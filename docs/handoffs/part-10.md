@@ -1,5 +1,7 @@
 # Part 10 handoff (2026-11-23)
 
+> Superseded by `docs/handoffs/team-2026-12-07.md`; owner's session notes, kept for history.
+
 Reply in Chinese, ELI5 (short, plain; at most 2 options per question, each with your pick, worded so "yes"
 accepts the pick). Keep identifiers in English.
 
@@ -58,7 +60,7 @@ The user has NOT looked at either of these yet.
 
 ## Gotchas found this session
 
-- Full `scripts/check.py` takes about 14 min. Set `PG_BIN=C:\Users\Lenovo\tools\pgsql\bin`.
+- Full `scripts/check.py` takes about 14 min. Set `PG_BIN` to your Postgres bin folder.
 - Radix Dialog marks the rest of the page `aria-hidden`: in Playwright, close the pop-up (Escape) before
   querying the page behind it (fixed in `tests/test_e2e.py`).
 - React 18: shadcn `Input` takes no `ref`; focus by id instead.

@@ -117,8 +117,20 @@ One request from the founder and the search and checks it starts, ending with an
 _Avoid_: Session, job
 
 **Progress event**:
-One step an agent takes with a claim during a run, with a plain caption for the founder: found (main agent), handed to the evaluator agent, checking, sent back to the main agent, labelled. Stored in Postgres and streamed to the live progress view (ticket #13).
+One step in a run, with a plain caption for the founder. Most are steps an agent takes with a claim: found (main agent), handed to the evaluator agent, checking, sent back to the main agent, labelled. Tool steps have no claim: each tool call while the main agent proposes competitors (#32) or searches a competitor (#41). Stored in Postgres and streamed to the run page, which shows them as a pipeline (tickets #13, #41).
 _Avoid_: Log, trace
+
+**Follow-up question**:
+A message the founder sends after a run about its evidence. The model only picks the kind of reply: an answer from the evidence already collected, a new search, or off-topic. Code checks the answer for price advice (the no-price rule), then the page types it out word by word. A new search starts a new run.
+_Avoid_: Chat, query
+
+**Outside scope**:
+A product that is clearly not an AI agent product. The run ends after the proposal with a plain "outside what I cover" note and no competitor search (decided 2026-12-08).
+_Avoid_: Rejected, invalid product
+
+**Usage per run**:
+What a run used, stored with it (#43): model requests and tokens per model, tool calls per tool, and calls to outside services such as search, fetching and NLI. A follow-up's usage counts to its run. Shown in the run page's "Usage" card.
+_Avoid_: Cost, billing
 
 **Direction question**:
 A question the agent asks the founder during a run, only when the answer changes what gets searched. It offers 2-4 options to click, all equal (none marked recommended), plus "Other" to type. Confirming the competitor list counts as one. The agent decides how many, at most 3 per run; code refuses the next one. A question an evaluator agent raises reaches the founder word for word. Each one records whether the answer changed the search (the answer differs from what the agent would have done without asking), and the founder's waiting time is not counted in the run's time (decided 2026-11-23).

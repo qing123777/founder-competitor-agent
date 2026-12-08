@@ -1,5 +1,7 @@
 # Part 9 handoff (2026-11-23)
 
+> Superseded by `docs/handoffs/team-2026-12-07.md`; owner's session notes, kept for history.
+
 Next session: **first ask the user the open decisions below, one at a time**, then build. Reply in Chinese, ELI5 (short, plain; at most 2 options per question, each with your pick, worded so "yes" accepts the pick). Keep identifiers in English.
 
 ## Where things stand

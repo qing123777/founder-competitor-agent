@@ -3,8 +3,19 @@
 How the public demo runs (ticket #16), and how to run your own copy. Everything is on free tiers with no card
 (`RULES.md`); the limits below are in `docs/ai-disclosure.md`, with their sources.
 
-Live demo: https://pricing-app-4moo.onrender.com (deployed 2026-12-06). The first visit after 15 minutes idle
-shows Render's "waking up" page for about a minute.
+## Status
+
+| Service | URL | For |
+|---|---|---|
+| `pricing-app` | https://pricing-app-4moo.onrender.com | People: the live demo. First deployed 2026-12-06 |
+| `pricing-nli` | https://pricing-nli.onrender.com | The app only: the NLI model. No page for people |
+
+- Both deploy from `main`. Every push to `main` rebuilds and restarts them.
+- A restart takes the app down for about a minute and interrupts any live run.
+- Avoid pushes to `main` during judging, 2026-12-19 to 2027-01-08.
+- Render's free tier sleeps after 15 minutes idle. The first visit after that shows Render's "waking up" page for about a minute.
+- The services use the team's own keys. There are no demo-only keys (decided 2026-12-07).
+- After judging, rotate or delete those keys and suspend both services (checklist at the end).
 
 ## The pieces
 
@@ -20,8 +31,8 @@ The app and the NLI model are two services because together they do not fit one 
 wakes the NLI service in the background when a run starts (`HttpNLI.wake`), so its cold start overlaps the
 competitor proposal.
 
-Both services deploy from the branch `main-kyve9g` with Auto-Deploy on: a push there rebuilds both. A redeploy
-takes the app down for about a minute.
+Both services have Auto-Deploy on for the branch `main`. Until 2026-12-08 they deployed from `main-kyve9g`,
+which is now retired.
 
 ## Run your own copy
 
@@ -62,14 +73,13 @@ environment, never in git.
 
 ## After judging (2027-01-08)
 
-The demo must stay up from 2026-12-19 to 2027-01-08. After that, revoke every key it uses:
+The demo must stay up from 2026-12-19 to 2027-01-08. It uses the team's own keys, the same ones used in
+development. There are no demo-only keys (decided 2026-12-07). So after judging, rotate or delete each key, and
+update the `.env` of anyone who still uses it:
 
-- [ ] NVIDIA API catalog: delete the demo's key.
-- [ ] Groq: delete the demo's key.
-- [ ] OpenRouter: delete the demo's key.
+- [ ] NVIDIA API catalog: rotate or delete the team's key.
+- [ ] Groq: rotate or delete the team's key.
+- [ ] OpenRouter: rotate or delete the team's key.
 - [ ] Render: suspend `pricing-app` and `pricing-nli` (or delete them).
 - [ ] Neon: delete the `pricing-demo` project, or reset its password.
 - [ ] Rotate `NLI_API_KEY` and `VISITOR_HASH_SECRET` if the services are kept.
-
-Give the demo its own key at each provider, apart from the keys used in development, so revoking them breaks
-nothing else.

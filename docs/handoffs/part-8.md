@@ -1,5 +1,7 @@
 # Part 8 handoff (2026-11-22)
 
+> Superseded by `docs/handoffs/team-2026-12-07.md`; owner's session notes, kept for history.
+
 Next session: build the remaining Module 1 tickets (#3-#16), test-first, starting with the ones #2 unblocked.
 
 ## Where things stand
@@ -21,7 +23,7 @@ Startable now (their only blocker, #2, is closed): #3 citation panel, #4 evaluat
 
 ## Machine gotchas (Windows, this laptop)
 - Disk C: had about 2-3 GB free and RAM was tight. A large install was once killed for low memory. Use `UV_CONCURRENT_DOWNLOADS=2 UV_CONCURRENT_BUILDS=1 UV_CONCURRENT_INSTALLS=1` for big installs. The biggest win is the user's own `Desktop\FYP\.git` (120 GB, about 49 GB of garbage); this was suggested, not done.
-- Postgres for tests is a portable build at `C:\Users\Lenovo\tools\pgsql\bin` (outside the repo). Set `PG_BIN` to it. No Docker locally; CI builds the image.
+- Postgres for tests: set `PG_BIN` to your Postgres bin folder. No Docker locally; CI builds the image.
 - Hermes installs only editable from source: `scripts/fetch_hermes.py` puts commit `a3b993b9` in `vendor/hermes-agent` (git-ignored). Its full git history is over 1 GB, so never `git+` it.
 - `pg_ctl start` must not capture output (the server keeps the pipes open, so it hangs on Windows). On Linux it needs `-k <datadir>` for the socket. Both are handled in `tests/conftest.py`.
 - Hermes first sends a probe request without `messages` to the model URL; the fake LLM in `tests/conftest.py` answers it and does not record it.

@@ -1,5 +1,7 @@
 # Personal preferences (repo owner)
 
+> Owner only. Teammates and their AI tools ignore this file.
+
 These are the repo owner's working preferences, copied from their local Claude Code memory so cloud sessions follow them too. They apply when working with this user. Teammates may have their own.
 
 ## Explain from zero context

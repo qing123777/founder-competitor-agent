@@ -255,7 +255,7 @@
 ### [ENV-5] 测试需要 PG_BIN，没设时 agent 要自己找 Postgres（3e45d93f，2026-11-23）
 - 问题是什么：要跑全套检查，环境变量 `PG_BIN` 没设，找不到 Postgres。
 - 怎么发现的：查环境变量，输出 `no PG_BIN`。
-- 原因：本机用的是放在 repo 外的 portable build（`C:\Users\Lenovo\tools\pgsql\bin`），路径只写在 handoff 里。
+- 原因：本机用的是放在 repo 外的 portable build（set `PG_BIN` to your Postgres bin folder），路径只写在 handoff 里。
 - 最后怎么解决：从 `docs/handoffs/part-8.md` 找到路径，设好后 check 跑得起来（131 passed、1 failed，失败的是缺关弹窗的 e2e，见 TEST-5）；后来在 `.claude/settings.local.json` 设 `PG_BIN`。
 - 学到什么：本机路径要写进 handoff 或设置；新 session 先读 handoff。
 

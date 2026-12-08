@@ -62,7 +62,7 @@ by `nli.Dockerfile`. Locally: `uv run --no-project --with-requirements nli-requi
 src/pricing_agent/nli_server.py`, then `NLI_URL=http://127.0.0.1:8765`. Where the demo is hosted and how to
 deploy a copy: `docs/deploy.md`.
 
-`runs.py` is about 1,000 lines: search it for the method name above instead of reading it top to bottom.
+`runs.py` is about 1,200 lines: search it for the method name above instead of reading it top to bottom.
 
 ## Tests
 
@@ -71,9 +71,9 @@ deploy a copy: `docs/deploy.md`.
   `reader_records_nothing`; `is_page_reader_request` finds their requests), `record_claim_then_stop`),
   `fake_nli`, `pages` (saved
   fixture pages), `settings`, and the API helpers `start_run`, `propose`, `confirm`, `read_progress`.
-- One test file per feature, named after it: `test_run.py` (the main flow), `test_proposal.py`,
+- One test file per feature, named after it. List them with `ls tests`. For example: `test_run.py` (the main flow), `test_proposal.py`,
   `test_direction_questions.py`, `test_crosscheck.py`, `test_plan_includes.py`, `test_progress.py`, `test_proposal_progress.py`,
-  `test_search_progress.py`, `test_checkpoint.py`, `test_limits.py`, `test_llm_pace.py`, `test_usage.py`, `test_run_providers.py`, `test_e2e.py`
+  `test_search_progress.py`, `test_checkpoint.py`, `test_limits.py`, `test_llm_pace.py`, `test_usage.py`, `test_run_providers.py`, `test_visitor_limit.py`, `test_nli_server.py`, `test_run_history.py`, `test_e2e.py`
   (Playwright), `test_text_fragments.py` (Playwright: the live page links from `web/src/citation.ts` match in
   Chromium).
 - Frontend: each `web/src/X.tsx` has `X.test.tsx` beside it. The run page's live progress (#41) is
