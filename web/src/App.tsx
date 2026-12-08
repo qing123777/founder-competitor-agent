@@ -1,12 +1,26 @@
-import { type FormEvent, useEffect, useState } from "react";
-import { getRun, type Run, startRun } from "./api";
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import { Composer } from "@/components/Composer";
+import { PageWidth, Shell } from "@/components/Shell";
+import { StartIntro } from "@/components/StartIntro";
+import { DesignPreview } from "@/design-preview/DesignPreview";
+import { answerQuestion, type CompetitorChoice, confirmCompetitors, isEnded, startRun } from "./api";
+import { CompetitorProposal } from "./CompetitorProposal";
+import { DirectionQuestion } from "./DirectionQuestion";
 import { Directory } from "./Directory";
-import { EvidenceMatrix } from "./EvidenceMatrix";
+import { EvidenceSection } from "./EvidenceMatrix";
+import { ProposalSteps } from "./ProposalSteps";
+import { searchStartedAt } from "./pipeline";
+import { RunFailed } from "./RunFailed";
+import { RunHistory } from "./RunHistory";
+import { RunProgress } from "./RunProgress";
 import { RunReview } from "./RunReview";
-
-const POLL_MS = 1000;
+import { hasUsage, RunUsage } from "./RunUsage";
+import { useRun } from "./useRun";
+import { useRunProgress } from "./useRunProgress";
 
 const DIRECTORY = "#/directory";
+const PREVIEW = "#/design-preview";
+const RUN_PREFIX = "#/runs/";
 
 function useHash(): string {
   const [hash, setHash] = useState(window.location.hash);
@@ -20,103 +34,209 @@ function useHash(): string {
 
 export function App() {
   const hash = useHash();
+  const page = hash === DIRECTORY ? "directory" : hash.startsWith(PREVIEW) ? "preview" : "run";
+  // The run is in the address, so a reload during a run shows it again.
+  const runId = hash.startsWith(RUN_PREFIX) ? hash.slice(RUN_PREFIX.length) : null;
+  const openRun = (id: string) => {
+    window.location.hash = RUN_PREFIX + id;
+  };
   return (
-    <main className="page">
-      <h1>Pricing Evidence</h1>
-      <nav aria-label="Pages" className="nav">
-        <a href="#/" aria-current={hash === DIRECTORY ? undefined : "page"}>
-          New run
-        </a>
-        <a href={DIRECTORY} aria-current={hash === DIRECTORY ? "page" : undefined}>
-          Company directory
-        </a>
-      </nav>
-      {hash === DIRECTORY ? <Directory /> : <RunPage />}
-    </main>
+    <Shell
+      nav={[
+        // "New run" is the current page only on the start page, not while a past run is open.
+        { href: "#/", label: "New run", current: page === "run" && runId === null },
+        { href: DIRECTORY, label: "Company directory", current: page === "directory" },
+      ]}
+    >
+      {page === "directory" ? (
+        <PageWidth>
+          <Directory />
+        </PageWidth>
+      ) : page === "preview" ? (
+        <PageWidth>
+          <DesignPreview hash={hash} />
+        </PageWidth>
+      ) : (
+        <RunHistory currentId={runId} onOpen={openRun}>
+          {/* A fresh page per run, so opening one from the history shows what a reload of it shows. */}
+          <RunPage key={runId ?? "new"} runId={runId} openRun={openRun} />
+        </RunHistory>
+      )}
+    </Shell>
   );
 }
 
-function RunPage() {
+function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: string) => void }) {
   const [description, setDescription] = useState("");
-  const [url, setUrl] = useState("");
-  const [runId, setRunId] = useState<string | null>(null);
-  const [run, setRun] = useState<Run | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { run, setRun, error: loadError, reconnecting, reload } = useRun(runId);
+  const current = run?.id === runId ? run : null;
+  const status = current?.status;
+  const running = status === "running";
+  const finished = status !== undefined && isEnded(status);
+  const proposing = status === "proposing";
+  const awaiting = status === "awaiting_confirmation";
+  const searching = running || finished;
+  // The stream shows the main agent's steps while it proposes (#32) and ends when the proposal is ready; its
+  // steps stay, folded above the proposal, while the founder confirms (a reload then replays them once). A
+  // new stream opens for the price search's claims.
+  const stage = proposing || awaiting ? "proposal" : searching ? "search" : null;
+  const { events, steps, ended } = useRunProgress(stage ? runId : null, stage ?? "");
+  // The matrix fills in as claims are labelled, and a found claim's details can be opened: fetch the run
+  // again after each found or labelled claim, and when the run ends.
+  const changes = events.filter((e) => e.step === "found" || e.step === "labelled").length;
+  // A follow-up's model calls count to the run's usage (#43): read the run again after each one.
+  const [followUps, setFollowUps] = useState(0);
 
+  // The triggers come from the stream, which needs the run's status first, so they cannot be passed to
+  // useRun: read the run again when one changes (not on opening: useRun has just read it).
+  const triggers = `${changes}:${ended}:${followUps}`;
+  const seen = useRef(triggers);
   useEffect(() => {
-    if (!runId) return;
-    let stop = false;
-    const tick = async () => {
-      try {
-        const r = await getRun(runId);
-        if (stop) return;
-        setRun(r);
-        if (r.status === "running") setTimeout(tick, POLL_MS);
-      } catch (e) {
-        if (!stop) setError((e as Error).message);
-      }
-    };
-    tick();
-    return () => {
-      stop = true;
-    };
-  }, [runId]);
+    if (seen.current === triggers) return;
+    seen.current = triggers;
+    reload();
+  }, [triggers, reload]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
     setRun(null);
     try {
-      setRunId(await startRun(description, url));
+      openRun(await startRun(description));
     } catch (err) {
       setError((err as Error).message);
     }
   };
 
-  return (
-    <>
-      <form className="start" onSubmit={submit}>
-        <label htmlFor="description">Your product and customers</label>
-        <textarea
-          id="description"
-          required
-          rows={3}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder="An AI support agent for SaaS companies with 20-200 staff"
-        />
-        <label htmlFor="competitor-url">Competitor pricing page</label>
-        <input
-          id="competitor-url"
-          type="url"
-          required
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          placeholder="https://example.com/pricing"
-        />
-        <button type="submit" disabled={run?.status === "running"}>
-          Start run
-        </button>
-      </form>
+  const confirm = async (competitors: CompetitorChoice[]) => {
+    if (!current) return;
+    setError(null);
+    try {
+      await confirmCompetitors(current.id, competitors);
+      setRun({ ...current, status: "running" }); // opens the progress stream of the price search
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+  const answer = async (answerText: string, other: boolean) => {
+    const question = current?.pending_question;
+    if (!current || !question) return;
+    setError(null);
+    try {
+      await answerQuestion(current.id, question.id, answerText, other);
+      setRun({ ...current, pending_question: null });
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+  const labelledClaims = current?.claims.filter((c) => c.label !== null) ?? [];
+  const matrix = current ? (
+    <EvidenceSection runId={current.id} claims={running ? labelledClaims : current.claims} />
+  ) : null;
 
-      {error ? <p role="alert">{error}</p> : null}
-      {run?.status === "running" ? <output>Checking the page…</output> : null}
-      {run?.status === "failed" ? <p role="alert">The run failed: {run.error}</p> : null}
-      {run && run.status !== "running" ? (
-        <section aria-label="Evidence matrix">
-          <h2>Evidence matrix</h2>
-          <EvidenceMatrix runId={run.id} claims={run.claims} />
-        </section>
+  return (
+    <div className="flex flex-1 flex-col gap-8">
+      {runId ? (
+        <div className="grid gap-1">
+          <h1 className="text-xl font-semibold tracking-tight text-ink-strong">Evidence for your pricing</h1>
+          {current ? (
+            <p className="max-w-[70ch] text-[0.8125rem] text-muted-foreground">
+              {current.product_description}
+            </p>
+          ) : null}
+        </div>
+      ) : (
+        <StartIntro />
+      )}
+
+      {error || loadError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {error ?? loadError}
+        </p>
       ) : null}
-      {run && run.status !== "running" ? (
+      {reconnecting ? (
+        <output className="block text-[0.8125rem] text-muted-foreground">Reconnecting to the server…</output>
+      ) : null}
+      {proposing && current ? (
+        <ProposalSteps steps={steps} startedAt={current.started_at} paused={reconnecting} />
+      ) : null}
+      {awaiting && current?.proposal?.proposed_at ? (
+        <ProposalSteps
+          steps={steps}
+          startedAt={current.started_at}
+          readyAt={current.proposal.proposed_at}
+          competitors={current.proposal.competitors.length}
+        />
+      ) : null}
+      {awaiting && current?.proposal ? (
+        <CompetitorProposal key={current.id} proposal={current.proposal} onConfirm={confirm} />
+      ) : null}
+      {status === "failed" && current ? (
+        <RunFailed
+          reason={current.error ?? null}
+          onRetry={async () => openRun(await startRun(current.product_description))}
+        />
+      ) : null}
+      {running || events.length > 0 ? (
+        <RunProgress
+          events={events}
+          steps={steps}
+          claims={current?.claims ?? []}
+          competitors={current?.competitors?.map((c) => c.name) ?? []}
+          done={finished}
+          finishedAt={current?.finished_at ?? null}
+          paused={reconnecting}
+          runId={runId ?? ""}
+        />
+      ) : null}
+      {current && hasUsage(current.usage) ? (
+        <RunUsage
+          usage={current.usage}
+          // The same span as the run's live timer and its "Finished in": from the search's first step (the
+          // run's start before any), to the run's end.
+          since={searchStartedAt(steps, events) ?? current.started_at}
+          until={current.finished_at ?? null}
+        />
+      ) : null}
+      {running && current?.pending_question ? (
+        <DirectionQuestion
+          key={current.pending_question.id}
+          question={current.pending_question}
+          onAnswer={answer}
+        />
+      ) : null}
+      {current && searching && (!running || labelledClaims.length > 0) && !finished ? matrix : null}
+      {current && finished ? (
+        // At the end the review puts the market range and unit prices above the matrix (decided by the owner).
         <RunReview
-          runId={run.id}
-          onOpenRun={(id) => {
-            setRun(null);
-            setRunId(id);
+          runId={current.id}
+          onOpenRun={openRun}
+          onFollowUp={() => setFollowUps((n) => n + 1)}
+          claims={current.claims}
+          evidence={matrix}
+          onCardAnswered={(card) => {
+            const ids = new Set(card.sides.flatMap((s) => s.claim_ids));
+            setRun((r) =>
+              r
+                ? {
+                    ...r,
+                    claims: r.claims.map((c) => (ids.has(c.id) ? { ...c, founder_pick: card.answer } : c)),
+                  }
+                : r,
+            );
           }}
         />
       ) : null}
-    </>
+
+      {runId ? null : (
+        <Composer
+          description={description}
+          onDescription={setDescription}
+          onSubmit={submit}
+          submitLabel="Find competitors"
+        />
+      )}
+    </div>
   );
 }

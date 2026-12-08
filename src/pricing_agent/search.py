@@ -1,7 +1,7 @@
 """Web search, used only to choose which pages to open (claims come only from saved pages).
 
 Chain: Tavily (free tier, AI answer off), then Hermes' keyless search, which itself rotates free
-anonymous tiers (Exa, Parallel, Firecrawl, Keenable). The run's search step comes with #11.
+anonymous tiers (Exa, Parallel, Firecrawl, Keenable). The main agent uses it to propose competitors (#11).
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ from typing import Any, Protocol
 
 import httpx
 
+from pricing_agent import usage
 from pricing_agent.fallback import NONE_LEFT, ProviderSwitch, log_switch
 
 
@@ -43,12 +44,13 @@ class Searcher(Protocol):
     def search(self, query: str, limit: int) -> list[SearchHit]: ...
 
 
+TAVILY_ENDPOINT = "https://api.tavily.com/search"
+
+
 class TavilySearch:
     name = "Tavily"
 
-    def __init__(
-        self, api_key: str, endpoint: str = "https://api.tavily.com/search", timeout: float = 30
-    ) -> None:
+    def __init__(self, api_key: str, endpoint: str = TAVILY_ENDPOINT, timeout: float = 30) -> None:
         self.api_key = api_key
         self.endpoint = endpoint
         self.timeout = timeout
@@ -107,6 +109,7 @@ class SearchChain:
         switches: list[ProviderSwitch] = []
         reasons: list[str] = []
         for i, provider in enumerate(self.providers):
+            usage.count_service(usage.SEARCHES)
             try:
                 return SearchResult(provider.search(query, limit), tuple(switches))
             except SearchError as exc:

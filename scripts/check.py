@@ -35,10 +35,15 @@ def main() -> int:
             print(f"\nFAILED: {name}")
             return 1
     if shutil.which("docker"):
-        print("\n=== build image: docker build", flush=True)
-        if subprocess.run(["docker", "build", "-t", "pricing-agent", "."], cwd=ROOT).returncode != 0:
-            print("\nFAILED: build image")
-            return 1
+        # The app's image, and the NLI service's, which runs apart (#16).
+        for tag, dockerfile in (("pricing-agent", "Dockerfile"), ("pricing-nli", "nli.Dockerfile")):
+            print(f"\n=== build image: docker build -f {dockerfile}", flush=True)
+            if (
+                subprocess.run(["docker", "build", "-f", dockerfile, "-t", tag, "."], cwd=ROOT).returncode
+                != 0
+            ):
+                print(f"\nFAILED: build image {dockerfile}")
+                return 1
     else:
         print("\n(skipped image build: docker is not installed here; CI builds it)")
     print("\nAll checks passed.")

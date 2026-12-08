@@ -63,7 +63,7 @@ A move from one free service to the next in its fallback order, for the language
 _Avoid_: Failover, retry
 
 **Access state**:
-Whether a source could be read: readable, JavaScript only, blocked, contact sales, or unreachable. It belongs to the source, not the claim; an unknown claim shows its source's reason. Blocked means the site turned the agent away: a bot check that still failed after the scraping API retry, a page that needs a login (reason "needs login"), or a site that asks agents not to read the page. Unreachable means the page could not be got at all, with nobody refusing: no such page, the site did not answer, or no copy was available to read (decided 2026-11-22).
+Whether a source could be read: readable, JavaScript only, blocked, contact sales, or unreachable. It belongs to the source, not the claim; an unknown claim shows its source's reason. Blocked means the site turned the agent away: a bot check that still failed after the scraping API retry, a page that needs a login (reason "needs login"), or a site that asks agents not to read the page. Unreachable means the page could not be got at all, with nobody refusing: no such page, the site did not answer, or no copy was available to read (decided 2026-11-22). JavaScript only means the page came back but holds no text without running its scripts, which we never do (since 2026-12-02).
 _Avoid_: Status, when access is meant
 
 ## Claim labels
@@ -85,7 +85,7 @@ Two usable sources disagree and neither clearly replaces the other.
 _Avoid_: Contradiction
 
 **Unknown**:
-No source could settle the claim: for example none could be read, none supports it, only third-party sources or an old archived copy exist, the price is shown only as an image, the search hit its 3-round cap, or the run hit its time limit. The reason is shown next to the label, with any third-party figure or old value found. It is a valid answer, not a failure. The founder cannot fill it in; there is no paste box (decided 2026-11-21).
+No source could settle the claim: for example none could be read, none supports it, only third-party sources or an old archived copy exist, the price is shown only as an image, the search hit its 3-round cap, or the run hit its time or tool call limit. The reason is shown next to the label, with any third-party figure or old value found. It is a valid answer, not a failure. The founder cannot fill it in; there is no paste box (decided 2026-11-21).
 _Avoid_: Missing, N/A
 
 ## Pricing
@@ -94,17 +94,17 @@ _Avoid_: Missing, N/A
 What a price is charged per, such as seat, minute or credit.
 _Avoid_: Pricing model, when only the unit is meant
 
+**Unit price**:
+What one unit of a pricing unit costs on one plan: the plan's monthly price divided by the usage it includes (a $49 plan with 1,000 conversations is $0.049 per conversation), or a pay-as-you-go price as listed. Worked out by code, never by a model, only from claims in the evidence matrix. A conflicting price gives a low and a high unit price unless the founder picked a source on its review card; an unknown price gives an unknown unit price, with the reason. It describes the market and does not suggest a price. Replaces the comparable bill: the founder gives no usage (decided 2026-11-29). The founder can read unit prices and ranges in another currency, converted at the run day's reference rate and shown with it; the evidence matrix is never converted (decided 2026-11-29, ADR 0006).
+_Avoid_: Comparable bill, normalized price, estimate, recommended price
+
 **Market price range**:
-The lowest and highest comparable bills among the competitors compared. It describes the market and does not suggest a price.
+For one pricing unit, the lowest and highest unit prices among the competitors that charge by it, using only the unit prices that could be worked out, and saying how many competitors those are ("known for 2 of 3"). Unit prices are compared only within the same pricing unit. Competitors with an unknown unit price are listed apart, with the reason. It describes the market and does not suggest a price (decided 2026-11-29).
 _Avoid_: Recommended range
 
-**Typical customer**:
-The founder's description of one usual buyer's monthly usage, such as 5,000 support tickets a month. Only the founder sets it.
-_Avoid_: Persona, simulated buyer
-
-**Comparable bill**:
-What the typical customer would pay one competitor per month, worked out from that competitor's public prices. It describes the market and does not suggest a price.
-_Avoid_: Normalized price, estimate, recommended price
+**Inclusion**:
+One thing a plan includes, stored as its own claim: included usage (in a paid plan), a free quota, or a seat limit, each with an amount and unit; or a key feature, one line of text with no amount. At most 2 key features per plan, picked for their overlap with the founder's product (ticket #7; 5 until #30).
+_Avoid_: Plan details, entitlement
 
 ## Review
 
@@ -116,24 +116,28 @@ _Avoid_: Dashboard, knowledge graph
 One request from the founder and the search and checks it starts, ending with an evidence matrix. A follow-up answered from the evidence already collected stays in the same run. A request that needs new search, such as adding a competitor, starts a new run with fresh limits (decided 2026-11-21).
 _Avoid_: Session, job
 
+**Progress event**:
+One step an agent takes with a claim during a run, with a plain caption for the founder: found (main agent), handed to the evaluator agent, checking, sent back to the main agent, labelled. Stored in Postgres and streamed to the live progress view (ticket #13).
+_Avoid_: Log, trace
+
 **Direction question**:
-A question the agent asks the founder during a run, only when the answer changes what gets searched. It offers a few options to pick from. Confirming the competitor list counts as one. The agent decides how many, at most 3 per run.
+A question the agent asks the founder during a run, only when the answer changes what gets searched. It offers 2-4 options to click, all equal (none marked recommended), plus "Other" to type. Confirming the competitor list counts as one. The agent decides how many, at most 3 per run; code refuses the next one. A question an evaluator agent raises reaches the founder word for word. Each one records whether the answer changed the search (the answer differs from what the agent would have done without asking), and the founder's waiting time is not counted in the run's time (decided 2026-11-23).
 _Avoid_: Clarifying question
 
 **Human in the loop**:
-Any point in a run where the founder takes part: answering direction questions, confirming the competitor list, giving a usage number, and every human checkpoint. A human checkpoint is the kind that reviews output before a decision.
+Any point in a run where the founder takes part: answering direction questions, confirming the competitor list, and every human checkpoint. A human checkpoint is the kind that reviews output before a decision.
 _Avoid_: Human step
 
 **Human checkpoint**:
-A point where the founder reviews, challenges or validates the agent's output before any decision. Review cards, and reviewing the evidence matrix and comparable bills before pressing "I've reviewed this" or typing a decision, are checkpoints (decided 2026-11-16; typed decision added 2026-11-21). Every run has one, even with no conflicting claims. The debate will be one too, in a later version (decided 2026-11-21).
+A point where the founder reviews, challenges or validates the agent's output before any decision. Review cards, and reviewing the evidence matrix and unit prices before pressing "I've reviewed this" or typing a decision, are checkpoints (decided 2026-11-16; typed decision added 2026-11-21). Every run has one, even with no conflicting claims. The debate will be one too, in a later version (decided 2026-11-21).
 _Avoid_: Approval step
 
 **Review card**:
-A prompt that shows the founder one claim needing judgment, with its sources side by side, and asks which source they trust or whether to leave it in doubt.
+A prompt that shows the founder one fact that official pages disagree on, with one side per source, and asks which source they trust or whether to leave it in doubt (the default). Only conflicting claims get a card; the answer can change until sign-off (decided 2026-11-29).
 _Avoid_: Alert, notification
 
 **Debate**:
-Two AI agents argue for and against the founder's decision, citing only claims and comparable bills already in the evidence matrix. The founder judges.
+Two AI agents argue for and against the founder's decision, citing only claims and unit prices already in the evidence matrix. The founder judges.
 _Avoid_: Mock court, buyer simulation
 
 **Decision record**:
@@ -143,7 +147,7 @@ _Avoid_: Recommendation, report
 ## Testing
 
 **Grounding**:
-The rule that the agent and debate sides cite only claims and comparable bills in the evidence matrix, and never name a price.
+The rule that the agent and debate sides cite only claims and unit prices in the evidence matrix, and never name a price.
 _Avoid_: Faithfulness
 
 **Single AI critic**:
@@ -158,6 +162,14 @@ _Avoid_: Fake data, when a trap is meant
 The agent that talks with the founder, searches the web, and hands each claim to the evaluator agent to check.
 _Avoid_: Search agent, orchestrator
 
+**Page reader**:
+A short agent conversation that reads one page the main agent opened and records that page's claims, so the main agent's conversation never holds the page text. The main agent hears back only what was recorded (decided 2026-11-30, #37).
+_Avoid_: Sub-agent, reader agent
+
+**Send-back**:
+The evaluator agent returns a claim to the main agent because another source disagrees with it; the main agent then reads that source once and records what it says. A claim is sent back at most once. Code counts the send-backs per claim, not Hermes' `delegate_task` calls, since the models never see that tool (decided 2026-11-23). A new claim gets its own count.
+_Avoid_: Retry, escalation
+
 **Evaluator agent**:
 An agent, separate from the main agent, that checks each claim the main agent finds. It confirms the quote supports the claim (code plus an NLI model), and, under fixed rules, looks for another source to settle it (decided 2026-11-21).
 _Avoid_: Evaluator (alone), checker, judge, verifier
@@ -167,7 +179,7 @@ The search-and-check part of a run: the main agent, the evaluator agent and the 
 _Avoid_: Agentic RAG, when the whole module is meant
 
 **Module 2**:
-The review part of a run: the evidence matrix, review cards and comparable bills, which the founder reviews.
+The review part of a run: the evidence matrix, review cards and unit prices, which the founder reviews.
 
 **Module 3**:
 The debate, in a later version.

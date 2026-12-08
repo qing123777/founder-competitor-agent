@@ -27,7 +27,7 @@ CAPTERRA_URL = "https://capterra.example/p/fernly"
 FAQ_URL = "https://fernly.example/faq"
 
 
-def _price(plan: str, value_text: str, quote: str, source_url: str | None = None, **more: str) -> tuple:
+def _price(plan: str, value_text: str, quote: str, source_url: str | None = None, **more: object) -> tuple:
     args = {"company": "Fernly", "plan": plan, "kind": "price", "value_text": value_text, "quote": quote}
     if source_url:
         args["source_url"] = source_url
@@ -285,7 +285,8 @@ def test_a_price_shown_only_as_an_image_is_unknown_and_never_guessed(
     settings: Settings, fake_llm: FakeLLM, pages: Pages
 ) -> None:
     pages.add(PRICING_URL, '<h1>Pricing</h1><h2>Pro</h2><img src="/img/pro-price.png" alt="$49 per month">')
-    fake_llm.script = main_and_evaluator(tool_steps(_price("Pro", "$49 per month", "$49 per month")))
+    # The model names the plan's heading: the price itself is only in the image.
+    fake_llm.script = main_and_evaluator(tool_steps(_price("Pro", "$49 per month", "Pro")))
     with TestClient(create_app(settings)) as client:
         run = _run(client)
 
@@ -474,11 +475,11 @@ def test_a_claim_from_a_page_the_run_has_not_read_is_refused(
 ) -> None:
     pages.add(PRICING_URL, PRICING_HTML)
     fake_llm.script = main_and_evaluator(
-        tool_steps(_price("Enterprise", "$199 per month", "Enterprise: $199 per month", G2_URL))
+        tool_steps(_price("Enterprise", "$199 per month", "", G2_URL, sentences=[1]))
     )
     with TestClient(create_app(settings)) as client:
         run = _run(client)
 
-    assert run["claims"] == []
+    assert [c["reason"] for c in run["claims"]] == ["No price was recorded from the page"]
     tool_results = [m for r in fake_llm.requests for m in r["messages"] if m.get("role") == "tool"]
     assert NOT_READ in str(tool_results)

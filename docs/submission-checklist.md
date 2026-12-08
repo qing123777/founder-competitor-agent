@@ -4,7 +4,7 @@ Do these later, while building or after results exist. Re-check the official rul
 
 ## While building
 
-- [ ] Choose runtime models that are open-weight or free tier
+- [x] Choose runtime models that are open-weight or free tier: NVIDIA Nemotron 3.5 Super (open-weight) on NVIDIA's rate-limited trial endpoint first, then Groq and OpenRouter `:free` (`docs/ai-disclosure.md`)
 - [ ] Track tokens or calls per run
 - [ ] AI Disclosure Statement: every model, provider, tool, role, plan and usage estimate (running list: `docs/ai-disclosure.md`)
 - [ ] Declare the scraping API (Scrapfly) in the AI Disclosure and Responsible AI sections: it gets past bot checks (ADR 0004)
@@ -19,6 +19,9 @@ Do these later, while building or after results exist. Re-check the official rul
 - [ ] Declare the docs and prototype made before 2026-11-16
 - [ ] Keep API keys and credentials out of the repo, demo video and workflow export
 - [ ] One separate key per service just for the demo, kept on the server only, with no card attached. If the provider lets a key expire, set it to expire after judging ends (2027-01-08); otherwise revoke it by hand then (decided 2026-11-21)
+
+- [ ] Knowledge base check: 20 randomly picked rows against their source pages, once before the contest (`docs/problem-statement.md`)
+- [ ] Time saved: a team member times one manual check of 3 competitors' prices (`docs/problem-statement.md`)
 
 ## After results exist
 

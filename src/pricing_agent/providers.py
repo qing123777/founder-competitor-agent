@@ -119,6 +119,10 @@ class NLI(Protocol):
         """Probability, from 0 to 1, that the premise (the quote) supports the hypothesis (the claim)."""
         ...
 
+    def wake(self) -> None:
+        """Start a provider that sleeps when idle, before a run needs it. Never raises."""
+        ...
+
 
 class HttpNLI:
     """An NLI model behind HTTP, in the Hugging Face text-classification format: it takes
@@ -149,9 +153,20 @@ class HttpNLI:
                 return float(item["score"])
         raise NLIError(f"NLI response has no entailment score: {str(scores)[:200]}")
 
+    def wake(self) -> None:
+        """Send one GET so a hosted NLI service that sleeps when idle starts up before the run needs it.
+        Any failure is ignored: scoring reports it when it happens."""
+        try:
+            httpx.get(self.url, headers=self.headers, timeout=self.timeout)
+        except httpx.HTTPError:
+            pass
+
 
 class NoNLI:
     """Used when no NLI provider is configured: no claim can pass the support check."""
 
     def entailment(self, premise: str, hypothesis: str) -> float:
         raise NLIError("No NLI provider is configured.")
+
+    def wake(self) -> None:
+        pass

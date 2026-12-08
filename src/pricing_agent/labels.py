@@ -17,6 +17,7 @@ from datetime import date
 from decimal import Decimal
 from urllib.parse import urlparse
 
+from pricing_agent.currency import code_of
 from pricing_agent.numbers import numbers_in
 from pricing_agent.providers import wayback_day
 
@@ -107,6 +108,7 @@ class Evidence:
     source_type: str
     source_url: str
     source_date: date | None
+    inclusion: str | None = None  # for an included claim: usage, free quota or seats (ticket #7)
 
 
 @dataclass(frozen=True)
@@ -152,10 +154,12 @@ def label_claim(
 
 def _fact(c: Evidence) -> tuple[str, ...]:
     """Company, kind and plan ("Pro plan" and "Pro" are one plan). A price's unit is not part of it, since
-    models name units loosely; an included amount's is."""
+    models name units loosely; an included amount's unit and inclusion are, so a free quota is never compared
+    with a paid plan's usage."""
     unit = (c.unit or "").casefold().strip().removeprefix("per ").rstrip("s") if c.kind == "included" else ""
+    inclusion = (c.inclusion or "") if c.kind == "included" else ""
     plan = c.plan.casefold().strip().removesuffix(" plan").strip()
-    return (c.company.casefold().strip(), c.kind, plan, unit)
+    return (c.company.casefold().strip(), c.kind, plan, unit, inclusion)
 
 
 def _group(claims: Iterable[Evidence]) -> list[list[Evidence]]:
@@ -177,14 +181,11 @@ def _group(claims: Iterable[Evidence]) -> list[list[Evidence]]:
     return groups
 
 
-_SYMBOLS = {"$": "usd", "us$": "usd", "€": "eur", "£": "gbp", "¥": "jpy", "₹": "inr"}
-
-
 def _currency(c: Evidence) -> str | None:
+    """The claim's currency as an ISO code ("$" is USD), or as the page wrote it when it has no code."""
     if not c.currency:
         return None
-    raw = c.currency.casefold().strip()
-    return _SYMBOLS.get(raw, raw)
+    return code_of(c.currency) or c.currency.casefold().strip()
 
 
 def _same_value(a: Evidence, b: Evidence) -> bool:

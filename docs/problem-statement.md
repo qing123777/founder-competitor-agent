@@ -41,10 +41,10 @@ Help the founder decide launch pricing faster than checking by hand, while the f
 | Objective | Answers problem |
 |---|---|
 | **Trustworthy**: every claim has a source, or a recorded reason when none could be read, and one label (verified, company-claimed, outdated, conflicting or unknown). When a value cannot be found, label it unknown and say why | 2, 4 |
-| **Comparable**: turn each competitor's prices into a comparable bill for the founder's typical customer | 3 |
+| **Comparable**: turn each competitor's prices into unit prices, what one unit of each pricing unit costs | 3 |
 | **Fast, founder decides**: take less time than doing it by hand, review included. The founder writes the decision, or records that they reviewed without deciding. The agent sets no price | 1 |
 
-Bills use only prices in the evidence matrix. Competitors whose bill is unknown stay listed, with the reason. `[to be tested]`
+Unit prices use only prices in the evidence matrix. Competitors whose unit price is unknown stay listed, with the reason. `[to be tested]`
 
 ## What we will measure
 
@@ -57,7 +57,7 @@ Targets stay open until we have baseline results from manual work and existing A
 | Outdated | Share of outdated claims caught |
 | Conflicts | Share of real conflicts found, and share of reported conflicts that are real |
 | Unknown | Share of unavailable prices labelled unknown, number of made-up prices, and number of claims wrongly labelled unknown |
-| Comparable bills | Share of bills that match a hand-worked answer, kept apart from wrong prices read from pages. Unknown bills, and conflicts with a low and a high bill, handled as the rules in `docs/features.md` say |
+| Unit prices | Share of unit prices that match a hand-worked answer, kept apart from wrong prices read from pages. Unknown unit prices, and conflicts with a low and a high unit price, handled as the rules in `docs/features.md` say |
 | Grounding | Number of runs where the agent or a debate side names a price, or cites anything outside the evidence matrix. Target: none |
 | Debate (later version, not measured in the first version) | Planted traps in a decision that the opposing side finds, and labels a side misuses, compared with a single AI critic on the same cases |
 | Time saved | Manual time against agent time, including human review, on the same task |
@@ -65,7 +65,7 @@ Targets stay open until we have baseline results from manual work and existing A
 | Knowledge base | Share of 20 randomly picked rows that match their source page, checked once before the contest (decided 2026-11-21) |
 | Direction questions | Number asked per run, and how many of them changed what was searched; a question that changed nothing was not needed (decided 2026-11-21) |
 
-Time saved is estimated from published per-step times (decided 2026-11-15). The method and sources are in `docs/research-summary.md` under "Time saved estimates". A timed run by a team member is the fallback, and can calibrate the estimate later. Review time always counts as agent time. On 2026-11-17 we decided the manual side stays this cited estimate; the agent side is our own measurement. Decided 2026-11-22: a team member also times one manual check of 5 competitors' prices, because the judging criterion asks whether the saving is "credible and measured"; the cited estimate stays as support.
+Time saved is estimated from published per-step times (decided 2026-11-15). The method and sources are in `docs/research-summary.md` under "Time saved estimates". A timed run by a team member is the fallback, and can calibrate the estimate later. Review time always counts as agent time. On 2026-11-17 we decided the manual side stays this cited estimate; the agent side is our own measurement. Decided 2026-11-22: a team member also times one manual check of 3 competitors' prices (5 until 2026-11-29, when a run dropped to at most 3), because the judging criterion asks whether the saving is "credible and measured"; the cited estimate stays as support.
 
 ## Evidence still needed
 

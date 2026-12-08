@@ -1,4 +1,4 @@
-# AI Disclosure: runtime services and libraries
+# AI Disclosure
 
 The running list for the Devpost AI Disclosure Statement (`docs/submission-checklist.md`). Add every runtime service, model and library here when code starts using it. Every runtime service must be free with no card (`RULES.md`). Free limits were read on 2026-11-22 and are unverified unless a source is given; recheck before the submission.
 
@@ -6,35 +6,71 @@ The running list for the Devpost AI Disclosure Statement (`docs/submission-check
 
 Code tries each chain in order and moves on after an error or a used-up quota. Every switch of the main agent, of a follow-up, of search and of fetching is written to the server log and stored with the run (`provider_switches`; a follow-up's switches go with the run it asks about), so it can be reported here. One exception: an evaluator agent's LLM switch is not stored with the run and not in our log. It moves down the same chain, but Hermes builds the evaluator agent without our status callback, so the switch appears only in Hermes' own `Fallback activated` log line, at INFO level (WARNING when the provider refused for billing), and the default server logging shows only WARNING and above. Keys live only in the server's environment.
 
+Usage per run is recorded (#43), for the usage estimate in the AI Disclosure Statement: model requests and tokens (input and output) per model, as each reply reports them (so a fallback model that answered is the one counted), tool calls per tool, web searches, pages fetched (and through Scrapfly), Wayback copies, NLI checks, exchange-rate calls, and the run's time. A follow-up's model calls count to its run. It is stored per run in Postgres (`run_usage`, `src/pricing_agent/usage.py`), returned as `usage` by `GET /api/runs/{id}`, and shown on the run page in the folded "Usage" card under the run's progress.
+
 | Need | Order | Service | Free tier | Key variable | Notes |
 |---|---|---|---|---|---|
-| LLM | 1 (optional) | Any OpenAI-compatible endpoint | Must be free | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | Used first when set. NVIDIA's API catalog would go here; see below |
+| LLM | 1 | [NVIDIA API catalog](https://build.nvidia.com/) through the custom endpoint: `https://integrate.api.nvidia.com/v1`, `nvidia/nemotron-3.5-super-vl-120b-a12b` (open-weight, mixture of experts: 120B parameters, 12B active) | No credits and no card: rate-limited trial use for prototyping and testing (about 40 requests/min, unofficial); see below | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | The team's first endpoint since 2026-12-04 (#37). Any other free OpenAI-compatible endpoint can take its place |
 | LLM | 2 | [Groq](https://console.groq.com/docs/rate-limits), `openai/gpt-oss-120b` (open-weight) | Free plan exists; per-model limits are shown only in the account (the docs table is the Developer plan: 30 requests/min, 1K/day) | `GROQ_API_KEY`, `GROQ_MODEL` | 429 when rate-limited |
 | LLM | 3 | [OpenRouter](https://openrouter.ai/docs/api-reference/limits) `:free` models; default `nvidia/nemotron-3-ultra-550b-a55b:free` | 20 requests/min, 50/day without buying credits | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | The app refuses a model without `:free`. Buying credits would break the rules |
 | Search | 1 | [Tavily](https://docs.tavily.com/documentation/api-credits), basic search, AI answer off | 1,000 credits/month, no card; 1 credit per basic search | `TAVILY_API_KEY` | 432/433 mean the credits are used up |
 | Search | 2 | Hermes keyless search (rotates the anonymous free tiers of Exa, Parallel, Firecrawl, Keenable) | No key; limits unpublished | none | Built into Hermes Agent |
 | Fetch | 1 | Plain HTTP fetch from our server | Free | none | Follows robots.txt; never logs in |
 | Fetch | 2 | [Scrapfly](https://scrapfly.io/pricing), anti-bot mode, only after a bot check | 1,000 credits/month, renews; about 40 bot-checked pages/month (unverified) | `SCRAPFLY_API_KEY` | Gets past bot checks: declare in Responsible AI too (ADR 0004) |
-| NLI | 1 (no fallback) | [`cross-encoder/nli-deberta-v3-small`](https://huggingface.co/cross-encoder/nli-deberta-v3-small), open-weight, Apache-2.0, on a self-hosted HTTP endpoint in the Hugging Face text-classification format | Where it runs is not chosen yet. It must be free with no card, like every service here | `NLI_URL`, `NLI_API_KEY` (optional) | Code: `HttpNLI` in `providers.py`. Without `NLI_URL` no claim can be verified. No automatic switch |
+| NLI | 1 (no fallback) | [`cross-encoder/nli-deberta-v3-small`](https://huggingface.co/cross-encoder/nli-deberta-v3-small), open-weight, Apache-2.0, in its 8-bit ONNX form ([`Xenova/nli-deberta-v3-small`](https://huggingface.co/Xenova/nli-deberta-v3-small), `onnx/model_uint8.onnx`, pinned commit), served by our own `nli_server.py` in the Hugging Face text-classification format | Our own service on a free host with no card (#16: a second free service apart from the app, since together they pass 512 MB) | `NLI_URL`, `NLI_API_KEY` (optional; the service refuses scoring without it when set) | Code: `HttpNLI` in `providers.py`, `nli_server.py`, `nli.Dockerfile`. Without `NLI_URL` no claim can be verified. No automatic switch. The app wakes it when a run starts |
 | Database | | Neon Postgres, free tier | 1 GB, 100 compute-hours/month, no card | `DATABASE_URL` | No automatic switch |
+| Hosting | | [Render](https://render.com/docs/free) free web services: the app (`Dockerfile`) and the NLI service (`nli.Dockerfile`) | 750 instance hours/month per workspace; a service sleeps after 15 min idle and takes about a minute to wake. 512 MB RAM and no card are unverified (third-party sources, 2026-12-05) | none | Chosen 2026-12-05 (#16): free Hugging Face Docker Spaces need billing. Runs per visitor a day: `RUNS_PER_VISITOR_PER_DAY` (unset: no limit) |
 | Archived copies | 1 (no fallback) | [Wayback Machine availability API](https://archive.org/help/wayback_api.php) (Internet Archive) | Free, no key, no card; rate limits unpublished | `WAYBACK_URL` (optional; `off` turns it off) | Used only when a competitor's own page cannot be read (not when its robots.txt says no). A claim from the copy stays unknown, with the old value and date |
+| Exchange rates | 1 (no fallback) | [Frankfurter](https://frankfurter.dev/) (European Central Bank reference rates) | Free, no key, no card | `RATES_URL` (optional; `off` turns it off) | Used only when the founder shows unit prices in another currency: fetched once per run and stored with it. When it fails, figures stay in their own currency with a note. The evidence matrix never converts |
 
-### NVIDIA API catalog: left out of the default chain (checked 2026-11-22)
+### NVIDIA API catalog: the first endpoint (checked 2026-11-22, updated 2026-12-04)
 
 - NVIDIA's own docs say Developer Program members "have free access to NIM API endpoints for prototyping", and that this access "is for prototyping, research, development and testing purposes only" ([NIM API docs](https://docs.api.nvidia.com/nim/docs/product)). They do not say whether a card is needed or whether access ends.
 - An NVIDIA staff reply on the developer forum (2024) calls the catalog "a trial experience of NVIDIA NIM limited to 5000 free API credits", 1,000 at sign-up ([forum](https://forums.developer.nvidia.com/t/api-credits-for-build-nvidia-com/306633)). A one-off trial would break `RULES.md`, as ScrapingBee did.
 - Third-party guides from 2026 (for example [this one](https://pasqualepillitteri.it/en/news/1621/nvidia-build-free-api-100-ai-models-2026)) say usage is now rate-limited (about 40 requests/min, unverified) instead of credit-metered. No official page confirms this.
-- Since "free with no card, with no end" is not confirmed, NVIDIA is not in the default chain. It can still be used as the optional first endpoint (`LLM_BASE_URL=https://integrate.api.nvidia.com/v1`) once the team confirms it is free.
+- Update, 2026-12-04: NVIDIA forum staff wrote in September 2025: "We no longer use a credit-based system for build.nvidia.com". Trial use is now limited by rate (per model, unpublished; the account page shows it) and not by credits or time ([forum](https://forums.developer.nvidia.com/t/request-more-4-000-credits-option-on-build-nvidia-com/344567)). The team's account shows no credit balance, and no card was asked for. The terms still limit it to prototyping, research, development and testing, which a hackathon demo is.
+- So the team uses it as the first endpoint (`LLM_BASE_URL=https://integrate.api.nvidia.com/v1`, `LLM_MODEL=nvidia/nemotron-3.5-super-vl-120b-a12b`). `openai/gpt-oss-120b` is no longer served there (HTTP 410, end of life 2026-09-03). The code's default chain without `LLM_BASE_URL` is unchanged.
+- Rejected: Cerebras, because sign-up needs a card and its $5 credit expires after 30 days.
 
 ## Libraries used at runtime
 
 | Library | Licence | Use |
 |---|---|---|
-| Hermes Agent (Nous Research) | MIT | Main agent, LLM fallback chain (`fallback_model`), keyless search |
+| Hermes Agent (Nous Research), commit `a3b993b9`, fetched by `scripts/fetch_hermes.py`, unchanged | MIT | The agents, the LLM fallback chain, keyless search. Always called with our own free models |
 | FastAPI, Uvicorn | MIT, BSD-3 | Web app |
 | psycopg | LGPL-3.0 | Postgres driver |
 | httpx | BSD-3 | Plain fetch, Scrapfly and Tavily calls |
 | markdownify | MIT | Saved pages: HTML to Markdown with tables kept |
+| ONNX Runtime, Hugging Face Tokenizers, huggingface_hub, NumPy | MIT, Apache-2.0, Apache-2.0, BSD-3 | The NLI service only (`nli_server.py`, `nli-requirements.txt`): run the model on a CPU without PyTorch, and download it once |
 | Beautiful Soup 4 | MIT | Saved pages: drop scripts, styles and images before cleaning |
 | htmldate (Adrien Barbaresi) | Apache-2.0 | The date a page says it was updated, from its markup only, for the outdated and conflicting rules |
 | price-parser (Zyte) | BSD-3-Clause | Amount and currency read from a claim's value exactly as shown, never converted |
+| sse-starlette | BSD-3-Clause | Streams the live progress of a run to the browser over SSE, with keepalive pings |
+
+## Frontend libraries, components and fonts
+
+| Library | Licence | Use |
+|---|---|---|
+| React, React DOM | MIT | UI |
+| Vite | MIT | Dev server and build |
+| Tailwind CSS 4, tw-animate-css | MIT | Styling and enter/exit animations |
+| shadcn/ui (new-york style, copied into `web/src/components/ui/`) | MIT | Button, Input, Textarea, Dialog, DropdownMenu |
+| Radix UI (`radix-ui`) | MIT | Accessible primitives under the shadcn components |
+| class-variance-authority, clsx, tailwind-merge | Apache-2.0, MIT, MIT | Class name helpers used by shadcn |
+| Lucide (`lucide-react`) | ISC | Icons |
+| react-markdown, remark-gfm | MIT, MIT | Follow-up answers as safe markdown (bold, lists, tables); raw HTML is never rendered |
+| Public Sans, JetBrains Mono (via Fontsource, self-hosted) | OFL-1.1 | UI font and data font |
+
+The two agent avatars on the run page are our own inline SVG, drawn in code.
+
+## AI tools used to build the project
+
+| Tool | Plan | Use |
+|---|---|---|
+| Claude Code (Anthropic), in VS Code | Claude Pro | Wrote most of the code, tests and docs with the team, who reviewed and decided |
+
+These tools are not part of the running agent.
+
+## Made before the submission period
+
+Before 2026-11-16 we wrote only planning documents (problem statement, glossary, decision records in `docs/`), project rules (`CLAUDE.md`, `RULES.md`), AI tool settings (`.claude/`) and one throwaway prototype (`prototypes/`). No product code.

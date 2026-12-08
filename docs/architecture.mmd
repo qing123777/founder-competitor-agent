@@ -1,0 +1,120 @@
+flowchart TB
+    founder(["Founder<br/>(browser)"])
+
+    subgraph web["Web app (React, web/)"]
+        ui_start["Describe product"]
+        ui_steps["Live steps + progress"]
+        ui_confirm["Confirm up to 3 competitors<br/>HUMAN CHECKPOINT 1"]
+        ui_answer["Answer direction questions"]
+        ui_review["Evidence matrix, unit prices,<br/>market ranges, review cards"]
+        ui_signoff["Sign off<br/>HUMAN CHECKPOINT 2"]
+        ui_follow["Follow-up questions<br/>(any currency)"]
+        ui_history["Run history sidebar"]
+    end
+
+    subgraph server["Server (FastAPI, src/pricing_agent/)"]
+        api["app.py<br/>HTTP routes"]
+        runsvc["runs.py RunService"]
+
+        subgraph propose["Step 1: propose competitors"]
+            main_p["Main agent (Hermes)"]
+            t_kb["search_knowledge_base"]
+            t_sw["search_web"]
+            t_pc["propose_competitors<br/>(proposal.py ranks)"]
+        end
+
+        subgraph check["Step 2: search and check, per competitor"]
+            main_c["Main agent (Hermes)"]
+            t_rp["read_page"]
+            reader["Page reader agent<br/>record_claim"]
+            t_ask["ask_founder"]
+            evals["Evaluator agents<br/>(delegate_task)"]
+            t_cs["check_support<br/>(evaluator.py)"]
+            t_rq["relay_question"]
+            xcheck["crosscheck.py<br/>cross-check, send back"]
+            labels["labels.py<br/>evidence labels"]
+        end
+
+        subgraph after["Step 3: after the run"]
+            ckpt["checkpoint.py<br/>review + sign-off"]
+            unit["unit_prices.py<br/>unit prices + ranges"]
+            cards["review_cards.py<br/>conflicting facts"]
+            cur["currency.py<br/>conversion"]
+            follow["followup.py<br/>price-checked answers"]
+        end
+
+        guard["limits.py RunBudget + llm_pace.py<br/>tool-call share, time limit, per-minute pace"]
+        prog["progress.py<br/>live events"]
+        fetch["fetching.py + pages.py<br/>fetch, clean, quote"]
+        usagem["usage.py<br/>usage per run"]
+        vlimit["visitor_limit.py<br/>runs per visitor (hosted demo)"]
+    end
+
+    db[("Postgres<br/>runs, sources, claims, progress,<br/>questions, rates, usage, run starts")]
+
+    subgraph ext["Free external services"]
+        llm["LLM chain:<br/>NVIDIA Nemotron → Groq → OpenRouter :free"]
+        search["Search: Tavily → keyless search"]
+        scrape["Pages: direct fetch → Scrapfly<br/>→ Wayback Machine"]
+        nli["NLI service (own small service,<br/>nli-deberta-v3-small)"]
+        fx["Frankfurter<br/>exchange rates"]
+        kb[("Knowledge base<br/>seed.json")]
+    end
+
+    %% founder and UI
+    founder <-->|uses| web
+    web -->|HTTP + live stream| api
+    api --> vlimit
+    api --> runsvc
+    ui_start --> ui_steps
+    runsvc -->|this browser's runs| ui_history
+
+    %% phase 1
+    runsvc -->|start| main_p
+    main_p --> t_kb --> kb
+    main_p --> t_sw --> search
+    main_p --> t_pc
+    t_pc -->|proposal| ui_confirm
+
+    %% phase 2
+    runsvc -->|confirm| main_c
+    main_c --> t_rp --> fetch --> scrape
+    t_rp --> reader
+    main_c --> t_ask -->|question| ui_answer
+    reader -->|claims| evals
+    evals --> t_cs --> nli
+    evals --> t_rq -->|question| ui_answer
+    t_cs --> xcheck
+    xcheck -->|second source| search
+    xcheck -->|second source| fetch
+    xcheck -->|send back| main_c
+    xcheck --> labels
+
+    %% phase 3
+    labels --> ckpt
+    ckpt --> unit
+    ckpt --> cards
+    unit --> cur --> fx
+    ckpt --> ui_review
+    ui_review --> ui_signoff
+    ckpt --> follow
+    follow --> ui_follow
+
+    %% cross-cutting
+    main_p -.-> llm
+    main_c -.-> llm
+    reader -.-> llm
+    evals -.-> llm
+    follow -.-> llm
+    guard -.->|wraps| main_c
+    guard -.->|wraps| evals
+    main_p -.->|tool steps| prog
+    main_c -.-> prog
+    evals -.-> prog
+    prog -.->|stream| ui_steps
+    runsvc --- db
+    prog --- db
+    ckpt --- db
+    guard -.->|counts calls, tokens| usagem
+    usagem --- db
+    vlimit --- db

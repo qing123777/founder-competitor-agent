@@ -13,16 +13,22 @@ import threading
 import time
 import uuid
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
+from contextlib import contextmanager
+from dataclasses import dataclass, field, replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+import httpx
 import psycopg
 import pytest
+import uvicorn
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from psycopg import sql
 
+from pricing_agent.llm_pace import LLMPace
+from pricing_agent.pages import MAX_QUOTE_SENTENCES
 from pricing_agent.settings import Settings
 
 
@@ -96,6 +102,80 @@ def tool_call(name: str, args: dict) -> dict:
     return {"id": "call_1", "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}
 
 
+_NUMBERED = re.compile(r"^\[(\d+)\] (.*)$", re.MULTILINE)
+_READER_PAGE = re.compile(r"Saved page from (\S+):\n\n(.*)", re.DOTALL)
+# Pages that page readers were shown, by address. Since #37 a page opened with read_page goes to a page
+# reader, not into the main agent's conversation; tests that still script the main agent to record a claim
+# from such a page cite its sentences from here. Emptied before each test, since tests reuse addresses.
+_read_by_readers: dict[str, str] = {}
+
+
+@pytest.fixture(autouse=True)
+def _forget_reader_pages() -> None:
+    _read_by_readers.clear()
+
+
+def _note_reader_page(body: dict) -> None:
+    for m in body.get("messages", []):
+        if m.get("role") == "user" and isinstance(m.get("content"), str):
+            if found := _READER_PAGE.search(m["content"]):
+                _read_by_readers[found.group(1)] = found.group(2)
+            return
+
+
+def _page_shown(body: dict, source_url: str | None) -> dict[int, str]:
+    """The numbered sentences of a page as the agent was shown it: the first page in its task, a page it
+    opened with read_page before #37, or a page a page reader was shown."""
+    _note_reader_page(body)
+    task, opened = "", dict(_read_by_readers)
+    for m in body.get("messages", []):
+        content = m.get("content")
+        if not isinstance(content, str):
+            continue
+        if m.get("role") == "user" and not task:
+            task = content
+        elif m.get("role") == "tool":
+            try:
+                result = json.loads(content)
+            except ValueError:
+                continue
+            if isinstance(result, dict) and "url" in result and "text" in result:
+                opened[result["url"]] = str(result["text"])
+    page = opened.get(source_url, task) if source_url else task
+    return {int(n): s for n, s in _NUMBERED.findall(page)}
+
+
+def _squash(text: str) -> str:
+    return re.sub(r"\s+", " ", text.replace("|", " ")).strip()
+
+
+def cite(body: dict, quote: str, source_url: str | None = None) -> list[int]:
+    """The sentence numbers a model reading the page would name for `quote`: the fewest sentences next to
+    each other that hold it. Fails the test when the page has no such sentences."""
+    shown = _page_shown(body, source_url)
+    want = _squash(quote)
+    for size in range(1, MAX_QUOTE_SENTENCES + 1):
+        for first in sorted(shown):
+            run = [shown.get(first + i) for i in range(size)]
+            if None not in run and want in _squash(" ".join(run)):  # type: ignore[arg-type]
+                return list(range(first, first + size))
+    raise AssertionError(f"No sentences on the page hold the quote {quote!r}")
+
+
+def cited(spec: dict, body: dict) -> dict:
+    """The model's reply with each record_claim written by sentence numbers, as the main agent sends it. A
+    script may write a claim's `quote` instead: the fake model then names the sentences of the page it was
+    shown that hold it. A quote no sentences hold fails the test: name wrong sentences with `sentences`."""
+    calls = []
+    for call in spec.get("tool_calls") or []:
+        args = json.loads(call["function"]["arguments"])
+        if call["function"]["name"] == "record_claim" and "quote" in args and "sentences" not in args:
+            args["sentences"] = cite(body, args.pop("quote"), args.get("source_url"))
+            call = {**call, "function": {**call["function"], "arguments": json.dumps(args)}}
+        calls.append(call)
+    return {**spec, "tool_calls": calls} if calls else spec
+
+
 def _has_tool_result(body: dict) -> bool:
     return any(m.get("role") == "tool" for m in body.get("messages", []))
 
@@ -105,7 +185,7 @@ def is_evaluator_request(body: dict) -> bool:
     return "Support check for claim_id" in str(body.get("messages", []))
 
 
-def record_claim_then_stop(**claim: str) -> Script:
+def record_claim_then_stop(**claim: object) -> Script:
     """A model that records one claim with the given fields, then ends its turn."""
 
     def script(body: dict) -> dict:
@@ -148,13 +228,105 @@ def follow_up_model(name: str, args: dict | None = None) -> Script:
     return script
 
 
-def main_and_evaluator(main: Script, evaluator: Script = evaluator_runs_the_support_check) -> Script:
-    """One fake model serves both agents, as in the app: each request goes to its sender's script."""
+def is_proposal_request(body: dict) -> bool:
+    """The main agent proposing competitors, before any price search; its task says so."""
+    return "Propose competitors" in str(body.get("messages", []))
+
+
+def is_page_reader_request(body: dict) -> bool:
+    """A page reader: the short conversation that reads one page the main agent opened with read_page."""
+    messages = body.get("messages", [])
+    first_user = next((str(m.get("content")) for m in messages if m.get("role") == "user"), "")
+    return first_user.startswith("Read this one page for the main agent")
+
+
+def reader_records_nothing(body: dict) -> dict:
+    return {"content": "Nothing more to look for."}
+
+
+def main_and_evaluator(
+    main: Script,
+    evaluator: Script = evaluator_runs_the_support_check,
+    proposal: Script | None = None,
+    reader: Script = reader_records_nothing,
+) -> Script:
+    """One fake model serves every agent, as in the app: each request goes to its sender's script."""
 
     def script(body: dict) -> dict:
-        return evaluator(body) if is_evaluator_request(body) else main(body)
+        if proposal is not None and is_proposal_request(body):
+            return proposal(body)
+        if is_evaluator_request(body):
+            return evaluator(body)
+        return reader(body) if is_page_reader_request(body) else main(body)
 
     return script
+
+
+def tool_turns(*turns: list[tuple[str, dict]]) -> Script:
+    """A main agent that makes each turn's tool calls together (Hermes may run them in parallel), one turn
+    after another, then ends its turn."""
+
+    def script(body: dict) -> dict:
+        messages = body.get("messages", [])
+        done = sum(1 for m in messages if m.get("role") == "assistant" and m.get("tool_calls"))
+        if done >= len(turns):
+            return {"content": "Done."}
+        calls = [
+            {
+                "id": f"call_{done}_{i}",
+                "type": "function",
+                "function": {"name": n, "arguments": json.dumps(a)},
+            }
+            for i, (n, a) in enumerate(turns[done])
+        ]
+        return {"tool_calls": calls}
+
+    return script
+
+
+# ---- knowledge base seeds ----
+
+KB_READ = "2026-11-20"
+KNOWLEDGE_SEED = Path(__file__).resolve().parents[1] / "data" / "knowledge_base" / "seed.json"
+
+
+def kb_company(
+    company_id: str, name: str, tags: list[str], *, what: str = "", site: str | None = None
+) -> dict:
+    """A knowledge base company with tags given as kind:value, every fact sourced from its pricing page."""
+    site = site or f"https://{company_id}.example"
+    pricing = f"{site}/pricing"
+
+    def item(key: str, field: str, value: str) -> dict:
+        return {key: field, "value": value, "source_url": pricing, "source_date": KB_READ, "quote": value}
+
+    facts = [item("field", "website", site + "/"), item("field", "pricing_page", pricing)]
+    if what:
+        facts.append(item("field", "what_it_does", what))
+    return {
+        "id": company_id,
+        "name": name,
+        "facts": facts,
+        "tags": [item("kind", *t.split(":", 1)) for t in tags],
+    }
+
+
+def ask_follow_up(client: TestClient, run_id: str, message: str, currency: str | None = None) -> dict:
+    """The founder asks a follow-up on a finished run, reading unit prices in `currency` (None: as the
+    pages show them)."""
+    res = client.post(f"/api/runs/{run_id}/followups", json={"message": message, "currency": currency})
+    assert res.status_code == 201, res.text
+    return res.json()
+
+
+def write_seed(tmp_path: Path, companies: list[dict]) -> Path:
+    seed = tmp_path / "seed.json"
+    seed.write_text(json.dumps({"datasets": [], "companies": companies}))
+    return seed
+
+
+RateLimit = Callable[[dict], float | None]
+"""Decides whether a chat request is answered with HTTP 429: the Retry-After seconds, or None to answer it."""
 
 
 @dataclass
@@ -163,6 +335,41 @@ class FakeLLM:
     script: Script
     requests: list[dict] = field(default_factory=list)
     fail_status: int | None = None
+    rate_limit: RateLimit | None = None
+    rate_limited: list[dict] = field(default_factory=list)  # the chat requests answered with 429
+
+
+def per_window_quota(requests: int, seconds: float) -> RateLimit:
+    """A free provider's per-minute limit: at most `requests` chat requests in any `seconds`, else 429."""
+    answered: list[float] = []
+    lock = threading.Lock()
+
+    def limit(body: dict) -> float | None:
+        with lock:
+            now = time.monotonic()
+            answered[:] = [t for t in answered if t > now - seconds]
+            if len(answered) >= requests:
+                return answered[0] + seconds - now
+            answered.append(now)
+            return None
+
+    return limit
+
+
+def first_requests_limited(count: int, retry_after: float, which: Callable[[dict], bool]) -> RateLimit:
+    """HTTP 429 for the first `count` chat requests that `which` picks, as when another client of the same
+    account used up the minute."""
+    left = [count]
+    lock = threading.Lock()
+
+    def limit(body: dict) -> float | None:
+        with lock:
+            if which(body) and left[0] > 0:
+                left[0] -= 1
+                return retry_after
+            return None
+
+    return limit
 
 
 def _handler_for(llm: FakeLLM) -> type[BaseHTTPRequestHandler]:
@@ -187,16 +394,23 @@ def _handler_for(llm: FakeLLM) -> type[BaseHTTPRequestHandler]:
             if "messages" not in body:  # Hermes probes the endpoint first; not a chat request
                 self._send("application/json", b"{}")
                 return
-            llm.requests.append(body)
-            if llm.fail_status:  # a provider that is down or out of quota
-                self.send_response(llm.fail_status)
+            retry_after = llm.rate_limit(body) if llm.rate_limit else None
+            if retry_after is not None:
+                llm.rate_limited.append(body)
+            else:
+                llm.requests.append(body)
+                _note_reader_page(body)
+            if llm.fail_status or retry_after is not None:  # a provider that is down or out of quota
+                self.send_response(llm.fail_status or 429)
                 payload = json.dumps({"error": {"message": "quota exceeded", "type": "rate_limit"}}).encode()
                 self.send_header("Content-Type", "application/json")
+                if retry_after is not None:
+                    self.send_header("Retry-After", str(max(1, round(retry_after))))
                 self.send_header("Content-Length", str(len(payload)))
                 self.end_headers()
                 self.wfile.write(payload)
                 return
-            spec = llm.script(body)
+            spec = cited(llm.script(body), body)
             msg: dict = {"role": "assistant", "content": spec.get("content")}
             finish = "stop"
             if spec.get("tool_calls"):
@@ -212,14 +426,14 @@ def _handler_for(llm: FakeLLM) -> type[BaseHTTPRequestHandler]:
                         "id": "c",
                         "object": "chat.completion.chunk",
                         "created": 1,
-                        "model": "fake-model",
+                        "model": body.get("model", "fake-model"),
                         "choices": [{"index": 0, "delta": delta, "finish_reason": None}],
                     },
                     {
                         "id": "c",
                         "object": "chat.completion.chunk",
                         "created": 1,
-                        "model": "fake-model",
+                        "model": body.get("model", "fake-model"),
                         "choices": [{"index": 0, "delta": {}, "finish_reason": finish}],
                         "usage": usage,
                     },
@@ -234,7 +448,7 @@ def _handler_for(llm: FakeLLM) -> type[BaseHTTPRequestHandler]:
                             "id": "c",
                             "object": "chat.completion",
                             "created": 1,
-                            "model": "fake-model",
+                            "model": body.get("model", "fake-model"),
                             "choices": [{"index": 0, "message": msg, "finish_reason": finish}],
                             "usage": usage,
                         }
@@ -311,12 +525,19 @@ class FakeNLI:
     entailment: Callable[[str, str], float] = lambda premise, hypothesis: 0.97
     before_answer: Callable[[], None] = lambda: None
     requests: list[dict] = field(default_factory=list)
+    wakes: int = 0  # GET requests: the app waking the NLI service before it needs it
 
 
 def _nli_handler_for(nli: FakeNLI) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args: object) -> None:
             pass
+
+        def do_GET(self) -> None:
+            nli.wakes += 1
+            self.send_response(200)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
 
         def do_POST(self) -> None:
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
@@ -362,6 +583,8 @@ def settings(
         fetch_fixture_dir=pages.root,
         hermes_home=tmp_path / "hermes",
         nli_url=fake_nli.url,
+        # Fake providers have no per-minute limit; tests that pace requests set their own (test_llm_pace.py).
+        llm_pace=LLMPace(requests_per_window=10_000),
     )
 
 
@@ -385,9 +608,70 @@ def start_run(client: TestClient, url: str = "https://fernly.example/pricing") -
     return client.get(f"/api/runs/{run_id}").json()
 
 
+def propose(client: TestClient, description: str = "AI support agent for SaaS") -> dict:
+    """Start a run from a description alone, wait for the main agent's competitor proposal, return the run."""
+    res = client.post("/api/runs", json={"product_description": description})
+    assert res.status_code == 201, res.text
+    run_id = res.json()["id"]
+    wait_for(lambda: client.get(f"/api/runs/{run_id}").json()["status"] != "proposing")
+    return client.get(f"/api/runs/{run_id}").json()
+
+
+def confirm(client: TestClient, run_id: str, competitors: list[dict]) -> dict:
+    """Confirm the competitor list, wait for the price search to end, and return the run."""
+    res = client.post(f"/api/runs/{run_id}/competitors", json={"competitors": competitors})
+    assert res.status_code == 200, res.text
+    wait_for(lambda: client.get(f"/api/runs/{run_id}").json()["status"] != "running")
+    return client.get(f"/api/runs/{run_id}").json()
+
+
+def read_progress(
+    client: httpx.Client, run_id: str, last_event_id: int | None = None, stop_after: int | None = None
+) -> tuple[list[dict], dict | None]:
+    """Read a run's progress stream to its end, or until `stop_after` progress events. Returns the progress
+    events and the end event (None when it stopped first). Only a real server (`serve`) streams a run still
+    going: the test client buffers a stream until it ends."""
+    headers = {"Last-Event-ID": str(last_event_id)} if last_event_id is not None else {}
+    events: list[dict] = []
+    end = None
+    with client.stream("GET", f"/api/runs/{run_id}/progress", headers=headers, timeout=30) as res:
+        assert res.status_code == 200
+        kind, data = "message", ""
+        for line in res.iter_lines():
+            if line.startswith("event:"):
+                kind = line.removeprefix("event:").strip()
+            elif line.startswith("data:"):
+                data += line.removeprefix("data:").strip()
+            elif not line and data:
+                if kind == "progress":
+                    events.append(json.loads(data))
+                    if len(events) == stop_after:
+                        break
+                elif kind == "end":
+                    end = json.loads(data)
+                kind, data = "message", ""
+    return events, end
+
+
+@contextmanager
+def serve(app: FastAPI) -> Iterator[str]:
+    """The app on a real port, for a browser or a stream read while the run goes on. Yields its base URL."""
+    port = _free_port()
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    try:
+        wait_for(lambda: server.started, timeout=10)
+        yield f"http://127.0.0.1:{port}"
+    finally:
+        server.should_exit = True
+        thread.join(timeout=10)
+
+
 # ---- the standard example: one competitor's pricing page and a model that reads it ----
 
 PRICING_URL = "https://fernly.example/pricing"
+FAQ_URL = "https://fernly.example/faq"  # a second official page
 PRICING_HTML = """<html><body><h1>Pricing</h1>
 <div class="plan"><h2>Pro</h2><p>$49 per seat / month, billed monthly</p></div>
 </body></html>"""
@@ -475,6 +759,18 @@ def _web_handler(web: FakeWeb) -> type[BaseHTTPRequestHandler]:
             self._serve("POST")
 
     return Handler
+
+
+def with_fake_tavily(settings: Settings, web: FakeWeb, hits: list[dict] | None = None) -> Settings:
+    """Settings whose web search is a fake Tavily on `web`, answering `hits` (Tavily's result format: title,
+    url, content). Without hits it answers nothing until `tavily_answers` sets them."""
+    if hits is not None:
+        tavily_answers(web, hits)
+    return replace(settings, tavily_api_key="tvly-test-key", tavily_url=web.base_url + "/search")
+
+
+def tavily_answers(web: FakeWeb, hits: list[dict]) -> None:
+    web.add("/search", json.dumps({"results": hits}), content_type="application/json")
 
 
 @pytest.fixture

@@ -12,11 +12,14 @@ import uuid
 from typing import Any
 from urllib.parse import urlparse
 
-from pricing_agent import followup, no_price
+from pricing_agent import followup, no_price, usage
+from pricing_agent.currency import CURRENCIES, Rates, convert
 from pricing_agent.db import Database
 from pricing_agent.provider_records import record_switches
 from pricing_agent.providers import LLMConfig
+from pricing_agent.review_cards import card_claims, cards
 from pricing_agent.runs import RunService
+from pricing_agent.unit_prices import unit_prices, worked_out_amounts
 
 log = logging.getLogger(__name__)
 
@@ -58,6 +61,14 @@ class RunNotFinished(Exception):
     pass
 
 
+class SignedOff(Exception):
+    """The founder signed off: review card answers can no longer change."""
+
+
+class NoSuchAnswer(Exception):
+    """The card or the source is not part of this run."""
+
+
 class CheckpointService:
     def __init__(
         self,
@@ -66,16 +77,19 @@ class CheckpointService:
         llm: LLMConfig,
         hermes_home: str,
         llm_fallbacks: tuple[LLMConfig, ...] = (),
+        rates: Rates | None = None,
     ) -> None:
         self.db = db
         self.runs = runs
         self.llm = llm
         self.hermes_home = hermes_home
         self.llm_fallbacks = llm_fallbacks
+        self.rates = rates or Rates(db, None)
 
     def init_schema(self) -> None:
         with self.db.connect() as conn:
             conn.execute(SCHEMA)
+        self.rates.init_schema()
 
     def _finished_run(self, session_id: str, run_id: str) -> dict[str, Any]:
         run = self.runs.get(session_id=session_id, run_id=run_id)
@@ -85,9 +99,14 @@ class CheckpointService:
             raise RunNotFinished
         return run
 
-    def review(self, *, session_id: str, run_id: str) -> dict[str, Any]:
-        if self.runs.get(session_id=session_id, run_id=run_id) is None:
+    def review(self, *, session_id: str, run_id: str, currency: str | None = None) -> dict[str, Any]:
+        """The run's review. With `currency`, unit prices and ranges are converted into it (the evidence
+        matrix never is); an unknown currency raises `UnknownCurrency`."""
+        run = self.runs.get(session_id=session_id, run_id=run_id)
+        if run is None:
             raise NotFound
+        shown = self._in_currency(run_id, unit_prices(run["claims"]), currency)
+        offered = self.rates.url is not None
         with self.db.connect() as conn:
             checkpoint = conn.execute(
                 "SELECT decision, reviewed_at FROM checkpoints WHERE run_id = %s", (run_id,)
@@ -100,7 +119,42 @@ class CheckpointService:
         return {
             "checkpoint": _checkpoint_out(checkpoint) if checkpoint else None,
             "followups": [_followup_out(r) for r in rows],
+            "unit_prices": shown["unit_prices"],
+            "ranges": shown["ranges"],
+            # The chosen currency with its rates, their day and their source; None: as the pages show them.
+            "currency": shown["currency"],
+            "currencies": list(CURRENCIES) if offered else [],
+            # The founder's answer on each card: a source id, or None to leave it in doubt.
+            "cards": cards(run["claims"]),
         }
+
+    def _in_currency(self, run_id: str, groups: list[dict[str, Any]], currency: str | None) -> dict[str, Any]:
+        """`currency.convert` with the run's rates; an unknown currency raises `UnknownCurrency`."""
+        # Conversion switched off (RATES_URL=off) is a choice, not a failure: no currency is offered.
+        if self.rates.url is None:
+            currency = None
+        # Rates only when there is something to convert: no known unit price, no call to the service.
+        figures = any(not p["unknown"] for group in groups for p in group["prices"])
+        return convert(groups, currency, self.rates.for_run(run_id) if currency and figures else None)
+
+    def answer_card(self, *, session_id: str, run_id: str, card_id: str, source_id: int | None) -> dict:
+        """Save the founder's answer on one review card; answering again replaces it. Refused once the
+        founder signed off, so the decision record keeps the answers it was signed with."""
+        run = self._finished_run(session_id, run_id)
+        found = card_claims(run["claims"], card_id)
+        if found is None or (source_id is not None and source_id not in found.source_ids):
+            raise NoSuchAnswer
+        claim_ids = found.claim_ids
+        with self.db.connect() as conn:
+            if conn.execute("SELECT 1 FROM checkpoints WHERE run_id = %s", (run_id,)).fetchone():
+                raise SignedOff
+            conn.execute(
+                "UPDATE claims SET founder_pick = %s WHERE run_id = %s AND id = ANY(%s)",
+                (source_id, run_id, claim_ids),
+            )
+        run = self.runs.get(session_id=session_id, run_id=run_id)
+        assert run is not None
+        return next(c for c in cards(run["claims"]) if c["id"] == card_id)
 
     def check_in(self, *, session_id: str, run_id: str, decision: str | None) -> dict[str, Any]:
         """The founder pressed "I've reviewed this" (no decision) or typed one. The latest one counts."""
@@ -116,9 +170,15 @@ class CheckpointService:
         assert row is not None
         return _checkpoint_out(row)
 
-    def ask(self, *, session_id: str, run_id: str, message: str) -> dict[str, Any]:
+    def ask(
+        self, *, session_id: str, run_id: str, message: str, currency: str | None = None
+    ) -> dict[str, Any]:
+        """Answer a follow-up from the run's evidence. `currency` is the one the founder reads unit prices in:
+        the model is shown them converted, and quoting one is quoting the evidence (bug #38). An unknown
+        currency raises `UnknownCurrency`."""
         run = self._finished_run(session_id, run_id)
         claims = run["claims"]
+        unit_price_groups = unit_prices(claims)
         all_citations: list[int] = [int(c["citation"]) for c in claims]
         new_run_id: str | None = None
         citations: list[int] = []
@@ -126,16 +186,20 @@ class CheckpointService:
         if no_price.asks_for_own_price(message):
             kind, answer, citations = "no_price", no_price.POINTER_TO_EVIDENCE, all_citations
         else:
+            shown = self._in_currency(run_id, unit_price_groups, currency)
             history = self.review(session_id=session_id, run_id=run_id)["followups"]
-            prompt = followup.evidence_prompt(run["product_description"], claims, history, message)
-            choice, text = followup.choose(
-                llm=self.llm,
-                fallbacks=self.llm_fallbacks,
-                hermes_home=self.hermes_home,
-                prompt=prompt,
-                # Stored with the run the follow-up belongs to, next to the run's own switches.
-                on_switch=lambda switch: record_switches(self.db, run_id, (switch,)),
+            prompt = followup.evidence_prompt(
+                run["product_description"], claims, history, message, shown["unit_prices"]
             )
+            with usage.counting(usage.RunUsage(self.db, run_id)):  # a follow-up's calls count to its run
+                choice, text = followup.choose(
+                    llm=self.llm,
+                    fallbacks=self.llm_fallbacks,
+                    hermes_home=self.hermes_home,
+                    prompt=prompt,
+                    # Stored with the run the follow-up belongs to, next to the run's own switches.
+                    on_switch=lambda switch: record_switches(self.db, run_id, (switch,)),
+                )
             if choice.tool == "off_topic":
                 kind, answer = "off_topic", OFF_TOPIC_REPLY
             elif choice.tool == "start_new_search":
@@ -157,7 +221,11 @@ class CheckpointService:
                 asked_ids = {_as_int(a) for a in (asked if isinstance(asked, list) else [asked])}
                 citations = [c for c in all_citations if c in asked_ids]
             evidence = [f"{c['value_text']} {c.get('quote', '')}" for c in claims]
-            if no_price.suggests_a_price(answer, evidence):
+            evidence += worked_out_amounts(unit_price_groups)
+            # Figures converted into the founder's currency count only when quoted in it (bug #38).
+            target = shown["currency"]["code"] if shown["currency"] and shown["currency"]["rates"] else None
+            converted = (target, worked_out_amounts(shown["unit_prices"])) if target else None
+            if no_price.suggests_a_price(answer, evidence, converted):
                 log.warning("follow-up reply suggested a price and was replaced: %r", answer)
                 kind, answer = "no_price", no_price.POINTER_TO_EVIDENCE
                 citations = all_citations
