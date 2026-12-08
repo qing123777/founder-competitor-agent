@@ -95,6 +95,15 @@ The NLI service (`nli_server.py`) reads its own: `NLI_API_KEY`, `HOST` (default 
 
 The two agent avatars on the run page are our own inline SVG, drawn in code.
 
+## Datasets
+
+| Dataset | Licence | Use |
+|---|---|---|
+| [DeepNLP/AI-Agent-Marketplace-Index](https://huggingface.co/datasets/DeepNLP/AI-Agent-Marketplace-Index) (revision `1841a45c`) | MIT | Names and websites to pick the company directory's candidates (`data/knowledge_base/seed.json`) |
+| [DeepNLP/ai-agent-directory](https://huggingface.co/datasets/DeepNLP/ai-agent-directory) (revision `7d4b772b`) | MIT | Checked; no rows used yet |
+
+The directory's facts were drafted with an AI build tool and checked by code against each company's official page. No price comes from a dataset.
+
 ## AI tools used to build the project
 
 | Tool | Plan | Use |
