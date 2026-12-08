@@ -33,6 +33,12 @@ PROPOSE_TOOL_SCHEMA: dict[str, Any] = {
     "parameters": {
         "type": "object",
         "properties": {
+            "ai_agent": {
+                "type": "boolean",
+                "description": "Whether the founder's product is an AI agent: an AI model does work for its "
+                "users (answers, writes, books, calls). False means it is outside this service, and no "
+                "competitor is proposed.",
+            },
             "product_tags": {
                 "type": "array",
                 "description": "The founder's product as kind:value tags (kinds: does, customer, "
@@ -57,7 +63,7 @@ PROPOSE_TOOL_SCHEMA: dict[str, Any] = {
                 },
             },
         },
-        "required": ["product_tags", "competitors"],
+        "required": ["ai_agent", "product_tags", "competitors"],
     },
 }
 

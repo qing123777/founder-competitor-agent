@@ -459,6 +459,39 @@ def test_the_directory_match_is_judged_on_the_whole_directory_not_on_what_the_mo
     assert proposal["note"] is None, "Quillnote is in the directory, though the model never named it"
 
 
+def test_a_product_that_is_not_an_ai_agent_is_told_plainly_it_is_outside_the_agents_scope(
+    seeded: Settings, fake_llm: FakeLLM
+) -> None:
+    """The owner's decision (2026-12-08, after #46): for a bakery the agent does not hunt for competitors; it
+    says the product is outside what it covers. Any candidate it names anyway is dropped."""
+    fake_llm.script = tool_turns(
+        [
+            (
+                "propose_competitors",
+                {
+                    "ai_agent": False,
+                    "product_tags": ["does:sourdough bread subscriptions"],
+                    "competitors": [{"kb_id": "tidio"}],
+                },
+            )
+        ],
+    )
+    with TestClient(create_app(seeded)) as client:
+        run = propose(
+            client, "A bakery in Lyon selling sourdough bread subscriptions, priced per monthly box"
+        )
+
+    told = json.dumps(fake_llm.requests[0]["messages"])
+    assert "AI agent products only" in told
+    assert "ai_agent" in json.dumps(fake_llm.requests[0]["tools"])
+    proposal = run["proposal"]
+    assert proposal["competitors"] == []
+    assert proposal["note"] == (
+        "This is outside what I cover: I compare the prices of AI agent products, and yours does not look "
+        "like one. If an AI does the work in your product, say so in your description and start a new run."
+    )
+
+
 def test_a_product_read_with_no_does_tag_gets_the_plain_no_match_message(
     seeded: Settings, fake_llm: FakeLLM
 ) -> None:

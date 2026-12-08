@@ -192,6 +192,9 @@ READER_PROMPT = _EXTRACTING + _NOT_YOURS
 
 PROPOSAL_TASK = "Propose competitors for this product."
 PROPOSAL_PROMPT = (
+    "This service covers AI agent products only: products in which an AI model does work for its users. "
+    "If the founder's product is not one, do not search: call propose_competitors at once with ai_agent "
+    "false, its tags and no candidates. "
     "Before any price search, you propose the founder's closest competitors. First read the knowledge base "
     "of AI agent companies with search_knowledge_base, then use search_web to find competitors it lacks. "
     "Several calls in one turn run at the same time. Then call propose_competitors once: the product's tags "

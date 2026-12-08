@@ -70,6 +70,10 @@ log = logging.getLogger(__name__)
 COMPETITOR_QUESTION = "Are these the competitors to compare? Confirm them, or remove, add or replace some."
 NO_SEARCH = "No web search provider is configured"
 NO_PROPOSAL = "No competitors could be proposed. Add the ones you want compared."
+OUTSIDE_SCOPE = (
+    "This is outside what I cover: I compare the prices of AI agent products, and yours does not look like "
+    "one. If an AI does the work in your product, say so in your description and start a new run."
+)
 NO_DIRECTORY_MATCH = "Our company directory has no company like yours."
 WEB_ONLY = f"{NO_DIRECTORY_MATCH} These were found by web search only: check them before you confirm."
 NONE_LIKE_IT = f"{NO_DIRECTORY_MATCH} Add the competitors you want compared."
@@ -224,7 +228,8 @@ class RunService:
 
     def _propose_counted(self, run_id: str, description: str) -> None:
         budget = RunBudget(self.limits)
-        proposed: list[tuple[list[tuple[str, str]], list[Candidate]]] = []
+        # The product's tags, the ranked candidates, and whether the product is an AI agent.
+        proposed: list[tuple[list[tuple[str, str]], list[Candidate], bool]] = []
         note = None
         kb_rows: list[dict[str, Any]] = []
         try:
@@ -247,10 +252,13 @@ class RunService:
 
             def propose(args: dict[str, Any]) -> int:
                 product_tags = parse_tags(args.get("product_tags"))
+                ai_agent = (
+                    args.get("ai_agent") is not False
+                )  # outside the service only when the model says so
                 with searched_lock:
                     hosts = set(searched)
-                ranked = rank(product_tags, args.get("competitors") or [], kb_rows, hosts)
-                proposed.append((product_tags, ranked))
+                ranked = rank(product_tags, args.get("competitors") or [], kb_rows, hosts) if ai_agent else []
+                proposed.append((product_tags, ranked, ai_agent))
                 return len(ranked)
 
             failure = find_competitors(
@@ -270,9 +278,11 @@ class RunService:
                 log.warning("run %s: the competitor proposal failed: %s", run_id, failure)
         except Exception:  # the founder can still add competitors by hand
             log.exception("run %s: the competitor proposal failed", run_id)
-        product_tags, ranked = proposed[0] if proposed else ([], [])
+        product_tags, ranked, ai_agent = proposed[0] if proposed else ([], [], True)
         if not proposed:
             note = NO_PROPOSAL  # the agent never proposed: no reading of the product to judge by
+        elif not ai_agent:
+            note = OUTSIDE_SCOPE
         elif not directory_has_match(product_tags, kb_rows):  # also when the product has no "does" tag
             note = WEB_ONLY if ranked else NONE_LIKE_IT
         elif not ranked:
