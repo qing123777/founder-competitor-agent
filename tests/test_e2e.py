@@ -253,7 +253,8 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     expect(page.get_by_role("region", name="Evidence matrix")).to_have_count(0)
     history.get_by_role("button", name=re.compile("^An AI support agent for SaaS")).click()
     expect(page.get_by_role("region", name="Evidence matrix")).to_be_visible()
-    expect(page.get_by_text("Price per resolved ticket, not per seat.")).to_be_visible()
+    reopened_card = page.get_by_role("listitem", name=re.compile("^Review card: Fernly"))
+    expect(reopened_card.get_by_role("radio", name=re.compile("2,500 conversations"))).to_be_checked()
 
 
 def test_founder_sees_the_main_agent_s_steps_and_a_timer_while_it_proposes_competitors(
