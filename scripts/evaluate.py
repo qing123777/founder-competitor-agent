@@ -32,9 +32,7 @@ def _print_human(report: dict[str, Any]) -> None:
             f"recall {_percent(row['recall'])}  F1 {_percent(row['f1'])}  n={row['support']}"
         )
     print(f"Macro-F1: {_percent(report['macro_f1'])}")
-    retrieval = ", ".join(
-        f"R@{k} {_percent(value)}" for k, value in report["retrieval_recall_at"].items()
-    )
+    retrieval = ", ".join(f"R@{k} {_percent(value)}" for k, value in report["retrieval_recall_at"].items())
     print(f"Retrieval: {retrieval or 'no scored cases'}")
     citations = report["citations"]
     print(
@@ -78,4 +76,3 @@ def main(argv: Sequence[str] | None = None) -> None:
 
 if __name__ == "__main__":
     main()
-

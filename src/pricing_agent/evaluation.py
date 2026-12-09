@@ -303,4 +303,3 @@ def run_cases(
 ) -> dict[str, Any]:
     """Execute every case through an adapter, then score the complete result."""
     return score(gold, adapter.run(gold), recall_at=recall_at)
-

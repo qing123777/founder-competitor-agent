@@ -117,8 +117,7 @@ def test_rejects_missing_predictions_instead_of_silently_improving_the_score() -
 def test_load_cases_validates_duplicate_ids_and_known_labels(tmp_path) -> None:
     duplicate = tmp_path / "gold.jsonl"
     duplicate.write_text(
-        '{"id":"same","expected_label":"verified"}\n'
-        '{"id":"same","expected_label":"not-a-label"}\n',
+        '{"id":"same","expected_label":"verified"}\n{"id":"same","expected_label":"not-a-label"}\n',
         encoding="utf-8",
     )
 
@@ -128,9 +127,7 @@ def test_load_cases_validates_duplicate_ids_and_known_labels(tmp_path) -> None:
 
 def test_a_real_saved_page_must_name_the_team_member_who_confirmed_it() -> None:
     with pytest.raises(ValueError, match="confirmed_by"):
-        GoldenCase.from_dict(
-            {"id": "real", "expected_label": "verified", "page_kind": "real_saved_page"}
-        )
+        GoldenCase.from_dict({"id": "real", "expected_label": "verified", "page_kind": "real_saved_page"})
 
 
 def test_checked_in_trap_suite_runs_offline_through_the_recorded_adapter(capsys) -> None:
@@ -156,4 +153,3 @@ def test_checked_in_trap_suite_runs_offline_through_the_recorded_adapter(capsys)
     assert "Cases: 5" in output
     assert "verified" in output
     assert "Evaluator traps: 2/2 caught" in output
-

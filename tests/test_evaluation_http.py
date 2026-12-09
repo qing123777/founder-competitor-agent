@@ -67,9 +67,7 @@ def _api(*, rate_limited: bool = False) -> Iterator[tuple[HttpRunAPI, dict[str, 
                         "unit_prices": [
                             {
                                 "unit": "seat",
-                                "prices": [
-                                    {"company": "Fernly", "plan": "Pro", "low": "49", "high": "49"}
-                                ],
+                                "prices": [{"company": "Fernly", "plan": "Pro", "low": "49", "high": "49"}],
                             }
                         ]
                     },
