@@ -132,14 +132,16 @@ def prediction_from_run(
     case: GoldenCase, run: Mapping[str, object], review: Mapping[str, object] | None = None
 ) -> Prediction:
     """Translate one completed public run into the claim-level golden-set contract."""
-    claims = [claim for claim in run.get("claims", []) if isinstance(claim, dict)]
-    retrieved = tuple(
-        dict.fromkeys(
-            str(source.get("url"))
-            for claim in claims
-            if isinstance((source := claim.get("source")), dict) and source.get("url")
-        )
+    raw_claims = run.get("claims")
+    claims = (
+        [claim for claim in raw_claims if isinstance(claim, dict)] if isinstance(raw_claims, list) else []
     )
+    source_urls: list[str] = []
+    for claim in claims:
+        raw_source = claim.get("source")
+        if isinstance(raw_source, dict) and raw_source.get("url"):
+            source_urls.append(str(raw_source["url"]))
+    retrieved = tuple(dict.fromkeys(source_urls))
     matches = [claim for claim in claims if _matches(case, claim)]
     if not matches:
         return Prediction(id=case.id, predicted_label="unknown", retrieved_source_ids=retrieved)
@@ -149,7 +151,8 @@ def prediction_from_run(
             "company/plan/kind/inclusion selector"
         )
     claim = matches[0]
-    source = claim.get("source") if isinstance(claim.get("source"), dict) else {}
+    raw_source = claim.get("source")
+    source: Mapping[str, object] = raw_source if isinstance(raw_source, dict) else {}
     source_url = str(source.get("url") or "")
     label = str(claim.get("label") or "unknown")
     if label not in {"verified", "company-claimed", "outdated", "conflicting", "unknown"}:

@@ -36,7 +36,7 @@ def _api(*, rate_limited: bool = False) -> Iterator[tuple[HttpRunAPI, dict[str, 
     state = {"posts": 0, "gets": 0}
 
     class Handler(BaseHTTPRequestHandler):
-        def log_message(self, _format: str, *_args: object) -> None:
+        def log_message(self, format: str, *args: object) -> None:
             pass
 
         def _reply(self, status: int, body: dict) -> None:

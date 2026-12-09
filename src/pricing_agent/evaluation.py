@@ -194,7 +194,7 @@ def load_cases[T](path: Path, parse: Callable[[Mapping[str, object]], T]) -> lis
     return out
 
 
-def _ratio(numerator: int, denominator: int) -> float:
+def _ratio(numerator: int | float, denominator: int | float) -> float:
     return numerator / denominator if denominator else 0.0
 
 
