@@ -112,6 +112,20 @@ describe("RunHistory", () => {
     }
   });
 
+  it("shows an out-of-scope proposal as ended, with no action waiting (#49)", async () => {
+    const outside: RunSummary = {
+      ...RUNS[0],
+      id: "r3",
+      status: "awaiting_confirmation",
+      outside_scope: true,
+    };
+    render(<RunHistory currentId="r3" onOpen={() => {}} api={fakeApi([outside])} />);
+
+    const row = await screen.findByRole("button", { name: /Voice agent/ });
+    expect(row.textContent).toContain("Outside scope");
+    expect(row.textContent).not.toContain("Waiting for you");
+  });
+
   it("stops checking once no run goes on by itself", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {

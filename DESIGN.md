@@ -1,18 +1,18 @@
 # Design
 
-Status: approved by the owner, 2026-11-23 (checkpoint variant C and the cobalt palette picked on branch `prototype-checkpoint`). Mode: Operate (an app the founder
+Status: approved by the owner, 2026-11-23; final sign-off removed and competitor confirmation established as the checkpoint on 2026-12-10. Mode: Operate (an app the founder
 works in). Source of truth for values: `web/src/styles.css`. Screenshots: `docs/design/preview/`.
 
 ## Direction
 
 A near-white page and dark ink, like a printed evidence file, with one cobalt accent for what the founder acts
-on: buttons, links, the current step, the selected competitor, a claim handed to the evaluator agent, and the open
-checkpoint. Other colour appears only where it means something: amber for a conflict, a yellow highlighter on
+on: buttons, links, the current step, the selected competitor, and a claim handed to the evaluator agent.
+Other colour appears only where it means something: amber for a conflict, a yellow highlighter on
 the quoted text, red for an error. Every value carries a bracketed citation number set in mono, which is the
 product's signature: you can always see where a number came from.
 
-The open human checkpoint is the one solid cobalt panel in the app, so it cannot be missed in use or in the
-demo video.
+The competitor proposal is the human checkpoint. Its confirmation action and editable list must be obvious
+in use and in the demo video.
 
 ## Colour
 
@@ -23,7 +23,7 @@ Neutrals carry a faint blue cast (hue 262, chroma 0.002-0.03) so they sit with t
 | `--background` | `oklch(0.995 0.002 262)` | Page ground |
 | `--foreground` | `oklch(0.21 0.02 262)` | Body text |
 | `--ink-strong` | `oklch(0.17 0.03 262)` | Headings, values, shared tags, `verified` |
-| `--brand` | `oklch(0.49 0.2 262)` cobalt | Primary buttons, focus ring, current step, the open checkpoint, the wordmark |
+| `--brand` | `oklch(0.49 0.2 262)` cobalt | Primary buttons, focus ring, current step, the wordmark |
 | `--brand-ink` / `--brand-soft` | `oklch(0.42 0.18 262)` / `oklch(0.965 0.02 262)` | Links and selected text; selected rows |
 | `--primary` / `--ring` | `var(--brand)` | shadcn primary (buttons) and focus |
 | `--muted` / `--secondary` | `oklch(0.975 0.006 262)` / `oklch(0.962 0.008 262)` | Row headers, saved page, quiet fills |
@@ -50,7 +50,7 @@ text; links are cobalt ink with a soft underline.
 - Content width up to 1440 px with 16 / 32 / 48 px gutters; prose capped at 52-70ch. Body text 15 px.
 - Radius: 4 px labels and tags (stamp-like), 6 px controls, 8 px panels, 12 px the composer.
 - Hairline borders carry structure. Shadows only on things that float: the composer, the side panel, pop-ups,
-  the open checkpoint, fact slips on the run's pipeline stage.
+  and fact slips on the run's pipeline stage.
 
 ## The five labels
 
@@ -121,7 +121,9 @@ the evaluator agent with round glasses and a flat mouth).
 2. **Competitors (#11)**: concentric overlap map on the left (you in the centre, rings for 3 / 2 / 1-or-0
    shared tags, web-search-only companies drawn dashed) linked to an overlap table on the right (shared tags
    outlined in ink with a check, others grey); replace and remove per row, add by name and pricing page,
-   one "Confirm competitors" button.
+   one "Confirm competitors" button. Code keeps up to 8 ranked candidates but initially shows 3. "Show more
+   candidates" reveals the stored alternatives without another search; choosing one adds it when there is
+   room or replaces the selected competitor, and no more than 3 can be confirmed.
    While the main agent proposes (#32, variant B on branch `prototype-currency-progress`): a growing step
    list with an elapsed timer in mono on top; each tool call is one plain line, the current one with a cobalt
    spinner, a finished one with a check and its time since the start, a failed one with a muted cross.
@@ -162,9 +164,9 @@ the evaluator agent with round glasses and a flat mouth).
    found" (mono) per row, hidden while filtered. Header row and row names stick inside a frame 80% of the
    window high. Below 768 px, one card per competitor. Legend under it; cites open the citation panel.
 5. **Your review (#14)**: at the end of a run the market price range and unit prices come first (the number
-   the founder came for, owner's decision 2026-12-06), then the matrix, then the review cards and follow-up
-   questions (answers as safe markdown, each [n] a cite button) on the left and the checkpoint in a side
-   column that stays in view (after the cards on a phone, so nobody signs off before seeing the evidence).
+   the founder came for, owner's decision 2026-12-06), then the matrix, then editable review cards and
+   follow-up questions (answers as safe markdown, each [n] a cite button). Competitor confirmation earlier
+   in the workflow is the human checkpoint; this screen has no final sign-off section.
    A follow-up (#42, variant A: check first, then type out): the server writes the whole answer and runs the
    no-price check before sending anything, so while it does the question joins the list with a "Writing and
    checking the answer…" row and three bouncing cobalt dots. The checked answer is then typed out word by
@@ -173,9 +175,6 @@ the evaluator agent with round glasses and a flat mouth).
    small grey "Checked: no price advice" tag (none on the no-price pointer that replaced an answer).
    Answers loaded with the run, and every answer under reduced motion, show at once. Screen readers hear the
    wait, then the whole answer once from a status line; the growing text is hidden from them.
-   Open: a cobalt panel with three steps (check the matrix, write a decision, sign off) and one white
-   "I've reviewed this" button, which saves the decision if one is typed. Signed off: a white receipt with a
-   "SIGNED OFF" stamp, the time and the decision.
 
 Beside every run screen, the **run history (#33)**: a left sidebar like a chat app's conversation list
 (variant A on branch `prototype-33-history`, picked by the owner on 2026-12-04). "New run" on top, then
@@ -192,4 +191,4 @@ runs", "New run") that the browser remembers (owner's decision 2026-12-06). Belo
   motion.
 - A price suggestion, score or recommendation anywhere.
 - A label shown by colour alone.
-- A second solid cobalt panel: that look belongs to the checkpoint.
+- Large solid cobalt panels used as decoration.

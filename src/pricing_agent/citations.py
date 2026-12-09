@@ -3,8 +3,25 @@
 from __future__ import annotations
 
 import uuid
+from urllib.parse import urlsplit, urlunsplit
 
 from pricing_agent.db import Database
+
+
+def canonical_page_url(url: str) -> str:
+    """Remove a browser-only text highlight from a page address before it becomes source identity.
+
+    Browsers do not send fragments to the server. Keeping a copied ``:~:text`` directive in Postgres can
+    nevertheless make the same page look like two sources and make a later ``record_claim`` fail to find
+    the page that ``read_page`` opened. A normal anchor remains useful and is preserved.
+    """
+    clean = url.strip()
+    try:
+        parts = urlsplit(clean)
+    except ValueError:
+        return clean
+    fragment = parts.fragment.split(":~:", 1)[0]
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, parts.query, fragment))
 
 
 def saved_page_text(db: Database, *, session_id: str, run_id: str, source_id: int) -> str | None:

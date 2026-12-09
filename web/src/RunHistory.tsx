@@ -108,8 +108,15 @@ function RunList({
               {firstWords(r.product_description)}
             </span>
             <span className="flex items-center gap-1.5 text-[0.75rem] text-muted-foreground">
-              <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", STATUS[r.status].dot)} />
-              {STATUS[r.status].text} · <span className="font-mono">{startedAt(r.created_at)}</span>
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "size-2 shrink-0 rounded-full",
+                  r.outside_scope ? "bg-muted-foreground" : STATUS[r.status].dot,
+                )}
+              />
+              {r.outside_scope ? "Outside scope" : STATUS[r.status].text} ·{" "}
+              <span className="font-mono">{startedAt(r.created_at)}</span>
             </span>
           </button>
         ))}

@@ -73,7 +73,10 @@ export interface ProposedCompetitor {
 
 export interface Proposal {
   product_tags: Tag[];
+  /** The three highest-ranked candidates shown first. */
   competitors: ProposedCompetitor[];
+  /** More already-ranked candidates. Revealing these performs no new search. */
+  alternatives?: ProposedCompetitor[];
   /** Set when no competitor could be proposed. */
   note: string | null;
   /** When the proposal was ready (ISO time): ends the page's "Finding competitors" time. */
@@ -236,6 +239,8 @@ export interface RunSummary {
   id: string;
   product_description: string;
   status: Run["status"];
+  /** The proposal ended immediately because the described product is not an AI agent. */
+  outside_scope?: boolean;
   /** ISO time the run started. */
   created_at: string;
 }
@@ -261,7 +266,7 @@ export async function getRun(id: string): Promise<Run> {
   return res.json();
 }
 
-/** The human checkpoint: the founder reviewed the run, with or without a typed decision. */
+/** A legacy final-review receipt retained in older runs and the backward-compatible API. */
 export interface CheckIn {
   decision: string | null;
   reviewed_at: string;

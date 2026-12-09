@@ -88,6 +88,39 @@ describe("CompetitorProposal", () => {
     ]);
   });
 
+  it("reveals stored alternative candidates and swaps one in without confirming or searching again", () => {
+    const alternative = {
+      ...proposal.competitors[0],
+      kb_id: "fernly",
+      name: "Fernly",
+      pricing_url: "https://fernly.example/pricing",
+    };
+    const { onConfirm, region } = setup({
+      ...proposal,
+      competitors: [
+        ...proposal.competitors,
+        { ...proposal.competitors[0], kb_id: "helpwave", name: "Helpwave" },
+      ],
+      alternatives: [alternative],
+    });
+
+    expect(within(region).queryByRole("region", { name: "More candidates" })).toBeNull();
+    fireEvent.click(within(region).getByRole("button", { name: "Show more candidates (1)" }));
+    const more = within(region).getByRole("region", { name: "More candidates" });
+    fireEvent.click(within(more).getByRole("button", { name: "Replace Tidio with Fernly" }));
+
+    expect(within(region).getByRole("listitem", { name: "Fernly" })).toBeTruthy();
+    expect(within(region).queryByRole("listitem", { name: "Tidio" })).toBeNull();
+    expect(onConfirm).not.toHaveBeenCalled();
+
+    fireEvent.click(within(region).getByRole("button", { name: "Confirm competitors" }));
+    expect(onConfirm).toHaveBeenCalledWith([
+      { name: "Fernly", pricing_url: "https://fernly.example/pricing" },
+      { name: "Replydesk", pricing_url: "https://replydesk.example/pricing" },
+      { name: "Helpwave", pricing_url: "https://www.tidio.com/pricing/" },
+    ]);
+  });
+
   it("for a product that is not an AI agent, says so and offers only a new run: no hunt, no confirm", () => {
     const { region } = setup({
       ...proposal,

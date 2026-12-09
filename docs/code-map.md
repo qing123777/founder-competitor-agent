@@ -30,11 +30,13 @@ for; this page adds the run's path through them, the tests, and the Hermes code 
    the founder's answer comes in through `RunService.answer_question`.
 5. Limits (`limits.py` `RunBudget`) wrap all of it; `llm_pace.py` keeps every model request under the
    provider's per-minute limit and caps evaluator agents running at once; `progress.py` writes the live
-   events; `checkpoint.py` and `followup.py` run after the run ends. `checkpoint.review` adds `unit_prices`
+   events; `checkpoint.py` and `followup.py` run after the run ends. The name `checkpoint.py` is historical:
+   competitor confirmation is now the human checkpoint, while this module serves review data, review-card
+   answers and follow-ups. `checkpoint.review` adds `unit_prices`
    and their market price `ranges`
    (`unit_prices.py`, pure code over the labelled claims) and the review `cards` (`review_cards.py`: one per
    conflicting fact) to the review response. `checkpoint.answer_card` stores the founder's pick on the card's
-   claims (`founder_pick`, a source id) until sign-off. `GET /review?currency=XXX` converts unit prices and ranges
+   claims (`founder_pick`, a source id); answers remain editable. `GET /review?currency=XXX` converts unit prices and ranges
    (`currency.py`: Frankfurter rates, stored once per run in `run_rates`); the matrix never converts.
    A follow-up shows the model the worked-out unit prices, and its price check accepts their amounts
    (`unit_prices.worked_out_amounts`). `POST /followups` takes the same `currency` as the review: the model
@@ -66,6 +68,12 @@ deploy a copy: `docs/deploy.md`.
 
 ## Tests
 
+- `scripts/evaluate.py` runs the deterministic golden-set scorer through the adapter in
+  `src/pricing_agent/evaluation.py`. The checked-in fixtures under `evaluation/fixtures/` are a schema/scorer
+  smoke baseline, not a real-model result; `docs/evaluation.md` defines how real saved-page answers must be
+  confirmed by a team member. `scripts/run_deployed_evaluation.py` and `evaluation_http.py` drive the normal
+  deployed API to produce fresh predictions without a hidden visitor-limit bypass. The unconfirmed review
+  queue is under `evaluation/drafts/`.
 - Fakes and helpers are in `tests/conftest.py`: `fake_llm` (a scripted OpenAI-style server; build scripts with
   `tool_steps`, `tool_turns`, `main_and_evaluator` (its `reader=` scripts page readers; default
   `reader_records_nothing`; `is_page_reader_request` finds their requests), `record_claim_then_stop`),

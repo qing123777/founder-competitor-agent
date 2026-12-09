@@ -1,16 +1,13 @@
-import { ArrowRight, CircleCheck, ShieldCheck, UserRound } from "lucide-react";
+import { ArrowRight, ShieldCheck, UserRound } from "lucide-react";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { AnswerText } from "./AnswerText";
 import {
   answerCard,
   askFollowUp,
-  type CheckIn,
   type Claim,
-  checkIn,
   type FollowUp,
   getReview,
   getSavedPage,
@@ -27,12 +24,11 @@ const DEFAULT_CURRENCY = "USD";
 
 export interface ReviewApi {
   getReview: (runId: string, currency?: string | null) => Promise<Review>;
-  checkIn: (runId: string, decision: string | null) => Promise<CheckIn>;
   askFollowUp: (runId: string, message: string, currency?: string | null) => Promise<FollowUp>;
   answerCard: (runId: string, cardId: string, sourceId: number | null) => Promise<ReviewCard>;
 }
 
-const realApi: ReviewApi = { getReview, checkIn, askFollowUp, answerCard };
+const realApi: ReviewApi = { getReview, askFollowUp, answerCard };
 
 interface Props {
   runId: string;
@@ -50,7 +46,7 @@ interface Props {
   evidence?: ReactNode;
 }
 
-/** After a run: follow-up questions about its evidence, then the human checkpoint that ends it. */
+/** After a run: unit prices, evidence, judgment cards and evidence-grounded follow-up questions. */
 export function RunReview({
   runId,
   onOpenRun,
@@ -89,9 +85,9 @@ export function RunReview({
 
   return (
     // The market range and unit prices first: they are the number the founder came for (decided by the owner).
-    // Then the evidence, then the review cards and follow-ups beside the checkpoint, which stays in view. On a
-    // phone the checkpoint comes after the cards, so nobody signs off before seeing the evidence. The evidence
-    // keeps its place while the review loads, so a citation panel opened meanwhile stays open.
+    // Then the evidence, review cards and follow-ups. The competitor confirmation earlier in the workflow is
+    // the human checkpoint; this page has no second sign-off step. The evidence keeps its place while the
+    // review loads, so a citation panel opened meanwhile stays open.
     <div className="grid grid-cols-1 gap-10">
       {review ? (
         <UnitPrices
@@ -104,11 +100,10 @@ export function RunReview({
       ) : null}
       {evidence}
       {review ? (
-        <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[auto_1fr] xl:gap-x-16">
-          <div className="lg:col-start-1">
+        <div className="grid grid-cols-1 gap-10">
+          <div>
             <ReviewCards
               cards={review.cards}
-              signedOff={review.checkpoint !== null}
               onAnswer={async (card, sourceId) => {
                 const saved = await api.answerCard(runId, card.id, sourceId);
                 // The unit prices follow the pick, so read the review again.
@@ -118,16 +113,7 @@ export function RunReview({
               }}
             />
           </div>
-          <aside className="lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-            <Checkpoint
-              checkpoint={review.checkpoint}
-              onCheckIn={async (decision) => {
-                const c = await api.checkIn(runId, decision);
-                setReview((r) => (r ? { ...r, checkpoint: c } : r));
-              }}
-            />
-          </aside>
-          <div className="lg:col-start-1">
+          <div>
             <FollowUps
               followups={review.followups}
               claims={claims}
@@ -149,7 +135,6 @@ export function RunReview({
     </div>
   );
 }
-
 function FollowUps({
   followups,
   claims,
@@ -385,164 +370,5 @@ function Answer({
         </span>
       ) : null}
     </>
-  );
-}
-
-const scrollToMatrix = () =>
-  document.querySelector('[aria-label="Evidence matrix"]')?.scrollIntoView({ behavior: "smooth" });
-
-const when = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-
-/** A numbered step in the open checkpoint. */
-function Step({ n, children }: { n: number; children: ReactNode }) {
-  return (
-    <span className="flex gap-3">
-      <span className="grid size-6 shrink-0 place-items-center rounded-full border border-white/45 font-mono text-xs">
-        {n}
-      </span>
-      <span className="pt-0.5">{children}</span>
-    </span>
-  );
-}
-
-/** The human checkpoint. Open, it is the only cobalt panel in the app, so it cannot be missed; signed off,
- * it turns into a white receipt with a stamp. */
-function Checkpoint({
-  checkpoint,
-  onCheckIn,
-}: {
-  checkpoint: CheckIn | null;
-  onCheckIn: (decision: string | null) => Promise<void>;
-}) {
-  const [decision, setDecision] = useState("");
-  const [editing, setEditing] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const save = async (value: string | null) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await onCheckIn(value);
-      setEditing(false);
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const done = checkpoint && !editing;
-  if (done) {
-    return (
-      <section
-        aria-label="Human checkpoint"
-        className="relative grid animate-drop-in gap-4 overflow-hidden rounded-xl border border-line-strong bg-card p-6"
-      >
-        <div
-          aria-hidden="true"
-          className="absolute top-4 right-4 grid size-16 rotate-[-12deg] place-items-center rounded-full border-2 border-brand text-center font-mono text-[9px] leading-tight font-bold tracking-wider text-brand-ink"
-        >
-          SIGNED
-          <br />
-          OFF
-        </div>
-        <div className="grid gap-1 pr-20">
-          <h2 className="flex items-center gap-2 text-lg font-semibold text-ink-strong">
-            <CircleCheck aria-hidden="true" className="size-5 text-brand" strokeWidth={2.25} />
-            Human checkpoint
-          </h2>
-          <p className="text-[0.8125rem] text-muted-foreground">
-            Reviewed{" "}
-            <time dateTime={checkpoint.reviewed_at} className="font-mono text-xs">
-              {when(checkpoint.reviewed_at)}
-            </time>
-            . The run has ended.
-          </p>
-        </div>
-        <div className="grid gap-1 border-t border-border pt-4">
-          <p className="text-xs text-muted-foreground">Your decision</p>
-          {checkpoint.decision ? (
-            <p className="font-semibold text-ink-strong">{checkpoint.decision}</p>
-          ) : (
-            <p className="text-muted-foreground">You reviewed the evidence without recording a decision.</p>
-          )}
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="w-fit"
-          onClick={() => {
-            setDecision(checkpoint.decision ?? "");
-            setEditing(true);
-          }}
-        >
-          Change my decision
-        </Button>
-      </section>
-    );
-  }
-
-  return (
-    <section
-      aria-label="Human checkpoint"
-      className="grid gap-5 rounded-xl bg-brand p-6 text-brand-foreground shadow-[0_16px_40px_-16px_color-mix(in_oklch,var(--brand)_70%,transparent)] [&_*:focus-visible]:outline-white"
-    >
-      <h2 className="flex items-center gap-2 text-lg font-semibold">
-        <UserRound aria-hidden="true" className="size-5" strokeWidth={2.25} />
-        Human checkpoint: your sign-off
-      </h2>
-      <ol className="grid gap-4">
-        <li>
-          <Step n={1}>
-            Check the evidence matrix.{" "}
-            <button
-              type="button"
-              onClick={scrollToMatrix}
-              className="cursor-pointer text-brand-foreground underline decoration-current underline-offset-4"
-            >
-              Go to it
-            </button>
-          </Step>
-        </li>
-        <li className="grid gap-2">
-          <Step n={2}>
-            <label htmlFor="decision">Your decision (optional)</label>
-          </Step>
-          <Textarea
-            id="decision"
-            rows={3}
-            maxLength={4000}
-            value={decision}
-            onChange={(e) => setDecision(e.target.value)}
-            placeholder="Price per resolved ticket, because…"
-            // A sunken field. Measured 2026-12-06: --brand and --brand-foreground converted oklch → sRGB (OKLab
-            // matrices), alpha-composited in sRGB (black 15% over the cobalt panel = #1248b0; placeholder 75%
-            // over that = #c0cfeb), then the WCAG 2 relative-luminance formula: placeholder 5.20:1, typed text 7.95:1.
-            className="border-white/40 bg-black/15 text-brand-foreground placeholder:text-brand-foreground/75 focus-visible:border-white/70 focus-visible:ring-white/25"
-          />
-        </li>
-        <li className="grid gap-2">
-          <Step n={3}>Sign off. The run ends here; the agent never suggests a price.</Step>
-          {/* One sign-off action: it saves the decision when one is typed, so the text is never lost. */}
-          <Button
-            type="button"
-            disabled={busy}
-            onClick={() => save(decision.trim() || null)}
-            className="h-10 bg-brand-foreground text-brand hover:bg-brand-foreground/90 disabled:opacity-100"
-          >
-            <CircleCheck aria-hidden="true" />
-            {busy ? "Signing off…" : "I've reviewed this"}
-          </Button>
-        </li>
-      </ol>
-      {error ? (
-        <p role="alert" className="text-xs text-red-100">
-          {error}
-        </p>
-      ) : null}
-    </section>
   );
 }

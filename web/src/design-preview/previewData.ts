@@ -397,7 +397,7 @@ export function usageAt(steps: number): RunUsage {
   };
 }
 
-/* ------------------------------------------------------------------ screen 5: follow-ups + checkpoint */
+/* ------------------------------------------------------------------ screen 5: review cards + follow-ups */
 
 const FOLLOWUPS: FollowUp[] = [
   {
@@ -543,11 +543,6 @@ export function stubReviewApi(): ReviewApi {
         cards: review.cards.map((c) => (c.id === cardId ? { ...c, answer: sourceId } : c)),
       };
       return review.cards.find((c) => c.id === cardId) as (typeof review.cards)[number];
-    },
-    checkIn: async (_id, decision) => {
-      const c = { decision, reviewed_at: new Date().toISOString() };
-      review = { ...review, checkpoint: c };
-      return c;
     },
     // Waits like the real server, which writes and checks the whole answer before sending it (#42).
     askFollowUp: async (_id, message) => {

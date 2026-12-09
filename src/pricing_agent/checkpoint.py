@@ -1,8 +1,7 @@
-"""The human checkpoint that ends a run, and the founder's follow-up messages about its evidence.
+"""Review data and the founder's follow-up messages about a finished run's evidence.
 
-A finished run waits at the checkpoint until the founder presses "I've reviewed this" or types a decision.
-A follow-up answered from the evidence already collected stays in the run; one that needs new search starts
-a new run, which gets its own fresh limits because limits belong to a run.
+Competitor confirmation is the workflow's human checkpoint. The old checkpoint receipt remains readable and
+writable for backward compatibility, but it no longer locks review cards or appears in the current UI.
 """
 
 from __future__ import annotations
@@ -26,7 +25,7 @@ log = logging.getLogger(__name__)
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS checkpoints (
     run_id UUID PRIMARY KEY REFERENCES runs (id) ON DELETE CASCADE,
-    -- Empty when the founder pressed "I've reviewed this" without typing a decision.
+    -- Legacy review receipt. Empty when the founder acknowledged without typing a decision.
     decision TEXT,
     reviewed_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -59,10 +58,6 @@ class NotFound(Exception):
 
 class RunNotFinished(Exception):
     pass
-
-
-class SignedOff(Exception):
-    """The founder signed off: review card answers can no longer change."""
 
 
 class NoSuchAnswer(Exception):
@@ -138,16 +133,17 @@ class CheckpointService:
         return convert(groups, currency, self.rates.for_run(run_id) if currency and figures else None)
 
     def answer_card(self, *, session_id: str, run_id: str, card_id: str, source_id: int | None) -> dict:
-        """Save the founder's answer on one review card; answering again replaces it. Refused once the
-        founder signed off, so the decision record keeps the answers it was signed with."""
+        """Save the founder's answer on one review card; answering again replaces it.
+
+        Legacy checkpoint receipts do not freeze cards: competitor confirmation is now the workflow's only
+        human checkpoint.
+        """
         run = self._finished_run(session_id, run_id)
         found = card_claims(run["claims"], card_id)
         if found is None or (source_id is not None and source_id not in found.source_ids):
             raise NoSuchAnswer
         claim_ids = found.claim_ids
         with self.db.connect() as conn:
-            if conn.execute("SELECT 1 FROM checkpoints WHERE run_id = %s", (run_id,)).fetchone():
-                raise SignedOff
             conn.execute(
                 "UPDATE claims SET founder_pick = %s WHERE run_id = %s AND id = ANY(%s)",
                 (source_id, run_id, claim_ids),
@@ -157,7 +153,7 @@ class CheckpointService:
         return next(c for c in cards(run["claims"]) if c["id"] == card_id)
 
     def check_in(self, *, session_id: str, run_id: str, decision: str | None) -> dict[str, Any]:
-        """The founder pressed "I've reviewed this" (no decision) or typed one. The latest one counts."""
+        """Write the legacy review receipt retained for backward API compatibility."""
         self._finished_run(session_id, run_id)
         decision = (decision or "").strip() or None
         with self.db.connect() as conn:

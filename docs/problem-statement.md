@@ -42,7 +42,7 @@ Help the founder decide launch pricing faster than checking by hand, while the f
 |---|---|
 | **Trustworthy**: every claim has a source, or a recorded reason when none could be read, and one label (verified, company-claimed, outdated, conflicting or unknown). When a value cannot be found, label it unknown and say why | 2, 4 |
 | **Comparable**: turn each competitor's prices into unit prices, what one unit of each pricing unit costs | 3 |
-| **Fast, founder decides**: take less time than doing it by hand, review included. The founder writes the decision, or records that they reviewed without deciding. The agent sets no price | 1 |
+| **Fast, founder decides**: take less time than doing it by hand, review included. The founder controls the competitor search at the confirmation checkpoint and may record judgments on conflicts. The agent sets no price | 1 |
 
 Unit prices use only prices in the evidence matrix. Competitors whose unit price is unknown stay listed, with the reason. `[to be tested]`
 

@@ -241,13 +241,10 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     expect(matrix.get_by_text("Your pick on its review card; not verified by the agent")).to_be_visible()
     expect(matrix.get_by_text("Not your pick on its review card")).to_be_visible()
 
-    # The run ends at the human checkpoint.
-    checkpoint = page.get_by_role("region", name="Human checkpoint")
-    expect(checkpoint.get_by_text("The run ends here", exact=False)).to_be_visible()
-    checkpoint.get_by_label("Your decision (optional)").fill("Price per resolved ticket, not per seat.")
-    checkpoint.get_by_role("button", name="I've reviewed this").click()  # saves the typed decision
-    expect(checkpoint.get_by_text("The run has ended", exact=False)).to_be_visible()
-    expect(checkpoint.get_by_text("Price per resolved ticket, not per seat.")).to_be_visible()
+    # Competitor confirmation was the human checkpoint; review has no second sign-off step.
+    expect(page.get_by_role("region", name="Follow-up questions")).to_be_visible()
+    expect(page.get_by_role("region", name="Human checkpoint")).to_have_count(0)
+    expect(page.get_by_role("button", name="I've reviewed this")).to_have_count(0)
 
     # Run history (#33): from a new run, the finished run opens again from the list, as a reload shows it.
     history = page.get_by_role("navigation", name="Your runs")

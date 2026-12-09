@@ -141,11 +141,11 @@ Any point in a run where the founder takes part: answering direction questions, 
 _Avoid_: Human step
 
 **Human checkpoint**:
-A point where the founder reviews, challenges or validates the agent's output before any decision. Review cards, and reviewing the evidence matrix and unit prices before pressing "I've reviewed this" or typing a decision, are checkpoints (decided 2026-11-16; typed decision added 2026-11-21). Every run has one, even with no conflicting claims. The debate will be one too, in a later version (decided 2026-11-21).
+A point where the founder reviews, challenges or validates the agent's output before an external action. The competitor proposal is the current workflow's checkpoint: the founder confirms, replaces or removes the proposed companies before any pricing search starts (changed 2026-12-10). Review cards remain human judgments but there is no second final sign-off step. The debate will be another checkpoint in a later version.
 _Avoid_: Approval step
 
 **Review card**:
-A prompt that shows the founder one fact that official pages disagree on, with one side per source, and asks which source they trust or whether to leave it in doubt (the default). Only conflicting claims get a card; the answer can change until sign-off (decided 2026-11-29).
+A prompt that shows the founder one fact that official pages disagree on, with one side per source, and asks which source they trust or whether to leave it in doubt (the default). Only conflicting claims get a card; the answer can be changed later.
 _Avoid_: Alert, notification
 
 **Debate**:
@@ -153,7 +153,7 @@ Two AI agents argue for and against the founder's decision, citing only claims a
 _Avoid_: Mock court, buyer simulation
 
 **Decision record**:
-The founder's decision and reason, or a note that they reviewed without deciding; what they decided on each review card and in the debate; and the evidence behind each.
+The founder's answers on review cards and, in a later version, the debate; and the evidence behind each. Legacy runs may also contain the removed final sign-off receipt.
 _Avoid_: Recommendation, report
 
 ## Testing

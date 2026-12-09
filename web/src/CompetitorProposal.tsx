@@ -224,9 +224,16 @@ export interface CompetitorProposalProps {
 
 export function CompetitorProposal({ proposal, onConfirm }: CompetitorProposalProps) {
   const [items, setItems] = useState<Item[]>(() =>
-    proposal.competitors.map((c, key) => ({ key, name: c.name, pricing_url: c.pricing_url, proposed: c })),
+    proposal.competitors
+      .slice(0, MAX_COMPETITORS)
+      .map((c, key) => ({ key, name: c.name, pricing_url: c.pricing_url, proposed: c })),
   );
-  const [nextKey, setNextKey] = useState(proposal.competitors.length);
+  const [alternatives, setAlternatives] = useState<ProposedCompetitor[]>(() => [
+    ...proposal.competitors.slice(MAX_COMPETITORS),
+    ...(proposal.alternatives ?? []),
+  ]);
+  const [showAlternatives, setShowAlternatives] = useState(false);
+  const [nextKey, setNextKey] = useState(proposal.competitors.length + (proposal.alternatives?.length ?? 0));
   const [selected, setSelected] = useState<number | null>(items[0]?.key ?? null);
   const [replacing, setReplacing] = useState<number | null>(null);
   const [name, setName] = useState("");
@@ -236,6 +243,7 @@ export function CompetitorProposal({ proposal, onConfirm }: CompetitorProposalPr
 
   const replaced = items.find((i) => i.key === replacing);
   const full = items.length >= MAX_COMPETITORS && !replaced;
+  const selectedItem = items.find((i) => i.key === selected);
   const youHave = (k: TagKind) => proposal.product_tags.find((t) => t.kind === k)?.value;
 
   const submit = (e: FormEvent) => {
@@ -260,6 +268,28 @@ export function CompetitorProposal({ proposal, onConfirm }: CompetitorProposalPr
     } finally {
       setSending(false);
     }
+  };
+
+  const selectAlternative = (candidate: ProposedCompetitor) => {
+    const item: Item = {
+      key: nextKey,
+      name: candidate.name,
+      pricing_url: candidate.pricing_url,
+      proposed: candidate,
+    };
+    const rest = alternatives.filter((c) => c !== candidate);
+    if (items.length < MAX_COMPETITORS) {
+      setItems([...items, item]);
+    } else if (selectedItem) {
+      setItems(items.map((current) => (current.key === selectedItem.key ? item : current)));
+      if (selectedItem.proposed) rest.push(selectedItem.proposed);
+    } else {
+      return;
+    }
+    setAlternatives(rest);
+    setNextKey(nextKey + 1);
+    setSelected(item.key);
+    setReplacing(null);
   };
 
   const cols = "md:grid-cols-[minmax(11rem,1.3fr)_repeat(3,minmax(0,1fr))_auto]";
@@ -422,6 +452,50 @@ export function CompetitorProposal({ proposal, onConfirm }: CompetitorProposalPr
                 })}
               </ul>
             </div>
+          ) : null}
+
+          {alternatives.length && !showAlternatives ? (
+            <Button type="button" variant="outline" onClick={() => setShowAlternatives(true)}>
+              Show more candidates ({alternatives.length})
+            </Button>
+          ) : null}
+          {showAlternatives && alternatives.length ? (
+            <section aria-label="More candidates" className="grid gap-2 rounded-lg border border-border p-3">
+              <div className="grid gap-0.5">
+                <h3 className="text-sm font-semibold text-ink-strong">More candidates</h3>
+                <p className="text-xs text-muted-foreground">
+                  Already ranked from this search. You can still confirm at most {MAX_COMPETITORS}.
+                </p>
+              </div>
+              <ul className="grid gap-2">
+                {alternatives.map((candidate) => {
+                  const replacingName = items.length >= MAX_COMPETITORS ? selectedItem?.name : null;
+                  const action = replacingName
+                    ? `Replace ${replacingName} with ${candidate.name}`
+                    : `Add ${candidate.name}`;
+                  return (
+                    <li
+                      key={`${candidate.kb_id ?? candidate.pricing_url}:${candidate.name}`}
+                      className="flex items-center justify-between gap-3 rounded-md bg-muted px-3 py-2"
+                    >
+                      <span className="grid gap-0.5">
+                        <span className="text-sm font-medium text-ink-strong">{candidate.name}</span>
+                        <span className="text-xs text-muted-foreground">{candidate.what_it_does}</span>
+                      </span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={items.length >= MAX_COMPETITORS && !selectedItem}
+                        onClick={() => selectAlternative(candidate)}
+                      >
+                        {action}
+                      </Button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
           ) : null}
 
           <form
