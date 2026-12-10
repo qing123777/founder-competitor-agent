@@ -19,7 +19,6 @@ At most three public-demo runs for one visitor in 24 hours.
 - [ ] Recalculate each unit price by hand, keeping unlike units separate.
 - [ ] Record expected label, source URL, exact quote/reason and allowed price ID.
 - [ ] Add reviewer GitHub name and review date; only then promote confirmed claims.
-
 ### Chatfuel — `real-chatfuel-agency-credits`
 
 - Product description: A sales and support chat agent for agencies, sold as a monthly plan with AI usage credits
@@ -363,4 +362,3 @@ At most three public-demo runs for one visitor in 24 hours.
 - [ ] Recalculate each unit price by hand, keeping unlike units separate.
 - [ ] Record expected label, source URL, exact quote/reason and allowed price ID.
 - [ ] Add reviewer GitHub name and review date; only then promote confirmed claims.
-
