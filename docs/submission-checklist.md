@@ -1,14 +1,20 @@
 # Submission Checklist
 
-Do these later, while building or after results exist. Re-check the official rules before submitting.
+Do these later, while building or after results exist. Re-check the official rules before submitting. The
+requirements and 17:00 Europe/Paris deadline below were rechecked on 2026-12-10 against the [challenge
+page](https://ai-agents-founders-hetic-26.devpost.com/) and [official
+rules](https://ai-agents-founders-hetic-26.devpost.com/rules); the Devpost banner's 23:00 time still conflicts
+with both pages' detailed 17:00 deadline, so use 17:00.
 
 ## While building
 
 - [x] Choose runtime models that are open-weight or free tier: NVIDIA Nemotron 3.5 Super (open-weight) on NVIDIA's rate-limited trial endpoint first, then Groq and OpenRouter `:free` (`docs/ai-disclosure.md`)
 - [x] Track tokens or calls per run (#43: `run_usage`, the run page's "Usage" card)
 - [ ] AI Disclosure Statement: every model, provider, tool, role, plan and usage estimate (running list: `docs/ai-disclosure.md`)
-- [ ] Declare the scraping API (Scrapfly) in the AI Disclosure and Responsible AI sections: it gets past bot checks (ADR 0004)
-- [ ] Architecture diagram
+- [ ] Final-review the scraping API (Scrapfly) disclosure in `docs/ai-disclosure.md` and
+  `docs/submission/responsible-ai.md`: it gets past bot checks (ADR 0004)
+- [ ] Render and visually inspect the architecture diagram (`docs/architecture.mmd`;
+  `docs/submission/architecture.md`)
 - [ ] Public repo or workflow export, with install instructions
 - [x] Free way for judges to test it: deployed link, test environment, or workflow export with setup instructions. Live demo: `docs/deploy.md`
 - [ ] Keep the deployed demo running, with free quota left, through judging (2026-12-19 to 2027-01-08; rules page read 2026-11-21). Limit runs per visitor so the free quota is not used up
@@ -26,11 +32,12 @@ Do these later, while building or after results exist. Re-check the official rul
 
 ## After results exist
 
-- [ ] Time-Saved Report: the task before and after, with a measured or reasonably estimated saving
-- [ ] Human Judgment section: what the agent does, what the human decides, and why
-- [ ] Responsible AI section: data, privacy, known limitations, bias and failure cases
-- [ ] Demo video, 3 minutes at most, uploaded to YouTube or Vimeo, showing a full run and the human checkpoint
-- [ ] English project page
+- [ ] Time-Saved Report: fill the measurement template in `docs/submission/time-saved-report.md`
+- [ ] Human Judgment section: final-review `docs/submission/human-judgment.md` against the deployed interface
+- [ ] Responsible AI section: add final evaluation results and approve `docs/submission/responsible-ai.md`
+- [ ] Demo video: record the `docs/submission/demo-script.md` shot list, at most 3 minutes, upload to YouTube
+  or Vimeo, and show the full run and human checkpoint
+- [ ] English project page: replace every `[TEAM INPUT]` in `docs/submission/project-page.md` and publish it
 
 ## From 2026-11-16
 
