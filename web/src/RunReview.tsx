@@ -21,6 +21,7 @@ import { UnitPrices } from "./UnitPrices";
 /** Unit prices open in US dollars (decided 2026-11-29). When the rates cannot be fetched they stay as the
  * pages show them, with a red warning under the dropdown. */
 const DEFAULT_CURRENCY = "USD";
+type DetailLevel = "basic" | "advanced";
 
 export interface ReviewApi {
   getReview: (runId: string, currency?: string | null) => Promise<Review>;
@@ -59,6 +60,7 @@ export function RunReview({
 }: Props) {
   const [review, setReview] = useState<Review | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [detailLevel, setDetailLevel] = useState<DetailLevel>("basic");
   // The currency unit prices and ranges are shown in; null: as the pages show them.
   const [currency, setCurrency] = useState<string | null>(DEFAULT_CURRENCY);
 
@@ -66,6 +68,7 @@ export function RunReview({
   useEffect(() => {
     setReview(null);
     setCurrency(DEFAULT_CURRENCY);
+    setDetailLevel("basic");
   }, [runId]);
 
   useEffect(() => {
@@ -89,6 +92,35 @@ export function RunReview({
     // the human checkpoint; this page has no second sign-off step. The evidence keeps its place while the
     // review loads, so a citation panel opened meanwhile stays open.
     <div className="grid grid-cols-1 gap-10">
+      <section aria-label="Result detail" className="grid gap-2 border-b border-border pb-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="grid gap-0.5">
+            <h2 className="text-sm font-semibold text-ink-strong">Result detail</h2>
+            <p className="max-w-[62ch] text-xs text-muted-foreground">
+              Basic keeps prices, decisions and questions in view. Advanced adds every checked fact.
+            </p>
+          </div>
+          <fieldset className="flex rounded-md border border-border bg-background p-0.5">
+            <legend className="sr-only">Detail level</legend>
+            {(["basic", "advanced"] as const).map((level) => (
+              <button
+                key={level}
+                type="button"
+                aria-pressed={detailLevel === level}
+                onClick={() => setDetailLevel(level)}
+                className={cn(
+                  "cursor-pointer rounded-[5px] px-3 py-1 text-[0.8125rem] transition-colors",
+                  detailLevel === level
+                    ? "bg-brand-soft font-medium text-brand-ink"
+                    : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                )}
+              >
+                {level === "basic" ? "Basic" : "Advanced"}
+              </button>
+            ))}
+          </fieldset>
+        </div>
+      </section>
       {review ? (
         <UnitPrices
           groups={review.unit_prices}
@@ -98,7 +130,7 @@ export function RunReview({
           onCurrency={setCurrency}
         />
       ) : null}
-      {evidence}
+      {detailLevel === "advanced" ? evidence : null}
       {review ? (
         <div className="grid grid-cols-1 gap-10">
           <div>

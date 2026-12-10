@@ -172,10 +172,14 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     expect(source).to_be_hidden()
 
     release.set()
-    # When the run ends, the stage folds to one line; the matrix below is where the results are read.
+    # When the run ends, the stage folds to one line. Basic keeps the summary short; Advanced opens the
+    # complete matrix where every checked fact can be read.
     expect(progress.get_by_text(re.compile(r"^Finished in \d+:\d\d$"))).to_be_visible(timeout=30_000)
     expect(progress.get_by_role("table")).to_have_count(0)
 
+    expect(page.get_by_role("button", name="Basic")).to_have_attribute("aria-pressed", "true")
+    expect(page.get_by_role("region", name="Evidence matrix")).to_have_count(0)
+    page.get_by_role("button", name="Advanced").click()
     matrix = page.get_by_role("region", name="Evidence matrix")
     expect(matrix).to_be_visible(timeout=30_000)
     expect(matrix.get_by_role("columnheader", name="Fernly")).to_be_visible()
@@ -252,6 +256,8 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     expect(page.get_by_label("Your product and customers")).to_be_visible()
     expect(page.get_by_role("region", name="Evidence matrix")).to_have_count(0)
     history.get_by_role("button", name=re.compile("^An AI support agent for SaaS")).click()
+    expect(page.get_by_role("region", name="Evidence matrix")).to_have_count(0)
+    page.get_by_role("button", name="Advanced").click()
     expect(page.get_by_role("region", name="Evidence matrix")).to_be_visible()
     reopened_card = page.get_by_role("listitem", name=re.compile("^Review card: Fernly"))
     expect(reopened_card.get_by_role("radio", name=re.compile("2,500 conversations"))).to_be_checked()
