@@ -1,0 +1,413 @@
+{
+  "benchmark": "AVeriTeC",
+  "split": "dev",
+  "source_revision": "7c62d1ec8df3fb560d6efe2b85fa191135636f81",
+  "source_sha256": "499793726b4a5406780928a3d9dedc48d6dd53de778f22437d129cacdb08e300",
+  "selection": {
+    "strategy": "25 cases per native verdict, ordered by SHA-256(seed + NUL + claim_id)",
+    "seed": "averitec-dev-balanced-v1",
+    "case_count": 100
+  },
+  "cases": [
+    {
+      "claim_id": "450",
+      "label": "Supported"
+    },
+    {
+      "claim_id": "194",
+      "label": "Supported"
+    },
+    {
+      "claim_id": "309",
+      "label": "Supported"
+    },
+    {
+      "claim_id": "110",
+      "label": "Supported"
+    },
+    {
+      "claim_id": "342",
+      "label": "Supported"
+    },
+    {
+      "claim_id": "406",
+      "label": "Supported"
+    },
+    {
+      "claim_id": "184",
+      "label": "Supported"
+    },
+    {
+      "claim_id": "320",
+      "label": "Supported"
+    },
+    {
+      "claim_id": "289",
+      "label": "Supported"
+    },
+    {
+      "claim_id": "66",
+      "label": "Supported"
+    },
+    {
+      "claim_id": "489",
+      "label": "Supported"
+    },
+    {
+      "claim_id": "126",
+      "label": "Supported"
+    },
+    {
+      "claim_id": "222",
+      "label": "Supported"
+    },
+    {
+      "claim_id": "53",
+      "label": "Supported"
+    },
+    {
+      "claim_id": "361",
+      "label": "Supported"
+    },
+    {
+      "claim_id": "391",
+      "label": "Supported"
+    },
+    {
+      "claim_id": "212",
+      "label": "Supported"
+    },
+    {
+      "claim_id": "133",
+      "label": "Supported"
+    },
+    {
+      "claim_id": "170",
+      "label": "Supported"
+    },
+    {
+      "claim_id": "330",
+      "label": "Supported"
+    },
+    {
+      "claim_id": "352",
+      "label": "Supported"
+    },
+    {
+      "claim_id": "218",
+      "label": "Supported"
+    },
+    {
+      "claim_id": "113",
+      "label": "Supported"
+    },
+    {
+      "claim_id": "357",
+      "label": "Supported"
+    },
+    {
+      "claim_id": "158",
+      "label": "Supported"
+    },
+    {
+      "claim_id": "318",
+      "label": "Refuted"
+    },
+    {
+      "claim_id": "278",
+      "label": "Refuted"
+    },
+    {
+      "claim_id": "409",
+      "label": "Refuted"
+    },
+    {
+      "claim_id": "48",
+      "label": "Refuted"
+    },
+    {
+      "claim_id": "117",
+      "label": "Refuted"
+    },
+    {
+      "claim_id": "72",
+      "label": "Refuted"
+    },
+    {
+      "claim_id": "248",
+      "label": "Refuted"
+    },
+    {
+      "claim_id": "424",
+      "label": "Refuted"
+    },
+    {
+      "claim_id": "234",
+      "label": "Refuted"
+    },
+    {
+      "claim_id": "395",
+      "label": "Refuted"
+    },
+    {
+      "claim_id": "193",
+      "label": "Refuted"
+    },
+    {
+      "claim_id": "300",
+      "label": "Refuted"
+    },
+    {
+      "claim_id": "296",
+      "label": "Refuted"
+    },
+    {
+      "claim_id": "279",
+      "label": "Refuted"
+    },
+    {
+      "claim_id": "334",
+      "label": "Refuted"
+    },
+    {
+      "claim_id": "465",
+      "label": "Refuted"
+    },
+    {
+      "claim_id": "20",
+      "label": "Refuted"
+    },
+    {
+      "claim_id": "128",
+      "label": "Refuted"
+    },
+    {
+      "claim_id": "405",
+      "label": "Refuted"
+    },
+    {
+      "claim_id": "96",
+      "label": "Refuted"
+    },
+    {
+      "claim_id": "238",
+      "label": "Refuted"
+    },
+    {
+      "claim_id": "295",
+      "label": "Refuted"
+    },
+    {
+      "claim_id": "236",
+      "label": "Refuted"
+    },
+    {
+      "claim_id": "283",
+      "label": "Refuted"
+    },
+    {
+      "claim_id": "384",
+      "label": "Refuted"
+    },
+    {
+      "claim_id": "82",
+      "label": "Not Enough Evidence"
+    },
+    {
+      "claim_id": "375",
+      "label": "Not Enough Evidence"
+    },
+    {
+      "claim_id": "233",
+      "label": "Not Enough Evidence"
+    },
+    {
+      "claim_id": "498",
+      "label": "Not Enough Evidence"
+    },
+    {
+      "claim_id": "483",
+      "label": "Not Enough Evidence"
+    },
+    {
+      "claim_id": "183",
+      "label": "Not Enough Evidence"
+    },
+    {
+      "claim_id": "68",
+      "label": "Not Enough Evidence"
+    },
+    {
+      "claim_id": "354",
+      "label": "Not Enough Evidence"
+    },
+    {
+      "claim_id": "223",
+      "label": "Not Enough Evidence"
+    },
+    {
+      "claim_id": "9",
+      "label": "Not Enough Evidence"
+    },
+    {
+      "claim_id": "142",
+      "label": "Not Enough Evidence"
+    },
+    {
+      "claim_id": "241",
+      "label": "Not Enough Evidence"
+    },
+    {
+      "claim_id": "458",
+      "label": "Not Enough Evidence"
+    },
+    {
+      "claim_id": "208",
+      "label": "Not Enough Evidence"
+    },
+    {
+      "claim_id": "328",
+      "label": "Not Enough Evidence"
+    },
+    {
+      "claim_id": "209",
+      "label": "Not Enough Evidence"
+    },
+    {
+      "claim_id": "210",
+      "label": "Not Enough Evidence"
+    },
+    {
+      "claim_id": "76",
+      "label": "Not Enough Evidence"
+    },
+    {
+      "claim_id": "237",
+      "label": "Not Enough Evidence"
+    },
+    {
+      "claim_id": "220",
+      "label": "Not Enough Evidence"
+    },
+    {
+      "claim_id": "186",
+      "label": "Not Enough Evidence"
+    },
+    {
+      "claim_id": "435",
+      "label": "Not Enough Evidence"
+    },
+    {
+      "claim_id": "413",
+      "label": "Not Enough Evidence"
+    },
+    {
+      "claim_id": "229",
+      "label": "Not Enough Evidence"
+    },
+    {
+      "claim_id": "153",
+      "label": "Not Enough Evidence"
+    },
+    {
+      "claim_id": "389",
+      "label": "Conflicting Evidence/Cherrypicking"
+    },
+    {
+      "claim_id": "360",
+      "label": "Conflicting Evidence/Cherrypicking"
+    },
+    {
+      "claim_id": "143",
+      "label": "Conflicting Evidence/Cherrypicking"
+    },
+    {
+      "claim_id": "404",
+      "label": "Conflicting Evidence/Cherrypicking"
+    },
+    {
+      "claim_id": "259",
+      "label": "Conflicting Evidence/Cherrypicking"
+    },
+    {
+      "claim_id": "50",
+      "label": "Conflicting Evidence/Cherrypicking"
+    },
+    {
+      "claim_id": "366",
+      "label": "Conflicting Evidence/Cherrypicking"
+    },
+    {
+      "claim_id": "303",
+      "label": "Conflicting Evidence/Cherrypicking"
+    },
+    {
+      "claim_id": "480",
+      "label": "Conflicting Evidence/Cherrypicking"
+    },
+    {
+      "claim_id": "454",
+      "label": "Conflicting Evidence/Cherrypicking"
+    },
+    {
+      "claim_id": "43",
+      "label": "Conflicting Evidence/Cherrypicking"
+    },
+    {
+      "claim_id": "479",
+      "label": "Conflicting Evidence/Cherrypicking"
+    },
+    {
+      "claim_id": "81",
+      "label": "Conflicting Evidence/Cherrypicking"
+    },
+    {
+      "claim_id": "33",
+      "label": "Conflicting Evidence/Cherrypicking"
+    },
+    {
+      "claim_id": "496",
+      "label": "Conflicting Evidence/Cherrypicking"
+    },
+    {
+      "claim_id": "350",
+      "label": "Conflicting Evidence/Cherrypicking"
+    },
+    {
+      "claim_id": "47",
+      "label": "Conflicting Evidence/Cherrypicking"
+    },
+    {
+      "claim_id": "58",
+      "label": "Conflicting Evidence/Cherrypicking"
+    },
+    {
+      "claim_id": "448",
+      "label": "Conflicting Evidence/Cherrypicking"
+    },
+    {
+      "claim_id": "370",
+      "label": "Conflicting Evidence/Cherrypicking"
+    },
+    {
+      "claim_id": "11",
+      "label": "Conflicting Evidence/Cherrypicking"
+    },
+    {
+      "claim_id": "10",
+      "label": "Conflicting Evidence/Cherrypicking"
+    },
+    {
+      "claim_id": "115",
+      "label": "Conflicting Evidence/Cherrypicking"
+    },
+    {
+      "claim_id": "101",
+      "label": "Conflicting Evidence/Cherrypicking"
+    },
+    {
+      "claim_id": "18",
+      "label": "Conflicting Evidence/Cherrypicking"
+    }
+  ]
+}
