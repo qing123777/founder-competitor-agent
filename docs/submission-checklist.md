@@ -28,7 +28,11 @@ with both pages' detailed 17:00 deadline, so use 17:00.
 - [ ] Keep API keys and credentials out of the repo, demo video and workflow export
 - [ ] After judging ends (2027-01-08), rotate or delete the team's keys and suspend both Render services (`docs/deploy.md`). The demo uses the team's own keys, kept on the server only. There are no demo-only keys (decided 2026-12-07, replacing the 2026-11-21 plan)
 
-- [ ] Knowledge base check: 20 randomly picked rows against their source pages, once before the contest (`docs/problem-statement.md`)
+- [ ] Knowledge base check: complete every human verdict in the prepared 20-row
+  [audit worksheet](submission/knowledge-base-audit.md) against its source page, once before the contest
+  (`docs/problem-statement.md`). Regenerate or validate the deterministic sample with
+  `PYTHONPATH=src python scripts/prepare_knowledge_audit.py [--check]`; the prepared worksheet is not a
+  completed review.
 - [ ] Time saved: a team member times one manual check of 3 competitors' prices (`docs/problem-statement.md`)
 
 ## After results exist
