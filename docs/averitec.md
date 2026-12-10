@@ -24,6 +24,29 @@ Download the official development JSON and the updated frozen knowledge store fr
 Keep both outside Git: the development file and corpus are third-party benchmark inputs, not project source.
 Record their download URL, revision/date and checksum with each result.
 
+The exact sources used by this project are pinned in `evaluation/averitec/sources.json`. Prepare and validate
+the 500-case development JSON and reproduce the checked-in balanced 100-case iteration manifest with:
+
+```sh
+uv run python scripts/prepare_averitec.py --check
+```
+
+The manifest contains 25 deterministic cases per native verdict. Selection hashes the fixed seed and claim ID,
+so it is reproducible and independent of input ordering. Gold labels in the manifest are for sampling/audit
+only; `AVeriTeCSystemAdapter` still exposes only claim ID/text to the verifier.
+
+The frozen development knowledge store is an 11.5 GB archive, so it is not fetched implicitly. Download the
+pinned revision when a four-way verifier is ready:
+
+```sh
+hf download chenxwh/AVeriTeC \
+  data_store/knowledge_store/dev_knowledge_store.zip \
+  --revision 2ca9dee23a2a6fa64c5bd918e0cd28ed0aa09031 \
+  --local-dir evaluation/external/averitec-store
+```
+
+Verify its SHA-256 against `evaluation/averitec/sources.json` before extracting it.
+
 The checked-in `averitec_*_sample.json` files are tiny invented schema fixtures. They are not AVeriTeC cases
 and their perfect score is not a baseline.
 
