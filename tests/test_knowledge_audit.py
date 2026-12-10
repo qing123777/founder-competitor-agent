@@ -63,6 +63,8 @@ def test_prepared_sample_leaves_human_judgment_blank_and_worksheet_says_so() -> 
     assert all(row["matches_source"] is None for row in audit["rows"])
     worksheet = render_worksheet(audit)
     assert "prepared, not reviewed" in worksheet
+    assert "Automation only recommends a route" in worksheet
+    assert "Automated suggestion" in worksheet
     assert worksheet.count("[ ] matches source") == 4
     assert worksheet.count("[TEAM INPUT]") == 12
 
@@ -74,3 +76,13 @@ def test_validator_rejects_a_pretended_human_result() -> None:
 
     with pytest.raises(ValueError, match="human review field blank"):
         validate_prepared_audit(changed)
+
+
+def test_suggestions_fast_track_only_objective_text_or_url_matches() -> None:
+    audit = prepare_audit(seed(), count=12)
+    by_field = {row["field"]: row for row in audit["rows"] if row["company_id"] == "c0"}
+
+    assert by_field["what_it_does"]["review_priority"] == "fast_track"
+    assert by_field["website"]["review_priority"] == "fast_track"
+    assert by_field["does"]["review_priority"] == "exception"
+    assert all(row["matches_source"] is None for row in audit["rows"])

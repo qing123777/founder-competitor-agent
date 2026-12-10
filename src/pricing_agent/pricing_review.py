@@ -155,46 +155,78 @@ def audit_document(manifest: Path, cases: Sequence[DraftCase], results: Sequence
 
 
 def review_packet(cases: Sequence[DraftCase], results: Sequence[dict[str, object]]) -> str:
-    """Create a compact human checklist in three-run daily waves."""
+    """Create an exception-first checklist with a small coverage pilot."""
     by_id = {str(result["case_id"]): result for result in results}
+    pilot_ids = {
+        "real-tidio-support-conversations",
+        "real-chatfuel-agency-credits",
+        "real-parloa-voice-chat-mixed",
+        "real-callin-agency-minutes",
+        "real-zendesk-seat-resolution",
+        "real-rasa-enterprise-platform",
+    }
+    ordered = sorted(
+        cases,
+        key=lambda case: (
+            0 if case.id in pilot_ids else 1,
+            _review_priority(case, by_id[case.id]),
+            case.id,
+        ),
+    )
     lines = [
         "# Pricing golden-set review packet",
         "",
         "Generated from the unconfirmed manifest. URL status is routing metadata, never ground truth.",
-        "A reviewer must inspect the saved run, citations and calculations before confirming any claim.",
+        "Start with the six-case coverage pilot. Defer the remaining cases unless the pilot exposes a gap.",
+        "Safe defaults: inaccessible or ambiguous evidence = cannot verify; missing public price = no "
+        "numeric",
+        "price; mixed units stay separate. A case passes only when every material citation opens and its "
+        "math",
+        "checks out. Automation never marks a claim human-confirmed.",
         "",
     ]
-    for index in range(0, len(cases), 3):
+    for index in range(0, len(ordered), 3):
         lines.extend(
             (
                 f"## Wave {index // 3 + 1}",
                 "",
-                "At most three public-demo runs for one visitor in 24 hours.",
+                "At most three public-demo runs for one visitor in 24 hours. Check one case-level verdict;",
+                "write notes only for failures, ambiguity, or corrections.",
                 "",
             )
         )
-        for case in cases[index : index + 3]:
+        for case in ordered[index : index + 3]:
             audit = by_id[case.id]
             final = audit.get("final_url") or "discover in the app"
+            priority = _review_priority(case, audit)
+            queue = "**coverage pilot**" if case.id in pilot_ids else "deferred"
             lines.extend(
                 (
                     f"### {case.company_name} — `{case.id}`",
                     "",
+                    f"- Queue: {queue}; priority {priority}",
                     f"- Product description: {case.product_description}",
                     f"- Pricing route: {final}",
                     f"- URL audit: {audit['state']}"
                     + (f" (HTTP {audit['status_code']})" if audit.get("status_code") is not None else ""),
                     f"- Unit hint (unverified): {case.pricing_unit_hint or 'none'}",
                     f"- Review focus: {', '.join(case.evaluation_focus)}",
-                    "- [ ] Record the run ID and confirmed competitors.",
-                    "- [ ] Open every citation and compare the highlighted quote with the claim.",
-                    "- [ ] Recalculate each unit price by hand, keeping unlike units separate.",
-                    "- [ ] Record expected label, source URL, exact quote/reason and allowed price ID.",
-                    "- [ ] Add reviewer GitHub name and review date; only then promote confirmed claims.",
+                    "- Case verdict: [ ] pass  [ ] fail  [ ] cannot verify",
+                    "- [ ] Material citations open and support their claims; unit math is correct and units "
+                    "stay separate.",
+                    "- Run ID / reviewer / date: `[TEAM INPUT]`",
+                    "- Exception or correction notes (blank on a clean pass): `[TEAM INPUT]`",
                     "",
                 )
             )
     return "\n".join(lines)
+
+
+def _review_priority(case: DraftCase, audit: dict[str, object]) -> int:
+    if audit.get("state") not in {"reachable", "redirected"}:
+        return 0
+    risky = {"mixed_units", "contact_sales_check", "unknown_handling", "no_made_up_price"}
+    return 1 if risky.intersection(case.evaluation_focus) else 2
 
 
 def _text(raw: dict[str, Any], field: str, path: Path, line_number: int) -> str:
