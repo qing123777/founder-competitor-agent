@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
@@ -92,8 +93,8 @@ class RecordingVerifier:
         self.source_url = source_url
         self.seen: list[tuple[AVeriTeCInput, tuple[EvidenceDocument, ...]]] = []
 
-    def verify(self, case: AVeriTeCInput, documents: tuple[EvidenceDocument, ...]) -> VerifierDecision:
-        self.seen.append((case, documents))
+    def verify(self, case: AVeriTeCInput, documents: Sequence[EvidenceDocument]) -> VerifierDecision:
+        self.seen.append((case, tuple(documents)))
         return VerifierDecision(
             label="Supported",
             questions=(
