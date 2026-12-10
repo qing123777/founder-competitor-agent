@@ -6,9 +6,15 @@ from pathlib import Path
 import pytest
 
 from pricing_agent.averitec import (
+    AVeriTeCCase,
+    AVeriTeCInput,
     AVeriTeCPrediction,
+    AVeriTeCSystemAdapter,
+    EvidenceDocument,
+    VerifierDecision,
     load_predictions,
     load_references,
+    run_system_adapter,
     score_diagnostics,
     write_official_predictions,
 )
@@ -71,3 +77,70 @@ def test_cli_reports_that_the_official_score_is_separate(capsys: pytest.CaptureF
     output = capsys.readouterr().out
     assert "Verdict Macro-F1: 100.0%" in output
     assert "Official AVeriTeC score: not computed" in output
+
+
+class MemoryStore:
+    def __init__(self, documents: dict[str, tuple[EvidenceDocument, ...]]) -> None:
+        self.by_case = documents
+
+    def documents(self, case_id: str) -> tuple[EvidenceDocument, ...]:
+        return self.by_case[case_id]
+
+
+class RecordingVerifier:
+    def __init__(self, source_url: str) -> None:
+        self.source_url = source_url
+        self.seen: list[tuple[AVeriTeCInput, tuple[EvidenceDocument, ...]]] = []
+
+    def verify(self, case: AVeriTeCInput, documents: tuple[EvidenceDocument, ...]) -> VerifierDecision:
+        self.seen.append((case, documents))
+        return VerifierDecision(
+            label="Supported",
+            questions=(
+                {
+                    "question": "What does the frozen page say?",
+                    "answers": [{"answer": "It supports the claim.", "source_url": self.source_url}],
+                },
+            ),
+            justification="The supplied evidence supports the claim.",
+        )
+
+
+def one_case() -> AVeriTeCCase:
+    return AVeriTeCCase.from_dict(
+        {
+            "claim_id": "case-1",
+            "claim": "A claim to verify.",
+            "label": "Refuted",
+            "questions": [
+                {
+                    "question": "Gold question that must stay hidden",
+                    "answers": [{"answer": "Gold answer", "source_url": "https://gold.invalid"}],
+                }
+            ],
+        },
+        0,
+    )
+
+
+def test_system_adapter_hides_gold_fields_and_writes_native_predictions(tmp_path: Path) -> None:
+    document = EvidenceDocument(url="https://frozen.test/page", text="Saved evidence")
+    verifier = RecordingVerifier(document.url)
+    adapter = AVeriTeCSystemAdapter(MemoryStore({"case-1": (document,)}), verifier)
+    output = tmp_path / "predictions.json"
+
+    predictions = run_system_adapter([one_case()], adapter, output)
+
+    assert verifier.seen == [(AVeriTeCInput(id="case-1", claim="A claim to verify."), (document,))]
+    assert predictions[0].label == "Supported"
+    assert predictions[0].retrieved_source_urls == (document.url,)
+    assert json.loads(output.read_text(encoding="utf-8")) == [predictions[0].official_dict()]
+
+
+def test_system_adapter_rejects_a_citation_outside_the_frozen_store() -> None:
+    document = EvidenceDocument(url="https://frozen.test/page", text="Saved evidence")
+    verifier = RecordingVerifier("https://live-or-invented.test/page")
+    adapter = AVeriTeCSystemAdapter(MemoryStore({"case-1": (document,)}), verifier)
+
+    with pytest.raises(ValueError, match="outside the frozen knowledge store"):
+        adapter.run([one_case()])
