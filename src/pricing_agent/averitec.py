@@ -7,6 +7,7 @@ keeping the prediction file compatible with the upstream scorer.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -19,6 +20,8 @@ VERDICTS = (
     "Not Enough Evidence",
     "Conflicting Evidence/Cherrypicking",
 )
+
+SUBSET_SEED = "averitec-dev-balanced-v1"
 
 
 def _required_text(raw: Mapping[str, object], name: str) -> str:
@@ -235,6 +238,29 @@ def load_references(path: Path) -> list[AVeriTeCCase]:
 def load_predictions(path: Path) -> list[AVeriTeCPrediction]:
     """Load predictions in the official JSON-array format."""
     return [AVeriTeCPrediction.from_dict(raw, position) for position, raw in enumerate(_load_array(path))]
+
+
+def stratified_subset(
+    cases: Sequence[AVeriTeCCase], *, per_verdict: int = 25, seed: str = SUBSET_SEED
+) -> list[AVeriTeCCase]:
+    """Choose a deterministic, balanced subset without depending on input order."""
+    if per_verdict < 1:
+        raise ValueError("per_verdict must be positive")
+    chosen: list[AVeriTeCCase] = []
+    for verdict in VERDICTS:
+        candidates = [case for case in cases if case.label == verdict]
+        if len(candidates) < per_verdict:
+            raise ValueError(
+                f"need {per_verdict} {verdict!r} cases, but the split contains only {len(candidates)}"
+            )
+        candidates.sort(
+            key=lambda case: (
+                hashlib.sha256(f"{seed}\0{case.id}".encode()).digest(),
+                case.id,
+            )
+        )
+        chosen.extend(candidates[:per_verdict])
+    return chosen
 
 
 def _ratio(numerator: int, denominator: int) -> float:
