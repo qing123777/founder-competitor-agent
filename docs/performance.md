@@ -25,3 +25,15 @@ Use a dedicated evaluation deployment for repeated measurements. On the public d
 one of that visitor's three daily runs. Record at least three runs per configuration, keep the product/page/model
 constant, and compare medians. Tune `MAX_EVALUATORS`, model request pacing or tool batching only when the reports
 show the corresponding wait or rate-limit problem.
+
+## First deployed smoke measurement
+
+One post-deploy smoke run was recorded on 2026-12-10 against app revision `f604cd1`, using Tidio's official
+pricing page for an AI customer-support-agent description. It completed successfully in 441.9 seconds, produced
+its first claim after 218.5 seconds and finished with 25 claims. It used 52 model calls, 77 tool calls and 23 NLI
+checks, with no direction question, provider switch, limit hit or run error. The raw report is
+`evaluation/results/performance-main-f604cd1.json`.
+
+This is one operational smoke measurement, not an accuracy result or a representative latency distribution.
+The page's claims have not been human-confirmed. Run at least three controlled cases before changing concurrency
+or presenting a median in the submission.
