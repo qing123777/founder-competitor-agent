@@ -4,9 +4,46 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Mapping
+from urllib.parse import urlsplit
 
 SAMPLE_SEED = "knowledge-audit-2026-12-10"
+
+
+def review_suggestion(row: Mapping[str, object]) -> dict[str, str]:
+    """Suggest a review route without pretending that automation verified the source."""
+    value = str(row.get("value") or "").strip()
+    quote = str(row.get("quote") or "").strip()
+    field = str(row.get("field") or "")
+    source_url = str(row.get("source_url") or "")
+    if quote and _words(value) and _words(value) in _words(quote):
+        return {
+            "suggested_verdict": "likely_matches",
+            "suggestion_confidence": "high",
+            "review_priority": "fast_track",
+            "suggestion_reason": "The normalized stored value appears directly in the stored quote.",
+        }
+    if not quote and field == "pricing_page" and _same_url(value, source_url):
+        return {
+            "suggested_verdict": "likely_matches",
+            "suggestion_confidence": "high",
+            "review_priority": "fast_track",
+            "suggestion_reason": "The stored pricing-page URL is the source URL.",
+        }
+    if not quote and field == "website" and _origin(value) == _origin(source_url):
+        return {
+            "suggested_verdict": "likely_matches",
+            "suggestion_confidence": "medium",
+            "review_priority": "fast_track",
+            "suggestion_reason": "The stored website and source page share the same origin.",
+        }
+    return {
+        "suggested_verdict": "needs_judgment",
+        "suggestion_confidence": "low",
+        "review_priority": "exception",
+        "suggestion_reason": "The stored evidence needs a semantic or live-page check.",
+    }
 
 
 def prepare_audit(seed: Mapping[str, object], *, count: int = 20, sample_seed: str = SAMPLE_SEED) -> dict:
@@ -22,6 +59,7 @@ def prepare_audit(seed: Mapping[str, object], *, count: int = 20, sample_seed: s
             {
                 "audit_id": hashlib.sha256(key.encode()).hexdigest()[:12],
                 **row,
+                **review_suggestion(row),
                 "matches_source": None,
                 "reviewer": None,
                 "reviewed_at": None,
@@ -82,6 +120,8 @@ def render_worksheet(audit: Mapping[str, object]) -> str:
     validate_prepared_audit(audit)
     rows = audit["rows"]
     assert isinstance(rows, list)
+    exceptions = [row for row in rows if row["review_priority"] == "exception"]
+    fast_track = [row for row in rows if row["review_priority"] == "fast_track"]
     lines = [
         "# Knowledge-base audit worksheet",
         "",
@@ -91,12 +131,14 @@ def render_worksheet(audit: Mapping[str, object]) -> str:
         f"Source seed SHA-256: `{audit['source_seed_sha256']}`",
         f"Rows: {audit['count']}",
         "",
-        "For every row, open the source, find the quoted or equivalent statement, and make one verdict.",
-        "Do not treat an unchecked row as correct. Record a GitHub name, review date and explanation for",
-        "every mismatch or inaccessible source.",
+        f"Triage: **{len(exceptions)} exceptions first**, then {len(fast_track)} fast-track suggestions.",
+        "Automation only recommends a route; it never fills the human verdict.",
+        "Safe default: choose cannot verify when a page or statement is ambiguous. Notes are required only",
+        "for a disagreement with the suggestion, a mismatch, or an inaccessible source.",
         "",
     ]
-    for number, raw in enumerate(rows, start=1):
+    ordered = exceptions + fast_track
+    for number, raw in enumerate(ordered, start=1):
         assert isinstance(raw, dict)
         quote = str(raw.get("quote") or "(no quote stored; verify the field/value directly)")
         lines.extend(
@@ -109,6 +151,9 @@ def render_worksheet(audit: Mapping[str, object]) -> str:
                 f"- Source: {raw['source_url']}",
                 f"- Source date: {raw.get('source_date') or '(missing)'}",
                 f"- Stored quote: {quote}",
+                f"- Automated suggestion: **{raw['suggested_verdict']}** "
+                f"({raw['suggestion_confidence']} confidence; {raw['review_priority']})",
+                f"- Why: {raw['suggestion_reason']}",
                 "- Verdict: [ ] matches source  [ ] does not match  [ ] cannot verify",
                 "- Reviewer GitHub name: `[TEAM INPUT]`",
                 "- Reviewed at (date/timezone): `[TEAM INPUT]`",
@@ -163,3 +208,16 @@ def _key(row: Mapping[str, object]) -> str:
 
 def _rank(sample_seed: str, row: Mapping[str, object]) -> bytes:
     return hashlib.sha256(f"{sample_seed}\0{_key(row)}".encode()).digest()
+
+
+def _words(value: str) -> str:
+    return " ".join(re.findall(r"[a-z0-9]+", value.casefold()))
+
+
+def _same_url(left: str, right: str) -> bool:
+    return left.rstrip("/") == right.rstrip("/")
+
+
+def _origin(url: str) -> tuple[str, str]:
+    parsed = urlsplit(url)
+    return parsed.scheme.casefold(), parsed.netloc.casefold()

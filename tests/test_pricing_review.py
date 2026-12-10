@@ -83,6 +83,8 @@ def test_audit_and_packet_keep_missing_urls_as_discovery_work(tmp_path: Path) ->
     assert "Wave 1" in packet
     assert "discover in the app" in packet
     assert "routing metadata, never ground truth" in packet
+    assert "Safe defaults" in packet
+    assert "Case verdict" in packet
 
 
 def test_url_audit_records_a_head_network_failure(monkeypatch: pytest.MonkeyPatch) -> None:
