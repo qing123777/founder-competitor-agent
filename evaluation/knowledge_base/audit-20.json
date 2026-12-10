@@ -22,25 +22,6 @@
       "value": "per minute"
     },
     {
-      "audit_id": "c6b59cadc112",
-      "company_id": "cognigy",
-      "company_name": "NiCE Cognigy",
-      "field": "does",
-      "matches_source": null,
-      "notes": null,
-      "quote": "the ultimate customer service automation platform",
-      "review_priority": "exception",
-      "reviewed_at": null,
-      "reviewer": null,
-      "row_type": "tag",
-      "source_date": "2026-12-01",
-      "source_url": "https://www.cognigy.com/company",
-      "suggested_verdict": "needs_judgment",
-      "suggestion_confidence": "low",
-      "suggestion_reason": "The stored evidence needs a semantic or live-page check.",
-      "value": "agent platform"
-    },
-    {
       "audit_id": "59e0baeafc17",
       "company_id": "egain",
       "company_name": "eGain",
@@ -174,6 +155,25 @@
       "value": "agent platform"
     },
     {
+      "audit_id": "ac4b966dbfce",
+      "company_id": "cognigy",
+      "company_name": "NiCE Cognigy",
+      "field": "customer",
+      "matches_source": null,
+      "notes": null,
+      "quote": "how enterprises are creating customer service loved by everyone",
+      "review_priority": "fast_track",
+      "reviewed_at": null,
+      "reviewer": null,
+      "row_type": "tag",
+      "source_date": "2026-12-10",
+      "source_url": "https://www.cognigy.com/about",
+      "suggested_verdict": "likely_matches",
+      "suggestion_confidence": "high",
+      "suggestion_reason": "The normalized stored value appears directly in the stored quote.",
+      "value": "enterprise"
+    },
+    {
       "audit_id": "883de57e382c",
       "company_id": "chatfuel",
       "company_name": "Chatfuel",
@@ -210,25 +210,6 @@
       "suggestion_confidence": "high",
       "suggestion_reason": "The normalized stored value appears directly in the stored quote.",
       "value": "credit"
-    },
-    {
-      "audit_id": "54e178367c9c",
-      "company_id": "botpress",
-      "company_name": "Botpress",
-      "field": "what_it_does",
-      "matches_source": null,
-      "notes": null,
-      "quote": "The best way to build and deploy AI agents.",
-      "review_priority": "exception",
-      "reviewed_at": null,
-      "reviewer": null,
-      "row_type": "fact",
-      "source_date": "2026-12-01",
-      "source_url": "https://botpress.com/company",
-      "suggested_verdict": "needs_judgment",
-      "suggestion_confidence": "low",
-      "suggestion_reason": "The stored evidence needs a semantic or live-page check.",
-      "value": "Platform to build AI agents, with an AI helpdesk"
     },
     {
       "audit_id": "b63826b799ac",
@@ -381,10 +362,29 @@
       "suggestion_confidence": "low",
       "suggestion_reason": "The stored evidence needs a semantic or live-page check.",
       "value": "https://www.zendesk.com/company/"
+    },
+    {
+      "audit_id": "13f37d458d85",
+      "company_id": "egain",
+      "company_name": "eGain",
+      "field": "does",
+      "matches_source": null,
+      "notes": null,
+      "quote": "Automate customer resolutions with AI grounded in trusted knowledge.",
+      "review_priority": "exception",
+      "reviewed_at": null,
+      "reviewer": null,
+      "row_type": "tag",
+      "source_date": "2026-12-01",
+      "source_url": "https://www.egain.com/pricing/",
+      "suggested_verdict": "needs_judgment",
+      "suggestion_confidence": "low",
+      "suggestion_reason": "The stored evidence needs a semantic or live-page check.",
+      "value": "customer support"
     }
   ],
   "sample_method": "lowest SHA-256(sample_seed + canonical row key)",
   "sample_seed": "knowledge-audit-2026-12-10",
-  "source_seed_sha256": "2360e7f4c4f58c4bd55bca11d9c43df8d83ccd41c17a7024a36094511861172f",
+  "source_seed_sha256": "221aef52b2653e8f2dfaf990342d2e89dba79e635e22c2ac2604f105a6bb29fd",
   "status": "prepared_not_reviewed"
 }

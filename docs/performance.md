@@ -28,11 +28,23 @@ show the corresponding wait or rate-limit problem.
 
 ## Deployed smoke measurements
 
-One post-deploy smoke run was recorded on 2026-12-10 against app revision `f604cd1`, using Tidio's official
-pricing page for an AI customer-support-agent description. It completed successfully in 441.9 seconds, produced
-its first claim after 218.5 seconds and finished with 25 claims. It used 52 model calls, 77 tool calls and 23 NLI
-checks, with no direction question, provider switch, limit hit or run error. The raw report is
-`evaluation/results/performance-main-f604cd1.json`.
+Three successful operational smoke runs were recorded on 2026-12-10 against the deployed app using official
+Tidio, Callin.io and Rasa pricing pages. All three completed without a direction question, provider switch,
+limit hit or run error. These are different real pricing-page workloads, so the median describes this small
+smoke sample rather than a controlled same-input benchmark.
+
+| Company | Total time | First claim | Claims | Model calls | Tool calls | NLI checks |
+|---|---:|---:|---:|---:|---:|---:|
+| Tidio | 441.9 s | 218.5 s | 25 | 52 | 77 | 23 |
+| Callin.io | 404.7 s | 213.6 s | 22 | 52 | 82 | 21 |
+| Rasa | 51.7 s | 29.3 s | 8 | 18 | 24 | 7 |
+| **Median** | **404.7 s** | **213.6 s** | **22** | **52** | **77** | **21** |
+
+Raw reports:
+
+- `evaluation/results/performance-main-f604cd1.json`
+- `evaluation/results/performance-callin-aa266df.json`
+- `evaluation/results/performance-rasa-aa266df.json`
 
 Two further public-demo attempts were made without quota evasion:
 
@@ -44,7 +56,7 @@ Two further public-demo attempts were made without quota evasion:
   `evaluation/results/performance-main-f604cd1-lovable.json`; the application now removes meaningless NUL bytes
   from fetched HTML before Markdown conversion and database storage.
 
-Only the Tidio attempt completed, so the successful sample remains **n=1** and there is no honest three-run
-median yet. These are operational smoke measurements, not accuracy results; none of the claims have been
-human-confirmed. After the NUL fix deploys and quota resets (or on a dedicated evaluation deployment), run at
-least two more controlled successful cases before changing concurrency or presenting a median.
+The successful sample is now **n=3**. Its total-time range is wide (51.7–441.9 seconds), which is expected when
+pages produce different amounts of evidence. These remain operational smoke measurements, not accuracy or
+time-saved results; none of their claims have been human-confirmed. Use a dedicated deployment and a fixed
+input for any concurrency experiment or causal performance claim.

@@ -11,6 +11,8 @@ with both pages' detailed 17:00 deadline, so use 17:00.
 - [x] Choose runtime models that are open-weight or free tier: NVIDIA Nemotron 3.5 Super (open-weight) on NVIDIA's rate-limited trial endpoint first, then Groq and OpenRouter `:free` (`docs/ai-disclosure.md`)
 - [x] Track tokens or calls per run (#43: `run_usage`, the run page's "Usage" card)
 - [ ] AI Disclosure Statement: every model, provider, tool, role, plan and usage estimate (running list: `docs/ai-disclosure.md`)
+- [x] Record at least three successful deployed operational runs and report an honest median with its workload
+  caveat (`docs/performance.md`)
 - [ ] Final-review the scraping API (Scrapfly) disclosure in `docs/ai-disclosure.md` and
   `docs/submission/responsible-ai.md`: it gets past bot checks (ADR 0004)
 - [x] Render and visually inspect the architecture diagrams. The engineering SVG and a compact, presentation-
