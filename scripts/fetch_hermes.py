@@ -9,6 +9,8 @@ from __future__ import annotations
 import io
 import shutil
 import tarfile
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -17,6 +19,28 @@ COMMIT = "a3b993b98a1c679193bd8d4ea99b89ce7614bfde"
 URL = f"https://github.com/NousResearch/hermes-agent/archive/{COMMIT}.tar.gz"
 DEST = Path(__file__).resolve().parents[1] / "vendor" / "hermes-agent"
 STAMP = DEST / ".commit"
+ATTEMPTS = 6
+RETRYABLE_HTTP = {429, 500, 502, 503, 504}
+
+
+def _download() -> bytes:
+    request = urllib.request.Request(URL, headers={"User-Agent": "founder-competitor-agent-ci"})
+    for attempt in range(ATTEMPTS):
+        try:
+            with urllib.request.urlopen(request) as res:
+                return res.read()
+        except urllib.error.HTTPError as error:
+            if error.code not in RETRYABLE_HTTP or attempt == ATTEMPTS - 1:
+                raise
+            retry_after = error.headers.get("Retry-After")
+            delay = int(retry_after) if retry_after and retry_after.isdigit() else min(2 ** (attempt + 1), 30)
+        except urllib.error.URLError:
+            if attempt == ATTEMPTS - 1:
+                raise
+            delay = min(2 ** (attempt + 1), 30)
+        print(f"Hermes download failed; retrying in {delay}s ({attempt + 2}/{ATTEMPTS})...")
+        time.sleep(delay)
+    raise RuntimeError("Hermes download retries exhausted")
 
 
 def main() -> None:
@@ -24,8 +48,7 @@ def main() -> None:
         print(f"Hermes {COMMIT[:8]} already in {DEST}")
         return
     print(f"Downloading Hermes {COMMIT[:8]}...")
-    with urllib.request.urlopen(URL) as res:
-        data = res.read()
+    data = _download()
     shutil.rmtree(DEST, ignore_errors=True)
     DEST.parent.mkdir(parents=True, exist_ok=True)
     tmp = DEST.parent / "_extract"

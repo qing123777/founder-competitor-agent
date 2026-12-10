@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from sse_starlette import EventSourceResponse
 
 from pricing_agent import knowledge, llm_pace, progress
-from pricing_agent.checkpoint import CheckpointService, NoSuchAnswer, RunNotFinished, SignedOff
+from pricing_agent.checkpoint import CheckpointService, NoSuchAnswer, RunNotFinished
 from pricing_agent.checkpoint import NotFound as RunNotFound
 from pricing_agent.citations import saved_page_text
 from pricing_agent.currency import Rates, UnknownCurrency
@@ -319,8 +319,6 @@ def create_app(settings: Settings) -> FastAPI:
                     session_id=sid, run_id=run_id, card_id=card_id, source_id=body.source_id
                 )
             )
-        except SignedOff:
-            raise HTTPException(status_code=409, detail="You signed off: card answers are kept.") from None
         except NoSuchAnswer:
             raise HTTPException(status_code=404, detail="No such review card or source.") from None
 

@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from pricing_agent.app import create_app
 from pricing_agent.settings import Settings
-from tests.conftest import FakeLLM, Pages, pricing_page_and_model, propose, start_run
+from tests.conftest import FakeLLM, Pages, pricing_page_and_model, propose, start_run, tool_turns
 
 
 def test_a_visitor_lists_their_own_runs_newest_first(
@@ -44,3 +44,27 @@ def test_a_run_waiting_for_the_founder_is_listed_and_opens_but_never_for_another
     assert opened.status_code == 200
     assert opened.json()["status"] == "awaiting_confirmation"
     assert theirs.status_code == 404
+
+
+def test_an_out_of_scope_run_is_identified_in_history_instead_of_looking_like_it_waits(
+    settings: Settings, fake_llm: FakeLLM
+) -> None:
+    fake_llm.script = tool_turns(
+        [
+            (
+                "propose_competitors",
+                {
+                    "ai_agent": False,
+                    "product_tags": ["does:sourdough bread subscriptions"],
+                    "competitors": [],
+                },
+            )
+        ]
+    )
+    app = create_app(settings)
+    with TestClient(app) as client:
+        run = propose(client, "A bakery selling monthly bread boxes")
+        listed = client.get("/api/runs").json()["runs"]
+
+    assert run["proposal"]["outside_scope"] is True
+    assert listed[0]["outside_scope"] is True

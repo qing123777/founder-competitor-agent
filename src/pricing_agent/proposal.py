@@ -1,6 +1,7 @@
 """Competitor proposal: before any price search, the main agent proposes competitors, and code ranks them by
 how many knowledge base tags (what it does, customer type, pricing unit) they share with the founder's
-product, keeping the best `MAX_COMPETITORS`.
+product, keeping a small ranked candidate pool. The founder initially sees and may confirm at most
+`MAX_COMPETITORS`; the remaining candidates can be revealed without another search.
 
 The main agent reads the founder's description and picks the product's tags, then names candidates from the
 knowledge base and from web search. Code decides the rest: a knowledge base company's tags, website and
@@ -21,6 +22,7 @@ from urllib.parse import urlparse
 from pricing_agent.knowledge import TAG_KINDS
 
 MAX_COMPETITORS = 3
+MAX_CANDIDATES = 8
 KB = "knowledge base"
 WEB = "web search"
 
@@ -156,7 +158,7 @@ def rank(
     kb_companies: Sequence[dict[str, Any]],
     searched_hosts: set[str],
 ) -> list[Candidate]:
-    """Up to `MAX_COMPETITORS` candidates that do what the product does, most shared tags first; ties go to
+    """Up to `MAX_CANDIDATES` candidates that do what the product does, most shared tags first; ties go to
     the ones the model named, in its order, then to the ones that do least besides what the product does,
     then by name. `kb_companies` are knowledge base rows as `KnowledgeBase.search` returns them."""
     by_id = {c["id"]: c for c in kb_companies}
@@ -200,4 +202,4 @@ def rank(
             item[1].name.casefold(),
         ),
     )
-    return [candidate for _, candidate in ranked[:MAX_COMPETITORS]]
+    return [candidate for _, candidate in ranked[:MAX_CANDIDATES]]

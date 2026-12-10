@@ -26,10 +26,6 @@ function fakeApi(start: Start, reply = followUp({})): ReviewApi {
       };
       return review.cards.find((c) => c.id === cardId) as ReviewCard;
     }),
-    checkIn: vi.fn(async (_id: string, decision: string | null) => ({
-      decision,
-      reviewed_at: "2026-11-22T10:00:00Z",
-    })),
     askFollowUp: vi.fn(async () => reply),
   };
 }
@@ -50,68 +46,13 @@ const unitPrice = (over: Partial<UnitPrice>): UnitPrice => ({
 describe("RunReview", () => {
   afterEach(cleanup);
 
-  it("waits at the human checkpoint until the founder presses I've reviewed this", async () => {
+  it("has no second human checkpoint after the founder confirmed the competitors", async () => {
     const api = fakeApi({ checkpoint: null, followups: [], unit_prices: [], ranges: [] });
     render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
 
-    const checkpoint = await screen.findByRole("region", { name: "Human checkpoint" });
-    expect(within(checkpoint).getByText(/never suggests a price/)).toBeTruthy();
-    fireEvent.click(within(checkpoint).getByRole("button", { name: "I've reviewed this" }));
-
-    expect(await within(checkpoint).findByText(/The run has ended/)).toBeTruthy();
-    expect(api.checkIn).toHaveBeenCalledWith("r1", null);
-  });
-
-  it("signs off with the typed decision in one click, so the text is never thrown away", async () => {
-    const api = fakeApi({ checkpoint: null, followups: [], unit_prices: [], ranges: [] });
-    render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
-
-    const checkpoint = await screen.findByRole("region", { name: "Human checkpoint" });
-    // One sign-off action: no second button that could save without the decision.
-    expect(
-      within(checkpoint)
-        .getAllByRole("button")
-        .map((b) => b.textContent),
-    ).toEqual(["Go to it", "I've reviewed this"]);
-    fireEvent.change(within(checkpoint).getByLabelText("Your decision (optional)"), {
-      target: { value: "Per resolved ticket" },
-    });
-    fireEvent.click(within(checkpoint).getByRole("button", { name: "I've reviewed this" }));
-
-    expect(await within(checkpoint).findByText("Per resolved ticket")).toBeTruthy();
-    expect(api.checkIn).toHaveBeenCalledWith("r1", "Per resolved ticket");
-  });
-
-  it("changes a stored decision and signs off again with the new text", async () => {
-    const api = fakeApi({
-      checkpoint: { decision: "Per seat", reviewed_at: "2026-11-22T10:00:00Z" },
-      followups: [],
-      unit_prices: [],
-      ranges: [],
-    });
-    render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
-
-    fireEvent.click(await screen.findByRole("button", { name: "Change my decision" }));
-    const checkpoint = screen.getByRole("region", { name: "Human checkpoint" });
-    const box = within(checkpoint).getByLabelText("Your decision (optional)") as HTMLTextAreaElement;
-    expect(box.value).toBe("Per seat");
-    fireEvent.change(box, { target: { value: "Per resolved ticket" } });
-    fireEvent.click(within(checkpoint).getByRole("button", { name: "I've reviewed this" }));
-
-    expect(await screen.findByText("Per resolved ticket")).toBeTruthy();
-    expect(api.checkIn).toHaveBeenLastCalledWith("r1", "Per resolved ticket");
-  });
-
-  it("shows a stored checkpoint when the run is opened again", async () => {
-    const api = fakeApi({
-      checkpoint: { decision: null, reviewed_at: "2026-11-22T10:00:00Z" },
-      followups: [],
-      unit_prices: [],
-      ranges: [],
-    });
-    render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
-
-    expect(await screen.findByText(/without recording a decision/)).toBeTruthy();
+    expect(await screen.findByRole("region", { name: "Follow-up questions" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Human checkpoint" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "I've reviewed this" })).toBeNull();
   });
 
   it("answers a follow-up with its citations", async () => {
@@ -364,7 +305,7 @@ describe("unit prices on the review", () => {
 describe("market price range on the review", () => {
   afterEach(cleanup);
 
-  it("puts the range and unit prices first, then the evidence, and the checkpoint after the review cards", async () => {
+  it("puts the range and unit prices first, then the evidence, review cards and follow-ups", async () => {
     const api = fakeApi({
       checkpoint: null,
       followups: [],
@@ -384,13 +325,13 @@ describe("market price range on the review", () => {
     const prices = await screen.findByRole("region", { name: "Unit prices" });
     const matrix = screen.getByRole("region", { name: "Evidence matrix" });
     const cards = screen.getByText("1 value needs your judgment");
-    const checkpoint = screen.getByRole("region", { name: "Human checkpoint" });
+    const followups = screen.getByRole("region", { name: "Follow-up questions" });
     const comesFirst = (a: Element, b: Element) =>
       Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     expect(comesFirst(prices, matrix)).toBe(true);
     expect(comesFirst(matrix, cards)).toBe(true);
-    // In page order (a phone's order), nobody is asked to sign off before seeing the evidence.
-    expect(comesFirst(cards, checkpoint)).toBe(true);
+    expect(comesFirst(cards, followups)).toBe(true);
+    expect(screen.queryByRole("region", { name: "Human checkpoint" })).toBeNull();
   });
 
   it("shows each range next to its group, with how many competitors it covers and the unknown ones", async () => {
@@ -471,11 +412,7 @@ describe("review cards", () => {
     expect(within(first).getByText(/fernly\.example\/faq · 2026-11-02/)).toBeTruthy();
     const doubt = within(first).getByRole("radio", { name: /Leave in doubt/ }) as HTMLInputElement;
     expect(doubt.checked).toBe(true);
-    // The sign-off does not wait on the cards.
-    const checkpoint = screen.getByRole("region", { name: "Human checkpoint" });
-    expect(
-      (within(checkpoint).getByRole("button", { name: "I've reviewed this" }) as HTMLButtonElement).disabled,
-    ).toBe(false);
+    expect(screen.queryByRole("button", { name: "I've reviewed this" })).toBeNull();
   });
 
   it("saves a pick, then tells the run page so the matrix shows it", async () => {
@@ -493,7 +430,7 @@ describe("review cards", () => {
     );
   });
 
-  it("keeps the answers once the founder has signed off", async () => {
+  it("keeps a legacy checkpoint from locking review-card answers", async () => {
     const api = fakeApi({
       checkpoint: { decision: null, reviewed_at: "2026-11-22T10:00:00Z" },
       followups: [],
@@ -505,8 +442,8 @@ describe("review cards", () => {
 
     const picked = (await screen.findByRole("radio", { name: /\$59 per seat/ })) as HTMLInputElement;
     expect(picked.checked).toBe(true);
-    expect(picked.disabled).toBe(true);
-    expect(screen.getByText(/answers are kept/)).toBeTruthy();
+    expect(picked.disabled).toBe(false);
+    expect(screen.queryByText(/answers are kept/)).toBeNull();
   });
 });
 

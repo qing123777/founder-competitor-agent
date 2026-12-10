@@ -4,10 +4,10 @@ flowchart TB
     subgraph web["Web app (React, web/)"]
         ui_start["Describe product"]
         ui_steps["Live steps + progress"]
-        ui_confirm["Confirm up to 3 competitors<br/>(direction question: human in the loop)"]
+        ui_confirm["HUMAN CHECKPOINT:<br/>confirm up to 3 competitors<br/>(direction question)"]
+        ui_more["Show more candidates<br/>(stored ranked alternatives; no new search)"]
         ui_answer["Answer direction questions"]
-        ui_review["HUMAN CHECKPOINT: review the evidence matrix,<br/>unit prices, market ranges, review cards"]
-        ui_signoff["Sign off: I have reviewed this,<br/>or a typed decision"]
+        ui_review["Review evidence matrix,<br/>unit prices, market ranges, review cards"]
         ui_follow["Follow-up questions<br/>(any currency)"]
         ui_history["Run history sidebar"]
     end
@@ -20,7 +20,7 @@ flowchart TB
             main_p["Main agent (Hermes)"]
             t_kb["search_knowledge_base"]
             t_sw["search_web"]
-            t_pc["propose_competitors<br/>(proposal.py ranks)"]
+            t_pc["propose_competitors<br/>(proposal.py ranks up to 8;<br/>first 3 shown)"]
         end
 
         subgraph check["Step 2: search and check, per competitor"]
@@ -36,7 +36,7 @@ flowchart TB
         end
 
         subgraph after["Step 3: after the run"]
-            ckpt["checkpoint.py<br/>review + sign-off"]
+            ckpt["checkpoint.py<br/>review data + follow-ups<br/>(legacy receipt route retained)"]
             unit["unit_prices.py<br/>unit prices + ranges"]
             cards["review_cards.py<br/>conflicting facts"]
             cur["currency.py<br/>conversion"]
@@ -74,7 +74,8 @@ flowchart TB
     main_p --> t_kb --> kb
     main_p --> t_sw --> search
     main_p --> t_pc
-    t_pc -->|proposal| ui_confirm
+    t_pc -->|first 3 + alternatives| ui_confirm
+    ui_confirm <--> ui_more
 
     %% phase 2
     runsvc -->|confirm| main_c
@@ -96,7 +97,6 @@ flowchart TB
     ckpt --> cards
     unit --> cur --> fx
     ckpt --> ui_review
-    ui_review --> ui_signoff
     ckpt --> follow
     follow --> ui_follow
 
@@ -118,3 +118,10 @@ flowchart TB
     guard -.->|counts calls, tokens| usagem
     usagem --- db
     vlimit --- db
+
+    subgraph offline_eval["Offline evaluation (#15)"]
+        golden["Golden JSONL<br/>team-confirmed saved pages + planted traps"]
+        adapter["Prediction adapters<br/>recorded smoke baseline or<br/>deployed public HTTP workflow"]
+        scorer["evaluation.py<br/>per-label scores, Recall@K,<br/>citation/evaluator/price metrics"]
+    end
+    golden --> adapter --> scorer

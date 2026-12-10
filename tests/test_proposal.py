@@ -73,11 +73,11 @@ def _tags(items: list[dict]) -> list[str]:
     return [f"{t['kind']}:{t['value']}" for t in items]
 
 
-def test_a_description_yields_up_to_three_proposals_ranked_by_tag_overlap_each_with_its_overlapping_tags(
+def test_a_description_yields_three_initial_proposals_and_keeps_more_ranked_candidates_to_expand(
     seeded: Settings, fake_llm: FakeLLM
 ) -> None:
-    # The model names four companies; code ranks every knowledge base company by shared tags and keeps the
-    # 3 best, so Ringo, named but sharing one tag, is dropped.
+    # The model names four companies; code ranks every matching knowledge base company. The three best are
+    # shown first, while the remaining ranked candidates are kept for a no-search "show more" action.
     fake_llm.script = _proposal_model([{"kb_id": i} for i in ("deskly", "tidio", "fernly", "ringo")])
     with TestClient(create_app(seeded)) as client:
         run = propose(client, "An AI support agent for small SaaS businesses, priced per conversation")
@@ -87,6 +87,7 @@ def test_a_description_yields_up_to_three_proposals_ranked_by_tag_overlap_each_w
     assert _tags(proposal["product_tags"]) == SUPPORT_SMB_CONVERSATION
     names = [c["name"] for c in proposal["competitors"]]
     assert names == ["Deskly", "Tidio", "Fernly"]
+    assert [c["name"] for c in proposal["alternatives"]] == ["Chatty", "Helpwave"]
     tidio = proposal["competitors"][1]
     assert tidio["origin"] == "knowledge base"
     assert tidio["pricing_url"] == "https://tidio.example/pricing"
@@ -96,6 +97,8 @@ def test_a_description_yields_up_to_three_proposals_ranked_by_tag_overlap_each_w
     assert _tags(fernly["overlap"]) == ["does:customer support", "customer:small businesses"]
     assert proposal["note"] is None, "directory companies match, so nothing to warn about"
     assert run["claims"] == []
+    [question] = run["direction_questions"]
+    assert question["options"] == ["Deskly", "Tidio", "Fernly"]
 
 
 def test_the_proposal_says_when_it_was_ready_so_the_page_can_show_how_long_finding_competitors_took(
@@ -545,4 +548,4 @@ def test_on_a_tie_a_company_that_does_only_what_the_product_does_comes_first() -
 
     ranked = rank([("does", "customer support")], [], companies, set())
 
-    assert [c.name for c in ranked] == ["Tidio", "Zendesk", "Druid AI"]
+    assert [c.name for c in ranked] == ["Tidio", "Zendesk", "Druid AI", "eGain"]

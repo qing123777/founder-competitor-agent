@@ -2,7 +2,7 @@
 
 Two official pages with no date disagree on the Pro price, so both claims are conflicting and the run has
 one card. Each test reads the card from the review, answers it through the API, and checks the unit price,
-the matrix and the sign-off."""
+the matrix and the review."""
 
 from __future__ import annotations
 
@@ -127,21 +127,21 @@ def test_a_source_or_card_that_is_not_in_the_run_is_refused(
     assert (wrong_source.status_code, wrong_card.status_code) == (404, 404)
 
 
-def test_sign_off_works_with_cards_in_doubt_and_then_keeps_the_answers(
+def test_a_legacy_checkpoint_does_not_lock_review_card_answers(
     settings: Settings, fake_llm: FakeLLM, pages: Pages
 ) -> None:
     with TestClient(create_app(settings)) as client:
         run = _conflicting_run(client, fake_llm, pages)
         [card] = _review(client, run)["cards"]
         signed = client.post(f"/api/runs/{run['id']}/checkpoint", json={"decision": None})
-        late = _answer(client, run, card, card["sides"][0]["source_id"])
+        changed = _answer(client, run, card, card["sides"][0]["source_id"])
         review = _review(client, run)
 
     assert signed.status_code == 201
-    assert late.status_code == 409
-    # The decision record (the review) still shows the card as it was signed: left in doubt.
+    assert changed.status_code == 200
+    # Old receipts remain readable, but no longer freeze the current review.
     assert review["checkpoint"] is not None
-    assert review["cards"][0]["answer"] is None
+    assert review["cards"][0]["answer"] == card["sides"][0]["source_id"]
 
 
 def test_a_price_with_no_billing_and_a_monthly_price_that_conflict_make_one_card_with_both_sides(

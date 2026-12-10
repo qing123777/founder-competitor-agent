@@ -23,6 +23,7 @@ from pricing_agent.agent import (
     find_and_check_claims,
     find_competitors,
 )
+from pricing_agent.citations import canonical_page_url
 from pricing_agent.crosscheck import (
     AGAINST,
     NEWER_SOURCE,
@@ -59,7 +60,7 @@ from pricing_agent.pages import (
     quote_from,
     shows_a_price,
 )
-from pricing_agent.proposal import Candidate, directory_has_match, host, parse_tags, rank
+from pricing_agent.proposal import MAX_COMPETITORS, Candidate, directory_has_match, host, parse_tags, rank
 from pricing_agent.provider_records import list_switches, record_switches
 from pricing_agent.providers import NLI, Archive, Fetcher, FetchError, LLMConfig, NLIError, NoArchive
 from pricing_agent.search import SearchChain, SearchError
@@ -260,7 +261,7 @@ class RunService:
                 if ai_agent:
                     ranked = rank(product_tags, args.get("competitors") or [], kb_rows, hosts)
                 proposed.append((product_tags, ranked, ai_agent))
-                return len(ranked)
+                return min(len(ranked), MAX_COMPETITORS)
 
             failure = find_competitors(
                 run_id=run_id,
@@ -315,7 +316,12 @@ class RunService:
             # Confirming the list is the run's first direction question.
             conn.execute(
                 "INSERT INTO direction_questions (run_id, kind, question, options) VALUES (%s, %s, %s, %s)",
-                (run_id, "competitors", COMPETITOR_QUESTION, Jsonb([c["name"] for c in competitors])),
+                (
+                    run_id,
+                    "competitors",
+                    COMPETITOR_QUESTION,
+                    Jsonb([c["name"] for c in competitors[:MAX_COMPETITORS]]),
+                ),
             )
             conn.execute(
                 "UPDATE runs SET status = 'awaiting_confirmation', run_seconds = %s, tool_calls = %s, "
@@ -351,7 +357,7 @@ class RunService:
                     [(run_id, i, c.name, c.pricing_url, c.kb_id, c.origin) for i, c in enumerate(chosen)],
                 )
             changed = [(c.name, c.pricing_url) for c in chosen] != [
-                (s["name"], s["pricing_url"]) for s in shown
+                (s["name"], s["pricing_url"]) for s in shown[:MAX_COMPETITORS]
             ]
             conn.execute(
                 "UPDATE direction_questions SET answer = %s, changed_search = %s, answered_at = now() "
@@ -529,6 +535,7 @@ class RunService:
         """Save a page the run read. A page that sends visitors to sales and states no amount gets the
         access state "contact sales"; one whose prices seem to be only in an image is marked for the label
         rules, since images are never read."""
+        url = canonical_page_url(url)
         text = html_to_markdown(html)
         # drawn by JavaScript, which we never run: nothing for an agent to read
         if needs_javascript(text, html):
@@ -546,6 +553,7 @@ class RunService:
 
     def _fetch_page(self, run_id: str, url: str, source_type: str) -> _Source:
         """Fetch and save one page; a page that cannot be read is stored with its access state."""
+        url = canonical_page_url(url)
         usage.count_service(usage.PAGES)
         try:
             page = self.fetcher.fetch(url)
@@ -570,6 +578,7 @@ class RunService:
         """The competitor's own page, or when it cannot be read (and the site does not ask agents to stay
         away), the newest archived copy of it. Returns the official source, the page the main agent reads
         (None when there is nothing to read) and how that page is introduced to it."""
+        url = canonical_page_url(url)
         official = self._fetch_page(run_id, url, "official")
         if official.text is not None:
             return official, official, f"Saved page from {url}"
@@ -616,7 +625,7 @@ class RunService:
         steps: progress.ToolSteps,
     ) -> str:
         """Returns how the competitor's search ended, for its step card."""
-        url, kb_id = competitor.pricing_url, competitor.kb_id
+        url, kb_id = canonical_page_url(competitor.pricing_url), competitor.kb_id
         if stopped_before := budget.limit_reached():
             # An earlier competitor used up the run's limits: its page is not even fetched.
             with self.db.connect() as conn:
@@ -648,6 +657,7 @@ class RunService:
         page_locks: dict[str, threading.Lock] = {}
 
         def read(page_url: str) -> dict[str, Any]:
+            page_url = canonical_page_url(page_url)
             with claims_lock:
                 page_lock = page_locks.setdefault(page_url, threading.Lock())
             with page_lock:
@@ -662,7 +672,7 @@ class RunService:
             return {"url": page_url, "source_type": source.source_type, "text": excerpt(source.text)}
 
         def record(fields: dict[str, Any]) -> int:
-            source_url = str(fields.pop("source_url", None) or reading[0].url)
+            source_url = canonical_page_url(str(fields.pop("source_url", None) or reading[0].url))
             with claims_lock:
                 source = sources.get(source_url)
             if source is None or source.text is None:
@@ -809,7 +819,8 @@ class RunService:
                     continue
                 record_switches(self.db, run_id, found.switches)
                 for hit in found.hits:
-                    if hit.url == source.url or budget.limit_reached():
+                    hit_url = canonical_page_url(hit.url)
+                    if hit_url == source.url or budget.limit_reached():
                         continue
                     if not budget.use_round(claim_id):
                         capped.add(claim_id)
@@ -817,11 +828,11 @@ class RunService:
                     if budget.use_tool_call():
                         break
                     with claims_lock:
-                        page = sources.get(hit.url)
+                        page = sources.get(hit_url)
                     if page is None:
-                        page = self._fetch_page(run_id, hit.url, source_type_for(hit.url, url))
+                        page = self._fetch_page(run_id, hit_url, source_type_for(hit_url, url))
                         with claims_lock:
-                            sources[hit.url] = page
+                            sources[hit_url] = page
                     if page.text is None:
                         continue
                     if need == NEWER_SOURCE and not is_newer(page.page_date, source.page_date):
@@ -1045,15 +1056,18 @@ class RunService:
         """This visitor's runs, newest first: what the run history shows (#33). Never another visitor's."""
         with self.db.connect() as conn:
             rows = conn.execute(
-                "SELECT id, product_description, status, created_at FROM runs "
-                "WHERE session_id = %s ORDER BY created_at DESC, id",
-                (session_id,),
+                "SELECT r.id, r.product_description, r.status, r.created_at, "
+                "       COALESCE(p.note = %s, false) AS outside_scope "
+                "FROM runs r LEFT JOIN proposals p ON p.run_id = r.id "
+                "WHERE r.session_id = %s ORDER BY r.created_at DESC, r.id",
+                (OUTSIDE_SCOPE, session_id),
             ).fetchall()
         return [
             {
                 "id": str(r["id"]),
                 "product_description": r["product_description"],
                 "status": r["status"],
+                "outside_scope": r["outside_scope"],
                 "created_at": r["created_at"].isoformat(),
             }
             for r in rows
@@ -1098,6 +1112,7 @@ class RunService:
                 "FROM direction_questions WHERE run_id = %s ORDER BY id",
                 (run_id,),
             ).fetchall()
+        proposal_candidates = list(proposal["competitors"] or []) if proposal else []
         return {
             "id": str(run["id"]),
             "status": run["status"],
@@ -1120,6 +1135,8 @@ class RunService:
             "proposal": (
                 {
                     **proposal,
+                    "competitors": proposal_candidates[:MAX_COMPETITORS],
+                    "alternatives": proposal_candidates[MAX_COMPETITORS:],
                     "proposed_at": proposal["proposed_at"].isoformat(),
                     "outside_scope": proposal["note"] == OUTSIDE_SCOPE,
                 }

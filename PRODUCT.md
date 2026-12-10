@@ -31,15 +31,15 @@ checks each claim before it is labelled. The agent never recommends a price (ADR
 
 ## Operating Context
 
-One run, in order: describe the product → confirm the competitors (#11) → watch the main agent and the
-evaluator agent work (#13) → read the evidence matrix with its citation side panel (#3) → ask follow-ups and
-pass the human checkpoint (#14). The company directory (#10) is a separate page. The hackathon demo video must
-show the human checkpoint.
+One run, in order: describe the product → review and confirm the competitors (#11, the human checkpoint) →
+watch the main agent and the evaluator agent work (#13) → read the evidence matrix with its citation side
+panel (#3) → answer review cards and ask follow-ups. The company directory (#10) is a separate page. The
+hackathon demo video must show the competitor-confirmation checkpoint.
 
 ## Capabilities and Constraints
 
 - No price recommendation and no positioning advice anywhere in the UI (ADR 0002).
-- The human checkpoint must be obvious on screen.
+- The competitor-confirmation checkpoint must be obvious on screen.
 - The five labels each need a distinct, accessible treatment, not colour alone.
 - Runtime AI is open-weight or free tier only (hackathon rule).
 - Frontend: React 18, Vite, Tailwind CSS 4, shadcn/ui components (owner's decision, 2026-11-23).
@@ -49,7 +49,7 @@ show the human checkpoint.
 
 From the owner's brief: minimalist, white background, black and dark grey for text and emphasis; calm,
 evidence-first, reliable. On 2026-11-23 the owner asked for some colour and picked cobalt blue as the one
-accent (action, selection, the current step, the open checkpoint), over teal and indigo options.
+accent (action, selection and the current step), over teal and indigo options.
 
 ## Evidence on Hand
 

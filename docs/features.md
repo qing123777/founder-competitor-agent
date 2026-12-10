@@ -4,13 +4,11 @@ Candidate features unless marked as chosen. None is proven until tested.
 
 ## Evidence matrix and review cards (chosen, to be tested)
 
-The founder sees claims in an evidence matrix, reviews conflicting claims on review cards, and gets a decision record. See `docs/adr/0001-evidence-matrix-and-review-cards.md`.
-
-After the comparison, the founder either presses a review button or types a decision in a text box. The founder chooses which.
+The founder sees claims in an evidence matrix and reviews conflicting claims on review cards. The competitor confirmation before the search is the workflow's human checkpoint; there is no second final sign-off step (changed 2026-12-10). See `docs/adr/0001-evidence-matrix-and-review-cards.md`.
 
 Each claim shows its label and an inline citation. The citation opens the exact quote on the source page, not just the page, because exact passages roughly halve checking time (see "Time saved estimates" in `docs/research-summary.md`).
 
-A review card asks: "Which source do you trust, or do you leave it in doubt?" The answer changes the result (decided 2026-11-15). Picking one source makes the unit price use that value. Leaving it in doubt gives that competitor a low and a high unit price. The decision record keeps the answer. The claim keeps its conflicting label, with a note of the founder's pick, because the founder chose it and the agent did not verify it. Only conflicting claims get a card (decided 2026-11-15), one card per fact the official pages disagree on, with one side per source. Answers can change until sign-off, then they are kept as signed. All cards show at once on the review screen, before the sign-off. Each starts as "leave in doubt", so the founder changes only the ones they are sure about, and the sign-off never waits on the cards (decided 2026-11-29; prototype on branch `prototype-review-cards`, variant A). An outdated claim needs no judgment: the cell shows the newer value with its own label, and the older one stays as a note labelled outdated, with its source and date (decided 2026-11-16). The golden set scores both: the newer value is used, and the older one is labelled outdated.
+A review card asks: "Which source do you trust, or do you leave it in doubt?" The answer changes the result (decided 2026-11-15). Picking one source makes the unit price use that value. Leaving it in doubt gives that competitor a low and a high unit price. The claim keeps its conflicting label, with a note of the founder's pick, because the founder chose it and the agent did not verify it. Only conflicting claims get a card, one card per fact the official pages disagree on, with one side per source. Answers remain editable and each starts as "leave in doubt", so the founder changes only the ones they are sure about. An outdated claim needs no judgment: the cell shows the newer value with its own label, and the older one stays as a note labelled outdated, with its source and date. The golden set scores both: the newer value is used, and the older one is labelled outdated.
 
 ## Unit prices (chosen)
 
@@ -25,7 +23,7 @@ Why it may stand out: AI agent pricing mixes seats, credits and usage, so list p
 
 ## Debate (later version, not in the first version)
 
-Decided 2026-11-21: the first version ships without the debate. The founder's review of the evidence matrix is the human checkpoint. The notes below stay for a later version.
+Decided 2026-11-21: the first version ships without the debate. Competitor confirmation is the current human checkpoint. The notes below stay for a later version.
 
 After the founder writes a decision, one AI argues for it and one against, and the founder judges. See `docs/adr/0003-debate-with-founder-as-judge.md`.
 
@@ -36,7 +34,7 @@ After the founder writes a decision, one AI argues for it and one against, and t
 - One round: one argument for, one against (decided 2026-11-15).
 - When the evidence is one-sided, the opposing side says plainly that it has no strong case. It then lists the unknown and conflicting claims the founder may want to check. It never invents an attack.
 
-- Pressing "I've reviewed this" instead of typing a decision skips the debate, because there is no reason to argue about. The decision record says "not debated" (decided 2026-11-15).
+- A later debate starts only when the founder explicitly records a decision to debate.
 
 ## Honest source fallback (chosen)
 

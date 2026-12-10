@@ -62,6 +62,8 @@ Every environment variable is listed in `docs/ai-disclosure.md`.
 - Tests start their own throwaway Postgres. Set `PG_BIN` to your Postgres bin folder (the one holding `pg_ctl` and `initdb`). It is not needed when `pg_ctl` is on your `PATH`.
 - All checks, as CI runs them (about 15 min): `uv run python scripts/check.py`.
 - One test file: `uv run pytest tests/test_run.py`.
+- Offline evaluation smoke baseline: `uv run python scripts/evaluate.py evaluation/fixtures/golden.jsonl evaluation/fixtures/recorded_predictions.jsonl`. It checks the schema and scorer; it is not a real-model score. See `docs/evaluation.md`.
+- Deployed evaluation runner: `scripts/run_deployed_evaluation.py` drives the normal web API and writes predictions without bypassing visitor limits. The 25 unconfirmed real-case drafts and teammate review workflow are under `evaluation/drafts/`.
 - Testing approach: `docs/testing-plan.md`.
 
 ## Claude Code settings

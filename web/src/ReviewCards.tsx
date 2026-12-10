@@ -22,15 +22,12 @@ const pageName = (url: string) => {
 };
 
 /** Every conflicting fact as a review card, all at once (prototype variant A). Each starts as "leave in
- * doubt"; the founder changes only the ones they are sure about, and the sign-off never waits on them. Once
- * signed off, the answers are kept as they were. */
+ * doubt"; the founder changes only the ones they are sure about. */
 export function ReviewCards({
   cards,
-  signedOff,
   onAnswer,
 }: {
   cards: ReviewCard[];
-  signedOff: boolean;
   onAnswer: (card: ReviewCard, sourceId: number | null) => Promise<void>;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
@@ -56,10 +53,8 @@ export function ReviewCards({
           {cards.length === 1 ? "1 value needs your judgment" : `${cards.length} values need your judgment`}
         </h2>
         <p className="max-w-[70ch] text-[0.8125rem] text-muted-foreground">
-          Official pages disagree and neither is newer.{" "}
-          {signedOff
-            ? "You signed off, so your answers are kept as they were."
-            : "Each one starts as “leave in doubt”. Change only the ones you are sure about."}
+          Official pages disagree and neither is newer. Each one starts as “leave in doubt”. Change only the
+          ones you are sure about.
         </p>
       </div>
       <ol className="grid gap-3">
@@ -80,7 +75,7 @@ export function ReviewCards({
                   key={side.source_id}
                   name={`card-${card.id}`}
                   checked={card.answer === side.source_id}
-                  disabled={signedOff || busy === card.id}
+                  disabled={busy === card.id}
                   onPick={() => pick(card, side.source_id)}
                 >
                   <span className="text-lg font-semibold text-ink-strong">{side.value_text}</span>
@@ -96,7 +91,7 @@ export function ReviewCards({
             <Choice
               name={`card-${card.id}`}
               checked={card.answer === null}
-              disabled={signedOff || busy === card.id}
+              disabled={busy === card.id}
               onPick={() => pick(card, null)}
             >
               <span className="text-[0.8125rem] text-ink-strong">Leave in doubt: show both values</span>
