@@ -42,10 +42,32 @@ def _questions(raw: Mapping[str, object]) -> tuple[Mapping[str, object], ...]:
     value = raw.get("questions", ())
     if not isinstance(value, list) or not all(isinstance(item, dict) for item in value):
         raise ValueError("questions must be a list of objects")
-    return tuple(value)
+    questions = tuple(value)
+    _validate_questions(questions)
+    return questions
+
+
+def _validate_questions(questions: Sequence[Mapping[str, object]]) -> None:
+    """Require the QA fields that the upstream scorer indexes directly."""
+    for question in questions:
+        text = question.get("question")
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError("each question must contain non-empty question text")
+        answers = question.get("answers", ())
+        if isinstance(answers, Mapping):
+            answers = [answers]
+        if not isinstance(answers, list):
+            raise ValueError("question answers must be an object or list of objects")
+        for answer in answers:
+            if not isinstance(answer, Mapping):
+                raise ValueError("question answers must be objects")
+            answer_text = answer.get("answer")
+            if not isinstance(answer_text, str) or not answer_text.strip():
+                raise ValueError("each answer must contain non-empty answer text")
 
 
 def _source_urls(questions: Sequence[Mapping[str, object]]) -> tuple[str, ...]:
+    _validate_questions(questions)
     urls: list[str] = []
     for question in questions:
         answers = question.get("answers", ())
@@ -96,6 +118,11 @@ class AVeriTeCPrediction:
     questions: tuple[Mapping[str, object], ...]
     justification: str | None = None
     retrieved_source_urls: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if self.label not in VERDICTS:
+            raise ValueError(f"label must be one of {', '.join(VERDICTS)}")
+        _validate_questions(self.questions)
 
     @classmethod
     def from_dict(cls, raw: Mapping[str, object], position: int) -> Self:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import urllib.error
 from pathlib import Path
 
 import pytest
@@ -82,3 +83,18 @@ def test_audit_and_packet_keep_missing_urls_as_discovery_work(tmp_path: Path) ->
     assert "Wave 1" in packet
     assert "discover in the app" in packet
     assert "routing metadata, never ground truth" in packet
+
+
+def test_url_audit_records_a_head_network_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    from pricing_agent.pricing_review import check_url
+
+    def fail_head(*_args: object, **_kwargs: object) -> None:
+        raise urllib.error.URLError("DNS unavailable")
+
+    monkeypatch.setattr("urllib.request.urlopen", fail_head)
+
+    result = check_url("https://example.test/pricing")
+
+    assert result["state"] == "network_error"
+    assert result["requested_url"] == "https://example.test/pricing"
+    assert result["error"] == "URLError: <urlopen error DNS unavailable>"

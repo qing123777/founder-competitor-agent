@@ -55,6 +55,23 @@ describe("RunReview", () => {
     expect(screen.queryByRole("button", { name: "I've reviewed this" })).toBeNull();
   });
 
+  it("clears a previous run's review error when another run opens", async () => {
+    const api = fakeApi({ checkpoint: null, followups: [], unit_prices: [], ranges: [] });
+    const successfulReview = api.getReview;
+    api.getReview = vi.fn((runId, currency) => {
+      if (runId === "r1") return Promise.reject(new Error("First run review failed"));
+      return successfulReview(runId, currency);
+    });
+    const view = render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
+
+    expect((await screen.findByRole("alert")).textContent).toBe("First run review failed");
+
+    view.rerender(<RunReview runId="r2" onOpenRun={() => {}} api={api} />);
+
+    await waitFor(() => expect(screen.queryByText("First run review failed")).toBeNull());
+    expect(await screen.findByRole("region", { name: "Follow-up questions" })).toBeTruthy();
+  });
+
   it("answers a follow-up with its citations", async () => {
     const api = fakeApi({ checkpoint: null, followups: [], unit_prices: [], ranges: [] });
     render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
