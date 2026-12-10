@@ -112,7 +112,7 @@ def test_captions_never_show_a_key_or_a_url_query_string(
 ) -> None:
     fake_llm.script = tool_turns(
         [("search_web", {"query": "https://www.bolddesk.com/pricing?api_key=abc123secret&ref=x#plans"})],
-        [("search_web", {"query": "pricing sk-or-v1-9f8e7d6c5b4a39281706f5e4d3c2b1a0 tidio"})],
+        [("search_web", {"query": "pricing fakecredential1234567890abcdef tidio"})],
         [PROPOSE],
     )
     with TestClient(create_app(_settings(settings, tmp_path, fake_web))) as client:
@@ -165,7 +165,7 @@ def test_a_reload_during_the_proposal_shows_the_steps_so_far(
 
 def test_a_page_caption_shows_the_host_and_path_without_its_query_string_or_a_key_in_the_path() -> None:
     assert progress.tool_caption("read_page", {"url": "https://www.x.com/p?k=v#top"}) == "Opening x.com/p"
-    key = "sk-or-v1-9f8e7d6c5b4a39281706f5e4d3c2b1a0"
+    key = "fakecredential1234567890abcdef"
     assert progress.tool_caption("read_page", {"url": f"https://x.com/{key}/p"}) == "Opening x.com/…/p"
     assert (
         progress.tool_caption("search_web", {"query": f"x.com/{key}/pricing"})
