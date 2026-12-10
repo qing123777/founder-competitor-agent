@@ -3,30 +3,15 @@
 Status: **prepared, not reviewed**. These rows are a reproducible sample, not verified results.
 
 Sample seed: `knowledge-audit-2026-12-10`
-Source seed SHA-256: `2360e7f4c4f58c4bd55bca11d9c43df8d83ccd41c17a7024a36094511861172f`
+Source seed SHA-256: `221aef52b2653e8f2dfaf990342d2e89dba79e635e22c2ac2604f105a6bb29fd`
 Rows: 20
 
-Triage: **8 exceptions first**, then 12 fast-track suggestions.
+Triage: **7 exceptions first**, then 13 fast-track suggestions.
 Automation only recommends a route; it never fills the human verdict.
 Safe default: choose cannot verify when a page or statement is ambiguous. Notes are required only
 for a disagreement with the suggestion, a mismatch, or an inaccessible source.
 
-## 1. NiCE Cognigy — tag `does`
-
-- Audit ID: `c6b59cadc112`
-- Company ID: `cognigy`
-- Stored value: agent platform
-- Source: https://www.cognigy.com/company
-- Source date: 2026-12-01
-- Stored quote: the ultimate customer service automation platform
-- Automated suggestion: **needs_judgment** (low confidence; exception)
-- Why: The stored evidence needs a semantic or live-page check.
-- Verdict: [ ] matches source  [ ] does not match  [ ] cannot verify
-- Reviewer GitHub name: `[TEAM INPUT]`
-- Reviewed at (date/timezone): `[TEAM INPUT]`
-- Notes: `[TEAM INPUT]`
-
-## 2. eGain — tag `customer`
+## 1. eGain — tag `customer`
 
 - Audit ID: `59e0baeafc17`
 - Company ID: `egain`
@@ -41,7 +26,7 @@ for a disagreement with the suggestion, a mismatch, or an inaccessible source.
 - Reviewed at (date/timezone): `[TEAM INPUT]`
 - Notes: `[TEAM INPUT]`
 
-## 3. Tidio — fact `what_it_does`
+## 2. Tidio — fact `what_it_does`
 
 - Audit ID: `ebc1e0944176`
 - Company ID: `tidio`
@@ -56,7 +41,7 @@ for a disagreement with the suggestion, a mismatch, or an inaccessible source.
 - Reviewed at (date/timezone): `[TEAM INPUT]`
 - Notes: `[TEAM INPUT]`
 
-## 4. Druid AI — tag `does`
+## 3. Druid AI — tag `does`
 
 - Audit ID: `cc87aca73219`
 - Company ID: `druid`
@@ -71,22 +56,7 @@ for a disagreement with the suggestion, a mismatch, or an inaccessible source.
 - Reviewed at (date/timezone): `[TEAM INPUT]`
 - Notes: `[TEAM INPUT]`
 
-## 5. Botpress — fact `what_it_does`
-
-- Audit ID: `54e178367c9c`
-- Company ID: `botpress`
-- Stored value: Platform to build AI agents, with an AI helpdesk
-- Source: https://botpress.com/company
-- Source date: 2026-12-01
-- Stored quote: The best way to build and deploy AI agents.
-- Automated suggestion: **needs_judgment** (low confidence; exception)
-- Why: The stored evidence needs a semantic or live-page check.
-- Verdict: [ ] matches source  [ ] does not match  [ ] cannot verify
-- Reviewer GitHub name: `[TEAM INPUT]`
-- Reviewed at (date/timezone): `[TEAM INPUT]`
-- Notes: `[TEAM INPUT]`
-
-## 6. Druid AI — fact `what_it_does`
+## 4. Druid AI — fact `what_it_does`
 
 - Audit ID: `d4dce09afe69`
 - Company ID: `druid`
@@ -101,7 +71,7 @@ for a disagreement with the suggestion, a mismatch, or an inaccessible source.
 - Reviewed at (date/timezone): `[TEAM INPUT]`
 - Notes: `[TEAM INPUT]`
 
-## 7. Talkdesk — tag `does`
+## 5. Talkdesk — tag `does`
 
 - Audit ID: `ecc7555d3c26`
 - Company ID: `talkdesk`
@@ -116,7 +86,7 @@ for a disagreement with the suggestion, a mismatch, or an inaccessible source.
 - Reviewed at (date/timezone): `[TEAM INPUT]`
 - Notes: `[TEAM INPUT]`
 
-## 8. Zendesk — fact `about_page`
+## 6. Zendesk — fact `about_page`
 
 - Audit ID: `b7756212d6e4`
 - Company ID: `zendesk`
@@ -131,7 +101,22 @@ for a disagreement with the suggestion, a mismatch, or an inaccessible source.
 - Reviewed at (date/timezone): `[TEAM INPUT]`
 - Notes: `[TEAM INPUT]`
 
-## 9. Callin.io — fact `pricing_unit`
+## 7. eGain — tag `does`
+
+- Audit ID: `13f37d458d85`
+- Company ID: `egain`
+- Stored value: customer support
+- Source: https://www.egain.com/pricing/
+- Source date: 2026-12-01
+- Stored quote: Automate customer resolutions with AI grounded in trusted knowledge.
+- Automated suggestion: **needs_judgment** (low confidence; exception)
+- Why: The stored evidence needs a semantic or live-page check.
+- Verdict: [ ] matches source  [ ] does not match  [ ] cannot verify
+- Reviewer GitHub name: `[TEAM INPUT]`
+- Reviewed at (date/timezone): `[TEAM INPUT]`
+- Notes: `[TEAM INPUT]`
+
+## 8. Callin.io — fact `pricing_unit`
 
 - Audit ID: `a712f89589e4`
 - Company ID: `callin`
@@ -146,7 +131,7 @@ for a disagreement with the suggestion, a mismatch, or an inaccessible source.
 - Reviewed at (date/timezone): `[TEAM INPUT]`
 - Notes: `[TEAM INPUT]`
 
-## 10. Callin.io — tag `pricing_unit`
+## 9. Callin.io — tag `pricing_unit`
 
 - Audit ID: `208317b48d76`
 - Company ID: `callin`
@@ -161,7 +146,7 @@ for a disagreement with the suggestion, a mismatch, or an inaccessible source.
 - Reviewed at (date/timezone): `[TEAM INPUT]`
 - Notes: `[TEAM INPUT]`
 
-## 11. Druid AI — tag `customer`
+## 10. Druid AI — tag `customer`
 
 - Audit ID: `7875e84a7679`
 - Company ID: `druid`
@@ -176,7 +161,7 @@ for a disagreement with the suggestion, a mismatch, or an inaccessible source.
 - Reviewed at (date/timezone): `[TEAM INPUT]`
 - Notes: `[TEAM INPUT]`
 
-## 12. Botpress — tag `pricing_unit`
+## 11. Botpress — tag `pricing_unit`
 
 - Audit ID: `9635439b76c5`
 - Company ID: `botpress`
@@ -191,7 +176,7 @@ for a disagreement with the suggestion, a mismatch, or an inaccessible source.
 - Reviewed at (date/timezone): `[TEAM INPUT]`
 - Notes: `[TEAM INPUT]`
 
-## 13. Sintra AI — tag `pricing_unit`
+## 12. Sintra AI — tag `pricing_unit`
 
 - Audit ID: `dd70ebc9f4c5`
 - Company ID: `sintra`
@@ -199,6 +184,21 @@ for a disagreement with the suggestion, a mismatch, or an inaccessible source.
 - Source: https://sintra.ai/pricing
 - Source date: 2026-12-01
 - Stored quote: Credits a month are enough for your socials
+- Automated suggestion: **likely_matches** (high confidence; fast_track)
+- Why: The normalized stored value appears directly in the stored quote.
+- Verdict: [ ] matches source  [ ] does not match  [ ] cannot verify
+- Reviewer GitHub name: `[TEAM INPUT]`
+- Reviewed at (date/timezone): `[TEAM INPUT]`
+- Notes: `[TEAM INPUT]`
+
+## 13. NiCE Cognigy — tag `customer`
+
+- Audit ID: `ac4b966dbfce`
+- Company ID: `cognigy`
+- Stored value: enterprise
+- Source: https://www.cognigy.com/about
+- Source date: 2026-12-10
+- Stored quote: how enterprises are creating customer service loved by everyone
 - Automated suggestion: **likely_matches** (high confidence; fast_track)
 - Why: The normalized stored value appears directly in the stored quote.
 - Verdict: [ ] matches source  [ ] does not match  [ ] cannot verify

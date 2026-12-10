@@ -91,5 +91,6 @@ Preparation evidence already available, but not a substitute for those checks:
 
 - the 25-case pricing review queue's URL audit found 20 reachable URLs, 3 successful redirects, and 2 cases
   requiring discovery (`evaluation/drafts/url_audit.json`); and
-- the deployed performance smoke report records one successful Tidio run plus two unsuccessful attempts
-  (`docs/performance.md`). The successful sample is only `n=1`, so it does not establish a median.
+- the deployed performance report records three successful, different pricing-page workloads plus two earlier
+  unsuccessful attempts (`docs/performance.md`). The `n=3` median is operational evidence, not an accuracy,
+  time-saved or controlled concurrency result.

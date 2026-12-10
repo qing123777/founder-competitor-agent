@@ -67,24 +67,24 @@ The NLI service (`nli_server.py`) reads its own: `NLI_API_KEY`, `HOST` (default 
 ## Submission measurement
 
 Devpost requires an estimate of tokens or calls per run. The application records the exact model requests,
-input/output tokens and tool calls for each run in its Usage card. One deployed operational smoke run is
-recorded below to provide an honest measured example. It used Tidio's public pricing page on app revision
-`f604cd1`; it is an `n=1` smoke result, not a representative median, accuracy result, or a substitute for the
-team's final timed demo run. Its raw evidence is `evaluation/results/performance-main-f604cd1.json`.
+input/output tokens and tool calls for each run in its Usage card. Three deployed operational smoke runs using
+official Tidio, Callin.io and Rasa pricing pages provide the measured median below. The workloads differ, so
+this is not an accuracy, time-saved or controlled concurrency result, or a substitute for the team's final
+timed demo run. Raw evidence is listed in `docs/performance.md`.
 
 | Measurement | Final value |
 |---|---:|
-| Main/evaluator/follow-up model requests | 52 |
-| Input tokens | 75,897 |
-| Output tokens | 24,223 |
+| Main/evaluator/follow-up model requests | 52 median |
+| Input tokens | 75,897 median |
+| Output tokens | 23,649 median |
 | Web searches | 0 |
 | Pages fetched directly / through Scrapfly / from Wayback | 1 / 0 / 0 |
-| NLI checks | 23 |
+| NLI checks | 21 median |
 | Total run time, including founder review | `[TEAM INPUT]` |
 
-The smoke runner supplied an already chosen pricing URL, so its measured 441.9-second wall time does not include
+The smoke runner supplied an already chosen pricing URL, so the 404.7-second median wall time does not include
 the normal competitor-confirmation checkpoint or a founder's review. The final human-timed field therefore
-remains deliberately unfilled. The run recorded 77 tool calls, no provider switch, and no fallback.
+remains deliberately unfilled. Median tool calls were 77; none of the three runs switched providers.
 
 Scrapfly is not a neutral transport detail: its anti-bot mode can use browser/proxy infrastructure to pass a
 public site's bot challenge. It is invoked only after ordinary access hits a bot check, never logs in, remains

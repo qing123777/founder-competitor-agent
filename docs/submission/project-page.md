@@ -77,10 +77,11 @@ evaluators and paces requests rather than sending a burst that providers reject.
 
 ## Results
 
-One deployed operational smoke run on app revision `f604cd1` completed against Tidio's public pricing page in
-441.9 seconds, produced its first claim after 218.5 seconds, and returned 25 claims. It used 52 model calls,
-77 tool calls, and 23 NLI checks with no provider switch or run error. This is an `n=1` operational result,
-not an accuracy score or a representative median. The raw report and failed-attempt notes are documented in
+Three deployed operational smoke runs completed against official Tidio, Callin.io and Rasa pricing pages with
+no provider switch or run error. Median total time was 404.7 seconds, median time to first claim was 213.6
+seconds, and the median run returned 22 claims using 52 model calls, 77 tool calls and 21 NLI checks. The
+workloads differed and ranged from 51.7 to 441.9 seconds, so this is a small operational sample—not an accuracy,
+time-saved or controlled concurrency result. Raw reports and failed-attempt notes are documented in
 [`docs/performance.md`](../performance.md).
 
 The 25-case product-evaluation review queue has also had its routing URLs checked: 20 were directly reachable,
@@ -115,5 +116,5 @@ The free Render services sleep when idle, so the first visit can take about a mi
 
 ## What's next
 
-Confirm and score the real pricing golden set, implement and run the four-way AVeriTeC verifier, collect enough
-controlled deployed runs for a performance median, and test the workflow with founders outside the team.
+Confirm and score the real pricing golden set, implement and run the four-way AVeriTeC verifier, collect a
+controlled fixed-input performance comparison, and test the workflow with founders outside the team.

@@ -2299,9 +2299,9 @@
     {
      "field": "what_it_does",
      "value": "Conversational AI platform for customer service automation",
-     "source_url": "https://www.cognigy.com/company",
+     "source_url": "https://www.cognigy.com/about",
      "quote": "the ultimate customer service automation platform, using Conversational AI",
-     "source_date": "2026-12-01",
+     "source_date": "2026-12-10",
      "checked_by": [
       "known_field",
       "no_price",
@@ -2311,9 +2311,9 @@
     {
      "field": "website",
      "value": "https://www.cognigy.com/",
-     "source_url": "https://www.cognigy.com/company",
+     "source_url": "https://www.cognigy.com/about",
      "quote": "",
-     "source_date": "2026-12-01",
+     "source_date": "2026-12-10",
      "checked_by": [
       "known_field",
       "no_price",
@@ -2322,10 +2322,10 @@
     },
     {
      "field": "about_page",
-     "value": "https://www.cognigy.com/company",
-     "source_url": "https://www.cognigy.com/company",
+     "value": "https://www.cognigy.com/about",
+     "source_url": "https://www.cognigy.com/about",
      "quote": "",
-     "source_date": "2026-12-01",
+     "source_date": "2026-12-10",
      "checked_by": [
       "known_field",
       "no_price",
@@ -2337,9 +2337,9 @@
     {
      "kind": "does",
      "value": "customer support",
-     "source_url": "https://www.cognigy.com/company",
+     "source_url": "https://www.cognigy.com/about",
      "quote": "Global Leader in AI-driven Customer Service Solutions",
-     "source_date": "2026-12-01",
+     "source_date": "2026-12-10",
      "checked_by": [
       "known_field",
       "no_price",
@@ -2349,9 +2349,9 @@
     {
      "kind": "does",
      "value": "agent platform",
-     "source_url": "https://www.cognigy.com/company",
+     "source_url": "https://www.cognigy.com/about",
      "quote": "the ultimate customer service automation platform",
-     "source_date": "2026-12-01",
+     "source_date": "2026-12-10",
      "checked_by": [
       "known_field",
       "no_price",
@@ -2361,9 +2361,9 @@
     {
      "kind": "customer",
      "value": "enterprise",
-     "source_url": "https://www.cognigy.com/company",
+     "source_url": "https://www.cognigy.com/about",
      "quote": "how enterprises are creating customer service loved by everyone",
-     "source_date": "2026-12-01",
+     "source_date": "2026-12-10",
      "checked_by": [
       "known_field",
       "no_price",
@@ -2504,10 +2504,10 @@
    "facts": [
     {
      "field": "what_it_does",
-     "value": "Platform to build AI agents, with an AI helpdesk",
-     "source_url": "https://botpress.com/company",
+     "value": "Platform to build and deploy AI agents",
+     "source_url": "https://botpress.com/company/about",
      "quote": "The best way to build and deploy AI agents.",
-     "source_date": "2026-12-01",
+     "source_date": "2026-12-10",
      "checked_by": [
       "known_field",
       "no_price",
@@ -2540,10 +2540,10 @@
     },
     {
      "field": "about_page",
-     "value": "https://botpress.com/company",
-     "source_url": "https://botpress.com/company",
+     "value": "https://botpress.com/company/about",
+     "source_url": "https://botpress.com/company/about",
      "quote": "",
-     "source_date": "2026-12-01",
+     "source_date": "2026-12-10",
      "checked_by": [
       "known_field",
       "no_price",
@@ -2567,9 +2567,9 @@
     {
      "kind": "does",
      "value": "agent platform",
-     "source_url": "https://botpress.com/company",
+     "source_url": "https://botpress.com/company/about",
      "quote": "The best way to build and deploy AI agents.",
-     "source_date": "2026-12-01",
+     "source_date": "2026-12-10",
      "checked_by": [
       "known_field",
       "no_price",
