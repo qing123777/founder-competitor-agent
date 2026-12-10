@@ -1,0 +1,239 @@
+{
+  "body_content_saved": false,
+  "case_count": 25,
+  "generated_at": "2026-12-10T02:56:04.437219+00:00",
+  "manifest": "evaluation/drafts/real_case_manifest.jsonl",
+  "manifest_sha256": "3e3a7114a55d95fe5dc54b7135caec38f7f9fb0c225b5ca0fa82c6871ae7d709",
+  "results": [
+    {
+      "case_id": "real-tidio-support-conversations",
+      "company": "Tidio",
+      "error": null,
+      "final_url": "https://www.tidio.com/pricing/",
+      "requested_url": "https://www.tidio.com/pricing/",
+      "state": "reachable",
+      "status_code": 200
+    },
+    {
+      "case_id": "real-chatfuel-agency-credits",
+      "company": "Chatfuel",
+      "error": null,
+      "final_url": "https://chatfuel.com/pricing",
+      "requested_url": "https://chatfuel.com/pricing",
+      "state": "reachable",
+      "status_code": 200
+    },
+    {
+      "case_id": "real-lovable-builder-credits",
+      "company": "Lovable",
+      "error": null,
+      "final_url": "https://lovable.dev/pricing",
+      "requested_url": "https://lovable.dev/pricing",
+      "state": "reachable",
+      "status_code": 200
+    },
+    {
+      "case_id": "real-jace-email-credits",
+      "company": "Jace AI",
+      "error": null,
+      "final_url": "https://jace.ai/pricing",
+      "requested_url": "https://jace.ai/pricing",
+      "state": "reachable",
+      "status_code": 200
+    },
+    {
+      "case_id": "real-newo-voice-conversations",
+      "company": "Newo",
+      "error": null,
+      "final_url": "https://newo.ai/pricing",
+      "requested_url": "https://newo.ai/pricing/",
+      "state": "reachable",
+      "status_code": 200
+    },
+    {
+      "case_id": "real-parloa-voice-chat-mixed",
+      "company": "Parloa",
+      "error": null,
+      "final_url": "https://www.parloa.com/platform/pricing/",
+      "requested_url": "https://www.parloa.com/pricing/",
+      "state": "redirected",
+      "status_code": 200
+    },
+    {
+      "case_id": "real-callin-agency-minutes",
+      "company": "Callin.io",
+      "error": null,
+      "final_url": "https://callin.io/pricing",
+      "requested_url": "https://callin.io/pricing/",
+      "state": "reachable",
+      "status_code": 200
+    },
+    {
+      "case_id": "real-tactiq-meeting-seats",
+      "company": "Tactiq",
+      "error": null,
+      "final_url": "https://tactiq.io/buy",
+      "requested_url": "https://tactiq.io/pricing",
+      "state": "redirected",
+      "status_code": 200
+    },
+    {
+      "case_id": "real-rasa-enterprise-platform",
+      "company": "Rasa",
+      "error": null,
+      "final_url": "https://rasa.com/pricing",
+      "requested_url": "https://rasa.com/pricing/",
+      "state": "reachable",
+      "status_code": 200
+    },
+    {
+      "case_id": "real-sintra-ai-employees",
+      "company": "Sintra AI",
+      "error": null,
+      "final_url": "https://sintra.ai/pricing",
+      "requested_url": "https://sintra.ai/pricing",
+      "state": "reachable",
+      "status_code": 200
+    },
+    {
+      "case_id": "real-yourgpt-support-credits",
+      "company": "YourGPT",
+      "error": null,
+      "final_url": "https://yourgpt.ai/pricing",
+      "requested_url": "https://yourgpt.ai/pricing",
+      "state": "reachable",
+      "status_code": 200
+    },
+    {
+      "case_id": "real-crewai-workflow-executions",
+      "company": "CrewAI",
+      "error": null,
+      "final_url": "https://crewai.com/pricing",
+      "requested_url": "https://www.crewai.com/pricing",
+      "state": "redirected",
+      "status_code": 200
+    },
+    {
+      "case_id": "real-zendesk-seat-resolution",
+      "company": "Zendesk",
+      "error": null,
+      "final_url": "https://www.zendesk.com/pricing/",
+      "requested_url": "https://www.zendesk.com/pricing/",
+      "state": "reachable",
+      "status_code": 200
+    },
+    {
+      "case_id": "real-freshdesk-support-seats",
+      "company": "Freshdesk",
+      "error": null,
+      "final_url": "https://www.freshworks.com/freshdesk/pricing/",
+      "requested_url": "https://www.freshworks.com/freshdesk/pricing/",
+      "state": "reachable",
+      "status_code": 206
+    },
+    {
+      "case_id": "real-intercom-seat-resolution",
+      "company": "Intercom",
+      "error": null,
+      "final_url": "https://www.intercom.com/pricing",
+      "requested_url": "https://www.intercom.com/pricing",
+      "state": "reachable",
+      "status_code": 200
+    },
+    {
+      "case_id": "real-kustomer-support-enterprise",
+      "company": "Kustomer",
+      "error": null,
+      "final_url": "https://www.kustomer.com/pricing/",
+      "requested_url": "https://www.kustomer.com/pricing/",
+      "state": "reachable",
+      "status_code": 200
+    },
+    {
+      "case_id": "real-forethought-outcomes",
+      "company": "Forethought",
+      "error": null,
+      "final_url": "https://forethought.ai/pricing",
+      "requested_url": "https://forethought.ai/pricing/",
+      "state": "reachable",
+      "status_code": 200
+    },
+    {
+      "case_id": "real-talkdesk-contact-center-seats",
+      "company": "Talkdesk",
+      "error": null,
+      "final_url": "https://www.talkdesk.com/pricing/",
+      "requested_url": "https://www.talkdesk.com/pricing/",
+      "state": "reachable",
+      "status_code": 200
+    },
+    {
+      "case_id": "real-genesys-users-hours",
+      "company": "Genesys",
+      "error": null,
+      "final_url": "https://www.genesys.com/pricing",
+      "requested_url": "https://www.genesys.com/pricing",
+      "state": "reachable",
+      "status_code": 200
+    },
+    {
+      "case_id": "real-egain-resolution-user",
+      "company": "eGain",
+      "error": null,
+      "final_url": "https://www.egain.com/pricing/",
+      "requested_url": "https://www.egain.com/pricing/",
+      "state": "reachable",
+      "status_code": 200
+    },
+    {
+      "case_id": "real-druid-enterprise-platform",
+      "company": "Druid AI",
+      "error": null,
+      "final_url": "https://www.druidai.com/pricing",
+      "requested_url": "https://www.druidai.com/pricing",
+      "state": "reachable",
+      "status_code": 200
+    },
+    {
+      "case_id": "real-cresta-contact-center",
+      "company": "Cresta",
+      "error": null,
+      "final_url": null,
+      "requested_url": null,
+      "state": "discovery_required",
+      "status_code": null
+    },
+    {
+      "case_id": "real-cognigy-enterprise-platform",
+      "company": "NiCE Cognigy",
+      "error": null,
+      "final_url": null,
+      "requested_url": null,
+      "state": "discovery_required",
+      "status_code": null
+    },
+    {
+      "case_id": "real-voiceflow-agency-usage",
+      "company": "Voiceflow",
+      "error": null,
+      "final_url": "https://www.voiceflow.com/pricing",
+      "requested_url": "https://www.voiceflow.com/pricing",
+      "state": "reachable",
+      "status_code": 200
+    },
+    {
+      "case_id": "real-botpress-seat-ai-usage",
+      "company": "Botpress",
+      "error": null,
+      "final_url": "https://botpress.com/pricing",
+      "requested_url": "https://botpress.com/pricing",
+      "state": "reachable",
+      "status_code": 200
+    }
+  ],
+  "state_counts": {
+    "discovery_required": 2,
+    "reachable": 20,
+    "redirected": 3
+  }
+}
