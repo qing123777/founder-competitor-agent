@@ -34,6 +34,8 @@ hands them to evaluator agents. The finished result includes:
 - evidence-grounded follow-up questions that are checked so they do not recommend a price.
 
 The agent never chooses a launch price. Its job is to make the evidence faster to inspect.
+The default Basic view keeps the decision-relevant summary visible, while an Advanced view reveals the full
+claim, source, calculation, usage, and diagnostic detail when the founder wants it.
 
 ## How we built it
 
@@ -75,6 +77,17 @@ evaluators and paces requests rather than sending a burst that providers reject.
 
 ## Results
 
+One deployed operational smoke run on app revision `f604cd1` completed against Tidio's public pricing page in
+441.9 seconds, produced its first claim after 218.5 seconds, and returned 25 claims. It used 52 model calls,
+77 tool calls, and 23 NLI checks with no provider switch or run error. This is an `n=1` operational result,
+not an accuracy score or a representative median. The raw report and failed-attempt notes are documented in
+[`docs/performance.md`](../performance.md).
+
+The 25-case product-evaluation review queue has also had its routing URLs checked: 20 were directly reachable,
+3 redirected successfully, and 2 still need discovery. Reachability is not ground truth, so none of these cases
+will be scored until a teammate confirms the saved evidence. See
+[`evaluation/drafts/README.md`](../../evaluation/drafts/README.md).
+
 - Time saved: `[TEAM INPUT: measured manual time, agent time including review, and calculated saving]`
 - Product-specific golden set: `[TEAM INPUT: confirmed case count and scored results]`
 - Established benchmark: `[TEAM INPUT: AVeriTeC split/configuration and results]`
@@ -102,5 +115,5 @@ The free Render services sleep when idle, so the first visit can take about a mi
 
 ## What's next
 
-Confirm and score the real pricing golden set, publish the AVeriTeC benchmark result, simplify the default
-results view, and test the workflow with founders outside the team.
+Confirm and score the real pricing golden set, implement and run the four-way AVeriTeC verifier, collect enough
+controlled deployed runs for a performance median, and test the workflow with founders outside the team.

@@ -64,22 +64,27 @@ Every variable the app reads at start (`src/pricing_agent/settings.py`, `provide
 
 The NLI service (`nli_server.py`) reads its own: `NLI_API_KEY`, `HOST` (default `127.0.0.1`), `PORT` (default `8765`) and `NLI_MODEL_DIR`.
 
-## Submission measurement still required
+## Submission measurement
 
 Devpost requires an estimate of tokens or calls per run. The application records the exact model requests,
-input/output tokens and tool calls for each run in its Usage card, so the final disclosure must use a real
-representative completed run rather than an invented estimate. Before submission, copy the following from one
-declared demo run and state whether it had fallbacks:
+input/output tokens and tool calls for each run in its Usage card. One deployed operational smoke run is
+recorded below to provide an honest measured example. It used Tidio's public pricing page on app revision
+`f604cd1`; it is an `n=1` smoke result, not a representative median, accuracy result, or a substitute for the
+team's final timed demo run. Its raw evidence is `evaluation/results/performance-main-f604cd1.json`.
 
 | Measurement | Final value |
 |---|---:|
-| Main/evaluator/follow-up model requests | `[TEAM INPUT FROM USAGE CARD]` |
-| Input tokens | `[TEAM INPUT FROM USAGE CARD]` |
-| Output tokens | `[TEAM INPUT FROM USAGE CARD]` |
-| Web searches | `[TEAM INPUT FROM USAGE CARD]` |
-| Pages fetched directly / through Scrapfly / from Wayback | `[TEAM INPUT FROM USAGE CARD]` |
-| NLI checks | `[TEAM INPUT FROM USAGE CARD]` |
+| Main/evaluator/follow-up model requests | 52 |
+| Input tokens | 75,897 |
+| Output tokens | 24,223 |
+| Web searches | 0 |
+| Pages fetched directly / through Scrapfly / from Wayback | 1 / 0 / 0 |
+| NLI checks | 23 |
 | Total run time, including founder review | `[TEAM INPUT]` |
+
+The smoke runner supplied an already chosen pricing URL, so its measured 441.9-second wall time does not include
+the normal competitor-confirmation checkpoint or a founder's review. The final human-timed field therefore
+remains deliberately unfilled. The run recorded 77 tool calls, no provider switch, and no fallback.
 
 Scrapfly is not a neutral transport detail: its anti-bot mode can use browser/proxy infrastructure to pass a
 public site's bot challenge. It is invoked only after ordinary access hits a bot check, never logs in, remains
@@ -124,6 +129,7 @@ The two agent avatars on the run page are our own inline SVG, drawn in code.
 |---|---|---|
 | [DeepNLP/AI-Agent-Marketplace-Index](https://huggingface.co/datasets/DeepNLP/AI-Agent-Marketplace-Index) (revision `1841a45c`) | MIT | Names and websites to pick the company directory's candidates (`data/knowledge_base/seed.json`) |
 | [DeepNLP/ai-agent-directory](https://huggingface.co/datasets/DeepNLP/ai-agent-directory) (revision `7d4b772b`) | MIT | Checked; no rows used yet |
+| [AVeriTeC](https://fever.ai/dataset/averitec.html), public development split and frozen knowledge store pinned in `evaluation/averitec/sources.json` | CC BY-NC 4.0 | Established offline benchmark for web-evidence retrieval and four-way claim verification; adapter and deterministic subset are implemented, but no system score exists yet |
 
 The directory's facts were drafted with an AI build tool and checked by code against each company's official page. No price comes from a dataset.
 
