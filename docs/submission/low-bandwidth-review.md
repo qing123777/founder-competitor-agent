@@ -1,5 +1,8 @@
 # Low-bandwidth evaluation review
 
+For the teammate-ready workflow, assignments, case-specific cues, safe defaults, and copy/paste result
+template, start with [`team-review-playbook.md`](team-review-playbook.md).
+
 Use exception-based review. Automation may recommend where to look, but it must never populate a human
 verdict or turn silence into approval.
 
