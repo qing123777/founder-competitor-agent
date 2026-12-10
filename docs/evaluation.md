@@ -1,5 +1,9 @@
 # Offline evaluation
 
+The established external benchmark is **AVeriTeC**, used at the retrieval/evaluator boundary with its native
+labels and official scorer. See `docs/averitec.md`. The pricing golden set below remains a separate end-to-end
+product benchmark.
+
 Status: schema and scorer implemented; the team-confirmed golden cases and issue #15 targets are still to be
 filled in. This harness does not call a model, search service or live page. It scores a prediction file made by
 an earlier run, so the same files always produce the same result and do not consume free-tier quota.
