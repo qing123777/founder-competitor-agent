@@ -13,8 +13,9 @@ with both pages' detailed 17:00 deadline, so use 17:00.
 - [ ] AI Disclosure Statement: every model, provider, tool, role, plan and usage estimate (running list: `docs/ai-disclosure.md`)
 - [ ] Final-review the scraping API (Scrapfly) disclosure in `docs/ai-disclosure.md` and
   `docs/submission/responsible-ai.md`: it gets past bot checks (ADR 0004)
-- [ ] Render and visually inspect the architecture diagram (`docs/architecture.mmd`;
-  `docs/submission/architecture.md`)
+- [x] Render and visually inspect the architecture diagrams. The engineering SVG and a compact, presentation-
+  readable SVG/PNG are committed from `docs/architecture.mmd` and `docs/submission-architecture.mmd`; see
+  `docs/submission/architecture.md`
 - [ ] Public repo or workflow export, with install instructions
 - [x] Free way for judges to test it: deployed link, test environment, or workflow export with setup instructions. Live demo: `docs/deploy.md`
 - [ ] Keep the deployed demo running, with free quota left, through judging (2026-12-19 to 2027-01-08; rules page read 2026-11-21). Limit runs per visitor so the free quota is not used up
@@ -38,6 +39,10 @@ with both pages' detailed 17:00 deadline, so use 17:00.
 - [ ] Demo video: record the `docs/submission/demo-script.md` shot list, at most 3 minutes, upload to YouTube
   or Vimeo, and show the full run and human checkpoint
 - [ ] English project page: replace every `[TEAM INPUT]` in `docs/submission/project-page.md` and publish it
+
+Evidence already prepared: the pricing review URL audit is in `evaluation/drafts/url_audit.json`; deployed
+performance evidence and its failures are in `docs/performance.md`; and AVeriTeC preparation and remaining
+verifier work are in `docs/averitec.md`. These do not complete the human-confirmed result items above.
 
 ## From 2026-11-16
 
