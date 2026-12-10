@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import type { CompetitorChoice, Proposal, ProposedCompetitor, Tag, TagKind } from "./api";
 
 export const MAX_COMPETITORS = 3;
+export const CANDIDATE_EXPANSION_SIZE = 3;
 
 const KIND_NAMES: Record<TagKind, string> = {
   does: "what it does",
@@ -232,7 +233,7 @@ export function CompetitorProposal({ proposal, onConfirm }: CompetitorProposalPr
     ...proposal.competitors.slice(MAX_COMPETITORS),
     ...(proposal.alternatives ?? []),
   ]);
-  const [showAlternatives, setShowAlternatives] = useState(false);
+  const [visibleAlternatives, setVisibleAlternatives] = useState(0);
   const [nextKey, setNextKey] = useState(proposal.competitors.length + (proposal.alternatives?.length ?? 0));
   const [selected, setSelected] = useState<number | null>(items[0]?.key ?? null);
   const [replacing, setReplacing] = useState<number | null>(null);
@@ -454,12 +455,21 @@ export function CompetitorProposal({ proposal, onConfirm }: CompetitorProposalPr
             </div>
           ) : null}
 
-          {alternatives.length && !showAlternatives ? (
-            <Button type="button" variant="outline" onClick={() => setShowAlternatives(true)}>
-              Show more candidates ({alternatives.length})
+          {alternatives.length > visibleAlternatives ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() =>
+                setVisibleAlternatives(
+                  Math.min(alternatives.length, visibleAlternatives + CANDIDATE_EXPANSION_SIZE),
+                )
+              }
+            >
+              Show {Math.min(CANDIDATE_EXPANSION_SIZE, alternatives.length - visibleAlternatives)} more
+              candidates
             </Button>
           ) : null}
-          {showAlternatives && alternatives.length ? (
+          {visibleAlternatives > 0 && alternatives.length ? (
             <section aria-label="More candidates" className="grid gap-2 rounded-lg border border-border p-3">
               <div className="grid gap-0.5">
                 <h3 className="text-sm font-semibold text-ink-strong">More candidates</h3>
@@ -468,7 +478,7 @@ export function CompetitorProposal({ proposal, onConfirm }: CompetitorProposalPr
                 </p>
               </div>
               <ul className="grid gap-2">
-                {alternatives.map((candidate) => {
+                {alternatives.slice(0, visibleAlternatives).map((candidate) => {
                   const replacingName = items.length >= MAX_COMPETITORS ? selectedItem?.name : null;
                   const action = replacingName
                     ? `Replace ${replacingName} with ${candidate.name}`

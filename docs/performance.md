@@ -60,3 +60,34 @@ The successful sample is now **n=3**. Its total-time range is wide (51.7–441.9
 pages produce different amounts of evidence. These remain operational smoke measurements, not accuracy or
 time-saved results; none of their claims have been human-confirmed. Use a dedicated deployment and a fixed
 input for any concurrency experiment or causal performance claim.
+
+## Laguna XS 2.1 speed trial
+
+The deployed primary model in the reports above is
+`nvidia/nemotron-3.5-super-vl-120b-a12b` (120B total parameters, 12B active). The configured fallbacks are
+Groq `openai/gpt-oss-120b`, then OpenRouter `nvidia/nemotron-3-ultra-550b-a55b:free` when their keys are set.
+
+On 2026-12-10, the recent public NVIDIA NIM probes at
+[NIMStats](https://dracon.uk/ai-hub/nim/timeline) put `poolside/laguna-xs-2.1` among the fastest available text
+models: roughly 1.15–3.09 seconds for the small probe replies shown in the sampled rounds. Nemotron Nano Omni
+was roughly 1.69–3.63 seconds and the current Nemotron Super roughly 1.63–5.26 seconds in those same recent
+rounds. These probes demonstrate endpoint availability and short-response latency, not this application's
+long extraction/tool-use quality. NVIDIA describes Laguna XS 2.1 as a 33B-total, 3B-active model aimed at
+agentic coding and long-horizon software-engineering work, so it is a plausible speed candidate but not an
+automatic quality substitute for pricing extraction.
+
+Try Laguna on a separate evaluation deployment by keeping the same NVIDIA endpoint and setting:
+
+```text
+LLM_MODEL=poolside/laguna-xs-2.1
+LLM_NAME=NVIDIA Laguna XS 2.1 trial
+LLM_REQUESTS_PER_MINUTE=20
+MAX_EVALUATORS=3
+```
+
+Run the same saved page and product description at least three times on both models. Compare median total
+time, first-claim time, model calls, tokens, provider switches, failures and limit hits. Then review the same
+claims for citation support, missing prices, fabricated prices and tool-call correctness. Promote Laguna only
+if it has no material evaluation regression and improves median total time by at least 20%. Keep pacing and
+evaluator concurrency fixed during the model comparison; tune those in a later experiment so the result has
+one cause.
