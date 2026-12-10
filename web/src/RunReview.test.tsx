@@ -305,6 +305,31 @@ describe("unit prices on the review", () => {
 describe("market price range on the review", () => {
   afterEach(cleanup);
 
+  it("opens in Basic view and reveals the full evidence only in Advanced", async () => {
+    const api = fakeApi({ checkpoint: null, followups: [], unit_prices: [], ranges: [], cards: [card()] });
+    render(
+      <RunReview
+        runId="r1"
+        onOpenRun={() => {}}
+        api={api}
+        evidence={<section aria-label="Evidence matrix">matrix details</section>}
+      />,
+    );
+
+    await screen.findByRole("region", { name: "Follow-up questions" });
+    const levels = screen.getByRole("group", { name: "Detail level" });
+    expect(within(levels).getByRole("button", { name: "Basic" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByRole("region", { name: "Evidence matrix" })).toBeNull();
+    // Decisions stay in the glanceable view; only the full fact-by-fact matrix is optional.
+    expect(screen.getByText("1 value needs your judgment")).toBeTruthy();
+
+    fireEvent.click(within(levels).getByRole("button", { name: "Advanced" }));
+    expect(within(levels).getByRole("button", { name: "Advanced" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    expect(screen.getByRole("region", { name: "Evidence matrix" })).toBeTruthy();
+  });
+
   it("puts the range and unit prices first, then the evidence, review cards and follow-ups", async () => {
     const api = fakeApi({
       checkpoint: null,
@@ -323,6 +348,7 @@ describe("market price range on the review", () => {
     );
 
     const prices = await screen.findByRole("region", { name: "Unit prices" });
+    fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
     const matrix = screen.getByRole("region", { name: "Evidence matrix" });
     const cards = screen.getByText("1 value needs your judgment");
     const followups = screen.getByRole("region", { name: "Follow-up questions" });
