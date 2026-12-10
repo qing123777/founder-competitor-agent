@@ -1,0 +1,50 @@
+flowchart TB
+    founder([Founder]) --> describe[Describe AI-agent product]
+    describe --> propose[Main agent proposes<br/>ranked competitors]
+    propose --> confirm{{HUMAN CHECKPOINT<br/>review and confirm up to 3}}
+    confirm --> collect[Main agent reads confirmed<br/>public pricing pages]
+    collect --> evaluate[Parallel evaluator agents<br/>check claims against saved pages]
+    evaluate --> settle[Deterministic rules<br/>label evidence, settle conflicts<br/>and calculate unit prices]
+    settle --> review[Founder reviews unit prices,<br/>citations and conflict cards]
+    review --> decide([Founder makes the pricing decision<br/>the agent never recommends a price])
+
+    subgraph trust[Trust, state and controls]
+        saved[(Saved pages +<br/>exact-passage citations)]
+        db[(Postgres<br/>runs, claims, usage,<br/>review choices)]
+        guard[Free-tier pacing<br/>run limits + usage tracking]
+    end
+    collect --> saved --> evaluate
+    collect <--> db
+    evaluate <--> db
+    review <--> db
+    guard -. governs .-> propose
+    guard -. governs .-> collect
+    guard -. governs .-> evaluate
+
+    subgraph services[Free/open-weight runtime]
+        models[LLMs<br/>NVIDIA → Groq → OpenRouter :free]
+        search[Search<br/>Tavily → keyless providers]
+        pages[Page access<br/>direct → Scrapfly → Wayback]
+        nli[Open-weight NLI service]
+    end
+    models -.-> propose
+    models -.-> collect
+    models -.-> evaluate
+    search -.-> propose
+    pages -.-> collect
+    nli -.-> evaluate
+
+    subgraph validation[Reproducible evaluation]
+        golden[Pricing golden set<br/>saved pages + planted traps]
+        averitec[AVeriTeC<br/>established benchmark]
+        metrics[Evidence retrieval + labels<br/>citation support + fabricated prices<br/>unit-price accuracy]
+        golden --> metrics
+        averitec --> metrics
+    end
+    metrics -. validates .-> evaluate
+    metrics -. validates .-> settle
+
+    classDef human fill:#e8f0ff,stroke:#1d4ed8,stroke-width:2px,color:#111827;
+    classDef control fill:#fff7ed,stroke:#c2410c,stroke-width:2px,color:#111827;
+    class confirm,review,decide human;
+    class guard control;

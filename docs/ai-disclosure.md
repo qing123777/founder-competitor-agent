@@ -64,6 +64,29 @@ Every variable the app reads at start (`src/pricing_agent/settings.py`, `provide
 
 The NLI service (`nli_server.py`) reads its own: `NLI_API_KEY`, `HOST` (default `127.0.0.1`), `PORT` (default `8765`) and `NLI_MODEL_DIR`.
 
+## Submission measurement still required
+
+Devpost requires an estimate of tokens or calls per run. The application records the exact model requests,
+input/output tokens and tool calls for each run in its Usage card, so the final disclosure must use a real
+representative completed run rather than an invented estimate. Before submission, copy the following from one
+declared demo run and state whether it had fallbacks:
+
+| Measurement | Final value |
+|---|---:|
+| Main/evaluator/follow-up model requests | `[TEAM INPUT FROM USAGE CARD]` |
+| Input tokens | `[TEAM INPUT FROM USAGE CARD]` |
+| Output tokens | `[TEAM INPUT FROM USAGE CARD]` |
+| Web searches | `[TEAM INPUT FROM USAGE CARD]` |
+| Pages fetched directly / through Scrapfly / from Wayback | `[TEAM INPUT FROM USAGE CARD]` |
+| NLI checks | `[TEAM INPUT FROM USAGE CARD]` |
+| Total run time, including founder review | `[TEAM INPUT]` |
+
+Scrapfly is not a neutral transport detail: its anti-bot mode can use browser/proxy infrastructure to pass a
+public site's bot challenge. It is invoked only after ordinary access hits a bot check, never logs in, remains
+subject to `robots.txt`, is counted in run usage, and falls back to an `unknown` result when access or free quota
+is unavailable. The terms, privacy and failure implications are disclosed in
+`docs/submission/responsible-ai.md`.
+
 ## Libraries used at runtime
 
 | Library | Licence | Use |
@@ -109,6 +132,7 @@ The directory's facts were drafted with an AI build tool and checked by code aga
 | Tool | Plan | Use |
 |---|---|---|
 | Claude Code (Anthropic), in VS Code | Claude Pro | Wrote most of the code, tests and docs with the team, who reviewed and decided |
+| Codex (OpenAI), desktop coding agent | `[TEAM INPUT: account plan]` | Parallel implementation, tests, repository review, benchmark research and submission-document drafts; the team reviews and decides |
 
 These tools are not part of the running agent.
 
