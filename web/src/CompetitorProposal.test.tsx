@@ -88,7 +88,7 @@ describe("CompetitorProposal", () => {
     ]);
   });
 
-  it("reveals stored alternatives three at a time and swaps one in without searching again", () => {
+  it("reveals all stored alternatives at once and swaps one in without searching again", () => {
     const alternatives = ["Fernly", "Assistly", "Answerly", "Supportly", "Helpdeskly"].map((name) => ({
       ...proposal.competitors[0],
       kb_id: name.toLowerCase(),
@@ -105,12 +105,11 @@ describe("CompetitorProposal", () => {
     });
 
     expect(within(region).queryByRole("region", { name: "More candidates" })).toBeNull();
-    fireEvent.click(within(region).getByRole("button", { name: "Show 3 more candidates" }));
+    fireEvent.click(within(region).getByRole("button", { name: "Show all 5 remaining candidates" }));
     const more = within(region).getByRole("region", { name: "More candidates" });
-    expect(within(more).getAllByRole("listitem")).toHaveLength(3);
-    expect(within(more).queryByText("Supportly")).toBeNull();
-    fireEvent.click(within(region).getByRole("button", { name: "Show 2 more candidates" }));
     expect(within(more).getAllByRole("listitem")).toHaveLength(5);
+    expect(within(more).getByText("Supportly")).toBeTruthy();
+    expect(within(region).queryByRole("button", { name: /remaining candidates/ })).toBeNull();
     fireEvent.click(within(more).getByRole("button", { name: "Replace Tidio with Fernly" }));
 
     expect(within(region).getByRole("listitem", { name: "Fernly" })).toBeTruthy();

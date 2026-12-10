@@ -8,8 +8,6 @@ import { cn } from "@/lib/utils";
 import type { CompetitorChoice, Proposal, ProposedCompetitor, Tag, TagKind } from "./api";
 
 export const MAX_COMPETITORS = 3;
-export const CANDIDATE_EXPANSION_SIZE = 3;
-
 const KIND_NAMES: Record<TagKind, string> = {
   does: "what it does",
   customer: "customer type",
@@ -459,14 +457,9 @@ export function CompetitorProposal({ proposal, onConfirm }: CompetitorProposalPr
             <Button
               type="button"
               variant="outline"
-              onClick={() =>
-                setVisibleAlternatives(
-                  Math.min(alternatives.length, visibleAlternatives + CANDIDATE_EXPANSION_SIZE),
-                )
-              }
+              onClick={() => setVisibleAlternatives(alternatives.length)}
             >
-              Show {Math.min(CANDIDATE_EXPANSION_SIZE, alternatives.length - visibleAlternatives)} more
-              candidates
+              Show all {alternatives.length - visibleAlternatives} remaining candidates
             </Button>
           ) : null}
           {visibleAlternatives > 0 && alternatives.length ? (
