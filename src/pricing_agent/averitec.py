@@ -1,0 +1,224 @@
+"""Deterministic loading and diagnostic scoring for the AVeriTeC benchmark.
+
+AVeriTeC's official scorer combines verdict correctness with semantic evidence matching.  This module does
+not reimplement that metric: it validates the native files and reports transparent local diagnostics while
+keeping the prediction file compatible with the upstream scorer.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Self
+
+VERDICTS = (
+    "Supported",
+    "Refuted",
+    "Not Enough Evidence",
+    "Conflicting Evidence/Cherrypicking",
+)
+
+
+def _required_text(raw: Mapping[str, object], name: str) -> str:
+    value = raw.get(name)
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{name} must be a non-empty string")
+    return value.strip()
+
+
+def _case_id(raw: Mapping[str, object], position: int) -> str:
+    value = raw.get("claim_id", raw.get("id", position))
+    if isinstance(value, (str, int)) and str(value).strip():
+        return str(value).strip()
+    raise ValueError("claim_id must be a string or integer")
+
+
+def _questions(raw: Mapping[str, object]) -> tuple[Mapping[str, object], ...]:
+    value = raw.get("questions", ())
+    if not isinstance(value, list) or not all(isinstance(item, dict) for item in value):
+        raise ValueError("questions must be a list of objects")
+    return tuple(value)
+
+
+def _source_urls(questions: Sequence[Mapping[str, object]]) -> tuple[str, ...]:
+    urls: list[str] = []
+    for question in questions:
+        answers = question.get("answers", ())
+        if isinstance(answers, dict):
+            answers = [answers]
+        if not isinstance(answers, list):
+            raise ValueError("question answers must be an object or list of objects")
+        for answer in answers:
+            if not isinstance(answer, dict):
+                raise ValueError("question answers must be objects")
+            url = answer.get("source_url")
+            if isinstance(url, str) and url.strip() and url.strip() not in urls:
+                urls.append(url.strip())
+    return tuple(urls)
+
+
+@dataclass(frozen=True)
+class AVeriTeCCase:
+    """One native AVeriTeC reference case."""
+
+    id: str
+    claim: str
+    label: str
+    questions: tuple[Mapping[str, object], ...]
+    source_urls: tuple[str, ...]
+
+    @classmethod
+    def from_dict(cls, raw: Mapping[str, object], position: int) -> Self:
+        label = _required_text(raw, "label")
+        if label not in VERDICTS:
+            raise ValueError(f"label must be one of {', '.join(VERDICTS)}")
+        questions = _questions(raw)
+        return cls(
+            id=_case_id(raw, position),
+            claim=_required_text(raw, "claim"),
+            label=label,
+            questions=questions,
+            source_urls=_source_urls(questions),
+        )
+
+
+@dataclass(frozen=True)
+class AVeriTeCPrediction:
+    """One prediction in the native upstream shape, plus optional retrieval URLs for diagnostics."""
+
+    id: str
+    label: str
+    questions: tuple[Mapping[str, object], ...]
+    justification: str | None = None
+    retrieved_source_urls: tuple[str, ...] = ()
+
+    @classmethod
+    def from_dict(cls, raw: Mapping[str, object], position: int) -> Self:
+        label = _required_text(raw, "label")
+        if label not in VERDICTS:
+            raise ValueError(f"label must be one of {', '.join(VERDICTS)}")
+        questions = _questions(raw)
+        explicit = raw.get("retrieved_source_urls", [])
+        if not isinstance(explicit, list) or not all(isinstance(item, str) for item in explicit):
+            raise ValueError("retrieved_source_urls must be a list of strings")
+        urls = [item.strip() for item in explicit if item.strip()]
+        for url in _source_urls(questions):
+            if url not in urls:
+                urls.append(url)
+        justification = raw.get("justification")
+        if justification is not None and not isinstance(justification, str):
+            raise ValueError("justification must be a string")
+        return cls(
+            id=_case_id(raw, position),
+            label=label,
+            questions=questions,
+            justification=justification,
+            retrieved_source_urls=tuple(urls),
+        )
+
+    def official_dict(self) -> dict[str, object]:
+        """Return only fields accepted by the official AVeriTeC scorer."""
+        out: dict[str, object] = {"label": self.label, "questions": list(self.questions)}
+        if self.justification is not None:
+            out["justification"] = self.justification
+        return out
+
+
+def _load_array(path: Path) -> list[Mapping[str, object]]:
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{path}: invalid JSON: {exc}") from exc
+    if not isinstance(raw, list) or not all(isinstance(item, dict) for item in raw):
+        raise ValueError(f"{path}: expected a JSON array of objects")
+    if not raw:
+        raise ValueError(f"{path}: no cases")
+    return raw
+
+
+def load_references(path: Path) -> list[AVeriTeCCase]:
+    """Load an official AVeriTeC train/development JSON file."""
+    return [AVeriTeCCase.from_dict(raw, position) for position, raw in enumerate(_load_array(path))]
+
+
+def load_predictions(path: Path) -> list[AVeriTeCPrediction]:
+    """Load predictions in the official JSON-array format."""
+    return [AVeriTeCPrediction.from_dict(raw, position) for position, raw in enumerate(_load_array(path))]
+
+
+def _ratio(numerator: int, denominator: int) -> float:
+    return numerator / denominator if denominator else 0.0
+
+
+def score_diagnostics(
+    references: Sequence[AVeriTeCCase],
+    predictions: Sequence[AVeriTeCPrediction],
+    *,
+    recall_at: Sequence[int] = (1, 5, 10),
+) -> dict[str, Any]:
+    """Report native verdict and exact-URL retrieval diagnostics.
+
+    This is deliberately not called the AVeriTeC score.  Run the emitted native prediction file through the
+    official upstream evaluator for semantic QA/evidence matching and the benchmark score of record.
+    """
+    by_id = {prediction.id: prediction for prediction in predictions}
+    if len(by_id) != len(predictions):
+        raise ValueError("prediction ids must be unique")
+    expected = {case.id for case in references}
+    actual = set(by_id)
+    if missing := sorted(expected - actual):
+        raise ValueError(f"missing predictions: {', '.join(missing)}")
+    if extra := sorted(actual - expected):
+        raise ValueError(f"unexpected predictions: {', '.join(extra)}")
+
+    labels: dict[str, dict[str, int | float]] = {}
+    correct = 0
+    for verdict in VERDICTS:
+        tp = sum(case.label == verdict and by_id[case.id].label == verdict for case in references)
+        fp = sum(case.label != verdict and by_id[case.id].label == verdict for case in references)
+        fn = sum(case.label == verdict and by_id[case.id].label != verdict for case in references)
+        precision, recall = _ratio(tp, tp + fp), _ratio(tp, tp + fn)
+        f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+        labels[verdict] = {
+            "precision": precision,
+            "recall": recall,
+            "f1": f1,
+            "support": tp + fn,
+            "tp": tp,
+            "fp": fp,
+            "fn": fn,
+        }
+        correct += tp
+
+    evidence_cases = [case for case in references if case.source_urls]
+    retrieval: dict[str, float] = {}
+    for k in recall_at:
+        if k < 1:
+            raise ValueError("recall_at values must be positive")
+        values = []
+        for case in evidence_cases:
+            found = set(by_id[case.id].retrieved_source_urls[:k]).intersection(case.source_urls)
+            values.append(len(found) / len(case.source_urls))
+        retrieval[str(k)] = sum(values) / len(values) if values else 0.0
+
+    return {
+        "case_count": len(references),
+        "verdicts": labels,
+        "verdict_accuracy": _ratio(correct, len(references)),
+        "verdict_macro_f1": sum(float(labels[label]["f1"]) for label in VERDICTS) / len(VERDICTS),
+        "exact_url_recall_at": retrieval,
+        "evidence_cases": len(evidence_cases),
+        "official_score_computed": False,
+    }
+
+
+def write_official_predictions(path: Path, predictions: Sequence[AVeriTeCPrediction]) -> None:
+    """Write predictions consumable by the official upstream ``eval.py`` without local-only fields."""
+    if path.exists():
+        raise FileExistsError(f"refusing to overwrite {path}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps([item.official_dict() for item in predictions], indent=2) + "\n", encoding="utf-8"
+    )

@@ -1,0 +1,41 @@
+[
+  {
+    "claim_id": "supported",
+    "label": "Supported",
+    "questions": [
+      {
+        "question": "What does the official pricing page say?",
+        "answers": [{"answer": "$49 per month", "source_url": "https://example.test/pricing"}]
+      }
+    ],
+    "justification": "The official page states the price."
+  },
+  {
+    "claim_id": "refuted",
+    "label": "Refuted",
+    "questions": [
+      {
+        "question": "Is the Pro plan free?",
+        "answers": [{"answer": "No", "source_url": "https://example.test/pricing"}]
+      }
+    ]
+  },
+  {
+    "claim_id": "unknown",
+    "label": "Not Enough Evidence",
+    "questions": [{"question": "Is usage unlimited?", "answers": []}]
+  },
+  {
+    "claim_id": "conflict",
+    "label": "Conflicting Evidence/Cherrypicking",
+    "questions": [
+      {
+        "question": "What usage allowance is published?",
+        "answers": [
+          {"answer": "2,000", "source_url": "https://example.test/pricing"},
+          {"answer": "2,500", "source_url": "https://example.test/faq"}
+        ]
+      }
+    ]
+  }
+]
