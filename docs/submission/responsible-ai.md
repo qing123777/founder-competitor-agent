@@ -9,7 +9,9 @@ publishing.
 - Two attributed MIT-licensed AI-agent directory datasets; only checked company-directory facts are seeded,
   and no prices come from those datasets.
 - Team-confirmed saved pages and synthetic traps for product evaluation.
-- AVeriTeC under CC BY-NC 4.0 for an external claim-verification benchmark, once its adapter and results land.
+- AVeriTeC under CC BY-NC 4.0 for an external claim-verification benchmark. Its leakage-resistant adapter and
+  deterministic development subset are implemented, but no system result exists until a genuine four-way
+  verifier is implemented and run with the pinned frozen corpus (`docs/averitec.md`).
 
 The application is not designed to collect personal or sensitive information. A founder's product description
 and run results are stored in Postgres for run history. The public demo uses a session cookie and stores a
@@ -84,3 +86,11 @@ founder should charge. The intended use is a small, reviewable market-evidence t
 - a secrets scan of repository and video;
 - the demo data-retention decision; and
 - a final check that every deployed provider is on an allowed free/open-weight plan.
+
+Preparation evidence already available, but not a substitute for those checks:
+
+- the 25-case pricing review queue's URL audit found 20 reachable URLs, 3 successful redirects, and 2 cases
+  requiring discovery (`evaluation/drafts/url_audit.json`); and
+- the deployed performance report records three successful, different pricing-page workloads plus two earlier
+  unsuccessful attempts (`docs/performance.md`). The `n=3` median is operational evidence, not an accuracy,
+  time-saved or controlled concurrency result.

@@ -34,6 +34,8 @@ hands them to evaluator agents. The finished result includes:
 - evidence-grounded follow-up questions that are checked so they do not recommend a price.
 
 The agent never chooses a launch price. Its job is to make the evidence faster to inspect.
+The default Basic view keeps the decision-relevant summary visible, while an Advanced view reveals the full
+claim, source, calculation, usage, and diagnostic detail when the founder wants it.
 
 ## How we built it
 
@@ -75,6 +77,18 @@ evaluators and paces requests rather than sending a burst that providers reject.
 
 ## Results
 
+Three deployed operational smoke runs completed against official Tidio, Callin.io and Rasa pricing pages with
+no provider switch or run error. Median total time was 404.7 seconds, median time to first claim was 213.6
+seconds, and the median run returned 22 claims using 52 model calls, 77 tool calls and 21 NLI checks. The
+workloads differed and ranged from 51.7 to 441.9 seconds, so this is a small operational sample—not an accuracy,
+time-saved or controlled concurrency result. Raw reports and failed-attempt notes are documented in
+[`docs/performance.md`](../performance.md).
+
+The 25-case product-evaluation review queue has also had its routing URLs checked: 20 were directly reachable,
+3 redirected successfully, and 2 still need discovery. Reachability is not ground truth, so none of these cases
+will be scored until a teammate confirms the saved evidence. See
+[`evaluation/drafts/README.md`](../../evaluation/drafts/README.md).
+
 - Time saved: `[TEAM INPUT: measured manual time, agent time including review, and calculated saving]`
 - Product-specific golden set: `[TEAM INPUT: confirmed case count and scored results]`
 - Established benchmark: `[TEAM INPUT: AVeriTeC split/configuration and results]`
@@ -102,5 +116,5 @@ The free Render services sleep when idle, so the first visit can take about a mi
 
 ## What's next
 
-Confirm and score the real pricing golden set, publish the AVeriTeC benchmark result, simplify the default
-results view, and test the workflow with founders outside the team.
+Confirm and score the real pricing golden set, implement and run the four-way AVeriTeC verifier, collect a
+controlled fixed-input performance comparison, and test the workflow with founders outside the team.

@@ -148,6 +148,24 @@ def test_system_adapter_rejects_a_citation_outside_the_frozen_store() -> None:
         adapter.run([one_case()])
 
 
+def test_system_adapter_rejects_qa_that_would_crash_the_official_scorer() -> None:
+    class MalformedVerifier:
+        def verify(self, case: AVeriTeCInput, documents: Sequence[EvidenceDocument]) -> VerifierDecision:
+            return VerifierDecision(
+                label="Supported",
+                questions=({"answers": [{"source_url": documents[0].url}]},),
+            )
+
+    document = EvidenceDocument(url="https://frozen.test/page", text="Saved evidence")
+    adapter = AVeriTeCSystemAdapter(
+        MemoryStore({"case-1": (document,)}),
+        MalformedVerifier(),
+    )
+
+    with pytest.raises(ValueError, match="non-empty question text"):
+        adapter.run([one_case()])
+
+
 def test_stratified_subset_is_balanced_and_input_order_independent() -> None:
     labels = (
         "Supported",
