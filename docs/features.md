@@ -21,6 +21,16 @@ For each competitor's plan, code works out what one unit of its pricing unit cos
 
 Why it may stand out: AI agent pricing mixes seats, credits and usage, so list prices cannot be compared directly. Evidence is in `docs/problem-statement.md`.
 
+## Competitor search expansion (chosen)
+
+The initial proposal ranks up to eight candidates and shows the closest three. “Reveal stored candidates”
+opens the entire remaining stored pool in the browser and performs no network or model work. A separate
+“Search for 8–10 more candidates” action performs one additional web search and model interpretation pass,
+then removes candidates already present by knowledge-base id, domain or name and appends up to ten new
+ranked candidates. Search providers may return fewer than eight usable, non-duplicate companies; the system
+does not invent candidates to fill the target. Detailed pricing-page research and evaluator checks still run
+only for the one to three competitors the founder confirms.
+
 ## Debate (later version, not in the first version)
 
 Decided 2026-11-21: the first version ships without the debate. Competitor confirmation is the current human checkpoint. The notes below stay for a later version.

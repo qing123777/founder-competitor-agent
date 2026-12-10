@@ -197,7 +197,7 @@ PROPOSAL_PROMPT = (
     "Several calls in one turn run at the same time. Then call propose_competitors once: the product's tags "
     "(what it does, customer type, pricing unit), reusing the knowledge base's own words whenever one "
     "describes the product, otherwise your own plain words (never force a product into a near value), "
-    "and up to 8 candidates that do what the product does: a knowledge base company by its id, a company "
+    "and up to 10 candidates that do what the product does: a knowledge base company by its id, a company "
     "found by web search with its site. When the knowledge base has no company like the product, search "
     "the web for them. "
     "Never invent a company. Never suggest a price for the founder's product. Code ranks the candidates by "
@@ -846,6 +846,8 @@ def find_competitors(
     fallbacks: Sequence[LLMConfig] = (),
     on_switch: SwitchSink | None = None,
     on_tool: ToolSink | None = None,
+    task: str = PROPOSAL_TASK,
+    session_kind: str = "proposal",
 ) -> str | None:
     """Run the main agent on the founder's description, before any price search. It reads the knowledge
     base, searches the web through `search`, and hands its candidates to `propose` once. `tag_values` are
@@ -853,7 +855,7 @@ def find_competitors(
     `on_tool`, for the founder's live progress. Returns None, or why every LLM provider failed (for the
     server log)."""
     _ensure_hermes(hermes_home)
-    session = f"proposal-{run_id}"
+    session = f"{session_kind}-{run_id}"
     chain = LLMChain(llm, fallbacks, on_switch)
     agent = _main_agent(
         llm, chain, session, PROPOSAL_PROMPT, [PROPOSAL_TOOLSET, KNOWLEDGE_TOOLSET], 12, on_tool
@@ -861,7 +863,7 @@ def find_competitors(
     kinds = dict.fromkeys(k for k, _ in tag_values)
     vocabulary = "\n".join(f"- {kind}: " + ", ".join(v for k, v in tag_values if k == kind) for kind in kinds)
     message = (
-        f"{PROPOSAL_TASK}\n\nThe founder's description of their product and customers:\n"
+        f"{task}\n\nThe founder's description of their product and customers:\n"
         f"{product_description}\n\nTag values in the knowledge base (reuse one, word for word, whenever it "
         f'describes the product: a company matches only on the same "does" value):\n'
         f"{vocabulary or '- none yet'}"

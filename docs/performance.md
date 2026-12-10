@@ -40,6 +40,25 @@ smoke sample rather than a controlled same-input benchmark.
 | Rasa | 51.7 s | 29.3 s | 8 | 18 | 24 | 7 |
 | **Median** | **404.7 s** | **213.6 s** | **22** | **52** | **77** | **21** |
 
+Derived end-to-end throughput (wall time includes provider, fetch, pacing and orchestration waits):
+
+| Company | Claims/min | Model calls/min | Run tool calls/min | NLI checks/min | Accounted tokens/s |
+|---|---:|---:|---:|---:|---:|
+| Tidio | 3.39 | 7.06 | 10.45 | 3.12 | 226.6 |
+| Callin.io | 3.26 | 7.71 | 12.16 | 3.11 | 292.8 |
+| Rasa | 9.28 | 20.89 | 27.85 | 8.12 | 598.4 |
+
+“Accounted tokens/s” divides reported input plus output tokens by total wall time; it is whole-system workload
+throughput, not the model endpoint's generation speed. Time to first claim consumed 49%–57% of each run. That
+front half includes page access and the first extraction/tool loop; the remainder is dominated by recording,
+delegating and checking claims. The three competitors of a run are processed sequentially. Within one
+competitor, independent tool calls can run together and evaluator agents run concurrently, capped at three;
+model requests share the default 20-requests/minute provider pacer.
+
+Candidate reveal is local and should be effectively immediate. The optional search expansion adds one web
+discovery plus a model tool loop and is counted against the same run time, tool-call and usage records. Its
+latency has not yet been measured on the deployed service.
+
 Raw reports:
 
 - `evaluation/results/performance-main-f604cd1.json`
