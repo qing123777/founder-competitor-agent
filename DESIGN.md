@@ -167,6 +167,9 @@ the evaluator agent with round glasses and a flat mouth).
    the founder came for, owner's decision 2026-12-06), then the matrix, then editable review cards and
    follow-up questions (answers as safe markdown, each [n] a cite button). Competitor confirmation earlier
    in the workflow is the human checkpoint; this screen has no final sign-off section.
+   A **Basic / Advanced** switch opens on Basic for each run. Basic keeps the market range, unit prices,
+   editable review cards and follow-up questions in view; Advanced adds the full evidence matrix between the
+   prices and review cards. The control uses text and `aria-pressed`, not colour alone.
    A follow-up (#42, variant A: check first, then type out): the server writes the whole answer and runs the
    no-price check before sending anything, so while it does the question joins the list with a "Writing and
    checking the answer…" row and three bouncing cobalt dots. The checked answer is then typed out word by
