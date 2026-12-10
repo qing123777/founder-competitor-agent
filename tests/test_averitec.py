@@ -150,9 +150,7 @@ def test_system_adapter_rejects_a_citation_outside_the_frozen_store() -> None:
 
 def test_system_adapter_rejects_qa_that_would_crash_the_official_scorer() -> None:
     class MalformedVerifier:
-        def verify(
-            self, case: AVeriTeCInput, documents: Sequence[EvidenceDocument]
-        ) -> VerifierDecision:
+        def verify(self, case: AVeriTeCInput, documents: Sequence[EvidenceDocument]) -> VerifierDecision:
             return VerifierDecision(
                 label="Supported",
                 questions=({"answers": [{"source_url": documents[0].url}]},),
