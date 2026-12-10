@@ -50,10 +50,24 @@ failure analysis.
 ## Implementation sequence
 
 1. Iterate on a fixed, label-stratified 100-case subset of the public development split.
-2. Add a system adapter that reads only the frozen knowledge store and emits native `questions`, `answers`,
-   `label` and optional `justification`. Never use the reference questions or label during prediction.
+2. Implement a verifier behind `AVeriTeCVerifier`. `AVeriTeCSystemAdapter` gives it only the claim ID, claim
+   text and documents returned by `FrozenKnowledgeStore`; the gold label, questions, answers and URLs stay
+   hidden. The adapter rejects citations to URLs outside that frozen corpus and emits the native prediction
+   format for the official scorer.
 3. Run all 500 public development cases for the reported result.
 4. Report model/provider, configuration, dataset checksum, knowledge-store revision, runtime and model calls.
 5. Keep AVeriTeC results separate from the custom pricing-set metrics.
 
 No real system baseline has been run yet.
+
+### Why the pricing evaluator is not wired in directly
+
+`pricing_agent.evaluator.support_check` answers a narrower question: whether one quoted passage appears on a
+saved page and entails one already-extracted pricing claim. It is a binary support check. AVeriTeC requires
+retrieving evidence across a corpus and choosing among four verdicts, including `Refuted` and conflicting
+evidence. Calling the existing function and renaming its result would not be a valid benchmark integration.
+
+The injected verifier boundary is therefore intentional. A later implementation may reuse the NLI support
+primitive inside a real multi-document verifier, but that verifier must itself retrieve evidence, construct
+native QA evidence and implement all four verdicts. Until then, the adapter and fixtures prove only the
+data-leakage, frozen-corpus and output-format seams—not benchmark performance.

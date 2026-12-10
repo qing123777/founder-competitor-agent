@@ -11,7 +11,7 @@ import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Self
+from typing import Any, Protocol, Self
 
 VERDICTS = (
     "Supported",
@@ -124,6 +124,95 @@ class AVeriTeCPrediction:
         if self.justification is not None:
             out["justification"] = self.justification
         return out
+
+
+@dataclass(frozen=True)
+class AVeriTeCInput:
+    """The only reference fields visible to a system under test."""
+
+    id: str
+    claim: str
+
+
+@dataclass(frozen=True)
+class EvidenceDocument:
+    """One document from the downloaded, frozen AVeriTeC knowledge store."""
+
+    url: str
+    text: str
+
+    def __post_init__(self) -> None:
+        if not self.url.strip():
+            raise ValueError("evidence document url must not be empty")
+
+
+@dataclass(frozen=True)
+class VerifierDecision:
+    """Native AVeriTeC output produced without access to the gold verdict or evidence."""
+
+    label: str
+    questions: tuple[Mapping[str, object], ...]
+    justification: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.label not in VERDICTS:
+            raise ValueError(f"label must be one of {', '.join(VERDICTS)}")
+
+
+class FrozenKnowledgeStore(Protocol):
+    """Boundary around a pinned local copy of AVeriTeC's provided knowledge store."""
+
+    def documents(self, case_id: str) -> Sequence[EvidenceDocument]: ...
+
+
+class AVeriTeCVerifier(Protocol):
+    """A system that retrieves/reasons only over the documents it receives."""
+
+    def verify(self, case: AVeriTeCInput, documents: Sequence[EvidenceDocument]) -> VerifierDecision: ...
+
+
+@dataclass(frozen=True)
+class AVeriTeCSystemAdapter:
+    """Run native cases through an injected verifier over a frozen knowledge store.
+
+    The adapter intentionally gives the verifier only an ID and claim. Gold labels, questions, answers and
+    source URLs remain outside the system-under-test boundary.
+    """
+
+    knowledge_store: FrozenKnowledgeStore
+    verifier: AVeriTeCVerifier
+
+    def run(self, cases: Sequence[AVeriTeCCase]) -> list[AVeriTeCPrediction]:
+        predictions: list[AVeriTeCPrediction] = []
+        for case in cases:
+            documents = tuple(self.knowledge_store.documents(case.id))
+            decision = self.verifier.verify(AVeriTeCInput(id=case.id, claim=case.claim), documents)
+            cited = _source_urls(decision.questions)
+            provided_urls = {document.url for document in documents}
+            if unknown := sorted(set(cited) - provided_urls):
+                raise ValueError(
+                    f"case {case.id}: verifier cited documents outside the frozen knowledge store: "
+                    + ", ".join(unknown)
+                )
+            predictions.append(
+                AVeriTeCPrediction(
+                    id=case.id,
+                    label=decision.label,
+                    questions=decision.questions,
+                    justification=decision.justification,
+                    retrieved_source_urls=cited,
+                )
+            )
+        return predictions
+
+
+def run_system_adapter(
+    references: Sequence[AVeriTeCCase], adapter: AVeriTeCSystemAdapter, output: Path
+) -> list[AVeriTeCPrediction]:
+    """Run every reference once and write a native prediction file for the official scorer."""
+    predictions = adapter.run(references)
+    write_official_predictions(output, predictions)
+    return predictions
 
 
 def _load_array(path: Path) -> list[Mapping[str, object]]:
