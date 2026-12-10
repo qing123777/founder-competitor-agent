@@ -74,6 +74,19 @@ def test_a_live_page_is_cleaned_to_markdown_with_its_table_kept_and_no_images(
     assert fake_web.calls_to("/scrape") == []
 
 
+def test_nul_bytes_in_a_live_page_are_removed_before_postgres_storage(
+    settings: Settings, fake_llm: FakeLLM, fake_web: FakeWeb
+) -> None:
+    url = fake_web.add("/pricing", TABLE_PAGE.replace("Pricing", "Pri\x00cing"))
+    _price_claim(fake_llm)
+
+    with TestClient(create_app(_live(settings, fake_web))) as client:
+        run = _run(client, url)
+
+    assert run["status"] == "done", run
+    assert "\x00" not in str(fake_llm.requests)
+
+
 def _with_backup_llm(settings: Settings, backup: FakeLLM) -> Settings:
     return replace(
         settings,

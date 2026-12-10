@@ -1,0 +1,36 @@
+{
+  "claim_count": 0,
+  "error": "DataError: PostgreSQL text fields cannot contain NUL (0x00) bytes",
+  "finished_at": "2026-12-10T02:55:07.843733+00:00",
+  "first_claim_seconds": null,
+  "polls": 3,
+  "provider_switches": [],
+  "records": {
+    "direction_questions": 0,
+    "limit_reached": null,
+    "run_seconds": 3.786,
+    "tool_calls": 0
+  },
+  "run_id": "95e8992f-37a3-4007-b293-538044631438",
+  "started_at": "2026-12-10T02:55:04.050318+00:00",
+  "status": "failed",
+  "usage": {
+    "models": [],
+    "partial": false,
+    "services": {
+      "nli": 0,
+      "pages": 1,
+      "rates": 0,
+      "scrapfly": 0,
+      "searches": 0,
+      "wayback": 0
+    },
+    "tools": [
+      {
+        "calls": 1,
+        "name": "open_page"
+      }
+    ]
+  },
+  "wall_seconds": 6.808
+}

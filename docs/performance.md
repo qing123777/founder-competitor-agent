@@ -26,7 +26,7 @@ one of that visitor's three daily runs. Record at least three runs per configura
 constant, and compare medians. Tune `MAX_EVALUATORS`, model request pacing or tool batching only when the reports
 show the corresponding wait or rate-limit problem.
 
-## First deployed smoke measurement
+## Deployed smoke measurements
 
 One post-deploy smoke run was recorded on 2026-12-10 against app revision `f604cd1`, using Tidio's official
 pricing page for an AI customer-support-agent description. It completed successfully in 441.9 seconds, produced
@@ -34,6 +34,17 @@ its first claim after 218.5 seconds and finished with 25 claims. It used 52 mode
 checks, with no direction question, provider switch, limit hit or run error. The raw report is
 `evaluation/results/performance-main-f604cd1.json`.
 
-This is one operational smoke measurement, not an accuracy result or a representative latency distribution.
-The page's claims have not been human-confirmed. Run at least three controlled cases before changing concurrency
-or presenting a median in the submission.
+Two further public-demo attempts were made without quota evasion:
+
+- Chatfuel did not return the initial `POST /api/runs` response within the client's former 30-second HTTP
+  timeout. Because the server may have accepted the run, it was not retried. The profiler now defaults each
+  HTTP request to 120 seconds so a sleeping free-tier service has time to respond.
+- Lovable started but failed after 6.8 seconds with `PostgreSQL text fields cannot contain NUL (0x00) bytes`
+  while saving the fetched page. The raw failure is in
+  `evaluation/results/performance-main-f604cd1-lovable.json`; the application now removes meaningless NUL bytes
+  from fetched HTML before Markdown conversion and database storage.
+
+Only the Tidio attempt completed, so the successful sample remains **n=1** and there is no honest three-run
+median yet. These are operational smoke measurements, not accuracy results; none of the claims have been
+human-confirmed. After the NUL fix deploys and quota resets (or on a dedicated evaluation deployment), run at
+least two more controlled successful cases before changing concurrency or presenting a median.
