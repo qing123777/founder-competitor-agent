@@ -95,6 +95,8 @@ def check_url(url: str, *, timeout_seconds: float = 20) -> dict[str, object]:
     except urllib.error.HTTPError as error:
         if error.code not in {400, 403, 405}:
             return _http_error(url, error)
+    except (urllib.error.URLError, TimeoutError) as error:
+        return _network_error(url, error)
     # Some pricing sites reject HEAD. A one-byte GET distinguishes that from an absent page; its body is
     # closed immediately and never stored.
     request = urllib.request.Request(url, headers={**headers, "Range": "bytes=0-0"})

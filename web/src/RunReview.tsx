@@ -67,12 +67,14 @@ export function RunReview({
   // biome-ignore lint/correctness/useExhaustiveDependencies: another run starts empty, in the default currency.
   useEffect(() => {
     setReview(null);
+    setError(null);
     setCurrency(DEFAULT_CURRENCY);
     setDetailLevel("basic");
   }, [runId]);
 
   useEffect(() => {
     let stop = false;
+    setError(null);
     api
       .getReview(runId, currency)
       .then((r) => {
