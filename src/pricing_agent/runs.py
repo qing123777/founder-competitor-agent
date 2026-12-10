@@ -536,6 +536,10 @@ class RunService:
         access state "contact sales"; one whose prices seem to be only in an image is marked for the label
         rules, since images are never read."""
         url = canonical_page_url(url)
+        # PostgreSQL text values reject NUL bytes. Some live pages embed them in scripts or generated
+        # payloads, but they carry no useful HTML or Markdown meaning, so remove them before conversion
+        # and before retaining the raw page.
+        html = html.replace("\x00", "")
         text = html_to_markdown(html)
         # drawn by JavaScript, which we never run: nothing for an agent to read
         if needs_javascript(text, html):
