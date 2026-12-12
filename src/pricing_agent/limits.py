@@ -150,6 +150,19 @@ class RunBudget:
         left = max(0, self.limits.max_tool_calls - self.tool_calls)
         return CompetitorBudget(self, -(-left // max(1, competitors_left)))
 
+    def split(self, competitors: int) -> list[CompetitorBudget]:
+        """Divide the remaining tool calls between competitors that start together.
+
+        Unlike :meth:`share`, a concurrent search cannot safely lend an unused share to a competitor that
+        has already started.  The fixed shares add up to exactly the remaining run budget, with at most one
+        call's difference between competitors.  The run budget remains the final, thread-safe backstop.
+        """
+        if competitors < 1:
+            return []
+        left = max(0, self.limits.max_tool_calls - self.tool_calls)
+        each, extra = divmod(left, competitors)
+        return [CompetitorBudget(self, each + (position < extra)) for position in range(competitors)]
+
 
 class CompetitorBudget(RunBudget):
     """One competitor's part of a run: the run's clock and limits, and a ceiling of its own on tool calls.

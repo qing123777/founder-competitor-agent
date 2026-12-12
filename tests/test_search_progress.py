@@ -125,7 +125,7 @@ def test_each_competitors_steps_and_claims_say_which_competitor_they_belong_to(
         ("Helpwave", "tool_failed", "Opening helpwave.example/pricing"),
         ("Helpwave", "competitor_done", "Done"),
     ]
-    assert search[0]["competitor"] == "Fernly"
+    assert {e["competitor"] for e in search} == {"Fernly", "Helpwave"}
     # Tool calls are numbered across the whole run, so a search step never shares the proposal's numbers.
     numbers = [e["tool_call"] for e in events if e["step"] == "tool_start"]
     assert len(numbers) == len(set(numbers))
@@ -133,10 +133,11 @@ def test_each_competitors_steps_and_claims_say_which_competitor_they_belong_to(
     claims = [e for e in events if e["claim_id"] is not None]
     by_id = {c["id"]: c["company"] for c in run["claims"]}
     assert claims and all(e["competitor"] == by_id[e["claim_id"]] for e in claims)
-    # Fernly's search ends before Helpwave's begins.
-    done = [i for i, e in enumerate(events) if e["step"] == "competitor_done"]
-    helpwave = [i for i, e in enumerate(events) if e["competitor"] == "Helpwave"]
-    assert done[0] < helpwave[0]
+    # Each competitor's own steps end before its completion event. Their two streams may interleave.
+    for competitor in ("Fernly", "Helpwave"):
+        own = [i for i, event in enumerate(events) if event["competitor"] == competitor]
+        done = [i for i in own if events[i]["step"] == "competitor_done"]
+        assert done == [max(own)]
 
 
 def test_a_competitor_the_runs_limit_skips_says_why_it_was_not_checked(

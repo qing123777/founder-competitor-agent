@@ -14,7 +14,11 @@ for; this page adds the run's path through them, the tests, and the Hermes code 
    `progress.ToolSteps`, captions from `progress.tool_caption`, #32; `web/src/ProposalSteps.tsx` shows them,
    folded above the proposal from its `proposed_at`). The founder confirms: `RunService.confirm` →
    `_execute`.
-3. `_execute` → `_search_and_check` per competitor. Its steps stream live like the proposal's, before any claim
+3. `_execute` → `_search_competitors` fans the confirmed list into bounded worker threads (up to
+   `MAX_COMPETITOR_WORKERS`, default 3) → `_search_and_check` per competitor. `RunBudget.split` fixes a fair
+   tool-call share for each worker before they start; the shared run deadline and the model request pacer
+   still apply to all of them. Usage context is copied into every worker, and `_execute` waits for every
+   future before setting the run's final status. Steps stream live like the proposal's, before any claim
    exists (#41): `_execute`'s `progress.ToolSteps` numbers tool calls across the run, and its
    `for_competitor(name)` gets that competitor's tool calls; its `step()` wraps what code does itself
    (opening the pricing page, reading it), and `competitor_done` says how the competitor's search ended.

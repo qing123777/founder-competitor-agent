@@ -24,6 +24,7 @@ flowchart TB
         end
 
         subgraph check["Step 2: search and check, per competitor"]
+            fanout["Bounded competitor workers<br/>(up to 3 in parallel)"]
             main_c["Main agent (Hermes)"]
             t_rp["read_page"]
             reader["Page reader agent<br/>record_claim"]
@@ -78,7 +79,8 @@ flowchart TB
     ui_confirm <--> ui_more
 
     %% phase 2
-    runsvc -->|confirm| main_c
+    runsvc -->|confirm| fanout
+    fanout -->|one independent worker each| main_c
     main_c --> t_rp --> fetch --> scrape
     t_rp --> reader
     main_c --> t_ask -->|question| ui_answer
@@ -107,6 +109,7 @@ flowchart TB
     evals -.-> llm
     follow -.-> llm
     guard -.->|wraps| main_c
+    guard -.->|fixed fair shares + shared deadline| fanout
     guard -.->|wraps| evals
     main_p -.->|tool steps| prog
     main_c -.-> prog

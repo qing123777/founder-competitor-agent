@@ -58,6 +58,7 @@ Every variable the app reads at start (`src/pricing_agent/settings.py`, `provide
 | `VISITOR_HASH_SECRET` | No | Secret for hashing visitors' addresses. Unset: a random one per start |
 | `LLM_REQUESTS_PER_MINUTE` | No | Model requests per minute per provider. Default 20 |
 | `MAX_EVALUATORS` | No | Evaluator agents running at once. Default 3 |
+| `MAX_COMPETITOR_WORKERS` | No | Confirmed competitors searched at once. Default 3 |
 | `HERMES_HOME` | No | Hermes' working folder. Default `.hermes-home` |
 | `WEB_DIST` | No | The built frontend. Default `web/dist` |
 | `KNOWLEDGE_SEED` | No | Seed file for the knowledge base. Default `data/knowledge_base/seed.json` |

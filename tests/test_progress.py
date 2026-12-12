@@ -173,7 +173,7 @@ def _proposed_run(
     settings: Settings, tmp_path: Path, fake_llm: FakeLLM, pages: Pages, limits: RunLimits | None = None
 ) -> tuple[dict, list[dict]]:
     """A run started from a description (ticket #11): the main agent proposes Fernly, the founder confirms
-    Fernly and Helpwave (whose page has no saved copy), and the price search reads both, one after another."""
+    Fernly and Helpwave (whose page has no saved copy), and the price search reads both."""
     pricing_page_and_model(pages, fake_llm)
     fake_llm.script = main_and_evaluator(
         fake_llm.script,
@@ -190,7 +190,8 @@ def _proposed_run(
     seed = write_seed(tmp_path, [kb_company("fernly", "Fernly", ["does:customer support"])])
     configured = replace(settings, knowledge_seed=seed)
     if limits:
-        configured = replace(configured, run_limits=limits)
+        # Keep the exact global-limit event order deterministic; parallel scheduling has its own focused test.
+        configured = replace(configured, run_limits=limits, max_competitor_workers=1)
     with TestClient(create_app(configured)) as client:
         proposed = propose(client)
         steps, end = read_progress(client, proposed["id"])  # the proposal's own steps (#32), no claims yet

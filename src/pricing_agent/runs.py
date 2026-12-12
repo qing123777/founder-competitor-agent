@@ -8,6 +8,8 @@ import time
 import uuid
 from collections import Counter
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -173,12 +175,14 @@ class RunService:
         nli: NLI,
         hermes_home: str,
         limits: RunLimits,
+        max_competitor_workers: int = 3,
         llm_fallbacks: tuple[LLMConfig, ...] = (),
         archive: Archive | None = None,
         search: SearchChain | None = None,
     ) -> None:
         self.db = db
         self.limits = limits
+        self.max_competitor_workers = max(1, max_competitor_workers)
         self.fetcher = fetcher
         self.llm = llm
         self.nli = nli
@@ -490,12 +494,7 @@ class RunService:
         try:
             product = self._founders_product(run_id)
             steps = progress.ToolSteps(self.db, run_id)  # one numbering for the whole search
-            # One competitor after another, all within the run's limits, each within its share of the tool
-            # calls left (a real run's first competitor used 75 of 100, 2026-12-04).
-            for part, competitor in enumerate(competitors):
-                known = product + self._founders_answers(run_id)
-                share = budget.share(len(competitors) - part)
-                self._search_and_check(run_id, competitor, share, part, known, steps)
+            self._search_competitors(run_id, competitors, budget, product, steps)
             status, error = "done", None
         except Exception as exc:  # the run must always end, with the reason recorded
             log.exception("run %s failed", run_id)
@@ -513,6 +512,41 @@ class RunService:
                     run_id,
                 ),
             )
+
+    def _search_competitors(
+        self,
+        run_id: str,
+        competitors: Sequence[Competitor],
+        budget: RunBudget,
+        product: str,
+        steps: progress.ToolSteps,
+    ) -> None:
+        """Search independent competitor pages concurrently, within one run's shared safeguards."""
+        # Give each worker a fixed, fair part of the remaining tool calls. The model transport still
+        # enforces the shared provider pace, and RunBudget remains the run-wide deadline and call backstop.
+        shares = budget.split(len(competitors))
+        workers = min(self.max_competitor_workers, len(competitors))
+        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="competitor") as pool:
+            futures = []
+            for part, (competitor, share) in enumerate(zip(competitors, shares, strict=True)):
+                known = product + self._founders_answers(run_id)
+                context = copy_context()  # keep this run's usage meter in our own worker thread
+                futures.append(
+                    pool.submit(
+                        context.run,
+                        self._search_and_check,
+                        run_id,
+                        competitor,
+                        share,
+                        part,
+                        known,
+                        steps,
+                    )
+                )
+            # Inspect in confirmed order so a simultaneous failure is reported deterministically. The
+            # executor waits for every competitor before the run is marked done or failed.
+            for future in futures:
+                future.result()
 
     def _founders_product(self, run_id: str) -> str:
         """The founder's description and, once proposed, the product's tags: the main agent picks each plan's
@@ -868,11 +902,15 @@ class RunService:
             closed.append(stopped or NOT_CHECKED)
             # Every claim still without a label, including one whose check was cut off mid-way. A check that
             # lands later changes nothing: it only writes to claims with no label.
-            unchecked = conn.execute(
-                "UPDATE claims SET label = 'unknown', reason = %s WHERE run_id = %s AND label IS NULL "
-                "RETURNING id",
-                (closed[0], run_id),
-            ).fetchall()
+            unchecked = (
+                conn.execute(
+                    "UPDATE claims SET label = 'unknown', reason = %s "
+                    "WHERE run_id = %s AND id = ANY(%s) AND label IS NULL RETURNING id",
+                    (closed[0], run_id, list(claims)),
+                ).fetchall()
+                if claims
+                else []
+            )
             for claim_id in sorted(r["id"] for r in unchecked):
                 progress.labelled(conn, run_id, claim_id, "unknown", closed[0])
             with conn.cursor() as cur:

@@ -142,6 +142,7 @@ def create_app(settings: Settings) -> FastAPI:
         hermes_home=str(settings.hermes_home),
         llm_fallbacks=settings.llm_fallbacks,
         limits=settings.run_limits,
+        max_competitor_workers=settings.max_competitor_workers,
         archive=archive,
         search=search_chain(settings.tavily_api_key, settings.tavily_url, keyless=settings.keyless_search),
     )
