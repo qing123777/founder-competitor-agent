@@ -77,6 +77,11 @@ export interface Proposal {
   competitors: ProposedCompetitor[];
   /** More already-ranked candidates. Revealing these performs no new search. */
   alternatives?: ProposedCompetitor[];
+  /** State of the optional, one-time web-and-model search for another candidate pool. */
+  search_expansion_status?: "idle" | "running" | "done" | "error";
+  search_expansion_error?: string | null;
+  search_expansion_count?: number;
+  search_expansion_added?: number;
   /** Set when no competitor could be proposed. */
   note: string | null;
   /** When the proposal was ready (ISO time): ends the page's "Finding competitors" time. */
@@ -201,6 +206,15 @@ export async function confirmCompetitors(runId: string, competitors: CompetitorC
     body: JSON.stringify({ competitors }),
   });
   if (!res.ok) throw new Error(`Could not confirm the competitors (${res.status}).`);
+}
+
+/** Run one real additional search before confirmation, returning the proposal with its new candidates. */
+export async function searchMoreCompetitors(runId: string): Promise<Proposal> {
+  const res = await fetch(`/api/runs/${runId}/competitors/search`, { method: "POST" });
+  if (!res.ok) throw new Error(`Could not search for more competitors (${res.status}).`);
+  const run: Run = await res.json();
+  if (!run.proposal) throw new Error("The additional search returned no competitor proposal.");
+  return run.proposal;
 }
 
 /** Answer the direction question an agent waits on; `other` is true for typed text. */

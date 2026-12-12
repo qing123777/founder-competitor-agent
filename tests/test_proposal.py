@@ -101,6 +101,55 @@ def test_a_description_yields_three_initial_proposals_and_keeps_more_ranked_cand
     assert question["options"] == ["Deskly", "Tidio", "Fernly"]
 
 
+def test_search_expansion_finds_up_to_ten_new_candidates_and_cannot_repeat(
+    seeded: Settings, fake_llm: FakeLLM, fake_web: FakeWeb
+) -> None:
+    hits = [
+        {
+            "title": f"Candidate {i}: AI support agent",
+            "url": f"https://candidate-{i}.example/",
+            "content": "AI customer support for small businesses",
+        }
+        for i in range(1, 10)
+    ]
+    settings = with_fake_tavily(seeded, fake_web, hits)
+    initial = _proposal_model([{"kb_id": "tidio"}])
+    expanded = [
+        {
+            "name": f"Candidate {i}",
+            "website": f"https://candidate-{i}.example/",
+            "pricing_url": f"https://candidate-{i}.example/pricing",
+            "what_it_does": "AI customer support for small businesses",
+            "tags": SUPPORT_SMB_CONVERSATION,
+        }
+        for i in range(1, 10)
+    ]
+    expansion = tool_turns(
+        [("search_web", {"query": "more AI support agent competitors"})],
+        [("propose_competitors", {"product_tags": SUPPORT_SMB_CONVERSATION, "competitors": expanded})],
+    )
+
+    def script(body: dict) -> dict:
+        if "Find 8 to 10 additional competitors" in str(body.get("messages", [])):
+            return expansion(body)
+        return initial(body)
+
+    fake_llm.script = script
+    with TestClient(create_app(settings)) as client:
+        proposed = propose(client)
+        response = client.post(f"/api/runs/{proposed['id']}/competitors/search")
+        repeated = client.post(f"/api/runs/{proposed['id']}/competitors/search")
+
+    assert response.status_code == 200, response.text
+    proposal = response.json()["proposal"]
+    assert proposal["search_expansion_status"] == "done"
+    assert proposal["search_expansion_added"] == 9
+    assert [c["name"] for c in proposal["alternatives"][-9:]] == [f"Candidate {i}" for i in range(1, 10)]
+    assert repeated.status_code == 409
+    [(_, _, query)] = fake_web.calls_to("/search")
+    assert json.loads(query)["max_results"] == 10
+
+
 def test_the_proposal_says_when_it_was_ready_so_the_page_can_show_how_long_finding_competitors_took(
     seeded: Settings, fake_llm: FakeLLM
 ) -> None:
@@ -391,6 +440,22 @@ def test_a_company_must_do_what_the_product_does_sharing_only_customers_or_prici
     )
 
     assert [c.name for c in ranked] == ["Cardly"]
+
+
+def test_expansion_ranking_excludes_the_existing_pool_and_caps_new_candidates_at_ten() -> None:
+    companies = [kb_company(f"support-{i}", f"Support {i}", ["does:customer support"]) for i in range(12)]
+
+    ranked = rank(
+        [("does", "customer support")],
+        [],
+        companies,
+        set(),
+        limit=10,
+        excluded_kb_ids={"support-0"},
+    )
+
+    assert len(ranked) == 10
+    assert "support-0" not in {candidate.kb_id for candidate in ranked}
 
 
 def test_with_no_directory_company_like_the_product_only_web_finds_are_proposed_and_the_page_says_so(

@@ -111,6 +111,10 @@ CREATE TABLE IF NOT EXISTS proposals (
     note TEXT,  -- shown when no competitor could be proposed
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE proposals ADD COLUMN IF NOT EXISTS search_expansion_status TEXT NOT NULL DEFAULT 'idle';
+ALTER TABLE proposals ADD COLUMN IF NOT EXISTS search_expansion_error TEXT;
+ALTER TABLE proposals ADD COLUMN IF NOT EXISTS search_expansion_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE proposals ADD COLUMN IF NOT EXISTS search_expansion_added INTEGER NOT NULL DEFAULT 0;
 
 -- The competitors the founder confirmed, in order; the price search reads only these.
 CREATE TABLE IF NOT EXISTS run_competitors (

@@ -62,7 +62,15 @@ from pricing_agent.pages import (
     quote_from,
     shows_a_price,
 )
-from pricing_agent.proposal import MAX_COMPETITORS, Candidate, directory_has_match, host, parse_tags, rank
+from pricing_agent.proposal import (
+    MAX_COMPETITORS,
+    MAX_EXPANSION_CANDIDATES,
+    Candidate,
+    directory_has_match,
+    host,
+    parse_tags,
+    rank,
+)
 from pricing_agent.provider_records import list_switches, record_switches
 from pricing_agent.providers import NLI, Archive, Fetcher, FetchError, LLMConfig, NLIError, NoArchive
 from pricing_agent.search import SearchChain, SearchError
@@ -135,6 +143,14 @@ class _Waiting:
 class NotAwaitingConfirmation(Exception):
     """The run is not waiting for the founder to confirm its competitors (already confirmed, or still
     proposing)."""
+
+
+class SearchExpansionUnavailable(Exception):
+    """The proposal cannot start another candidate search: it is not waiting, already ran, or is running."""
+
+
+class SearchExpansionInProgress(Exception):
+    """The founder tried to confirm competitors while an additional candidate search was still running."""
 
 
 NO_LLM = "No language model could read the page: every provider failed"
@@ -334,6 +350,148 @@ class RunService:
                 (round(budget.elapsed(), 3), budget.tool_calls, run_id, run_id),
             )
 
+    def expand_competitors(self, *, session_id: str, run_id: str) -> None:
+        """Run one real additional discovery pass and append up to ten new, deduplicated candidates."""
+        try:
+            uuid.UUID(run_id)
+        except ValueError:
+            raise NotFound from None
+        with self.db.connect() as conn:
+            row = conn.execute(
+                "SELECT r.product_description, r.status, r.run_seconds, r.tool_calls, "
+                "p.product_tags, p.competitors, p.search_expansion_status, p.search_expansion_count "
+                "FROM runs r JOIN proposals p ON p.run_id = r.id "
+                "WHERE r.id = %s AND r.session_id = %s FOR UPDATE OF p",
+                (run_id, session_id),
+            ).fetchone()
+            if row is None:
+                raise NotFound
+            if (
+                row["status"] != "awaiting_confirmation"
+                or row["search_expansion_status"] == "running"
+                or row["search_expansion_count"] > 0
+            ):
+                raise SearchExpansionUnavailable
+            conn.execute(
+                "UPDATE proposals SET search_expansion_status = 'running', search_expansion_error = NULL "
+                "WHERE run_id = %s",
+                (run_id,),
+            )
+
+        budget = RunBudget(
+            self.limits, spent_seconds=row["run_seconds"] or 0, spent_tool_calls=row["tool_calls"] or 0
+        )
+        try:
+            with usage.counting(usage.RunUsage(self.db, run_id)):
+                added = self._expand_competitors_counted(
+                    run_id=run_id,
+                    description=row["product_description"],
+                    product_tags=[(t["kind"], t["value"]) for t in row["product_tags"]],
+                    existing=list(row["competitors"] or []),
+                    budget=budget,
+                )
+            with self.db.connect() as conn:
+                current = conn.execute(
+                    "SELECT competitors FROM proposals WHERE run_id = %s FOR UPDATE", (run_id,)
+                ).fetchone()
+                if current is None:
+                    raise NotFound
+                combined = list(current["competitors"] or []) + [candidate.as_dict() for candidate in added]
+                conn.execute(
+                    "UPDATE proposals SET competitors = %s, search_expansion_status = 'done', "
+                    "search_expansion_count = search_expansion_count + 1, search_expansion_added = %s "
+                    "WHERE run_id = %s",
+                    (Jsonb(combined), len(added), run_id),
+                )
+                conn.execute(
+                    "UPDATE runs SET run_seconds = %s, tool_calls = %s, limit_reached = %s WHERE id = %s",
+                    (round(budget.elapsed(), 3), budget.tool_calls, budget.stopped_reason, run_id),
+                )
+        except Exception as exc:
+            with self.db.connect() as conn:
+                conn.execute(
+                    "UPDATE proposals SET search_expansion_status = 'error', search_expansion_error = %s "
+                    "WHERE run_id = %s",
+                    (f"{type(exc).__name__}: {exc}", run_id),
+                )
+                conn.execute(
+                    "UPDATE runs SET run_seconds = %s, tool_calls = %s, limit_reached = %s WHERE id = %s",
+                    (round(budget.elapsed(), 3), budget.tool_calls, budget.stopped_reason, run_id),
+                )
+            raise
+
+    def _expand_competitors_counted(
+        self,
+        *,
+        run_id: str,
+        description: str,
+        product_tags: list[tuple[str, str]],
+        existing: list[dict[str, Any]],
+        budget: RunBudget,
+    ) -> list[Candidate]:
+        kb_rows = self.kb.search()
+        searched: set[str] = set()
+        searched_lock = threading.Lock()
+
+        def search(query: str) -> list[dict[str, str]]:
+            if self.search is None:
+                raise SearchError(NO_SEARCH)
+            try:
+                result = self.search.search(query, MAX_EXPANSION_CANDIDATES)
+            except SearchError as exc:
+                record_switches(self.db, run_id, exc.switches)
+                raise
+            record_switches(self.db, run_id, result.switches)
+            with searched_lock:
+                searched.update(host(hit.url) for hit in result.hits)
+            return [{"title": h.title, "url": h.url, "snippet": h.snippet} for h in result.hits]
+
+        found: list[Candidate] = []
+
+        def propose(args: dict[str, Any]) -> int:
+            with searched_lock:
+                hosts = set(searched)
+            found.extend(
+                rank(
+                    product_tags,
+                    args.get("competitors") or [],
+                    kb_rows,
+                    hosts,
+                    limit=MAX_EXPANSION_CANDIDATES,
+                    excluded_kb_ids={str(c["kb_id"]) for c in existing if c.get("kb_id")},
+                    excluded_hosts={
+                        host(str(c.get("website") or c.get("pricing_url") or "")) for c in existing
+                    },
+                    excluded_names={str(c.get("name") or "") for c in existing},
+                )
+            )
+            return len(found)
+
+        excluded = ", ".join(c.get("name") or host(c.get("pricing_url") or "") for c in existing)
+        tags = ", ".join(f"{kind}:{value}" for kind, value in product_tags)
+        task = (
+            "Find 8 to 10 additional competitors for this product. Run a new web search, then call "
+            "propose_competitors once with only new candidates. Do not repeat these existing candidates: "
+            f"{excluded or 'none'}. Keep the established product tags unchanged: {tags or 'none'}."
+        )
+        failure = find_competitors(
+            run_id=run_id,
+            product_description=description,
+            tag_values=sorted({(t["kind"], t["value"]) for c in kb_rows for t in c["tags"]}),
+            llm=self.llm,
+            hermes_home=self.hermes_home,
+            search=search,
+            propose=propose,
+            budget=budget,
+            fallbacks=self.llm_fallbacks,
+            on_switch=lambda switch: record_switches(self.db, run_id, (switch,)),
+            task=task,
+            session_kind="expansion",
+        )
+        if failure:
+            log.warning("run %s: competitor search expansion failed: %s", run_id, failure)
+        return found
+
     def confirm(self, *, session_id: str, run_id: str, competitors: Sequence[dict[str, Any]]) -> None:
         """The founder's answer to the competitor question: the list as proposed (one click) or edited.
         Starts the price search on exactly these competitors."""
@@ -351,7 +509,11 @@ class RunService:
                 raise NotFound
             if run["status"] != "awaiting_confirmation":
                 raise NotAwaitingConfirmation
-            row = conn.execute("SELECT competitors FROM proposals WHERE run_id = %s", (run_id,)).fetchone()
+            row = conn.execute(
+                "SELECT competitors, search_expansion_status FROM proposals WHERE run_id = %s", (run_id,)
+            ).fetchone()
+            if row and row["search_expansion_status"] == "running":
+                raise SearchExpansionInProgress
             shown: list[dict[str, Any]] = row["competitors"] if row else []
             chosen = [_confirmed(item, shown) for item in competitors]
             with conn.cursor() as cur:
@@ -1136,7 +1298,9 @@ class RunService:
                 (run_id,),
             ).fetchall()
             proposal = conn.execute(
-                "SELECT product_tags, competitors, note, created_at AS proposed_at FROM proposals "
+                "SELECT product_tags, competitors, note, created_at AS proposed_at, "
+                "search_expansion_status, search_expansion_error, search_expansion_count, "
+                "search_expansion_added FROM proposals "
                 "WHERE run_id = %s",
                 (run_id,),
             ).fetchone()
