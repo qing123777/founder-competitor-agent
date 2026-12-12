@@ -1,7 +1,9 @@
 # Low-bandwidth evaluation review
 
-For the teammate-ready workflow, assignments, case-specific cues, safe defaults, and copy/paste result
-template, start with [`team-review-playbook.md`](team-review-playbook.md).
+For one teammate-ready document containing decisions, assignments, evaluation cases, the full knowledge-base
+audit, submission-copy approvals, and release checks, use
+[`team-review-packet.md`](team-review-packet.md). The detailed procedure remains in
+[`team-review-playbook.md`](team-review-playbook.md).
 
 Use exception-based review. Automation may recommend where to look, but it must never populate a human
 verdict or turn silence into approval.

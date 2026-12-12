@@ -1,5 +1,8 @@
 # Submission Checklist
 
+Team review can be completed from the consolidated
+[`docs/submission/team-review-packet.md`](submission/team-review-packet.md).
+
 Do these later, while building or after results exist. Re-check the official rules before submitting. The
 requirements and 17:00 Europe/Paris deadline below were rechecked on 2026-12-10 against the [challenge
 page](https://ai-agents-founders-hetic-26.devpost.com/) and [official

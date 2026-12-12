@@ -1,5 +1,8 @@
 # Team human-review playbook
 
+For the single consolidated working document, use [`team-review-packet.md`](team-review-packet.md). This
+playbook remains the detailed procedure behind that packet.
+
 Use this as the single entry point for the remaining human evaluation. It minimizes review work without
 turning automated suggestions into human approval.
 
