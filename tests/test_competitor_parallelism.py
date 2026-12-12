@@ -6,7 +6,7 @@ import threading
 from typing import Any, cast
 
 from pricing_agent import usage
-from pricing_agent.limits import RunBudget, RunLimits
+from pricing_agent.limits import TOOL_CALL_LIMIT, RunBudget, RunLimits
 from pricing_agent.runs import Competitor, RunService
 
 
@@ -61,3 +61,10 @@ def test_parallel_competitor_budgets_split_all_remaining_calls_fairly() -> None:
     # Eight remaining calls become 3, 3 and 2 fixed slots; together they never overbook the run.
     assert [share._share for share in shares] == [3, 3, 2]
     assert sum(share._share for share in shares) == 8
+
+
+def test_a_zero_call_parallel_share_stops_before_the_competitor_is_read() -> None:
+    first, skipped = RunBudget(RunLimits(max_tool_calls=1)).split(2)
+
+    assert first.limit_reached() is None
+    assert skipped.limit_reached() == TOOL_CALL_LIMIT
