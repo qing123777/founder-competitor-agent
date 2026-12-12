@@ -61,4 +61,3 @@ def test_parallel_competitor_budgets_split_all_remaining_calls_fairly() -> None:
     # Eight remaining calls become 3, 3 and 2 fixed slots; together they never overbook the run.
     assert [share._share for share in shares] == [3, 3, 2]
     assert sum(share._share for share in shares) == 8
-

@@ -306,9 +306,7 @@ def test_each_competitor_gets_its_share_of_the_tool_calls_so_the_first_cannot_us
     fake_llm.script = main_and_evaluator(main, evaluator, proposal=proposal)
     # Proposing uses 2 tool calls; the 8 left are 4 for each competitor: 2 claims each.
     # One worker makes the exact stop reasons deterministic; fixed sharing is the same with parallel workers.
-    limited = replace(
-        two_competitors, run_limits=RunLimits(max_tool_calls=10), max_competitor_workers=1
-    )
+    limited = replace(two_competitors, run_limits=RunLimits(max_tool_calls=10), max_competitor_workers=1)
     with TestClient(create_app(limited)) as client:
         proposed = propose(client)
         _tidio, fernly = _as_proposed(proposed)
