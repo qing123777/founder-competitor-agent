@@ -3,6 +3,21 @@
 Checked on 2026-12-13 (Asia/Singapore). This file records machine-verifiable evidence and recommendations
 only. It does not fill any human verdict, reviewer, approval, retention, licence, release, or submission field.
 
+## Wave 2 deployed evaluation review
+
+Checked on 2026-12-14 (Asia/Singapore). All three target companies were recalled first and all three runs
+finished. These are machine recommendations for team approval; the manifest remains `unconfirmed`, with the
+human reviewer and date blank.
+
+| Case | Machine recommendation | What the deployed result showed | Approval task |
+| --- | --- | --- | --- |
+| `real-callin-agency-minutes` | **Cannot verify** | Callin.io was recalled. The run extracted `$0.16 per minute`, five concurrent calls and 60 free minutes, but the evaluator labelled the material per-minute price `unknown`; the unit-price table therefore correctly left it unknown rather than presenting an unsupported number. | Approve **Cannot verify**, or override only if a teammate can independently confirm the current official `$0.16/minute` evidence. [Open run](https://pricing-app-4moo.onrender.com/#/runs/a74233f0-87e6-4730-a4b9-3cbc5879cce9). |
+| `real-chatfuel-agency-credits` | **Fail** | Chatfuel was recalled and the run kept plan fees separate from AI-credit allowances. However, it labelled official prices from the same current pricing page as conflicting, described the monthly display as “annual price only”, and produced no usable monthly unit-price result. Those are material interpretation failures even though `$18/month`, `$216/year`, and `$20 AI credits/month` were extracted. | Approve **Fail**. [Open run](https://pricing-app-4moo.onrender.com/#/runs/0474d786-97ab-4e52-a8b7-7083d40f5922). |
+| `real-tidio-support-conversations` | **Fail** | Tidio was recalled. The run verified `$33/month`, `$390/year`, and `50 AI + human conversations`, but the unit-price table treated the monthly plan fee itself as `33 USD` instead of calculating or withholding a per-conversation price. It also did not separate the AI and human conversation denominator. | Approve **Fail**. [Open run](https://pricing-app-4moo.onrender.com/#/runs/aea69614-cfc0-466f-bd7c-52ccc267c9cd). |
+
+Observed target-run durations were 5:20 (Callin.io), 5:55 (Chatfuel), and 5:57 (Tidio). They are operational
+timings only, not a controlled speed comparison or the time-saved result.
+
 ## Section 5: time-saved measurement
 
 **Not scoreable yet.** The deployed Wave 1 runs provide agent-side operational evidence, but the protocol
