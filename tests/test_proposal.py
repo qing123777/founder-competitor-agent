@@ -311,7 +311,7 @@ def test_a_competitor_reached_after_a_run_limit_is_unknown_with_that_limit_and_i
     two_competitors: Settings, pages: Pages
 ) -> None:
     # Proposing uses 2 tool calls, recording Fernly's price the 3rd; handing it on is refused.
-    limited = replace(two_competitors, run_limits=RunLimits(max_tool_calls=3))
+    limited = replace(two_competitors, run_limits=RunLimits(max_tool_calls=3), max_competitor_workers=1)
     with TestClient(create_app(limited)) as client:
         proposed = propose(client)
         _tidio, fernly = _as_proposed(proposed)
@@ -339,8 +339,7 @@ def test_each_competitor_gets_its_share_of_the_tool_calls_so_the_first_cannot_us
     two_competitors: Settings, fake_llm: FakeLLM, pages: Pages, stuck: threading.Event
 ) -> None:
     """A real run (2026-12-04) spent 75 of its 100 tool calls on Intercom's 25 claims, and the next
-    competitors were cut off. Each competitor now gets an equal share of what is left; one that uses less
-    leaves the rest to the ones after it."""
+    competitors were cut off. Each competitor now gets a fixed equal share of what is left."""
     pages.add("https://helpwave.example/pricing", f"<p>{PRICING_QUOTE}</p>")
 
     def main(body: dict) -> dict:  # never stops recording: one claim (record_claim + spawn) per turn
@@ -355,7 +354,8 @@ def test_each_competitor_gets_its_share_of_the_tool_calls_so_the_first_cannot_us
     proposal = _proposal_model([{"kb_id": "fernly"}, {"kb_id": "tidio"}])
     fake_llm.script = main_and_evaluator(main, evaluator, proposal=proposal)
     # Proposing uses 2 tool calls; the 8 left are 4 for each competitor: 2 claims each.
-    limited = replace(two_competitors, run_limits=RunLimits(max_tool_calls=10))
+    # One worker makes the exact stop reasons deterministic; fixed sharing is the same with parallel workers.
+    limited = replace(two_competitors, run_limits=RunLimits(max_tool_calls=10), max_competitor_workers=1)
     with TestClient(create_app(limited)) as client:
         proposed = propose(client)
         _tidio, fernly = _as_proposed(proposed)

@@ -16,7 +16,7 @@ Usage per run is recorded (#43), for the usage estimate in the AI Disclosure Sta
 | Search | 1 | [Tavily](https://docs.tavily.com/documentation/api-credits), basic search, AI answer off | 1,000 credits/month, no card; 1 credit per basic search | `TAVILY_API_KEY` | 432/433 mean the credits are used up |
 | Search | 2 | Hermes keyless search (rotates the anonymous free tiers of Exa, Parallel, Firecrawl, Keenable) | No key; limits unpublished | none | Built into Hermes Agent |
 | Fetch | 1 | Plain HTTP fetch from our server | Free | none | Follows robots.txt; never logs in |
-| Fetch | 2 | [Scrapfly](https://scrapfly.io/pricing), anti-bot mode, only after a bot check | 1,000 credits/month, renews; about 40 bot-checked pages/month (unverified) | `SCRAPFLY_API_KEY` | Gets past bot checks: declare in Responsible AI too (ADR 0004) |
+| Fetch | 2 | [Scrapfly](https://scrapfly.io/pricing), anti-bot mode, only after a bot check | Official public page checked 2026-12-13: 1,000 free credits on signup, no card. Renewal and the effective bot-check request count are not confirmed | `SCRAPFLY_API_KEY` | Gets past bot checks: declare in Responsible AI too (ADR 0004). Treat the free allowance as finite unless the signed-in account or current terms prove renewal |
 | NLI | 1 (no fallback) | [`cross-encoder/nli-deberta-v3-small`](https://huggingface.co/cross-encoder/nli-deberta-v3-small), open-weight, Apache-2.0, in its 8-bit ONNX form ([`Xenova/nli-deberta-v3-small`](https://huggingface.co/Xenova/nli-deberta-v3-small), `onnx/model_uint8.onnx`, pinned commit), served by our own `nli_server.py` in the Hugging Face text-classification format | Our own service on a free host with no card (#16: a second free service apart from the app, since together they pass 512 MB) | `NLI_URL`, `NLI_API_KEY` (optional; the service refuses scoring without it when set) | Code: `HttpNLI` in `providers.py`, `nli_server.py`, `nli.Dockerfile`. Without `NLI_URL` no claim can be verified. No automatic switch. The app wakes it when a run starts |
 | Database | | Neon Postgres, free tier | 1 GB, 100 compute-hours/month, no card | `DATABASE_URL` | No automatic switch |
 | Hosting | | [Render](https://render.com/docs/free) free web services: the app (`Dockerfile`) and the NLI service (`nli.Dockerfile`) | 750 instance hours/month per workspace; a service sleeps after 15 min idle and takes about a minute to wake. 512 MB RAM and no card are unverified (third-party sources, 2026-12-05) | none | Chosen 2026-12-05 (#16): free Hugging Face Docker Spaces need billing. Runs per visitor a day: `RUNS_PER_VISITOR_PER_DAY` (unset: no limit) |
@@ -58,6 +58,7 @@ Every variable the app reads at start (`src/pricing_agent/settings.py`, `provide
 | `VISITOR_HASH_SECRET` | No | Secret for hashing visitors' addresses. Unset: a random one per start |
 | `LLM_REQUESTS_PER_MINUTE` | No | Model requests per minute per provider. Default 20 |
 | `MAX_EVALUATORS` | No | Evaluator agents running at once. Default 3 |
+| `MAX_COMPETITOR_WORKERS` | No | Confirmed competitors searched at once. Default 3 |
 | `HERMES_HOME` | No | Hermes' working folder. Default `.hermes-home` |
 | `WEB_DIST` | No | The built frontend. Default `web/dist` |
 | `KNOWLEDGE_SEED` | No | Seed file for the knowledge base. Default `data/knowledge_base/seed.json` |

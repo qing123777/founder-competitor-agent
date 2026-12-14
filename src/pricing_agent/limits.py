@@ -150,6 +150,19 @@ class RunBudget:
         left = max(0, self.limits.max_tool_calls - self.tool_calls)
         return CompetitorBudget(self, -(-left // max(1, competitors_left)))
 
+    def split(self, competitors: int) -> list[CompetitorBudget]:
+        """Divide the remaining tool calls between competitors that start together.
+
+        Unlike :meth:`share`, a concurrent search cannot safely lend an unused share to a competitor that
+        has already started.  The fixed shares add up to exactly the remaining run budget, with at most one
+        call's difference between competitors.  The run budget remains the final, thread-safe backstop.
+        """
+        if competitors < 1:
+            return []
+        left = max(0, self.limits.max_tool_calls - self.tool_calls)
+        each, extra = divmod(left, competitors)
+        return [CompetitorBudget(self, each + (position < extra)) for position in range(competitors)]
+
 
 class CompetitorBudget(RunBudget):
     """One competitor's part of a run: the run's clock and limits, and a ceiling of its own on tool calls.
@@ -163,6 +176,11 @@ class CompetitorBudget(RunBudget):
         self.run = run
         self._share = calls
         self._used = 0
+        # A concurrent split can legitimately leave a later competitor with no calls when fewer calls
+        # remain than competitors. Stop it before it fetches a page: there is no tool budget with which to
+        # inspect that page, and presenting the unreachable-page path as "Done" would hide the run limit.
+        if calls <= 0:
+            self.stop(TOOL_CALL_LIMIT)
         # Taking a slot of the share and counting it on the run happen together, so when the last calls of
         # both go at once (evaluator agents call on their own threads) the run's limit is the reason given.
         # Not `_lock`: stopping the run calls back into `stop`, which takes `_lock`.

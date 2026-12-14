@@ -55,6 +55,9 @@ class Settings:
     rates_url: str | None = None
     # Fixed in code (10 minutes, 100 tool calls, 3 search rounds per claim); tests pass smaller ones.
     run_limits: RunLimits = RunLimits()
+    # Confirmed competitors are independent searches. Run this many at once; the per-provider request pace
+    # and the run's shared limits still apply. There are at most three confirmed competitors per run.
+    max_competitor_workers: int = 3
     # How fast model requests go and how many evaluator agents run at once (llm_pace.py). From the
     # environment: LLM_REQUESTS_PER_MINUTE and MAX_EVALUATORS.
     llm_pace: LLMPace = LLMPace()
@@ -101,5 +104,6 @@ class Settings:
             if (limit := os.environ.get("RUNS_PER_VISITOR_PER_DAY"))
             else None,
             knowledge_seed=seed if seed.is_file() else None,
+            max_competitor_workers=max(1, int(os.environ.get("MAX_COMPETITOR_WORKERS") or 3)),
             llm_pace=pace,
         )
