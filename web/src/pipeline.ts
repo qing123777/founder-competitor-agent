@@ -28,7 +28,7 @@ export interface CompetitorStep {
   checked: number;
   /** Its search has begun. */
   started: boolean;
-  /** The competitor the agents work on right now. */
+  /** The agents work on it right now: begun and not ended. Several can be at once (parallel workers). */
   current: boolean;
   /** How its search ended when that was not "Done", such as "Not checked: tool call limit reached". */
   note: string | null;
@@ -140,10 +140,6 @@ export function pipeline({
   for (const n of [...search.map((s) => s.competitor), ...ended.keys(), ...slips.map((s) => s.competitor)]) {
     if (n && !names.includes(n)) names.push(n);
   }
-  const latest = [...search, ...events].sort((a, b) => b.id - a.id)[0];
-  const latestCompetitor =
-    latest?.competitor ?? (latest ? slips.find((s) => s.claimId === latest.claim_id)?.competitor : null);
-
   const competitorSteps: CompetitorStep[] = names.map((name) => {
     const own = search.filter((s) => s.competitor === name);
     const ownOpen = open.filter((s) => s.competitor === name);
@@ -174,7 +170,8 @@ export function pipeline({
       found: facts.length,
       checked,
       started,
-      current: !done && name === latestCompetitor && end === undefined,
+      // Up to MAX_COMPETITOR_WORKERS competitors are searched at once: every one begun and not ended is live.
+      current: !done && started && end === undefined,
       note,
     };
   });
