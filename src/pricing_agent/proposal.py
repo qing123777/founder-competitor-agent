@@ -1,7 +1,8 @@
 """Competitor proposal: before any price search, the main agent proposes competitors, and code ranks them by
 how many knowledge base tags (what it does, customer type, pricing unit) they share with the founder's
 product, keeping a small ranked candidate pool. The founder initially sees and may confirm at most
-`MAX_COMPETITORS`; the remaining candidates can be revealed without another search.
+`MAX_COMPETITORS`; the remaining candidates can be revealed without another search, or a separate discovery
+pass can append another deduplicated pool.
 
 The main agent reads the founder's description and picks the product's tags, then names candidates from the
 knowledge base and from web search. Code decides the rest: a knowledge base company's tags, website and
@@ -23,6 +24,7 @@ from pricing_agent.knowledge import TAG_KINDS
 
 MAX_COMPETITORS = 3
 MAX_CANDIDATES = 8
+MAX_EXPANSION_CANDIDATES = 10
 KB = "knowledge base"
 WEB = "web search"
 
@@ -157,10 +159,18 @@ def rank(
     proposed: Iterable[dict[str, Any]],
     kb_companies: Sequence[dict[str, Any]],
     searched_hosts: set[str],
+    *,
+    limit: int = MAX_CANDIDATES,
+    excluded_kb_ids: set[str] | None = None,
+    excluded_hosts: set[str] | None = None,
+    excluded_names: set[str] | None = None,
 ) -> list[Candidate]:
-    """Up to `MAX_CANDIDATES` candidates that do what the product does, most shared tags first; ties go to
+    """Up to `limit` candidates that do what the product does, most shared tags first; ties go to
     the ones the model named, in its order, then to the ones that do least besides what the product does,
     then by name. `kb_companies` are knowledge base rows as `KnowledgeBase.search` returns them."""
+    excluded_kb_ids = excluded_kb_ids or set()
+    excluded_hosts = excluded_hosts or set()
+    excluded_names = {name.casefold() for name in (excluded_names or set())}
     by_id = {c["id"]: c for c in kb_companies}
     by_host = {host(f["value"]): c for c in kb_companies for f in c["facts"] if f["field"] == "website"}
     named: dict[str, int] = {}  # candidate key -> the model's order
@@ -193,8 +203,18 @@ def rank(
     pool = [(c["id"], _from_kb(c)) for c in kb_companies] + list(web.items())
     for _, candidate in pool:
         candidate.overlap = [t for t in candidate.tags if _key(t) in wanted]
+
+    def included(item: tuple[str, Candidate]) -> bool:
+        _, candidate = item
+        return (
+            does_match(product_tags, candidate)
+            and (candidate.kb_id is None or candidate.kb_id not in excluded_kb_ids)
+            and host(candidate.website or candidate.pricing_url) not in excluded_hosts
+            and candidate.name.casefold() not in excluded_names
+        )
+
     ranked = sorted(
-        (item for item in pool if does_match(product_tags, item[1])),
+        (item for item in pool if included(item)),
         key=lambda item: (
             -len(item[1].overlap),
             named.get(item[0], len(named)),
@@ -202,4 +222,4 @@ def rank(
             item[1].name.casefold(),
         ),
     )
-    return [candidate for _, candidate in ranked[:MAX_CANDIDATES]]
+    return [candidate for _, candidate in ranked[:limit]]

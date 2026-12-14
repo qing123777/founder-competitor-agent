@@ -1,6 +1,7 @@
 // The competitor confirmation step (#11): an overlap map (how close each competitor is) beside a table of the
-// tags each one shares with the founder's product. Nothing is searched until the founder confirms the list.
-import { Check, Globe, Plus, Repeat2, X } from "lucide-react";
+// tags each one shares with the founder's product. Optional candidate expansion can search again here, but
+// pricing pages and claims are not researched until the founder confirms the list.
+import { Check, Globe, LoaderCircle, Plus, Repeat2, Search, X } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,7 +9,6 @@ import { cn } from "@/lib/utils";
 import type { CompetitorChoice, Proposal, ProposedCompetitor, Tag, TagKind } from "./api";
 
 export const MAX_COMPETITORS = 3;
-
 const KIND_NAMES: Record<TagKind, string> = {
   does: "what it does",
   customer: "customer type",
@@ -220,9 +220,16 @@ function TagCell({ item, kind }: { item: Item; kind: TagKind }) {
 export interface CompetitorProposalProps {
   proposal: Proposal;
   onConfirm: (competitors: CompetitorChoice[]) => Promise<void> | void;
+  onSearchExpand: () => Promise<Proposal>;
 }
 
-export function CompetitorProposal({ proposal, onConfirm }: CompetitorProposalProps) {
+const candidateKey = (candidate: ProposedCompetitor) =>
+  candidate.kb_id ||
+  candidate.website.toLowerCase() ||
+  candidate.pricing_url.toLowerCase() ||
+  candidate.name.toLowerCase();
+
+export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: CompetitorProposalProps) {
   const [items, setItems] = useState<Item[]>(() =>
     proposal.competitors
       .slice(0, MAX_COMPETITORS)
@@ -232,7 +239,7 @@ export function CompetitorProposal({ proposal, onConfirm }: CompetitorProposalPr
     ...proposal.competitors.slice(MAX_COMPETITORS),
     ...(proposal.alternatives ?? []),
   ]);
-  const [showAlternatives, setShowAlternatives] = useState(false);
+  const [visibleAlternatives, setVisibleAlternatives] = useState(0);
   const [nextKey, setNextKey] = useState(proposal.competitors.length + (proposal.alternatives?.length ?? 0));
   const [selected, setSelected] = useState<number | null>(items[0]?.key ?? null);
   const [replacing, setReplacing] = useState<number | null>(null);
@@ -240,6 +247,9 @@ export function CompetitorProposal({ proposal, onConfirm }: CompetitorProposalPr
   const [url, setUrl] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [expanding, setExpanding] = useState(false);
+  const [searchFinished, setSearchFinished] = useState((proposal.search_expansion_count ?? 0) > 0);
+  const [searchAdded, setSearchAdded] = useState(proposal.search_expansion_added ?? 0);
 
   const replaced = items.find((i) => i.key === replacing);
   const full = items.length >= MAX_COMPETITORS && !replaced;
@@ -290,6 +300,34 @@ export function CompetitorProposal({ proposal, onConfirm }: CompetitorProposalPr
     setNextKey(nextKey + 1);
     setSelected(item.key);
     setReplacing(null);
+  };
+
+  const revealStoredCandidates = () => setVisibleAlternatives(alternatives.length);
+
+  const searchForMoreCandidates = async () => {
+    setExpanding(true);
+    try {
+      const updated = await onSearchExpand();
+      const incoming = [...updated.competitors.slice(MAX_COMPETITORS), ...(updated.alternatives ?? [])];
+      const active = new Set(items.flatMap((item) => (item.proposed ? [candidateKey(item.proposed)] : [])));
+      const merged = [...alternatives];
+      const known = new Set(merged.map(candidateKey));
+      for (const candidate of incoming) {
+        const key = candidateKey(candidate);
+        if (!active.has(key) && !known.has(key)) {
+          known.add(key);
+          merged.push(candidate);
+        }
+      }
+      setAlternatives(merged);
+      setVisibleAlternatives(merged.length);
+      setSearchAdded(updated.search_expansion_added ?? merged.length - alternatives.length);
+      setSearchFinished(true);
+    } catch {
+      // The run page shows the request error; leave the button available for a safe retry.
+    } finally {
+      setExpanding(false);
+    }
   };
 
   const cols = "md:grid-cols-[minmax(11rem,1.3fr)_repeat(3,minmax(0,1fr))_auto]";
@@ -454,12 +492,24 @@ export function CompetitorProposal({ proposal, onConfirm }: CompetitorProposalPr
             </div>
           ) : null}
 
-          {alternatives.length && !showAlternatives ? (
-            <Button type="button" variant="outline" onClick={() => setShowAlternatives(true)}>
-              Show more candidates ({alternatives.length})
+          {alternatives.length > visibleAlternatives ? (
+            <Button type="button" variant="outline" onClick={revealStoredCandidates}>
+              Reveal all {alternatives.length - visibleAlternatives} stored candidates
             </Button>
           ) : null}
-          {showAlternatives && alternatives.length ? (
+          {!searchFinished ? (
+            <Button type="button" variant="outline" disabled={expanding} onClick={searchForMoreCandidates}>
+              {expanding ? (
+                <LoaderCircle aria-hidden="true" className="animate-spin" />
+              ) : (
+                <Search aria-hidden="true" />
+              )}
+              {expanding ? "Searching for more candidates…" : "Search for 8–10 more candidates"}
+            </Button>
+          ) : searchAdded === 0 ? (
+            <p className="text-xs text-muted-foreground">The additional search found no new candidates.</p>
+          ) : null}
+          {visibleAlternatives > 0 && alternatives.length ? (
             <section aria-label="More candidates" className="grid gap-2 rounded-lg border border-border p-3">
               <div className="grid gap-0.5">
                 <h3 className="text-sm font-semibold text-ink-strong">More candidates</h3>
@@ -468,7 +518,7 @@ export function CompetitorProposal({ proposal, onConfirm }: CompetitorProposalPr
                 </p>
               </div>
               <ul className="grid gap-2">
-                {alternatives.map((candidate) => {
+                {alternatives.slice(0, visibleAlternatives).map((candidate) => {
                   const replacingName = items.length >= MAX_COMPETITORS ? selectedItem?.name : null;
                   const action = replacingName
                     ? `Replace ${replacingName} with ${candidate.name}`

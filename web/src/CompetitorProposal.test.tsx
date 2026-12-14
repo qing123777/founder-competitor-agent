@@ -38,8 +38,9 @@ const proposal: Proposal = {
 
 function setup(p: Proposal = proposal) {
   const onConfirm = vi.fn(async () => {});
-  render(<CompetitorProposal proposal={p} onConfirm={onConfirm} />);
-  return { onConfirm, region: screen.getByRole("region", { name: "Competitor proposal" }) };
+  const onSearchExpand = vi.fn(async () => p);
+  render(<CompetitorProposal proposal={p} onConfirm={onConfirm} onSearchExpand={onSearchExpand} />);
+  return { onConfirm, onSearchExpand, region: screen.getByRole("region", { name: "Competitor proposal" }) };
 }
 
 const add = (region: HTMLElement, name: string, url: string) => {
@@ -88,25 +89,28 @@ describe("CompetitorProposal", () => {
     ]);
   });
 
-  it("reveals stored alternative candidates and swaps one in without confirming or searching again", () => {
-    const alternative = {
+  it("reveals all stored alternatives at once and swaps one in without searching again", () => {
+    const alternatives = ["Fernly", "Assistly", "Answerly", "Supportly", "Helpdeskly"].map((name) => ({
       ...proposal.competitors[0],
-      kb_id: "fernly",
-      name: "Fernly",
-      pricing_url: "https://fernly.example/pricing",
-    };
+      kb_id: name.toLowerCase(),
+      name,
+      pricing_url: `https://${name.toLowerCase()}.example/pricing`,
+    }));
     const { onConfirm, region } = setup({
       ...proposal,
       competitors: [
         ...proposal.competitors,
         { ...proposal.competitors[0], kb_id: "helpwave", name: "Helpwave" },
       ],
-      alternatives: [alternative],
+      alternatives,
     });
 
     expect(within(region).queryByRole("region", { name: "More candidates" })).toBeNull();
-    fireEvent.click(within(region).getByRole("button", { name: "Show more candidates (1)" }));
+    fireEvent.click(within(region).getByRole("button", { name: "Reveal all 5 stored candidates" }));
     const more = within(region).getByRole("region", { name: "More candidates" });
+    expect(within(more).getAllByRole("listitem")).toHaveLength(5);
+    expect(within(more).getByText("Supportly")).toBeTruthy();
+    expect(within(region).queryByRole("button", { name: /remaining candidates/ })).toBeNull();
     fireEvent.click(within(more).getByRole("button", { name: "Replace Tidio with Fernly" }));
 
     expect(within(region).getByRole("listitem", { name: "Fernly" })).toBeTruthy();
@@ -119,6 +123,33 @@ describe("CompetitorProposal", () => {
       { name: "Replydesk", pricing_url: "https://replydesk.example/pricing" },
       { name: "Helpwave", pricing_url: "https://www.tidio.com/pricing/" },
     ]);
+  });
+
+  it("searches for another candidate pool separately from revealing stored candidates", async () => {
+    const found = ["New One", "New Two"].map((name) => ({
+      ...proposal.competitors[0],
+      kb_id: null,
+      name,
+      origin: "web search" as const,
+      website: `https://${name.toLowerCase().replace(" ", "-")}.example/`,
+      pricing_url: `https://${name.toLowerCase().replace(" ", "-")}.example/pricing`,
+    }));
+    const onConfirm = vi.fn(async () => {});
+    const onSearchExpand = vi.fn(async () => ({
+      ...proposal,
+      alternatives: found,
+      search_expansion_status: "done" as const,
+      search_expansion_added: 2,
+    }));
+    render(<CompetitorProposal proposal={proposal} onConfirm={onConfirm} onSearchExpand={onSearchExpand} />);
+    const region = screen.getByRole("region", { name: "Competitor proposal" });
+
+    fireEvent.click(within(region).getByRole("button", { name: "Search for 8–10 more candidates" }));
+
+    expect(onSearchExpand).toHaveBeenCalledOnce();
+    expect(await within(region).findByText("New One")).toBeTruthy();
+    expect(within(region).getByText("New Two")).toBeTruthy();
+    expect(within(region).queryByRole("button", { name: "Search for 8–10 more candidates" })).toBeNull();
   });
 
   it("for a product that is not an AI agent, says so and offers only a new run: no hunt, no confirm", () => {
