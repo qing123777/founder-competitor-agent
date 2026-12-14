@@ -184,7 +184,13 @@ export function RunReview({
       ) : review || error ? (
         // No unit prices to head: the switch stands alone, so the full evidence stays one click away.
         <div className="flex justify-end">{toggle}</div>
-      ) : null}
+      ) : (
+        // The review takes a few seconds (currency rates, review cards): say so, not a blank page.
+        <output className="flex items-center gap-2 text-sm text-muted-foreground">
+          <span aria-hidden="true" className="size-2 rounded-full bg-brand motion-safe:animate-pulse" />
+          Working out the unit prices…
+        </output>
+      )}
       {detailLevel === "advanced" ? evidence : null}
       {review ? (
         <div className="grid grid-cols-1 gap-10">

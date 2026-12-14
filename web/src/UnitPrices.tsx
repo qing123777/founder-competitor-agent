@@ -2,10 +2,22 @@ import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import type { MarketRange, ShownCurrency, UnitPrice, UnitPriceGroup } from "./api";
 
-/** A figure with its currency: a code goes after it ("0.2156 MYR"), a symbol from the page before it
- * ("$0.049"). Not rounded here: the value is what code worked out (a converted one to 6 significant digits). */
+/** At most 2 decimals, as a price is read ("20.4326" → "20.43", "8.5" → "8.50", "19" → "19"). A figure
+ * below 0.01 keeps 2 significant digits instead, so a per-token price never shows as 0.00. */
+export function shown(value: string): string {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return value;
+  if (n !== 0 && Math.abs(n) < 0.01) return String(Number(n.toPrecision(2)));
+  const r = Math.round(n * 100) / 100;
+  return Number.isInteger(r) ? String(r) : r.toFixed(2);
+}
+
+/** A figure with its currency: a code goes after it ("0.22 MYR"), a symbol from the page before it
+ * ("$0.05"). The value is what code worked out; it is only rounded for display here. */
 const money = (currency: string | null, value: string) =>
-  currency && /^[A-Z]{3}$/.test(currency) ? `${value} ${currency}` : `${currency ?? ""}${value}`;
+  currency && /^[A-Z]{3}$/.test(currency)
+    ? `${shown(value)} ${currency}`
+    : `${currency ?? ""}${shown(value)}`;
 const priceText = (p: UnitPrice, value: string) => money(p.currency, value);
 
 const amount = (p: UnitPrice) =>
