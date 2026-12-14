@@ -5,8 +5,8 @@ publication.
 
 ## Deploy and smoke test
 
-- [ ] Confirm CI on `main` is green and record the deployed commit SHA.
-- [ ] Wait for Render to serve that revision; confirm the home page returns HTTP 200.
+- [x] Confirm CI on `main` is green and record the deployed commit SHA: `2d2da9b77fae341efeebc9551cd13e22977d2c67`.
+- [x] Wait for Render to serve that revision; confirm the home page returns HTTP 200.
 - [ ] Verify Basic is the default view and Advanced reveals the full evidence detail.
 - [ ] Verify “Show more candidates” reveals stored alternatives without starting another search.
 - [ ] Confirm the initial competitor selection is the only required human checkpoint.
@@ -15,12 +15,12 @@ publication.
 - [ ] Confirm an out-of-scope run is labelled “Outside scope,” not “Waiting for you.”
 - [ ] Run one bounded deployed smoke case only if public quota remains; preserve its run ID and usage report.
 
-## Integrate the prepared follow-up
+## Integrated follow-up
 
-- [ ] Rebase `codex/post-integration-readiness` on the merged `main`.
-- [ ] Run the complete CI suite.
-- [ ] Open the follow-up PR containing the n=3 evidence, source corrections and submission updates.
-- [ ] Merge only after the generated KB audit and documentation match the corrected seed.
+- [x] Rebase the prepared readiness work into the integration branch.
+- [x] Run the complete CI suite on the integration commit.
+- [x] Include the n=3 evidence, source corrections and submission updates in integration PR #60.
+- [x] Merge only after the generated KB audit and documentation match the corrected seed.
 
 ## Public release
 

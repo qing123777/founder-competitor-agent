@@ -43,6 +43,8 @@ from pricing_agent.runs import (
     NotAwaitingConfirmation,
     NotFound,
     RunService,
+    SearchExpansionInProgress,
+    SearchExpansionUnavailable,
 )
 from pricing_agent.settings import Settings
 from pricing_agent.visitor_limit import VisitorLimit
@@ -236,6 +238,24 @@ def create_app(settings: Settings) -> FastAPI:
         except NotAwaitingConfirmation:
             raise HTTPException(
                 status_code=409, detail="The run is not waiting for its competitors."
+            ) from None
+        except SearchExpansionInProgress:
+            raise HTTPException(
+                status_code=409, detail="Wait for the additional candidate search to finish."
+            ) from None
+        return runs.get(session_id=sid, run_id=run_id) or {}
+
+    @app.post("/api/runs/{run_id}/competitors/search")
+    def search_more_competitors(run_id: str, request: Request) -> dict:
+        """Run one additional web-and-model discovery pass before the founder confirms competitors."""
+        sid = request.state.session_id
+        try:
+            runs.expand_competitors(session_id=sid, run_id=run_id)
+        except NotFound:
+            raise HTTPException(status_code=404, detail="Run not found.") from None
+        except SearchExpansionUnavailable:
+            raise HTTPException(
+                status_code=409, detail="Additional candidates were already searched, or the run moved on."
             ) from None
         return runs.get(session_id=sid, run_id=run_id) or {}
 

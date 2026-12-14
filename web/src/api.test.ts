@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { askFollowUp, startRun } from "./api";
+import { askFollowUp, searchMoreCompetitors, startRun } from "./api";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -27,4 +27,14 @@ test("any other failure to start says so with its status", async () => {
     vi.fn(async () => new Response("", { status: 500 })),
   );
   await expect(startRun("An AI support agent")).rejects.toThrow("Could not start the run (500).");
+});
+
+test("search expansion uses its separate endpoint and returns the updated proposal", async () => {
+  const fetch = vi.fn(
+    async () => new Response(JSON.stringify({ proposal: { competitors: [], alternatives: [], note: null } })),
+  );
+  vi.stubGlobal("fetch", fetch);
+
+  await expect(searchMoreCompetitors("run-1")).resolves.toMatchObject({ competitors: [] });
+  expect(fetch).toHaveBeenCalledWith("/api/runs/run-1/competitors/search", { method: "POST" });
 });

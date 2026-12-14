@@ -3,7 +3,14 @@ import { Composer } from "@/components/Composer";
 import { PageWidth, Shell } from "@/components/Shell";
 import { StartIntro } from "@/components/StartIntro";
 import { DesignPreview } from "@/design-preview/DesignPreview";
-import { answerQuestion, type CompetitorChoice, confirmCompetitors, isEnded, startRun } from "./api";
+import {
+  answerQuestion,
+  type CompetitorChoice,
+  confirmCompetitors,
+  isEnded,
+  searchMoreCompetitors,
+  startRun,
+} from "./api";
 import { CompetitorProposal } from "./CompetitorProposal";
 import { DirectionQuestion } from "./DirectionQuestion";
 import { Directory } from "./Directory";
@@ -119,6 +126,18 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
       setError((err as Error).message);
     }
   };
+  const expandSearch = async () => {
+    if (!current) throw new Error("The run is not ready for another candidate search.");
+    setError(null);
+    try {
+      const proposal = await searchMoreCompetitors(current.id);
+      setRun({ ...current, proposal });
+      return proposal;
+    } catch (err) {
+      setError((err as Error).message);
+      throw err;
+    }
+  };
   const answer = async (answerText: string, other: boolean) => {
     const question = current?.pending_question;
     if (!current || !question) return;
@@ -170,7 +189,12 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
         />
       ) : null}
       {awaiting && current?.proposal ? (
-        <CompetitorProposal key={current.id} proposal={current.proposal} onConfirm={confirm} />
+        <CompetitorProposal
+          key={current.id}
+          proposal={current.proposal}
+          onConfirm={confirm}
+          onSearchExpand={expandSearch}
+        />
       ) : null}
       {status === "failed" && current ? (
         <RunFailed

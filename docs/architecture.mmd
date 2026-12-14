@@ -5,7 +5,8 @@ flowchart TB
         ui_start["Describe product"]
         ui_steps["Live steps + progress"]
         ui_confirm["HUMAN CHECKPOINT:<br/>confirm up to 3 competitors<br/>(direction question)"]
-        ui_more["Show more candidates<br/>(stored ranked alternatives; no new search)"]
+        ui_more["Reveal stored candidates<br/>(all at once; no new search)"]
+        ui_expand["Search for 8–10 more<br/>(one additional discovery pass)"]
         ui_answer["Answer direction questions"]
         ui_review["Review evidence matrix,<br/>unit prices, market ranges, review cards"]
         ui_follow["Follow-up questions<br/>(any currency)"]
@@ -20,7 +21,8 @@ flowchart TB
             main_p["Main agent (Hermes)"]
             t_kb["search_knowledge_base"]
             t_sw["search_web"]
-            t_pc["propose_competitors<br/>(proposal.py ranks up to 8;<br/>first 3 shown)"]
+            t_pc["propose_competitors<br/>(proposal.py ranks up to 8;<br/>first 3 shown, remainder stored)"]
+            t_expand["search expansion<br/>(new web search + model pass;<br/>deduplicate, rank up to 10 new)"]
         end
 
         subgraph check["Step 2: search and check, per competitor"]
@@ -76,6 +78,9 @@ flowchart TB
     main_p --> t_pc
     t_pc -->|first 3 + alternatives| ui_confirm
     ui_confirm <--> ui_more
+    ui_confirm --> ui_expand --> t_expand
+    t_expand --> t_sw
+    t_expand -->|new alternatives| ui_confirm
 
     %% phase 2
     runsvc -->|confirm| main_c
