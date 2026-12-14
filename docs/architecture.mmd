@@ -1,132 +1,123 @@
+---
+config:
+  layout: elk
+  elk:
+    nodePlacementStrategy: BRANDES_KOEPF
+    mergeEdges: false
+  flowchart:
+    curve: linear
+    padding: 14
+  theme: base
+  themeVariables:
+    fontFamily: "Arial, Helvetica, sans-serif"
+    fontSize: "14px"
+    primaryColor: "#ffffff"
+    primaryTextColor: "#0f172a"
+    primaryBorderColor: "#334155"
+    lineColor: "#475569"
+    clusterBkg: "#ffffff"
+    clusterBorder: "#94a3b8"
+    edgeLabelBackground: "#ffffff"
+---
+%% Dotted frames are broad areas (frontend, backend, steps); solid boxes are components.
+%% Render: see docs/submission/architecture.md.
 flowchart TB
     founder(["Founder<br/>(browser)"])
 
-    subgraph web["Web app (React, web/)"]
-        ui_start["Describe product"]
-        ui_steps["Live steps + progress"]
-        ui_confirm["HUMAN CHECKPOINT:<br/>confirm up to 3 competitors<br/>(direction question)"]
-        ui_more["Reveal stored candidates<br/>(all at once; no new search)"]
-        ui_expand["Search for 8–10 more<br/>(one additional discovery pass)"]
-        ui_answer["Answer direction questions"]
-        ui_review["Review evidence matrix,<br/>unit prices, market ranges, review cards"]
-        ui_follow["Follow-up questions<br/>(any currency)"]
-        ui_history["Run history sidebar"]
+    subgraph FE["Frontend · React (web/)"]
+        direction TB
+        f_describe["Describe the product"]
+        f_confirm["HUMAN CHECKPOINT<br/>confirm up to 3 competitors"]
+        f_progress["Live steps + progress<br/>answer direction questions"]
+        f_review["Unit prices · review cards<br/>evidence matrix · follow-ups"]
+        f_describe --> f_confirm --> f_progress --> f_review
     end
 
-    subgraph server["Server (FastAPI, src/pricing_agent/)"]
-        api["app.py<br/>HTTP routes"]
-        runsvc["runs.py RunService"]
+    subgraph BE["Backend · FastAPI (src/pricing_agent/)"]
+        direction TB
+        api["app.py · HTTP routes + live stream<br/>visitor_limit.py"]
+        runsvc["runs.py · RunService"]
 
-        subgraph propose["Step 1: propose competitors"]
-            main_p["Main agent (Hermes)"]
-            t_sw["search_web"]
-            t_pc["propose_competitors<br/>(proposal.py ranks up to 8;<br/>first 3 shown, remainder stored)"]
-            t_expand["search expansion<br/>(new web search + model pass;<br/>deduplicate, rank up to 10 new)"]
+        subgraph S1["1 · Propose competitors"]
+            direction TB
+            main_p["Main agent<br/>search_web → propose_competitors"]
+            rank["proposal.py<br/>rank by shared tags · 3 shown, rest stored"]
+            main_p --> rank
         end
 
-        subgraph check["Step 2: search and check, per competitor"]
-            fanout["Bounded competitor workers<br/>(up to 3 in parallel)"]
-            main_c["Main agent (Hermes)"]
-            t_rp["read_page"]
+        subgraph S2["2 · Search and check · up to 3 competitors at once"]
+            direction TB
+            main_c["Main agent<br/>read_page · ask_founder"]
             reader["Page reader agent<br/>record_claim"]
-            t_ask["ask_founder"]
-            evals["Evaluator agents<br/>(delegate_task)"]
-            t_cs["check_support<br/>(evaluator.py)"]
-            t_rq["relay_question"]
-            xcheck["crosscheck.py<br/>cross-check, send back"]
+            evals["Evaluator agents<br/>check_support · relay_question"]
+            xcheck["crosscheck.py<br/>second source · sends doubtful claims back"]
             labels["labels.py<br/>evidence labels"]
+            main_c --> reader --> evals --> xcheck --> labels
         end
 
-        subgraph after["Step 3: after the run"]
-            ckpt["checkpoint.py<br/>review data + follow-ups<br/>(legacy receipt route retained)"]
-            unit["unit_prices.py<br/>unit prices + ranges"]
-            cards["review_cards.py<br/>conflicting facts"]
-            cur["currency.py<br/>conversion"]
+        subgraph S3["3 · Review"]
+            direction TB
+            ckpt["checkpoint.py<br/>review data"]
+            unit["unit_prices.py · review_cards.py<br/>currency.py"]
             follow["followup.py<br/>price-checked answers"]
+            ckpt --> unit
+            ckpt --> follow
         end
 
-        guard["limits.py RunBudget + llm_pace.py<br/>tool-call share, time limit, per-minute pace"]
-        prog["progress.py<br/>live events"]
-        fetch["fetching.py + pages.py<br/>fetch, clean, quote"]
-        usagem["usage.py<br/>usage per run"]
-        vlimit["visitor_limit.py<br/>runs per visitor (hosted demo)"]
+        subgraph X["Shared by every step"]
+            direction TB
+            guard["limits.py + llm_pace.py<br/>tool calls · deadline · pace"]
+            prog["progress.py<br/>live events"]
+            usagem["usage.py<br/>usage per run"]
+            fetch["fetching.py + pages.py<br/>fetch · clean · quote"]
+        end
+
+        api --> runsvc
+        runsvc -->|start| main_p
+        rank -->|"founder confirms"| main_c
+        labels --> ckpt
     end
 
-    db[("Postgres<br/>runs, sources, claims, progress,<br/>questions, rates, usage, run starts")]
+    db[("Postgres<br/>runs · sources · claims · progress<br/>questions · rates · usage")]
 
-    subgraph ext["Free external services"]
-        llm["LLM chain:<br/>NVIDIA Nemotron → Groq → OpenRouter :free"]
-        search["Search: Tavily → keyless search"]
-        scrape["Pages: direct fetch → Scrapfly<br/>→ Wayback Machine"]
-        nli["NLI service (own small service,<br/>nli-deberta-v3-small)"]
+    subgraph EXT["Free external services"]
+        direction TB
+        llm["LLM chain<br/>NVIDIA Nemotron → Groq → OpenRouter :free"]
+        search["Web search<br/>Tavily → keyless search"]
+        scrape["Pages<br/>direct fetch → Scrapfly → Wayback Machine"]
+        nli["NLI service<br/>nli-deberta-v3-small"]
         fx["Frankfurter<br/>exchange rates"]
     end
 
-    %% founder and UI
-    founder <-->|uses| web
-    web -->|HTTP + live stream| api
-    api --> vlimit
-    api --> runsvc
-    ui_start --> ui_steps
-    runsvc -->|this browser's runs| ui_history
+    founder <--> FE
+    FE <-->|"HTTP + live stream"| api
+    main_p --> search
+    xcheck --> search
+    main_c --> fetch
+    xcheck --> fetch
+    fetch --> scrape
+    evals --> nli
+    unit --> fx
+    BE -.->|"every agent"| llm
+    BE ---|"stores everything"| db
 
-    %% phase 1
-    runsvc -->|start| main_p
-    main_p --> t_sw --> search
-    main_p --> t_pc
-    t_pc -->|first 3 + alternatives| ui_confirm
-    ui_confirm <--> ui_more
-    ui_confirm --> ui_expand --> t_expand
-    t_expand --> t_sw
-    t_expand -->|new alternatives| ui_confirm
-
-    %% phase 2
-    runsvc -->|confirm| fanout
-    fanout -->|one independent worker each| main_c
-    main_c --> t_rp --> fetch --> scrape
-    t_rp --> reader
-    main_c --> t_ask -->|question| ui_answer
-    reader -->|claims| evals
-    evals --> t_cs --> nli
-    evals --> t_rq -->|question| ui_answer
-    t_cs --> xcheck
-    xcheck -->|second source| search
-    xcheck -->|second source| fetch
-    xcheck -->|send back| main_c
-    xcheck --> labels
-
-    %% phase 3
-    labels --> ckpt
-    ckpt --> unit
-    ckpt --> cards
-    unit --> cur --> fx
-    ckpt --> ui_review
-    ckpt --> follow
-    follow --> ui_follow
-
-    %% cross-cutting
-    main_p -.-> llm
-    main_c -.-> llm
-    reader -.-> llm
-    evals -.-> llm
-    follow -.-> llm
-    guard -.->|wraps| main_c
-    guard -.->|fixed fair shares + shared deadline| fanout
-    guard -.->|wraps| evals
-    main_p -.->|tool steps| prog
-    main_c -.-> prog
-    evals -.-> prog
-    prog -.->|stream| ui_steps
-    runsvc --- db
-    prog --- db
-    ckpt --- db
-    guard -.->|counts calls, tokens| usagem
-    usagem --- db
-    vlimit --- db
-
-    subgraph offline_eval["Offline evaluation (#15)"]
-        golden["Golden JSONL<br/>team-confirmed saved pages + planted traps"]
-        adapter["Prediction adapters<br/>recorded smoke baseline or<br/>deployed public HTTP workflow"]
-        scorer["evaluation.py<br/>per-label scores, Recall@K,<br/>citation/evaluator/price metrics"]
+    subgraph EVAL["Offline evaluation (#15)"]
+        direction TB
+        golden["Golden JSONL<br/>team-confirmed pages + planted traps"]
+        adapter["Prediction adapters<br/>recorded baseline or deployed HTTP"]
+        scorer["evaluation.py<br/>per-label scores · Recall@K"]
+        golden --> adapter --> scorer
     end
-    golden --> adapter --> scorer
+
+    fx ~~~ golden
+
+    classDef group fill:#ffffff,stroke:#94a3b8,stroke-width:1.5px,stroke-dasharray:6 5,color:#334155
+    classDef step fill:#f8fafc,stroke:#cbd5e1,stroke-width:1.2px,stroke-dasharray:4 4,color:#334155
+    classDef node fill:#ffffff,stroke:#334155,stroke-width:1.4px,color:#0f172a
+    classDef human fill:#eef3fd,stroke:#1554cf,stroke-width:2px,color:#0b2a6b
+    classDef store fill:#ffffff,stroke:#334155,stroke-width:1.6px,color:#0f172a
+    class FE,BE,EXT,EVAL group
+    class S1,S2,S3,X step
+    class f_describe,f_progress,f_review,api,runsvc,main_p,rank,main_c,reader,evals,xcheck,labels,ckpt,unit,follow,guard,prog,usagem,fetch,llm,search,scrape,nli,fx,golden,adapter,scorer node
+    class founder,f_confirm human
+    class db store
