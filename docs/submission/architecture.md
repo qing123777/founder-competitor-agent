@@ -1,0 +1,39 @@
+# Submission architecture diagrams
+
+Use the compact [`docs/submission-architecture.mmd`](../submission-architecture.mmd) diagram on Devpost and in
+the video. Its committed SVG and PNG exports are sized for presentation. The detailed engineering diagram is
+generated from [`docs/architecture.mmd`](../architecture.mmd), the implementation source of truth. Together
+they show:
+
+- the founder-controlled competitor-confirmation checkpoint;
+- the React/FastAPI boundary;
+- proposal, evidence collection, evaluator, cross-check, review, and follow-up stages;
+- free external services and fallbacks;
+- Postgres state and usage tracking; and
+- the separate offline evaluation path.
+
+Re-render both after all feature branches land:
+
+```sh
+npx --yes @mermaid-js/mermaid-cli -i docs/architecture.mmd -o docs/architecture.svg \
+  --backgroundColor transparent
+npx --yes @mermaid-js/mermaid-cli -i docs/submission-architecture.mmd \
+  -o docs/submission-architecture.svg --backgroundColor transparent
+npx --yes @mermaid-js/mermaid-cli -i docs/submission-architecture.mmd \
+  -o docs/submission-architecture.png --backgroundColor white --size 2400 --scale 2
+```
+
+Before uploading, inspect the compact PNG at the size used on the project page. Re-render whenever either
+Mermaid source changes and record the final commit SHA on the Devpost page. Keep the full diagram linked from
+the repository for technical reviewers.
+
+## Plain-language walkthrough
+
+1. The founder describes an AI-agent product.
+2. The main agent proposes competitors from the directory and web search.
+3. The founder confirms the market at the human checkpoint.
+4. The main agent reads public pages and records claims from saved copies.
+5. Parallel evaluator agents check whether the quoted evidence supports each claim; deterministic code handles
+   dates, conflicts, labels, and unit-price arithmetic.
+6. The founder reviews evidence and conflicts, then asks evidence-grounded follow-ups. The agent never recommends
+   a launch price.

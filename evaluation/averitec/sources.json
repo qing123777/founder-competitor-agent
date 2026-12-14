@@ -1,0 +1,21 @@
+{
+  "benchmark": "AVeriTeC",
+  "license": "CC-BY-NC-4.0",
+  "official_page": "https://fever.ai/dataset/averitec.html",
+  "development_split": {
+    "repository": "https://github.com/MichSchli/AVeriTeC",
+    "revision": "7c62d1ec8df3fb560d6efe2b85fa191135636f81",
+    "path": "data/dev.json",
+    "case_count": 500,
+    "size_bytes": 1785475,
+    "git_blob_sha1": "40974243267f395dc583d805d10f043812419249",
+    "sha256": "499793726b4a5406780928a3d9dedc48d6dd53de778f22437d129cacdb08e300"
+  },
+  "frozen_development_knowledge_store": {
+    "repository": "https://huggingface.co/chenxwh/AVeriTeC",
+    "revision": "2ca9dee23a2a6fa64c5bd918e0cd28ed0aa09031",
+    "path": "data_store/knowledge_store/dev_knowledge_store.zip",
+    "size_bytes": 11537899362,
+    "lfs_sha256": "021e258cd6fb5fe6d627a4667d663e95c184c966939c15124df9206142fc2212"
+  }
+}

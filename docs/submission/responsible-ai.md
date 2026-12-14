@@ -1,0 +1,96 @@
+# Responsible AI
+
+Status: submission-ready draft. Add final evaluation results and recheck the deployed configuration before
+publishing.
+
+## Data used
+
+- Public competitor websites and public archived copies, fetched for the founder's requested investigation.
+- Two attributed MIT-licensed AI-agent directory datasets; only checked company-directory facts are seeded,
+  and no prices come from those datasets.
+- Team-confirmed saved pages and synthetic traps for product evaluation.
+- AVeriTeC under CC BY-NC 4.0 for an external claim-verification benchmark. Its leakage-resistant adapter and
+  deterministic development subset are implemented, but no system result exists until a genuine four-way
+  verifier is implemented and run with the pinned frozen corpus (`docs/averitec.md`).
+
+The application is not designed to collect personal or sensitive information. A founder's product description
+and run results are stored in Postgres for run history. The public demo uses a session cookie and stores a
+keyed hash of the visitor's network address to enforce the run limit; it does not store the raw address in the
+run-limit table. The team must delete or anonymize demo data after judging according to its retention plan.
+
+## Source access and Scrapfly
+
+The system first uses an ordinary HTTP request and follows `robots.txt`. If a public pricing page presents a
+bot challenge, it may retry through Scrapfly's anti-bot service. Scrapfly can use browser automation and proxy
+infrastructure to get past bot checks, which may conflict with a site's terms or expectations even when the
+page is public. The system therefore:
+
+- uses Scrapfly only after a bot-check response, not as the default fetcher;
+- never logs in or bypasses an authentication wall;
+- never uses it when `robots.txt` disallows access;
+- makes at most the run's bounded number of page requests;
+- records Scrapfly usage with the run; and
+- leaves the claim unknown when access still fails or the free quota is exhausted.
+
+Before submission, the team must recheck Scrapfly's free plan and the terms of sites shown in the demo.
+
+## Privacy and security
+
+- API keys exist only in local `.env` files or hosting environment variables and must not appear in the
+  repository, Devpost page, screenshots, logs, or video.
+- Saved pages can contain unrelated public text. The interface exposes only pages collected for that visitor's
+  run, and the team should not enter personal data in product descriptions.
+- Citations point to a saved copy for reproducibility and provide a separate link to the live source.
+- The demo has per-visitor limits to protect shared free quotas and reduce abuse.
+
+## Known limitations and failure cases
+
+- **Scope:** prompts and the directory are built for founders of AI-agent products, not arbitrary businesses.
+- **Coverage bias:** companies with English, public, text-readable pricing pages are easier to evaluate than
+  regional, private, image-heavy, or sales-led businesses.
+- **Source bias:** a company page is authoritative for its own list price, but not independent proof of
+  marketing claims or product quality.
+- **Freshness:** a saved page proves what the system read, not that the live page has not changed since.
+- **Extraction:** JavaScript-rendered cards, images, calculators, regional pricing, taxes, and annual discounts
+  can be missed or misread.
+- **Verification:** NLI support scores and evaluator-agent judgments are imperfect. A supported sentence can
+  still omit decisive context.
+- **Conflict handling:** publication dates can be missing or misleading; unresolved official disagreement is
+  shown to the founder rather than silently settled.
+- **Unit-price comparability:** equal units do not guarantee equal service quality, features, or customer value.
+- **Free-tier reliability:** rate limits, sleeping services, and provider outages can slow a run or leave facts
+  unknown. Fallbacks improve availability but may change model behavior.
+- **Human behavior:** users may not open citations. The demo explicitly shows citation inspection, but the
+  system cannot guarantee careful review.
+
+## Bias mitigations
+
+- Preserve unknown and conflicting outcomes instead of rewarding a complete-looking answer.
+- Keep marketing claims distinct as `company-claimed` unless independent evidence settles them.
+- Compare unit prices only inside the same unit group.
+- Show source, quote, date, evaluator outcome, and calculation path so a founder can challenge the result.
+- Evaluate failure classes separately rather than reporting only an aggregate score.
+- Keep the founder's review choice visibly human-authored and never convert it into a verified label.
+
+## Misuse and boundaries
+
+The tool is not financial, legal, or investment advice. It should not be used to coordinate prices, scrape
+private accounts, build profiles of individuals, or treat competitor list prices as a command for what the
+founder should charge. The intended use is a small, reviewable market-evidence task.
+
+## Evidence still required before submission
+
+- confirmed product-specific golden-set results;
+- AVeriTeC configuration and result;
+- the 20-row knowledge-base audit;
+- a secrets scan of repository and video;
+- the demo data-retention decision; and
+- a final check that every deployed provider is on an allowed free/open-weight plan.
+
+Preparation evidence already available, but not a substitute for those checks:
+
+- the 25-case pricing review queue's URL audit found 20 reachable URLs, 3 successful redirects, and 2 cases
+  requiring discovery (`evaluation/drafts/url_audit.json`); and
+- the deployed performance report records three successful, different pricing-page workloads plus two earlier
+  unsuccessful attempts (`docs/performance.md`). The `n=3` median is operational evidence, not an accuracy,
+  time-saved or controlled concurrency result.

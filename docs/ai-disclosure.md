@@ -65,6 +65,34 @@ Every variable the app reads at start (`src/pricing_agent/settings.py`, `provide
 
 The NLI service (`nli_server.py`) reads its own: `NLI_API_KEY`, `HOST` (default `127.0.0.1`), `PORT` (default `8765`) and `NLI_MODEL_DIR`.
 
+## Submission measurement
+
+Devpost requires an estimate of tokens or calls per run. The application records the exact model requests,
+input/output tokens and tool calls for each run in its Usage card. Three deployed operational smoke runs using
+official Tidio, Callin.io and Rasa pricing pages provide the measured median below. The workloads differ, so
+this is not an accuracy, time-saved or controlled concurrency result, or a substitute for the team's final
+timed demo run. Raw evidence is listed in `docs/performance.md`.
+
+| Measurement | Final value |
+|---|---:|
+| Main/evaluator/follow-up model requests | 52 median |
+| Input tokens | 75,897 median |
+| Output tokens | 23,649 median |
+| Web searches | 0 |
+| Pages fetched directly / through Scrapfly / from Wayback | 1 / 0 / 0 |
+| NLI checks | 21 median |
+| Total run time, including founder review | `[TEAM INPUT]` |
+
+The smoke runner supplied an already chosen pricing URL, so the 404.7-second median wall time does not include
+the normal competitor-confirmation checkpoint or a founder's review. The final human-timed field therefore
+remains deliberately unfilled. Median tool calls were 77; none of the three runs switched providers.
+
+Scrapfly is not a neutral transport detail: its anti-bot mode can use browser/proxy infrastructure to pass a
+public site's bot challenge. It is invoked only after ordinary access hits a bot check, never logs in, remains
+subject to `robots.txt`, is counted in run usage, and falls back to an `unknown` result when access or free quota
+is unavailable. The terms, privacy and failure implications are disclosed in
+`docs/submission/responsible-ai.md`.
+
 ## Libraries used at runtime
 
 | Library | Licence | Use |
@@ -102,6 +130,7 @@ The two agent avatars on the run page are our own inline SVG, drawn in code.
 |---|---|---|
 | [DeepNLP/AI-Agent-Marketplace-Index](https://huggingface.co/datasets/DeepNLP/AI-Agent-Marketplace-Index) (revision `1841a45c`) | MIT | Names and websites to pick the company directory's candidates (`data/knowledge_base/seed.json`) |
 | [DeepNLP/ai-agent-directory](https://huggingface.co/datasets/DeepNLP/ai-agent-directory) (revision `7d4b772b`) | MIT | Checked; no rows used yet |
+| [AVeriTeC](https://fever.ai/dataset/averitec.html), public development split and frozen knowledge store pinned in `evaluation/averitec/sources.json` | CC BY-NC 4.0 | Established offline benchmark for web-evidence retrieval and four-way claim verification; adapter and deterministic subset are implemented, but no system score exists yet |
 
 The directory's facts were drafted with an AI build tool and checked by code against each company's official page. No price comes from a dataset.
 
@@ -110,6 +139,7 @@ The directory's facts were drafted with an AI build tool and checked by code aga
 | Tool | Plan | Use |
 |---|---|---|
 | Claude Code (Anthropic), in VS Code | Claude Pro | Wrote most of the code, tests and docs with the team, who reviewed and decided |
+| Codex (OpenAI), desktop coding agent | `[TEAM INPUT: account plan]` | Parallel implementation, tests, repository review, benchmark research and submission-document drafts; the team reviews and decides |
 
 These tools are not part of the running agent.
 

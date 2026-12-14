@@ -9,7 +9,6 @@ import { cn } from "@/lib/utils";
 import type { CompetitorChoice, Proposal, ProposedCompetitor, Tag, TagKind } from "./api";
 
 export const MAX_COMPETITORS = 3;
-
 const KIND_NAMES: Record<TagKind, string> = {
   does: "what it does",
   customer: "customer type",

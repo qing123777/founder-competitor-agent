@@ -41,3 +41,16 @@ to execute all 25 cases, or split the review among teammates without attempting 
 - `deployed_run_id`, `reviewer`, and `reviewed_at` make each answer traceable to one immutable run and one human.
 
 Never add personal data from a page, copy API keys, or mark an answer confirmed because an AI generated it.
+
+## Prepare the queue
+
+Run this before assigning review waves:
+
+```sh
+uv run python scripts/prepare_pricing_review.py
+```
+
+It validates that every row is unique, unconfirmed and unanswered; checks only URL status and redirects; and
+writes `url_audit.json` plus a three-runs-per-day `review_packet.md`. The audit never retains page bodies.
+A reachable or redirected URL is only routing metadata: it does not confirm a price, quote, label or unit.
+Access-blocked URLs still require review through the deployed app's normal fetch chain.

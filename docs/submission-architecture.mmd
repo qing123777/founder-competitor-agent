@@ -1,0 +1,25 @@
+flowchart LR
+    describe[Describe<br/>AI-agent product] --> propose[Propose ranked competitors<br/>reveal stored or search for more]
+    propose --> confirm{{HUMAN CHECKPOINT<br/>confirm up to 3}}
+    confirm --> collect[Read public<br/>pricing pages]
+    collect --> evaluate[Parallel evidence<br/>evaluation]
+    evaluate --> settle[Labels, conflicts<br/>and unit prices]
+    settle --> review[Review citations<br/>and conflicts]
+    review --> decide([Founder decides price<br/>agent never recommends one])
+
+    services[Free/open-weight services<br/>LLMs · search · page access · NLI]
+    trust[(Postgres + saved pages<br/>claims · usage · review choices<br/>exact-passage citations)]
+    guard[Free-tier controls<br/>pacing · run limits · usage tracking]
+    validation[Offline evaluation<br/>pricing golden set + AVeriTeC<br/>retrieval · labels · citation support · unit prices]
+
+    services -. powers .-> collect
+    trust -. preserves .-> evaluate
+    guard -. governs .-> propose
+    validation -. validates .-> evaluate
+
+    classDef human fill:#e8f0ff,stroke:#1d4ed8,stroke-width:2px,color:#111827;
+    classDef control fill:#fff7ed,stroke:#c2410c,stroke-width:2px,color:#111827;
+    classDef support fill:#f8fafc,stroke:#475569,stroke-width:1.5px,color:#111827;
+    class confirm,review,decide human;
+    class guard control;
+    class services,trust,validation support;

@@ -1,0 +1,75 @@
+{
+  "kind": "bounded_deployed_pilot_smoke",
+  "deployment_url": "https://pricing-app-4moo.onrender.com",
+  "deployment_revision_checked_before_run": "2d2da9b77fae341efeebc9551cd13e22977d2c67",
+  "run_date": "2026-12-10",
+  "public_demo_limit": 3,
+  "public_demo_runs_used": 3,
+  "human_verdicts_recorded": false,
+  "notes": "These are successful workflow smoke runs, not human-reviewed evaluation verdicts. No direction questions were answered and no fourth run was attempted.",
+  "runs": [
+    {
+      "case_id": "real-parloa-voice-chat-mixed",
+      "run_id": "185ac3bd-a420-4320-b411-221a7e5e951f",
+      "started_at": "2026-12-10T14:47:53.4385745Z",
+      "ended_at": "2026-12-10T14:50:55.6641460Z",
+      "elapsed_seconds": 182.226,
+      "status": "done",
+      "claim_count": 5,
+      "pending_question": false,
+      "unit_price_group_count": 3,
+      "usage": {
+        "model_calls": 12,
+        "input_tokens": 20310,
+        "output_tokens": 4003,
+        "tool_calls": 17,
+        "nli_checks": 5,
+        "pages": 1,
+        "searches": 0,
+        "partial": false
+      }
+    },
+    {
+      "case_id": "real-rasa-enterprise-platform",
+      "run_id": "db13682b-1710-430b-b41a-677fc68cd003",
+      "started_at": "2026-12-10T14:51:17.2216394Z",
+      "ended_at": "2026-12-10T14:52:41.8709418Z",
+      "elapsed_seconds": 84.649,
+      "status": "done",
+      "claim_count": 7,
+      "pending_question": false,
+      "unit_price_group_count": 2,
+      "usage": {
+        "model_calls": 16,
+        "input_tokens": 25256,
+        "output_tokens": 6711,
+        "tool_calls": 24,
+        "nli_checks": 6,
+        "pages": 1,
+        "searches": 0,
+        "partial": false
+      }
+    },
+    {
+      "case_id": "real-zendesk-seat-resolution",
+      "run_id": "9c1cb4f3-6d3b-44cc-843a-321bcbff048f",
+      "started_at": "2026-12-10T14:53:01.3871490Z",
+      "ended_at": "2026-12-10T14:58:27.9663639Z",
+      "elapsed_seconds": 326.579,
+      "status": "done",
+      "claim_count": 15,
+      "pending_question": false,
+      "unit_price_group_count": 2,
+      "usage": {
+        "model_calls": 32,
+        "input_tokens": 62260,
+        "output_tokens": 22100,
+        "tool_calls": 48,
+        "nli_checks": 15,
+        "pages": 1,
+        "searches": 0,
+        "partial": false
+      }
+    }
+  ]
+}

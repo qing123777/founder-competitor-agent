@@ -1,0 +1,59 @@
+{
+  "claim_count": 22,
+  "error": null,
+  "finished_at": "2026-12-10T04:17:13.951711+00:00",
+  "first_claim_seconds": 213.593,
+  "polls": 205,
+  "provider_switches": [],
+  "records": {
+    "direction_questions": 0,
+    "limit_reached": null,
+    "run_seconds": 349.703,
+    "tool_calls": 82
+  },
+  "run_id": "44fd622b-511f-4559-a18c-47e18fab18f2",
+  "started_at": "2026-12-10T04:11:24.238854+00:00",
+  "status": "done",
+  "usage": {
+    "models": [
+      {
+        "calls": 52,
+        "input_tokens": 94833,
+        "name": "private/nvidia/nemotron-3.5-super-120b-a12b",
+        "output_tokens": 23649
+      }
+    ],
+    "partial": false,
+    "services": {
+      "nli": 21,
+      "pages": 6,
+      "rates": 0,
+      "scrapfly": 0,
+      "searches": 5,
+      "wayback": 0
+    },
+    "tools": [
+      {
+        "calls": 25,
+        "name": "record_claim"
+      },
+      {
+        "calls": 22,
+        "name": "check_support"
+      },
+      {
+        "calls": 22,
+        "name": "delegate_task"
+      },
+      {
+        "calls": 4,
+        "name": "read_saved_page"
+      },
+      {
+        "calls": 1,
+        "name": "open_page"
+      }
+    ]
+  },
+  "wall_seconds": 404.656
+}
