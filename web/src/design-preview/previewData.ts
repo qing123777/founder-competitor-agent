@@ -103,20 +103,24 @@ export const SPARES: Proposal[] = [
   },
 ];
 
-/** The stub proposals in the API's shape, for the real CompetitorProposal component. */
+const toApi = (p: Proposal): import("@/api").ProposedCompetitor => ({
+  name: p.name,
+  origin: "web search",
+  website: p.website,
+  pricing_url: `${p.website.replace(/\/$/, "")}/pricing`,
+  what_it_does: p.whatItDoes,
+  tags: p.tags,
+  overlap: p.tags.filter((t) => PRODUCT_TAGS.some((m) => m.kind === t.kind && m.value === t.value)),
+});
+
+/** The stub proposals in the API's shape, for the real CompetitorProposal component; the spares are the
+ * stored candidates "More candidates" shows first. */
 export function stubApiProposal(): import("@/api").Proposal {
   return {
     product_tags: PRODUCT_TAGS,
     note: null,
-    competitors: PROPOSALS.map((p) => ({
-      name: p.name,
-      origin: "web search",
-      website: p.website,
-      pricing_url: `${p.website.replace(/\/$/, "")}/pricing`,
-      what_it_does: p.whatItDoes,
-      tags: p.tags,
-      overlap: p.tags.filter((t) => PRODUCT_TAGS.some((m) => m.kind === t.kind && m.value === t.value)),
-    })),
+    competitors: PROPOSALS.map(toApi),
+    alternatives: SPARES.map(toApi),
   };
 }
 

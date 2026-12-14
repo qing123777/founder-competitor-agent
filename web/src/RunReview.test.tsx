@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Claim, FollowUp, Review, ReviewCard, UnitPrice } from "./api";
-import { type ReviewApi, RunReview } from "./RunReview";
+import { RunProgress } from "./RunProgress";
+import { type ReviewApi, RunReview, useResultDetail } from "./RunReview";
 
 const followUp = (over: Partial<FollowUp>): FollowUp => ({
   id: "f1",
@@ -320,10 +321,19 @@ describe("unit prices on the review", () => {
 });
 
 describe("market price range on the review", () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
 
-  it("opens in Basic view and reveals the full evidence only in Advanced", async () => {
-    const api = fakeApi({ checkpoint: null, followups: [], unit_prices: [], ranges: [], cards: [card()] });
+  it("opens on prices only and shows every fact behind the switch in the Unit prices header", async () => {
+    const api = fakeApi({
+      checkpoint: null,
+      followups: [],
+      unit_prices: [{ unit: "seat", prices: [unitPrice({ low: "29", high: "29" })] }],
+      ranges: [],
+      cards: [card()],
+    });
     render(
       <RunReview
         runId="r1"
@@ -333,18 +343,62 @@ describe("market price range on the review", () => {
       />,
     );
 
-    await screen.findByRole("region", { name: "Follow-up questions" });
-    const levels = screen.getByRole("group", { name: "Detail level" });
-    expect(within(levels).getByRole("button", { name: "Basic" }).getAttribute("aria-pressed")).toBe("true");
+    const prices = await screen.findByRole("region", { name: "Unit prices" });
+    // No separate "Result detail" section: the switch sits in the prices' own header.
+    expect(screen.queryByRole("heading", { name: "Result detail" })).toBeNull();
+    const levels = within(prices).getByRole("group", { name: "Result detail" });
+    const only = within(levels).getByRole("button", { name: "Prices only" });
+    const all = within(levels).getByRole("button", { name: "Prices + all facts" });
+    expect(only.getAttribute("aria-pressed")).toBe("true");
+    expect(all.getAttribute("aria-pressed")).toBe("false");
     expect(screen.queryByRole("region", { name: "Evidence matrix" })).toBeNull();
     // Decisions stay in the glanceable view; only the full fact-by-fact matrix is optional.
     expect(screen.getByText("1 value needs your judgment")).toBeTruthy();
 
-    fireEvent.click(within(levels).getByRole("button", { name: "Advanced" }));
-    expect(within(levels).getByRole("button", { name: "Advanced" }).getAttribute("aria-pressed")).toBe(
-      "true",
-    );
+    fireEvent.click(all);
+    expect(all.getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("region", { name: "Evidence matrix" })).toBeTruthy();
+    // Remembered by the browser, like the matrix's filter.
+    expect(localStorage.getItem("result-detail")).toBe("advanced");
+  });
+
+  it("opens on the level the browser remembers", async () => {
+    localStorage.setItem("result-detail", "advanced");
+    const api = fakeApi({ checkpoint: null, followups: [], unit_prices: [], ranges: [] });
+    render(
+      <RunReview
+        runId="r1"
+        onOpenRun={() => {}}
+        api={api}
+        evidence={<section aria-label="Evidence matrix">matrix</section>}
+      />,
+    );
+    await screen.findByRole("region", { name: "Follow-up questions" });
+    expect(screen.getByRole("region", { name: "Evidence matrix" })).toBeTruthy();
+    // With no unit prices to head, the switch stands alone so the facts stay one click away.
+    const levels = screen.getByRole("group", { name: "Result detail" });
+    expect(
+      within(levels).getByRole("button", { name: "Prices + all facts" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+  });
+
+  it("follows a detail level the page holds", async () => {
+    const api = fakeApi({ checkpoint: null, followups: [], unit_prices: [], ranges: [] });
+    const onDetail = vi.fn();
+    render(
+      <RunReview
+        runId="r1"
+        onOpenRun={() => {}}
+        api={api}
+        evidence={<section aria-label="Evidence matrix">matrix</section>}
+        detail="advanced"
+        onDetail={onDetail}
+      />,
+    );
+    await screen.findByRole("region", { name: "Follow-up questions" });
+    expect(screen.getByRole("region", { name: "Evidence matrix" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Prices only" }));
+    expect(onDetail).toHaveBeenCalledWith("basic");
   });
 
   it("puts the range and unit prices first, then the evidence, review cards and follow-ups", async () => {
@@ -365,7 +419,7 @@ describe("market price range on the review", () => {
     );
 
     const prices = await screen.findByRole("region", { name: "Unit prices" });
-    fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
+    fireEvent.click(screen.getByRole("button", { name: "Prices + all facts" }));
     const matrix = screen.getByRole("region", { name: "Evidence matrix" });
     const cards = screen.getByText("1 value needs your judgment");
     const followups = screen.getByRole("region", { name: "Follow-up questions" });
@@ -586,5 +640,63 @@ describe("unit prices in another currency", () => {
     expect(warning.textContent).toMatch(/Exchange rates could not be fetched/);
     expect(warning.className).toContain("text-destructive");
     expect(within(table).getByText("$0.049")).toBeTruthy();
+  });
+});
+
+describe("See the evidence on a finished run", () => {
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
+
+  /** The finished page's two parts, as the run page joins them. */
+  function FinishedPage({ api }: { api: ReviewApi }) {
+    const { detail, setDetail, seeEvidence } = useResultDetail();
+    return (
+      <>
+        <RunProgress events={[]} claims={[]} done finishedAt={null} onSeeEvidence={seeEvidence} />
+        <RunReview
+          runId="r1"
+          onOpenRun={() => {}}
+          api={api}
+          evidence={
+            <section id="evidence-matrix" aria-label="Evidence matrix">
+              matrix
+            </section>
+          }
+          detail={detail}
+          onDetail={setDetail}
+        />
+      </>
+    );
+  }
+
+  it("switches to every fact, then scrolls to the matrix it just showed", async () => {
+    const scrolled: Element[] = [];
+    const before = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    try {
+      const api = fakeApi({
+        checkpoint: null,
+        followups: [],
+        unit_prices: [{ unit: "seat", prices: [unitPrice({ low: "29", high: "29" })] }],
+        ranges: [],
+      });
+      render(<FinishedPage api={api} />);
+      await screen.findByRole("region", { name: "Unit prices" });
+      expect(screen.queryByRole("region", { name: "Evidence matrix" })).toBeNull();
+
+      fireEvent.click(screen.getByRole("button", { name: "See the evidence" }));
+
+      const matrix = screen.getByRole("region", { name: "Evidence matrix" });
+      expect(screen.getByRole("button", { name: "Prices + all facts" }).getAttribute("aria-pressed")).toBe(
+        "true",
+      );
+      await waitFor(() => expect(scrolled).toContain(matrix));
+    } finally {
+      Element.prototype.scrollIntoView = before;
+    }
   });
 });

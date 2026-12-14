@@ -370,6 +370,7 @@ export function RunProgress({
   paused = false,
   runId = "",
   loadSavedPage,
+  onSeeEvidence,
 }: {
   events: ProgressEvent[];
   /** The main agent's steps with no claim; those that name a competitor are the search's (#41). */
@@ -386,6 +387,9 @@ export function RunProgress({
   runId?: string;
   /** Loads a source's saved page; defaults to the API. The design preview passes stub text. */
   loadSavedPage?: (sourceId: number) => Promise<string>;
+  /** "See the evidence" on the finished line: the page shows every fact, then scrolls to the matrix. Without
+   * it, the button only scrolls to a matrix already on the page. */
+  onSeeEvidence?: () => void;
 }) {
   const fresh = useFresh(events);
   const p = pipeline({ steps, events, claims, competitors, done, fresh });
@@ -427,6 +431,7 @@ export function RunProgress({
   const end = finishedAt ?? p.lastAt;
   const took = p.startedAt && end ? (Date.parse(end) - Date.parse(p.startedAt)) / 1000 : 0;
   const seeEvidence = () => {
+    if (onSeeEvidence) return onSeeEvidence();
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     document.getElementById("evidence-matrix")?.scrollIntoView({ behavior: still ? "auto" : "smooth" });
   };

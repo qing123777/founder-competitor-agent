@@ -1,4 +1,5 @@
 import { ChevronDown } from "lucide-react";
+import type { ReactNode } from "react";
 import type { MarketRange, ShownCurrency, UnitPrice, UnitPriceGroup } from "./api";
 
 /** A figure with its currency: a code goes after it ("0.2156 MYR"), a symbol from the page before it
@@ -22,14 +23,24 @@ export function UnitPrices({
   inCurrency = null,
   currencies = [],
   onCurrency,
+  extra,
 }: {
   groups: UnitPriceGroup[];
   ranges: MarketRange[];
   inCurrency?: ShownCurrency | null;
   currencies?: string[];
   onCurrency?: (code: string | null) => void;
+  /** A control for the header row, beside the currency: the review's detail switch. */
+  extra?: ReactNode;
 }) {
   if (groups.length === 0) return null;
+  const currency =
+    onCurrency && currencies.length > 0 ? (
+      <div className="grid justify-items-end gap-1">
+        <CurrencySelect value={inCurrency?.code ?? null} currencies={currencies} onChange={onCurrency} />
+        <RateLine inCurrency={inCurrency} />
+      </div>
+    ) : null;
   return (
     <section aria-label="Unit prices" className="grid grid-cols-1 gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -40,10 +51,10 @@ export function UnitPrices({
             unit price is compared only with others of the same pricing unit.
           </p>
         </div>
-        {onCurrency && currencies.length > 0 ? (
-          <div className="grid justify-items-end gap-1">
-            <CurrencySelect value={inCurrency?.code ?? null} currencies={currencies} onChange={onCurrency} />
-            <RateLine inCurrency={inCurrency} />
+        {extra || currency ? (
+          <div className="flex flex-wrap items-start justify-end gap-3">
+            {extra}
+            {currency}
           </div>
         ) : null}
       </div>

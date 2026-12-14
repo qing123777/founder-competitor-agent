@@ -1,8 +1,10 @@
 // Screen 3 (#13, #41): the real RunProgress and EvidenceMatrix, fed by a scripted fake run on a clock, with
-// pause and replay for the preview.
+// pause and replay for the preview, and a stub direction question above the stage until it is answered.
 import { Pause, Play, RotateCcw } from "lucide-react";
-import type { AgentStepEvent, Claim, ProgressEvent, ProgressStep } from "@/api";
+import { useState } from "react";
+import type { AgentStepEvent, Claim, PendingQuestion, ProgressEvent, ProgressStep } from "@/api";
 import { Button } from "@/components/ui/button";
+import { DirectionQuestion } from "@/DirectionQuestion";
 import { EvidenceSection } from "@/EvidenceMatrix";
 import { RunProgress } from "@/RunProgress";
 import { RunUsage } from "@/RunUsage";
@@ -17,8 +19,15 @@ const AGENT: Record<ProgressStep, ProgressEvent["agent"]> = {
   labelled: null,
 };
 
+const QUESTION: PendingQuestion = {
+  id: 1,
+  question: "Tidio also sells a separate AI agent plan, Lyro. Should the search include it?",
+  options: ["Include Lyro", "Only the main plans"],
+  asked_by: "main agent",
+};
+
 /** The script's events up to time t, in the API's shape: the main agent's steps and the facts' steps. */
-function eventsAt(t: number, startedAt: number) {
+export function eventsAt(t: number, startedAt: number) {
   const steps: AgentStepEvent[] = [];
   const events: ProgressEvent[] = [];
   SCRIPT.forEach((e, i) => {
@@ -54,7 +63,7 @@ function eventsAt(t: number, startedAt: number) {
 }
 
 /** The claims found by time t, labelled once their label is stamped. */
-function claimsAt(t: number): Claim[] {
+export function claimsAt(t: number): Claim[] {
   return CLAIMS.flatMap((c) => {
     const past = SCRIPT.filter((e) => e.kind === "claim" && e.claim === c && e.t <= t);
     if (past.length === 0) return [];
@@ -83,6 +92,8 @@ export function LiveProgress() {
   const { steps, events } = eventsAt(c.t, c.startedAt);
   const claims = claimsAt(c.t);
   const labelled = claims.filter((x) => x.label !== null);
+  // Answered for this play of the script; a replay asks again.
+  const [answered, setAnswered] = useState<number | null>(null);
 
   return (
     <div className="grid gap-8">
@@ -99,6 +110,9 @@ export function LiveProgress() {
           Replay
         </Button>
       </div>
+      {!c.done && answered !== c.startedAt ? (
+        <DirectionQuestion question={QUESTION} onAnswer={async () => setAnswered(c.startedAt)} />
+      ) : null}
       <RunProgress
         // A replay starts a fresh view, so its slips move and stamp again.
         key={c.startedAt}

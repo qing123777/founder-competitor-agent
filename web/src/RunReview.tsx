@@ -21,7 +21,77 @@ import { UnitPrices } from "./UnitPrices";
 /** Unit prices open in US dollars (decided 2026-11-29). When the rates cannot be fetched they stay as the
  * pages show them, with a red warning under the dropdown. */
 const DEFAULT_CURRENCY = "USD";
-type DetailLevel = "basic" | "advanced";
+
+/** "basic": prices, review cards and follow-ups; "advanced" adds the full evidence matrix. */
+export type DetailLevel = "basic" | "advanced";
+
+/** Where the browser remembers the founder's choice, like the matrix's filter. */
+const DETAIL_KEY = "result-detail";
+
+function readDetail(): DetailLevel {
+  try {
+    return localStorage.getItem(DETAIL_KEY) === "advanced" ? "advanced" : "basic";
+  } catch {
+    return "basic"; // storage blocked: start with prices only
+  }
+}
+
+/** The finished page's detail level, remembered by the browser, and "See the evidence": it shows every fact
+ * and then scrolls to the matrix, once the matrix is on the page. */
+export function useResultDetail() {
+  const [detail, setDetailState] = useState<DetailLevel>(readDetail);
+  const [scrollAsked, setScrollAsked] = useState(0);
+  const setDetail = useCallback((level: DetailLevel) => {
+    setDetailState(level);
+    try {
+      localStorage.setItem(DETAIL_KEY, level);
+    } catch {
+      // storage blocked: the choice lasts for this page only
+    }
+  }, []);
+  useEffect(() => {
+    if (!scrollAsked) return;
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById("evidence-matrix")?.scrollIntoView({ behavior: still ? "auto" : "smooth" });
+  }, [scrollAsked]);
+  const seeEvidence = useCallback(() => {
+    setDetail("advanced");
+    setScrollAsked((n) => n + 1);
+  }, [setDetail]);
+  return { detail, setDetail, seeEvidence };
+}
+
+/** The two-way switch in the Unit prices header: prices only, or prices and every checked fact. */
+export function DetailToggle({
+  value,
+  onChange,
+}: {
+  value: DetailLevel;
+  onChange: (v: DetailLevel) => void;
+}) {
+  return (
+    // As tall as the currency dropdown beside it.
+    <fieldset className="flex h-9 items-stretch rounded-md border border-border bg-background p-0.5">
+      <legend className="sr-only">Result detail</legend>
+      {(["basic", "advanced"] as const).map((level) => (
+        <button
+          key={level}
+          type="button"
+          aria-pressed={value === level}
+          onClick={() => onChange(level)}
+          className={cn(
+            "cursor-pointer rounded-[5px] px-2.5 text-xs whitespace-nowrap transition-colors",
+            value === level
+              ? "bg-brand-soft font-medium text-brand-ink"
+              : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+          )}
+        >
+          {level === "basic" ? "Prices only" : "Prices + all facts"}
+        </button>
+      ))}
+    </fieldset>
+  );
+}
 
 export interface ReviewApi {
   getReview: (runId: string, currency?: string | null) => Promise<Review>;
@@ -43,8 +113,11 @@ interface Props {
   claims?: Claim[];
   /** Loads a source's saved page; defaults to the API. */
   loadSavedPage?: (sourceId: number) => Promise<string>;
-  /** The evidence matrix, shown under the market range and unit prices. */
+  /** The evidence matrix, shown under the market range and unit prices when the detail level asks for it. */
   evidence?: ReactNode;
+  /** The detail level, when the page holds it (so "See the evidence" can switch it); else kept here. */
+  detail?: DetailLevel;
+  onDetail?: (level: DetailLevel) => void;
 }
 
 /** After a run: unit prices, evidence, judgment cards and evidence-grounded follow-up questions. */
@@ -57,10 +130,14 @@ export function RunReview({
   claims = [],
   loadSavedPage,
   evidence,
+  detail,
+  onDetail,
 }: Props) {
   const [review, setReview] = useState<Review | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [detailLevel, setDetailLevel] = useState<DetailLevel>("basic");
+  const own = useResultDetail();
+  const detailLevel = detail ?? own.detail;
+  const setDetailLevel = onDetail ?? own.setDetail;
   // The currency unit prices and ranges are shown in; null: as the pages show them.
   const [currency, setCurrency] = useState<string | null>(DEFAULT_CURRENCY);
 
@@ -69,7 +146,6 @@ export function RunReview({
     setReview(null);
     setError(null);
     setCurrency(DEFAULT_CURRENCY);
-    setDetailLevel("basic");
   }, [runId]);
 
   useEffect(() => {
@@ -88,49 +164,26 @@ export function RunReview({
     };
   }, [runId, api, currency]);
 
+  const toggle = <DetailToggle value={detailLevel} onChange={setDetailLevel} />;
+
   return (
     // The market range and unit prices first: they are the number the founder came for (decided by the owner).
     // Then the evidence, review cards and follow-ups. The competitor confirmation earlier in the workflow is
     // the human checkpoint; this page has no second sign-off step. The evidence keeps its place while the
     // review loads, so a citation panel opened meanwhile stays open.
     <div className="grid grid-cols-1 gap-10">
-      <section aria-label="Result detail" className="grid gap-2 border-b border-border pb-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="grid gap-0.5">
-            <h2 className="text-sm font-semibold text-ink-strong">Result detail</h2>
-            <p className="max-w-[62ch] text-xs text-muted-foreground">
-              Basic keeps prices, decisions and questions in view. Advanced adds every checked fact.
-            </p>
-          </div>
-          <fieldset className="flex rounded-md border border-border bg-background p-0.5">
-            <legend className="sr-only">Detail level</legend>
-            {(["basic", "advanced"] as const).map((level) => (
-              <button
-                key={level}
-                type="button"
-                aria-pressed={detailLevel === level}
-                onClick={() => setDetailLevel(level)}
-                className={cn(
-                  "cursor-pointer rounded-[5px] px-3 py-1 text-[0.8125rem] transition-colors",
-                  detailLevel === level
-                    ? "bg-brand-soft font-medium text-brand-ink"
-                    : "text-muted-foreground hover:bg-secondary hover:text-foreground",
-                )}
-              >
-                {level === "basic" ? "Basic" : "Advanced"}
-              </button>
-            ))}
-          </fieldset>
-        </div>
-      </section>
-      {review ? (
+      {review && review.unit_prices.length > 0 ? (
         <UnitPrices
           groups={review.unit_prices}
           ranges={review.ranges}
           inCurrency={review.currency}
           currencies={review.currencies}
           onCurrency={setCurrency}
+          extra={toggle}
         />
+      ) : review || error ? (
+        // No unit prices to head: the switch stands alone, so the full evidence stays one click away.
+        <div className="flex justify-end">{toggle}</div>
       ) : null}
       {detailLevel === "advanced" ? evidence : null}
       {review ? (

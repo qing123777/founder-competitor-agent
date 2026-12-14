@@ -1,6 +1,6 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Proposal } from "./api";
+import { ApiError, type Proposal } from "./api";
 import { CompetitorProposal } from "./CompetitorProposal";
 
 const proposal: Proposal = {
@@ -79,6 +79,9 @@ describe("CompetitorProposal", () => {
     const tidio = within(region).getByRole("listitem", { name: "Tidio" });
     expect(within(tidio).queryByText(/web search/i)).toBeNull();
     expect(tidio.textContent).not.toMatch(/undefined|Added by you/);
+    expect(within(region).getByRole("button", { name: "Tidio, 2 of 3 tags shared" })).toBeTruthy();
+    fireEvent.click(within(tidio).getByRole("button", { name: "Replace Tidio" }));
+    expect(within(tidio).getByRole("group", { name: "Replace Tidio" }).textContent).not.toMatch(/undefined/);
   });
 
   it("lets the founder remove, add and replace competitors before confirming", () => {
@@ -98,30 +101,33 @@ describe("CompetitorProposal", () => {
     ]);
   });
 
-  it("reveals all stored alternatives at once and swaps one in without searching again", () => {
-    const alternatives = ["Fernly", "Assistly", "Answerly", "Supportly", "Helpdeskly"].map((name) => ({
+  it("opens Replace under its own row and swaps in a stored candidate with Use instead of", () => {
+    const alternatives = ["Fernly", "Assistly"].map((name) => ({
       ...proposal.competitors[0],
       name,
+      website: `https://${name.toLowerCase()}.example/`,
       pricing_url: `https://${name.toLowerCase()}.example/pricing`,
     }));
-    const { onConfirm, region } = setup({
+    const { onConfirm, onSearchExpand, region } = setup({
       ...proposal,
       competitors: [...proposal.competitors, { ...proposal.competitors[0], name: "Helpwave" }],
       alternatives,
     });
 
-    expect(within(region).queryByRole("region", { name: "More candidates" })).toBeNull();
-    fireEvent.click(within(region).getByRole("button", { name: "Reveal all 5 stored candidates" }));
-    const more = within(region).getByRole("region", { name: "More candidates" });
-    expect(within(more).getAllByRole("listitem")).toHaveLength(5);
-    expect(within(more).getByText("Supportly")).toBeTruthy();
-    expect(within(region).queryByRole("button", { name: /remaining candidates/ })).toBeNull();
-    fireEvent.click(within(more).getByRole("button", { name: "Replace Tidio with Fernly" }));
+    const tidio = within(region).getByRole("listitem", { name: "Tidio" });
+    const replace = within(tidio).getByRole("button", { name: "Replace Tidio" });
+    expect(replace.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(replace);
+    expect(replace.getAttribute("aria-expanded")).toBe("true");
+    // The panel sits inside Tidio's own row, not at the end of the list.
+    const panel = within(tidio).getByRole("group", { name: "Replace Tidio" });
+    fireEvent.click(within(panel).getByRole("button", { name: "More candidates" }));
+    expect(onSearchExpand).not.toHaveBeenCalled();
+    fireEvent.click(within(panel).getByRole("button", { name: "Use instead of Tidio: Fernly" }));
 
     expect(within(region).getByRole("listitem", { name: "Fernly" })).toBeTruthy();
     expect(within(region).queryByRole("listitem", { name: "Tidio" })).toBeNull();
-    expect(onConfirm).not.toHaveBeenCalled();
-
+    expect(within(region).queryByRole("group", { name: /^Replace/ })).toBeNull();
     fireEvent.click(within(region).getByRole("button", { name: "Confirm competitors" }));
     expect(onConfirm).toHaveBeenCalledWith([
       { name: "Fernly", pricing_url: "https://fernly.example/pricing" },
@@ -130,7 +136,27 @@ describe("CompetitorProposal", () => {
     ]);
   });
 
-  it("searches for another candidate pool separately from revealing stored candidates", async () => {
+  it("hides the add form while three are listed, and brings it back once there is room", () => {
+    const { region } = setup({
+      ...proposal,
+      competitors: [...proposal.competitors, { ...proposal.competitors[0], name: "Helpwave" }],
+      alternatives: [{ ...proposal.competitors[0], name: "Fernly", website: "https://fernly.example/" }],
+    });
+    expect(within(region).queryByRole("form", { name: "Add a competitor" })).toBeNull();
+    expect(
+      within(region).getByText("3 is the most per run. To swap one, use Replace on its row."),
+    ).toBeTruthy();
+
+    fireEvent.click(within(region).getByRole("button", { name: "Remove Helpwave" }));
+    expect(within(region).getByRole("form", { name: "Add a competitor" })).toBeTruthy();
+    expect(within(region).queryByText(/is the most per run/)).toBeNull();
+    fireEvent.click(within(region).getByRole("button", { name: "More candidates" }));
+    fireEvent.click(within(region).getByRole("button", { name: "Add: Fernly" }));
+    expect(within(region).getByRole("listitem", { name: "Fernly" })).toBeTruthy();
+    expect(within(region).queryByRole("form", { name: "Add a competitor" })).toBeNull();
+  });
+
+  it("shows stored candidates first and searches the web only when none are left", async () => {
     const found = ["New One", "New Two"].map((name) => ({
       ...proposal.competitors[0],
       name,
@@ -138,22 +164,78 @@ describe("CompetitorProposal", () => {
       website: `https://${name.toLowerCase().replace(" ", "-")}.example/`,
       pricing_url: `https://${name.toLowerCase().replace(" ", "-")}.example/pricing`,
     }));
-    const onConfirm = vi.fn(async () => {});
-    const onSearchExpand = vi.fn(async () => ({
-      ...proposal,
-      alternatives: found,
-      search_expansion_status: "done" as const,
-      search_expansion_added: 2,
-    }));
-    render(<CompetitorProposal proposal={proposal} onConfirm={onConfirm} onSearchExpand={onSearchExpand} />);
+    const stored = { ...proposal.competitors[0], name: "Fernly", website: "https://fernly.example/" };
+    const onSearchExpand = vi.fn(async () => ({ ...proposal, alternatives: [stored, ...found] }));
+    render(
+      <CompetitorProposal
+        proposal={{ ...proposal, alternatives: [stored] }}
+        onConfirm={vi.fn()}
+        onSearchExpand={onSearchExpand}
+      />,
+    );
     const region = screen.getByRole("region", { name: "Competitor proposal" });
+    // No promised number of candidates.
+    expect(within(region).queryByText(/\d+ more candidates/)).toBeNull();
 
-    fireEvent.click(within(region).getByRole("button", { name: "Search for 8–10 more candidates" }));
+    fireEvent.click(within(region).getByRole("button", { name: "More candidates" }));
+    expect(onSearchExpand).not.toHaveBeenCalled();
+    expect(within(region).getByText("Fernly")).toBeTruthy();
 
+    fireEvent.click(within(region).getByRole("button", { name: "More candidates" }));
     expect(onSearchExpand).toHaveBeenCalledOnce();
     expect(await within(region).findByText("New One")).toBeTruthy();
     expect(within(region).getByText("New Two")).toBeTruthy();
-    expect(within(region).queryByRole("button", { name: "Search for 8–10 more candidates" })).toBeNull();
+    expect(within(region).queryByRole("button", { name: "More candidates" })).toBeNull();
+  });
+
+  it("says when another search found nothing new", async () => {
+    const { onSearchExpand, region } = setup();
+    fireEvent.click(within(region).getByRole("button", { name: "More candidates" }));
+    expect(onSearchExpand).toHaveBeenCalledOnce();
+    expect(await within(region).findByText("No more candidates found.")).toBeTruthy();
+    expect(within(region).queryByRole("button", { name: "More candidates" })).toBeNull();
+  });
+
+  it("shows a failed confirm under the Confirm button in plain words, keeping the list", async () => {
+    const onConfirm = vi.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    render(<CompetitorProposal proposal={proposal} onConfirm={onConfirm} onSearchExpand={vi.fn()} />);
+    const confirm = screen.getByRole("button", { name: "Confirm competitors" });
+    fireEvent.click(confirm);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe(
+      "Could not confirm the competitors: the server did not answer. Your list is kept, so you can try again.",
+    );
+    expect(confirm.getAttribute("aria-describedby")).toBe(alert.id);
+    expect(screen.getByRole("listitem", { name: "Tidio" })).toBeTruthy();
+  });
+
+  it("shows the server's own words when it refuses, and a failed search under its button", async () => {
+    const onConfirm = vi.fn(async () => {
+      throw new ApiError("The run is not waiting for its competitors.", 409, true);
+    });
+    const onSearchExpand = vi.fn(async (): Promise<Proposal> => {
+      throw new ApiError("Could not search for more competitors (502).", 502);
+    });
+    render(<CompetitorProposal proposal={proposal} onConfirm={onConfirm} onSearchExpand={onSearchExpand} />);
+    fireEvent.click(screen.getByRole("button", { name: "Confirm competitors" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "The run is not waiting for its competitors.",
+    );
+
+    const more = screen.getByRole("button", { name: "More candidates" });
+    fireEvent.click(more);
+    await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(2));
+    const searchError = screen.getByText(/Could not search for more candidates/);
+    expect(searchError.textContent).toBe(
+      "Could not search for more candidates: the server did not answer. Try again.",
+    );
+    // Right under the button that failed, which stays for a retry.
+    expect(more.parentElement?.contains(searchError)).toBe(true);
+    expect((screen.getByRole("button", { name: "More candidates" }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
   });
 
   it("for a product that is not an AI agent, says so and offers only a new run: no hunt, no confirm", () => {
@@ -183,16 +265,30 @@ describe("CompetitorProposal", () => {
     fireEvent.click(within(region).getByRole("button", { name: "Add competitor" }));
     expect(within(region).getByRole("alert").textContent).toMatch(/https:\/\//);
 
-    for (const n of [1, 2, 3, 4]) {
+    for (const n of [1, 2, 3]) {
       add(region, `C${n}`, `https://c${n}.example/pricing`);
       fireEvent.click(within(region).getByRole("button", { name: "Add competitor" }));
     }
     expect(within(region).getAllByRole("listitem")).toHaveLength(3);
-    expect(
-      (within(region).getByRole("button", { name: "Add competitor" }) as HTMLButtonElement).disabled,
-    ).toBe(true);
-    expect(within(region).getByText("3 is the most per run.")).toBeTruthy();
+    expect(within(region).queryByRole("form", { name: "Add a competitor" })).toBeNull();
+    expect(within(region).getByText(/3 is the most per run/)).toBeTruthy();
     expect(confirmButton.disabled).toBe(false);
+  });
+
+  it("draws proposed competitors as solid dots and only the founder's own as dashed, with no legend", () => {
+    const { region } = setup();
+    add(region, "Fernly", "https://fernly.example/pricing");
+    fireEvent.click(within(region).getByRole("button", { name: "Add competitor" }));
+    const dot = (name: RegExp) =>
+      (within(region).getByRole("button", { name }).firstElementChild as HTMLElement).className;
+    expect(dot(/^Tidio, 2 of 3/)).toMatch(/border-solid/);
+    expect(dot(/^Fernly, 0 of 3 tags shared, added by you/)).toMatch(/border-dashed/);
+    expect(within(region).queryByText(/Web search or added by you/)).toBeNull();
+    expect(within(region).queryByText("Web search, tags unchecked")).toBeNull();
+    // One sentence says the tags are the model's reading.
+    expect(
+      within(region).getByText(/The tags are the model's reading of each product, not checked\./),
+    ).toBeTruthy();
   });
 
   it("places each dot inside its ring's band, not on a ring's edge", () => {

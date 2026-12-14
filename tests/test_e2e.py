@@ -128,7 +128,7 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     proposal = page.get_by_role("region", name="Competitor proposal")
     expect(proposal).to_be_visible(timeout=60_000)
     chip = proposal.get_by_role("listitem", name="Fernly")
-    expect(chip.get_by_text("Web search, tags unchecked")).to_be_visible()
+    expect(proposal).to_contain_text("The tags are the model's reading of each product, not checked.")
     expect(chip.get_by_text("customer support (shared with you)")).to_be_visible()
     # The other two share the founder's customer-support tag too; the founder removes both.
     expect(proposal.get_by_role("listitem")).to_have_count(3)
@@ -171,14 +171,14 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     expect(source).to_be_hidden()
 
     release.set()
-    # When the run ends, the stage folds to one line. Basic keeps the summary short; Advanced opens the
-    # complete matrix where every checked fact can be read.
+    # When the run ends, the stage folds to one line. "Prices only" keeps the summary short; "Prices + all
+    # facts" opens the complete matrix where every checked fact can be read.
     expect(progress.get_by_text(re.compile(r"^Finished in \d+:\d\d$"))).to_be_visible(timeout=30_000)
     expect(progress.get_by_role("table")).to_have_count(0)
 
-    expect(page.get_by_role("button", name="Basic")).to_have_attribute("aria-pressed", "true")
+    expect(page.get_by_role("button", name="Prices only")).to_have_attribute("aria-pressed", "true")
     expect(page.get_by_role("region", name="Evidence matrix")).to_have_count(0)
-    page.get_by_role("button", name="Advanced").click()
+    page.get_by_role("button", name="Prices + all facts").click()
     matrix = page.get_by_role("region", name="Evidence matrix")
     expect(matrix).to_be_visible(timeout=30_000)
     expect(matrix.get_by_role("columnheader", name="Fernly")).to_be_visible()
@@ -255,8 +255,8 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     expect(page.get_by_label("Your product and customers")).to_be_visible()
     expect(page.get_by_role("region", name="Evidence matrix")).to_have_count(0)
     history.get_by_role("button", name=re.compile("^An AI support agent for SaaS")).click()
-    expect(page.get_by_role("region", name="Evidence matrix")).to_have_count(0)
-    page.get_by_role("button", name="Advanced").click()
+    # The browser remembers "Prices + all facts", so the reopened run shows the matrix straight away.
+    expect(page.get_by_role("button", name="Prices + all facts")).to_have_attribute("aria-pressed", "true")
     expect(page.get_by_role("region", name="Evidence matrix")).to_be_visible()
     reopened_card = page.get_by_role("listitem", name=re.compile("^Review card: Fernly"))
     expect(reopened_card.get_by_role("radio", name=re.compile("2,500 conversations"))).to_be_checked()

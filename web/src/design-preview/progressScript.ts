@@ -1,5 +1,5 @@
-// A scripted fake run for the screen 3 preview (live progress, #41): four competitors read one after another,
-// six facts, one sent back by the evaluator agent and fixed, one ending unknown. Times are seconds from the
+// A scripted fake run for the screen 3 preview (live progress, #41): three competitors (the most a run takes)
+// read one after another, five facts, one sent back by the evaluator agent and fixed. Times are seconds from the
 // start of the search.
 import { useEffect, useState } from "react";
 import type { ClaimKind, Label, ProgressStep } from "@/api";
@@ -23,7 +23,6 @@ export const COMPETITORS = [
   { name: "Tidio", page: "tidio.com/pricing" },
   { name: "YourGPT", page: "yourgpt.ai/pricing" },
   { name: "Replydesk", page: "replydesk.io/pricing" },
-  { name: "Newo", page: "newo.ai/pricing" },
 ];
 
 export const CLAIMS: ScriptClaim[] = [
@@ -87,18 +86,6 @@ export const CLAIMS: ScriptClaim[] = [
     quote: "$0.99 per resolved conversation",
     citation: 4,
     found: "Found a price: $0.99 / resolution",
-  },
-  {
-    id: "c5",
-    company: "Newo",
-    plan: "Business",
-    kind: "price",
-    value: "No public price",
-    label: "unknown",
-    reason: "The page says “Contact sales”",
-    quote: "Contact sales for Business pricing",
-    citation: 5,
-    found: "Found a price: No public price",
   },
 ];
 
