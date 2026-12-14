@@ -9,8 +9,8 @@ import { ProposalSteps } from "@/ProposalSteps";
 import { stubApiProposal } from "./previewData";
 
 const CALLS: { caption: string; start: number; end: number }[] = [
-  { caption: "Searching the company directory: AI support agent for SaaS", start: 6, end: 7.5 },
-  { caption: "Searching the company directory: support AI priced per conversation", start: 6.2, end: 8 },
+  { caption: "Searching the web: AI support agent for SaaS", start: 6, end: 7.5 },
+  { caption: "Searching the web: support AI priced per conversation", start: 6.2, end: 8 },
   { caption: "Searching the web: AI support agent pricing per conversation", start: 12, end: 15 },
   { caption: "Searching the web: AI helpdesk for small SaaS teams pricing", start: 12.3, end: 16 },
 ];

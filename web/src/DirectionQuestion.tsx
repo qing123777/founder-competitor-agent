@@ -3,11 +3,11 @@
 import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { PendingQuestion } from "./api";
+import { type PendingQuestion, plainError } from "./api";
 
 interface Props {
   question: PendingQuestion;
-  /** `other` is true when the founder typed the answer. */
+  /** `other` is true when the founder typed the answer. A failure is shown here, under the options. */
   onAnswer: (answer: string, other: boolean) => Promise<void>;
 }
 
@@ -15,11 +15,15 @@ export function DirectionQuestion({ question, onAnswer }: Props) {
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const send = async (answer: string, other: boolean) => {
     setSending(true);
+    setError(null);
     try {
       await onAnswer(answer, other);
+    } catch (err) {
+      setError(plainError(err, "Your answer was not sent: the server did not answer. Try again."));
     } finally {
       setSending(false);
     }
@@ -82,6 +86,11 @@ export function DirectionQuestion({ question, onAnswer }: Props) {
             Send
           </Button>
         </form>
+      ) : null}
+      {error ? (
+        <p role="alert" className="text-[0.8125rem] text-destructive">
+          {error}
+        </p>
       ) : null}
     </section>
   );

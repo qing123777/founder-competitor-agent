@@ -5,10 +5,13 @@ import { Composer } from "@/components/Composer";
 import { StartIntro } from "@/components/StartIntro";
 import { EvidenceMatrix, EvidenceSection } from "@/EvidenceMatrix";
 import { cn } from "@/lib/utils";
-import { RunReview } from "@/RunReview";
-import { LiveProgress } from "./LiveProgress";
+import { RunProgress } from "@/RunProgress";
+import { RunReview, useResultDetail } from "@/RunReview";
+import { RunUsage } from "@/RunUsage";
+import { claimsAt, eventsAt, LiveProgress } from "./LiveProgress";
 import { ProposalPhase } from "./ProposalPhase";
-import { loadStubPage, MATRIX_CLAIMS, PRODUCT_DESCRIPTION, stubReviewApi } from "./previewData";
+import { loadStubPage, MATRIX_CLAIMS, PRODUCT_DESCRIPTION, stubReviewApi, usageAt } from "./previewData";
+import { COMPETITORS, RUN_END } from "./progressScript";
 
 const SCREENS = [
   { id: "describe", label: "Describe" },
@@ -95,14 +98,36 @@ function Evidence() {
   );
 }
 
+/** The finished run page in the real app's order: the folded run stage, the review (prices first, the matrix
+ * behind the detail switch), and the usage at the end. */
 function Review() {
   const api = useMemo(stubReviewApi, []);
+  const { detail, setDetail, seeEvidence } = useResultDetail();
+  const run = useMemo(() => {
+    const startedAt = Date.now() - RUN_END * 1000 - 60_000;
+    return {
+      ...eventsAt(RUN_END, startedAt),
+      claims: claimsAt(RUN_END),
+      since: new Date(startedAt + 500).toISOString(), // the search's first step
+      until: new Date(startedAt + RUN_END * 1000).toISOString(),
+    };
+  }, []);
   return (
     <div className="grid gap-8">
       <div className="grid gap-1">
         <h2 className="text-xl font-semibold tracking-tight text-ink-strong">Your review</h2>
         <p className="text-[0.8125rem] text-muted-foreground">{PRODUCT_DESCRIPTION}</p>
       </div>
+      <RunProgress
+        events={run.events}
+        steps={run.steps}
+        claims={run.claims}
+        competitors={COMPETITORS.map((c) => c.name)}
+        done
+        finishedAt={run.until}
+        loadSavedPage={loadStubPage}
+        onSeeEvidence={seeEvidence}
+      />
       <RunReview
         runId="preview"
         onOpenRun={() => {}}
@@ -110,7 +135,10 @@ function Review() {
         claims={MATRIX_CLAIMS}
         loadSavedPage={loadStubPage}
         evidence={<EvidenceSection runId="preview" claims={MATRIX_CLAIMS} loadSavedPage={loadStubPage} />}
+        detail={detail}
+        onDetail={setDetail}
       />
+      <RunUsage usage={usageAt(400)} since={run.since} until={run.until} />
     </div>
   );
 }

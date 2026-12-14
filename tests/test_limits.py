@@ -97,23 +97,6 @@ def test_each_evaluator_agent_spawn_counts_toward_the_tool_call_limit(
     assert not any(is_evaluator_request(r) for r in fake_llm.requests)
 
 
-def test_knowledge_base_searches_count_toward_the_tool_call_limit_and_are_refused_after_it(
-    settings: Settings, fake_llm: FakeLLM, pages: Pages
-) -> None:
-    pages.add(PRICING_URL, PRICING_HTML)
-    fake_llm.script = lambda body: {"tool_calls": [tool_call("search_knowledge_base", {"query": "support"})]}
-    limited = replace(settings, run_limits=RunLimits(max_tool_calls=2))
-    with TestClient(create_app(limited)) as client:
-        run = _run(client)
-
-    assert run["status"] == "done", run
-    assert run["records"]["tool_calls"] == 2
-    # Only a refused third call reaches the limit.
-    assert run["records"]["limit_reached"] == "Tool call limit reached"
-    replies = [m["content"] for r in fake_llm.requests for m in r["messages"] if m.get("role") == "tool"]
-    assert any("companies" in reply for reply in replies)
-
-
 @pytest.fixture
 def stuck() -> Iterator[threading.Event]:
     """Model replies that never come in time: a script waits on this until the test ends."""

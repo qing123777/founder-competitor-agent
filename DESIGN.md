@@ -119,11 +119,15 @@ the evaluator agent with round glasses and a flat mouth).
    only." A product that is clearly not one gets the out-of-scope result in place of screen 2: the heading
    "Outside what I cover", one plain note, and a "Start a new run" link. No competitor search starts.
 2. **Competitors (#11)**: concentric overlap map on the left (you in the centre, rings for 3 / 2 / 1-or-0
-   shared tags, web-search-only companies drawn dashed) linked to an overlap table on the right (shared tags
-   outlined in ink with a check, others grey); replace and remove per row, add by name and pricing page,
-   one "Confirm competitors" button. Code keeps up to 8 ranked candidates but initially shows 3. "Show more
-   candidates" reveals the stored alternatives without another search; choosing one adds it when there is
-   room or replaces the selected competitor, and no more than 3 can be confirmed.
+   shared tags; dots solid, dashed only for a competitor the founder added; no legend) linked to an overlap
+   table on the right (shared tags outlined in ink with a check, others grey; the founder's tags under each
+   column header, or one line under the intro on a phone). One intro sentence says the tags are the model's
+   reading, not checked. Per row: Replace opens a panel under that row (candidates, each "Use instead of
+   <name>", then "Or your own" name and pricing page) and Remove. Below the table, only while fewer than 3
+   are listed: "More candidates" (each "Add") and the add form; at 3, one line says to use Replace. "More
+   candidates" first shows the stored ones without a search, and searches the web again only when none are
+   left ("No more candidates found." when that adds nothing). At most 3 can be confirmed. A failed confirm
+   or search shows in red under its own button, in plain words.
    While the main agent proposes (#32, variant B on branch `prototype-currency-progress`): a growing step
    list with an elapsed timer in mono on top; each tool call is one plain line, the current one with a cobalt
    spinner, a finished one with a check and its time since the start, a failed one with a muted cross.
@@ -143,8 +147,9 @@ the evaluator agent with round glasses and a flat mouth).
    the run's limits skipped says "Not checked:" and why; one not started shows no count. When the run
    ends, the stage folds to one line ("Finished in m:ss · N facts checked · M sent back", counted from the
    same start as the live timer to the run's real end) with a "See the evidence" button that scrolls to the
-   full matrix below, where results are read. Under it (and under the proposal's steps while the main agent
-   proposes), the **usage card (#43, variant A)**: a `<details>` closed by default, one line "Usage · N model
+   full matrix below (it switches the review to "Prices + all facts" first). Under the live stage (and under
+   the proposal while the founder confirms; at the very end of a finished run, below the follow-ups), the
+   **usage card (#43, variant A)**: a `<details>` closed by default, one line "Usage · N model
    calls · Nk tokens · N tool calls · m:ss" with a cobalt chevron and mono numbers; open, three small tables
    side by side (one column below 768 px): Models (name, calls, tokens in, tokens out), Tools (name, calls) and
    Outside services (searches, pages fetched, through Scrapfly, Wayback copies, NLI checks, exchange-rate
@@ -154,7 +159,7 @@ the evaluator agent with round glasses and a flat mouth).
    (from the search's first step, or the run's start before any, to the run's end), counted in the browser
    so it never jumps back. Screen readers hear one line, the
    current step in plain words. Below 1280 px the stations stack, with the arrows pointing down; the small
-   table scrolls inside its station on a phone. A direction question (#12) appears below the progress view
+   table scrolls inside its station on a phone. A direction question (#12) appears above the progress view
    as a white panel with a cobalt outline and left rule, a pulsing cobalt dot, the question, one outline
    button per option and "Other" in cobalt text.
 4. **Evidence (#3, #44)**: the matrix (owner's decision 2026-12-06: keep the table, trim the content). A cell
@@ -167,9 +172,11 @@ the evaluator agent with round glasses and a flat mouth).
    the founder came for, owner's decision 2026-12-06), then the matrix, then editable review cards and
    follow-up questions (answers as safe markdown, each [n] a cite button). Competitor confirmation earlier
    in the workflow is the human checkpoint; this screen has no final sign-off section.
-   A **Basic / Advanced** switch opens on Basic for each run. Basic keeps the market range, unit prices,
-   editable review cards and follow-up questions in view; Advanced adds the full evidence matrix between the
-   prices and review cards. The control uses text and `aria-pressed`, not colour alone.
+   A small two-way switch in the Unit prices header, "Prices only" / "Prices + all facts", remembered by the
+   browser (it opens on "Prices only"). "Prices only" keeps the market range, unit prices, editable review
+   cards and follow-up questions in view; "Prices + all facts" adds the full evidence matrix between the
+   prices and review cards. With no unit prices the switch stands alone on the right. The control uses text
+   and `aria-pressed`, not colour alone. A failed answer to a direction question shows under that question.
    A follow-up (#42, variant A: check first, then type out): the server writes the whole answer and runs the
    no-price check before sending anything, so while it does the question joins the list with a "Writing and
    checking the answer…" row and three bouncing cobalt dots. The checked answer is then typed out word by

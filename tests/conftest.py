@@ -284,31 +284,36 @@ def tool_turns(*turns: list[tuple[str, dict]]) -> Script:
     return script
 
 
-# ---- knowledge base seeds ----
-
-KB_READ = "2026-11-20"
-KNOWLEDGE_SEED = Path(__file__).resolve().parents[1] / "data" / "knowledge_base" / "seed.json"
+# ---- competitors found by web search ----
 
 
-def kb_company(
-    company_id: str, name: str, tags: list[str], *, what: str = "", site: str | None = None
-) -> dict:
-    """A knowledge base company with tags given as kind:value, every fact sourced from its pricing page."""
-    site = site or f"https://{company_id}.example"
-    pricing = f"{site}/pricing"
-
-    def item(key: str, field: str, value: str) -> dict:
-        return {key: field, "value": value, "source_url": pricing, "source_date": KB_READ, "quote": value}
-
-    facts = [item("field", "website", site + "/"), item("field", "pricing_page", pricing)]
-    if what:
-        facts.append(item("field", "what_it_does", what))
+def web_company(name: str, tags: list[str], *, what: str = "", site: str | None = None) -> dict:
+    """A candidate as the main agent hands it to propose_competitors: found by web search, with its site,
+    pricing page and kind:value tags."""
+    site = site or f"https://{name.lower().replace(' ', '-')}.example"
     return {
-        "id": company_id,
         "name": name,
-        "facts": facts,
-        "tags": [item("kind", *t.split(":", 1)) for t in tags],
+        "website": site,
+        "pricing_url": f"{site}/pricing",
+        "what_it_does": what,
+        "tags": tags,
     }
+
+
+def search_hits(companies: list[dict]) -> list[dict]:
+    """Tavily hits returning each company's site, so code keeps the company when the model names it."""
+    return [
+        {"title": c["name"], "url": c["website"] + "/", "content": c.get("what_it_does") or ""}
+        for c in companies
+    ]
+
+
+def web_proposal(product_tags: list[str], competitors: list[dict], query: str = "AI support agent") -> Script:
+    """The main agent searches the web once, then proposes `competitors` for a product with `product_tags`."""
+    return tool_turns(
+        [("search_web", {"query": query})],
+        [("propose_competitors", {"product_tags": product_tags, "competitors": competitors})],
+    )
 
 
 def ask_follow_up(client: TestClient, run_id: str, message: str, currency: str | None = None) -> dict:
@@ -317,12 +322,6 @@ def ask_follow_up(client: TestClient, run_id: str, message: str, currency: str |
     res = client.post(f"/api/runs/{run_id}/followups", json={"message": message, "currency": currency})
     assert res.status_code == 201, res.text
     return res.json()
-
-
-def write_seed(tmp_path: Path, companies: list[dict]) -> Path:
-    seed = tmp_path / "seed.json"
-    seed.write_text(json.dumps({"datasets": [], "companies": companies}))
-    return seed
 
 
 RateLimit = Callable[[dict], float | None]

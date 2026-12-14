@@ -7,15 +7,15 @@ for; this page adds the run's path through them, the tests, and the Hermes code 
 
 1. `app.py`: HTTP routes call `RunService` in `runs.py`.
 2. `runs.py` `RunService.start` → `_propose` → `agent.find_competitors` (main agent proposes, `proposal.py`
-   ranks, keeping only companies that share the product's "does" tag; with no directory company like it,
+   ranks web-search finds, keeping only companies that share the product's "does" tag; with none like it,
    the proposal's `note` says so, #46; a product the agent reads as clearly not an AI agent (`ai_agent`
    false) gets no candidates and the `OUTSIDE_SCOPE` note, and the page (`outside_scope`) offers only a new
    run; each of its tool calls streams as a step with no claim: Hermes' tool callbacks →
    `progress.ToolSteps`, captions from `progress.tool_caption`, #32; `web/src/ProposalSteps.tsx` shows them,
    folded above the proposal from its `proposed_at`). Stored alternatives are revealed entirely in the
    browser without a request. The separate search-expansion action calls `RunService.expand_competitors`:
-   one new web-and-model discovery pass adds up to ten candidates after deduplication by directory id,
-   domain and name. It can run once, and does not read pricing pages or check claims. The founder confirms:
+   one new web-and-model discovery pass adds up to ten candidates after deduplication by domain and name.
+   It can run once, and does not read pricing pages or check claims. The founder confirms:
    `RunService.confirm` → `_execute`.
 3. `_execute` → `_search_competitors` fans the confirmed list into bounded worker threads (up to
    `MAX_COMPETITOR_WORKERS`, default 3) → `_search_and_check` per competitor. `RunBudget.split` fixes a fair

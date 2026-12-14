@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import uuid
 from dataclasses import replace
-from pathlib import Path
 
 from fastapi.testclient import TestClient
 
@@ -17,15 +16,17 @@ from pricing_agent.settings import Settings
 from tests.conftest import (
     PRICING_URL,
     FakeLLM,
+    FakeWeb,
     Pages,
     confirm,
-    kb_company,
     main_and_evaluator,
     pricing_page_and_model,
     propose,
     read_progress,
-    tool_turns,
-    write_seed,
+    search_hits,
+    web_company,
+    web_proposal,
+    with_fake_tavily,
 )
 from tests.conftest import start_run as _run
 
@@ -170,25 +171,17 @@ def test_a_claim_sent_back_to_the_main_agent_shows_why(database_url: str) -> Non
 
 
 def _proposed_run(
-    settings: Settings, tmp_path: Path, fake_llm: FakeLLM, pages: Pages, limits: RunLimits | None = None
+    settings: Settings, fake_web: FakeWeb, fake_llm: FakeLLM, pages: Pages, limits: RunLimits | None = None
 ) -> tuple[dict, list[dict]]:
     """A run started from a description (ticket #11): the main agent proposes Fernly, the founder confirms
     Fernly and Helpwave (whose page has no saved copy), and the price search reads both."""
+    fernly = web_company("Fernly", ["does:customer support"])
     pricing_page_and_model(pages, fake_llm)
     fake_llm.script = main_and_evaluator(
         fake_llm.script,
-        proposal=tool_turns(
-            [("search_knowledge_base", {"query": "support"})],
-            [
-                (
-                    "propose_competitors",
-                    {"product_tags": ["does:customer support"], "competitors": [{"kb_id": "fernly"}]},
-                )
-            ],
-        ),
+        proposal=web_proposal(["does:customer support"], [fernly]),
     )
-    seed = write_seed(tmp_path, [kb_company("fernly", "Fernly", ["does:customer support"])])
-    configured = replace(settings, knowledge_seed=seed)
+    configured = with_fake_tavily(settings, fake_web, search_hits([fernly]))
     if limits:
         # Keep the exact global-limit event order deterministic; parallel scheduling has its own focused test.
         configured = replace(configured, run_limits=limits, max_competitor_workers=1)
@@ -208,9 +201,9 @@ def _proposed_run(
 
 
 def test_a_confirmed_run_shows_the_progress_of_every_competitors_claims(
-    settings: Settings, tmp_path: Path, fake_llm: FakeLLM, pages: Pages
+    settings: Settings, fake_web: FakeWeb, fake_llm: FakeLLM, pages: Pages
 ) -> None:
-    run, events = _proposed_run(settings, tmp_path, fake_llm, pages)
+    run, events = _proposed_run(settings, fake_web, fake_llm, pages)
 
     by_company = {c["company"]: c["id"] for c in run["claims"]}
     fernly = [(e["step"], e["caption"]) for e in events if e["claim_id"] == by_company["Fernly"]]
@@ -226,10 +219,10 @@ def test_a_confirmed_run_shows_the_progress_of_every_competitors_claims(
 
 
 def test_a_competitor_reached_after_a_limit_shows_its_unknown_price_as_labelled(
-    settings: Settings, tmp_path: Path, fake_llm: FakeLLM, pages: Pages
+    settings: Settings, fake_web: FakeWeb, fake_llm: FakeLLM, pages: Pages
 ) -> None:
     # Proposing uses 2 tool calls, recording Fernly's price the 3rd; handing it on is refused.
-    run, events = _proposed_run(settings, tmp_path, fake_llm, pages, RunLimits(max_tool_calls=3))
+    run, events = _proposed_run(settings, fake_web, fake_llm, pages, RunLimits(max_tool_calls=3))
 
     by_company = {c["company"]: c["id"] for c in run["claims"]}
     assert [(e["claim_id"], e["step"], e["caption"]) for e in events if e["claim_id"]] == [

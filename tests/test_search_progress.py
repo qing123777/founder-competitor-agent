@@ -10,7 +10,6 @@ import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
-from pathlib import Path
 from typing import Any
 
 from fastapi.testclient import TestClient
@@ -26,15 +25,15 @@ from tests.conftest import (
     PRICING_QUOTE,
     PRICING_URL,
     FakeLLM,
+    FakeWeb,
     Pages,
     confirm,
-    kb_company,
     main_and_evaluator,
     propose,
     read_progress,
     tool_steps,
     tool_turns,
-    write_seed,
+    with_fake_tavily,
 )
 from tests.conftest import start_run as _run
 
@@ -97,18 +96,17 @@ def test_a_page_that_cannot_be_read_ends_its_opening_step_as_failed(
 
 
 def test_each_competitors_steps_and_claims_say_which_competitor_they_belong_to(
-    settings: Settings, tmp_path: Path, fake_llm: FakeLLM, pages: Pages
+    settings: Settings, fake_web: FakeWeb, fake_llm: FakeLLM, pages: Pages
 ) -> None:
     pages.add(PRICING_URL, PRICING_HTML)
     fake_llm.script = main_and_evaluator(
         tool_steps(("record_claim", {**PRICE, "quote": PRICING_QUOTE})),
         proposal=tool_turns(
-            [("search_knowledge_base", {"query": "support"})],
+            [("search_web", {"query": "support"})],
             [("propose_competitors", {"product_tags": ["does:customer support"], "competitors": []})],
         ),
     )
-    seed = write_seed(tmp_path, [kb_company("fernly", "Fernly", ["does:customer support"])])
-    with TestClient(create_app(replace(settings, knowledge_seed=seed))) as client:
+    with TestClient(create_app(with_fake_tavily(settings, fake_web, []))) as client:
         proposed = propose(client)
         competitors = [
             {"name": "Fernly", "pricing_url": PRICING_URL},
@@ -141,19 +139,18 @@ def test_each_competitors_steps_and_claims_say_which_competitor_they_belong_to(
 
 
 def test_a_competitor_the_runs_limit_skips_says_why_it_was_not_checked(
-    settings: Settings, tmp_path: Path, fake_llm: FakeLLM, pages: Pages
+    settings: Settings, fake_web: FakeWeb, fake_llm: FakeLLM, pages: Pages
 ) -> None:
     pages.add(PRICING_URL, PRICING_HTML)
     fake_llm.script = main_and_evaluator(
         tool_steps(("record_claim", {**PRICE, "quote": PRICING_QUOTE})),
         proposal=tool_turns(
-            [("search_knowledge_base", {"query": "support"})],
+            [("search_web", {"query": "support"})],
             [("propose_competitors", {"product_tags": ["does:customer support"], "competitors": []})],
         ),
     )
-    seed = write_seed(tmp_path, [kb_company("fernly", "Fernly", ["does:customer support"])])
     # Proposing uses 2 tool calls, recording Fernly's price the 3rd: Helpwave is never read.
-    limited = replace(settings, knowledge_seed=seed, run_limits=RunLimits(max_tool_calls=3))
+    limited = replace(with_fake_tavily(settings, fake_web, []), run_limits=RunLimits(max_tool_calls=3))
     with TestClient(create_app(limited)) as client:
         proposed = propose(client)
         competitors = [

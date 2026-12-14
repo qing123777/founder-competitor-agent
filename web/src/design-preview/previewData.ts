@@ -1,6 +1,5 @@
 // Stub data for the design preview (#/design-preview). Nothing here talks to the API. Company names and
-// tags come from data/knowledge_base/seed.json; "Replydesk" and "Helpwave" are made up to stand for
-// web-search finds. Prices and quotes are invented for the mock and are not real claims.
+// tags stand for web-search finds; "Replydesk" and "Helpwave" are made up. Prices and quotes are invented for the mock and are not real claims.
 import type { Claim, ClaimKind, FollowUp, Label, Review, RunUsage } from "@/api";
 import type { ReviewApi } from "@/RunReview";
 
@@ -18,8 +17,6 @@ export interface Proposal {
   id: string;
   name: string;
   website: string;
-  /** kb: from the company directory. web: found by web search only. */
-  origin: "kb" | "web";
   whatItDoes: string;
   tags: Tag[];
 }
@@ -49,7 +46,6 @@ export const PROPOSALS: Proposal[] = [
     id: "tidio",
     name: "Tidio",
     website: "tidio.com",
-    origin: "kb",
     whatItDoes: "AI customer service chatbot software",
     tags: t("customer support", "small businesses", "conversation"),
   },
@@ -57,7 +53,6 @@ export const PROPOSALS: Proposal[] = [
     id: "replydesk",
     name: "Replydesk",
     website: "replydesk.io",
-    origin: "web",
     whatItDoes: "AI agent that answers SaaS support tickets",
     tags: t("customer support", "small businesses", "resolution"),
   },
@@ -65,7 +60,6 @@ export const PROPOSALS: Proposal[] = [
     id: "newo",
     name: "Newo",
     website: "newo.ai",
-    origin: "kb",
     whatItDoes: "AI receptionist that answers calls and chats",
     tags: t("voice agent", "small businesses", "conversation"),
   },
@@ -76,7 +70,6 @@ export const SPARES: Proposal[] = [
     id: "yourgpt",
     name: "YourGPT",
     website: "yourgpt.ai",
-    origin: "kb",
     whatItDoes: "AI chatbot and helpdesk for support teams",
     tags: t("customer support", null, "credit"),
   },
@@ -84,7 +77,6 @@ export const SPARES: Proposal[] = [
     id: "chatfuel",
     name: "Chatfuel",
     website: "chatfuel.com",
-    origin: "kb",
     whatItDoes: "AI chat agents for sales and support on messaging apps",
     tags: t("sales and support chat", "agencies", "credit"),
   },
@@ -92,7 +84,6 @@ export const SPARES: Proposal[] = [
     id: "helpwave",
     name: "Helpwave",
     website: "helpwave.app",
-    origin: "web",
     whatItDoes: "AI inbox assistant for customer success teams",
     tags: t("customer support", null, "seat"),
   },
@@ -100,7 +91,6 @@ export const SPARES: Proposal[] = [
     id: "sintra",
     name: "Sintra AI",
     website: "sintra.ai",
-    origin: "kb",
     whatItDoes: "AI employees for small business tasks",
     tags: t("AI employees", "business owners", "credit"),
   },
@@ -108,27 +98,29 @@ export const SPARES: Proposal[] = [
     id: "parloa",
     name: "Parloa",
     website: "parloa.com",
-    origin: "kb",
     whatItDoes: "AI voice agents for contact centres",
     tags: t("voice agent", null, "interaction"),
   },
 ];
 
-/** The stub proposals in the API's shape, for the real CompetitorProposal component. */
+const toApi = (p: Proposal): import("@/api").ProposedCompetitor => ({
+  name: p.name,
+  origin: "web search",
+  website: p.website,
+  pricing_url: `${p.website.replace(/\/$/, "")}/pricing`,
+  what_it_does: p.whatItDoes,
+  tags: p.tags,
+  overlap: p.tags.filter((t) => PRODUCT_TAGS.some((m) => m.kind === t.kind && m.value === t.value)),
+});
+
+/** The stub proposals in the API's shape, for the real CompetitorProposal component; the spares are the
+ * stored candidates "More candidates" shows first. */
 export function stubApiProposal(): import("@/api").Proposal {
   return {
     product_tags: PRODUCT_TAGS,
     note: null,
-    competitors: PROPOSALS.map((p) => ({
-      kb_id: p.origin === "web" ? null : p.id,
-      name: p.name,
-      origin: p.origin === "web" ? "web search" : "knowledge base",
-      website: p.website,
-      pricing_url: `${p.website.replace(/\/$/, "")}/pricing`,
-      what_it_does: p.whatItDoes,
-      tags: p.tags,
-      overlap: p.tags.filter((t) => PRODUCT_TAGS.some((m) => m.kind === t.kind && m.value === t.value)),
-    })),
+    competitors: PROPOSALS.map(toApi),
+    alternatives: SPARES.map(toApi),
   };
 }
 

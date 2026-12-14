@@ -26,7 +26,7 @@ Why it may stand out: AI agent pricing mixes seats, credits and usage, so list p
 The initial proposal ranks up to eight candidates and shows the closest three. “Reveal stored candidates”
 opens the entire remaining stored pool in the browser and performs no network or model work. A separate
 “Search for 8–10 more candidates” action performs one additional web search and model interpretation pass,
-then removes candidates already present by knowledge-base id, domain or name and appends up to ten new
+then removes candidates already present by domain or name and appends up to ten new
 ranked candidates. Search providers may return fewer than eight usable, non-duplicate companies; the system
 does not invent candidates to fill the target. Detailed pricing-page research and evaluator checks still run
 only for the one to three competitors the founder confirms.

@@ -229,6 +229,13 @@ describe("RunProgress", () => {
     matrix.remove();
   });
 
+  it("hands See the evidence to the page, which shows every fact before scrolling", () => {
+    const onSeeEvidence = vi.fn();
+    render(<RunProgress events={[]} claims={[]} done finishedAt={null} onSeeEvidence={onSeeEvidence} />);
+    fireEvent.click(screen.getByRole("button", { name: "See the evidence" }));
+    expect(onSeeEvidence).toHaveBeenCalledOnce();
+  });
+
   it("says what the empty tray and desk wait for once facts exist", () => {
     const events = [ev("c1", "found"), ev("c1", "handed")];
     render(<RunProgress events={events} claims={[claim("c1", "$29 / month")]} competitors={competitors} />);

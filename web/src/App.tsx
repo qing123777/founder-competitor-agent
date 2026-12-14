@@ -13,19 +13,17 @@ import {
 } from "./api";
 import { CompetitorProposal } from "./CompetitorProposal";
 import { DirectionQuestion } from "./DirectionQuestion";
-import { Directory } from "./Directory";
 import { EvidenceSection } from "./EvidenceMatrix";
 import { ProposalSteps } from "./ProposalSteps";
 import { searchStartedAt } from "./pipeline";
 import { RunFailed } from "./RunFailed";
 import { RunHistory } from "./RunHistory";
 import { RunProgress } from "./RunProgress";
-import { RunReview } from "./RunReview";
+import { RunReview, useResultDetail } from "./RunReview";
 import { hasUsage, RunUsage } from "./RunUsage";
 import { useRun } from "./useRun";
 import { useRunProgress } from "./useRunProgress";
 
-const DIRECTORY = "#/directory";
 const PREVIEW = "#/design-preview";
 const RUN_PREFIX = "#/runs/";
 
@@ -41,7 +39,7 @@ function useHash(): string {
 
 export function App() {
   const hash = useHash();
-  const page = hash === DIRECTORY ? "directory" : hash.startsWith(PREVIEW) ? "preview" : "run";
+  const page = hash.startsWith(PREVIEW) ? "preview" : "run";
   // The run is in the address, so a reload during a run shows it again.
   const runId = hash.startsWith(RUN_PREFIX) ? hash.slice(RUN_PREFIX.length) : null;
   const openRun = (id: string) => {
@@ -52,14 +50,9 @@ export function App() {
       nav={[
         // "New run" is the current page only on the start page, not while a past run is open.
         { href: "#/", label: "New run", current: page === "run" && runId === null },
-        { href: DIRECTORY, label: "Company directory", current: page === "directory" },
       ]}
     >
-      {page === "directory" ? (
-        <PageWidth>
-          <Directory />
-        </PageWidth>
-      ) : page === "preview" ? (
+      {page === "preview" ? (
         <PageWidth>
           <DesignPreview hash={hash} />
         </PageWidth>
@@ -116,43 +109,41 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
     }
   };
 
+  // A failed confirm, candidate search or answer is shown by the control that failed, not at the page top.
   const confirm = async (competitors: CompetitorChoice[]) => {
     if (!current) return;
-    setError(null);
-    try {
-      await confirmCompetitors(current.id, competitors);
-      setRun({ ...current, status: "running" }); // opens the progress stream of the price search
-    } catch (err) {
-      setError((err as Error).message);
-    }
+    await confirmCompetitors(current.id, competitors);
+    setRun({ ...current, status: "running" }); // opens the progress stream of the price search
   };
   const expandSearch = async () => {
     if (!current) throw new Error("The run is not ready for another candidate search.");
-    setError(null);
-    try {
-      const proposal = await searchMoreCompetitors(current.id);
-      setRun({ ...current, proposal });
-      return proposal;
-    } catch (err) {
-      setError((err as Error).message);
-      throw err;
-    }
+    const proposal = await searchMoreCompetitors(current.id);
+    setRun({ ...current, proposal });
+    return proposal;
   };
   const answer = async (answerText: string, other: boolean) => {
     const question = current?.pending_question;
     if (!current || !question) return;
-    setError(null);
-    try {
-      await answerQuestion(current.id, question.id, answerText, other);
-      setRun({ ...current, pending_question: null });
-    } catch (err) {
-      setError((err as Error).message);
-    }
+    await answerQuestion(current.id, question.id, answerText, other);
+    setRun({ ...current, pending_question: null });
   };
+  // The finished page's "Prices only" / "Prices + all facts"; "See the evidence" switches it and scrolls.
+  const { detail, setDetail, seeEvidence } = useResultDetail();
   const labelledClaims = current?.claims.filter((c) => c.label !== null) ?? [];
   const matrix = current ? (
     <EvidenceSection runId={current.id} claims={running ? labelledClaims : current.claims} />
   ) : null;
+
+  const usage =
+    current && hasUsage(current.usage) ? (
+      <RunUsage
+        usage={current.usage}
+        // The same span as the run's live timer and its "Finished in": from the search's first step (the
+        // run's start before any), to the run's end.
+        since={searchStartedAt(steps, events) ?? current.started_at}
+        until={current.finished_at ?? null}
+      />
+    ) : null;
 
   return (
     <div className="flex flex-1 flex-col gap-8">
@@ -202,6 +193,14 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
           onRetry={async () => openRun(await startRun(current.product_description))}
         />
       ) : null}
+      {running && current?.pending_question ? (
+        // Above the run stage, so the founder sees that the search waits on them.
+        <DirectionQuestion
+          key={current.pending_question.id}
+          question={current.pending_question}
+          onAnswer={answer}
+        />
+      ) : null}
       {running || events.length > 0 ? (
         <RunProgress
           events={events}
@@ -212,24 +211,11 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
           finishedAt={current?.finished_at ?? null}
           paused={reconnecting}
           runId={runId ?? ""}
+          onSeeEvidence={finished ? seeEvidence : undefined}
         />
       ) : null}
-      {current && hasUsage(current.usage) ? (
-        <RunUsage
-          usage={current.usage}
-          // The same span as the run's live timer and its "Finished in": from the search's first step (the
-          // run's start before any), to the run's end.
-          since={searchStartedAt(steps, events) ?? current.started_at}
-          until={current.finished_at ?? null}
-        />
-      ) : null}
-      {running && current?.pending_question ? (
-        <DirectionQuestion
-          key={current.pending_question.id}
-          question={current.pending_question}
-          onAnswer={answer}
-        />
-      ) : null}
+      {/* Live, the usage sits under what is working; on a finished run it goes to the page's end. */}
+      {finished ? null : usage}
       {current && searching && (!running || labelledClaims.length > 0) && !finished ? matrix : null}
       {current && finished ? (
         // At the end the review puts the market range and unit prices above the matrix (decided by the owner).
@@ -239,6 +225,8 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
           onFollowUp={() => setFollowUps((n) => n + 1)}
           claims={current.claims}
           evidence={matrix}
+          detail={detail}
+          onDetail={setDetail}
           onCardAnswered={(card) => {
             const ids = new Set(card.sides.flatMap((s) => s.claim_ids));
             setRun((r) =>
@@ -252,6 +240,7 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
           }}
         />
       ) : null}
+      {finished ? usage : null}
 
       {runId ? null : (
         <Composer

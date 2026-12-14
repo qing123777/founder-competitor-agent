@@ -1,7 +1,7 @@
 # Team review packet
 
-Status: ready for team review. Compiled 2026-12-12 from the evaluation, knowledge-base, submission, and
-release review documents. This packet is the working checklist; the linked source documents remain the
+Status: ready for team review. Compiled 2026-12-12 from the evaluation, submission, and release review
+documents. This packet is the working checklist; the linked source documents remain the
 technical record.
 
 ## How to use this packet
@@ -10,10 +10,9 @@ Work from top to bottom. The minimum useful review is:
 
 1. approve or replace the product name and licence defaults;
 2. complete the six pricing-pilot cases;
-3. review the seven knowledge-base exceptions, then the 13 fast-track rows;
-4. run one controlled time-saved comparison;
-5. approve the human-judgment and Responsible AI copy;
-6. complete the demo, secrets, publication, and Devpost checks.
+3. run one controlled time-saved comparison;
+4. approve the human-judgment and Responsible AI copy;
+5. complete the demo, secrets, publication, and Devpost checks.
 
 Do not turn an empty field into approval. Every completed human item needs a verdict, reviewer, and date.
 Automation may suggest where to look, but it may not supply a human verdict.
@@ -27,7 +26,6 @@ Automation may suggest where to look, but it may not supply a human verdict.
 - Annual and monthly prices are different unless the page explicitly gives a monthly equivalent.
 - A pricing case passes only when every material citation opens, supports its displayed claim, and the unit
   arithmetic can be reproduced from cited numbers.
-- Never approve a knowledge-base row merely because automation says `likely_matches`.
 - Notes are optional on a clean pass. Add only a blocker, mismatch, correction, ambiguity, or inaccessible
   source.
 - If reviewers disagree, keep **cannot verify** until they inspect the same evidence together. Do not settle
@@ -76,10 +74,10 @@ both Render services after 2027-01-08.
 
 ## 2. Suggested teammate split
 
-- Reviewer A: Parloa and Rasa, plus knowledge-base exceptions 1–3.
-- Reviewer B: Zendesk and Callin.io, plus knowledge-base exceptions 4–5.
-- Reviewer C: Chatfuel and Tidio, plus knowledge-base exceptions 6–7.
-- Coordinator: resolve disagreements, merge results, and divide the 13 fast-track rows roughly evenly.
+- Reviewer A: Parloa and Rasa.
+- Reviewer B: Zendesk and Callin.io.
+- Reviewer C: Chatfuel and Tidio.
+- Coordinator: resolve disagreements and merge results.
 
 Each teammate records their GitHub name and review date. Clean passes do not require routine duplicate review
 for this hackathon; failures, corrections, and ambiguous cases benefit most from a second reviewer. Disclose
@@ -198,129 +196,7 @@ Only fully reviewed claim-level answers may be promoted into the executable gold
 must use `page_kind: "real_saved_page"` and identify `confirmed_by`. Source queue and deferred cases:
 [`evaluation/drafts/review_packet.md`](../../evaluation/drafts/review_packet.md).
 
-## 4. Complete 20-row knowledge-base audit
-
-For every row, open the source, compare the stored value with the quote or destination, then select exactly
-one verdict: **matches source**, **does not match**, or **cannot verify**. Record reviewer and date. Review the
-seven exceptions first.
-
-Sample seed: `knowledge-audit-2026-12-10`  
-Source seed SHA-256: `221aef52b2653e8f2dfaf990342d2e89dba79e635e22c2ac2604f105a6bb29fd`
-
-### Exceptions — no suggested human verdict
-
-1. **eGain — customer tag** (`59e0baeafc17`)
-   - Stored: `enterprise`; source: <https://www.egain.com/company/>
-   - Quote: “Global 2000 companies and government organizations”
-   - Verdict: [ ] matches source  [ ] does not match  [ ] cannot verify
-   - Reviewer / date / notes: `[TEAM INPUT]`
-
-2. **Tidio — what it does** (`ebc1e0944176`)
-   - Stored: `Customer service software with an optional AI agent`; source: <https://www.tidio.com/pricing/>
-   - Quote: “Customer service plans, with or without AI”
-   - Verdict: [ ] matches source  [ ] does not match  [ ] cannot verify
-   - Reviewer / date / notes: `[TEAM INPUT]`
-
-3. **Druid AI — does tag** (`cc87aca73219`)
-   - Stored: `agent platform`; source: <https://www.druidai.com/pricing>
-   - Quote: “AI agent builder”
-   - Verdict: [ ] matches source  [ ] does not match  [ ] cannot verify
-   - Reviewer / date / notes: `[TEAM INPUT]`
-
-4. **Druid AI — what it does** (`d4dce09afe69`)
-   - Stored: `AI agents that work inside business systems`; source: <https://www.druidai.com/about-us>
-   - Quote: “Trusted AI agents built to work inside complex business systems.”
-   - Verdict: [ ] matches source  [ ] does not match  [ ] cannot verify
-   - Reviewer / date / notes: `[TEAM INPUT]`
-
-5. **Talkdesk — does tag** (`ecc7555d3c26`)
-   - Stored: `voice agent`; source: <https://www.talkdesk.com/pricing/>
-   - Quote: “Agentic AI virtual assistant for voice and digital channels”
-   - Verdict: [ ] matches source  [ ] does not match  [ ] cannot verify
-   - Reviewer / date / notes: `[TEAM INPUT]`
-
-6. **Zendesk — about page** (`b7756212d6e4`)
-   - Stored/source: <https://www.zendesk.com/company/>; verify the destination directly.
-   - Verdict: [ ] matches source  [ ] does not match  [ ] cannot verify
-   - Reviewer / date / notes: `[TEAM INPUT]`
-
-7. **eGain — does tag** (`13f37d458d85`)
-   - Stored: `customer support`; source: <https://www.egain.com/pricing/>
-   - Quote: “Automate customer resolutions with AI grounded in trusted knowledge.”
-   - Verdict: [ ] matches source  [ ] does not match  [ ] cannot verify
-   - Reviewer / date / notes: `[TEAM INPUT]`
-
-### Fast-track rows — still require opening the source
-
-8. **Callin.io — pricing unit fact** (`a712f89589e4`): `per minute`; quote “flat rate per minute”;
-   <https://callin.io/pricing/>. Verdict: [ ] matches  [ ] does not match  [ ] cannot verify.
-   Reviewer/date/notes: `[TEAM INPUT]`
-
-9. **Callin.io — pricing unit tag** (`208317b48d76`): `minute`; quote “flat rate per minute”;
-   <https://callin.io/pricing/>. Verdict: [ ] matches  [ ] does not match  [ ] cannot verify.
-   Reviewer/date/notes: `[TEAM INPUT]`
-
-10. **Druid AI — customer tag** (`7875e84a7679`): `enterprise`; quote “enterprises using Druid AI”;
-    <https://www.druidai.com/pricing>. Verdict: [ ] matches  [ ] does not match  [ ] cannot verify.
-    Reviewer/date/notes: `[TEAM INPUT]`
-
-11. **Botpress — pricing unit tag** (`9635439b76c5`): `seat`; quote defines seats;
-    <https://botpress.com/pricing>. Verdict: [ ] matches  [ ] does not match  [ ] cannot verify.
-    Reviewer/date/notes: `[TEAM INPUT]`
-
-12. **Sintra AI — pricing unit tag** (`dd70ebc9f4c5`): `credit`; quote “Credits a month...”;
-    <https://sintra.ai/pricing>. Verdict: [ ] matches  [ ] does not match  [ ] cannot verify.
-    Reviewer/date/notes: `[TEAM INPUT]`
-
-13. **NiCE Cognigy — customer tag** (`ac4b966dbfce`): `enterprise`; quote refers to enterprises;
-    <https://www.cognigy.com/about>. Verdict: [ ] matches  [ ] does not match  [ ] cannot verify.
-    Reviewer/date/notes: `[TEAM INPUT]`
-
-14. **Chatfuel — pricing page** (`883de57e382c`): stored and source URL are
-    <https://chatfuel.com/pricing>. Verdict: [ ] matches  [ ] does not match  [ ] cannot verify.
-    Reviewer/date/notes: `[TEAM INPUT]`
-
-15. **YourGPT — pricing unit tag** (`86e809ff69b9`): `credit`; quote “AI Credits are used for AI Task.”;
-    <https://yourgpt.ai/pricing>. Verdict: [ ] matches  [ ] does not match  [ ] cannot verify.
-    Reviewer/date/notes: `[TEAM INPUT]`
-
-16. **Kustomer — pricing page** (`b63826b799ac`): stored and source URL are
-    <https://www.kustomer.com/pricing/>. Verdict: [ ] matches  [ ] does not match  [ ] cannot verify.
-    Reviewer/date/notes: `[TEAM INPUT]`
-
-17. **eGain — website** (`8873239ec59f`): stored <https://www.egain.com/>; verify same origin from
-    <https://www.egain.com/pricing/>. Verdict: [ ] matches  [ ] does not match  [ ] cannot verify.
-    Reviewer/date/notes: `[TEAM INPUT]`
-
-18. **Sintra AI — website** (`ee9213ffe524`): stored <https://sintra.ai/>; verify same origin from
-    <https://sintra.ai/pricing>. Verdict: [ ] matches  [ ] does not match  [ ] cannot verify.
-    Reviewer/date/notes: `[TEAM INPUT]`
-
-19. **CrewAI — website** (`3358699dc6a2`): stored <https://www.crewai.com/>; verify same origin from
-    <https://www.crewai.com/pricing>. Verdict: [ ] matches  [ ] does not match  [ ] cannot verify.
-    Reviewer/date/notes: `[TEAM INPUT]`
-
-20. **Rasa — website** (`3d9c26cff22e`): stored <https://rasa.com/>; verify same origin from
-    <https://rasa.com/pricing/>. Verdict: [ ] matches  [ ] does not match  [ ] cannot verify.
-    Reviewer/date/notes: `[TEAM INPUT]`
-
-### Audit conclusion
-
-- Reviewed: `[TEAM INPUT] / 20`
-- Matches source: `[TEAM INPUT]`
-- Does not match: `[TEAM INPUT]`
-- Cannot verify: `[TEAM INPUT]`
-- Seed corrections required: `[TEAM INPUT]`
-- Coordinator / date: `[TEAM INPUT]`
-
-Record final structured verdicts in `evaluation/knowledge_base/audit-20.json` and keep
-[`knowledge-base-audit.md`](knowledge-base-audit.md) synchronized. Validate with:
-
-```sh
-PYTHONPATH=src python scripts/prepare_knowledge_audit.py --check
-```
-
-## 5. Time-saved measurement
+## 4. Time-saved measurement
 
 Use the same product description and exactly three competitors for both conditions. The manual deliverable
 must include the value, plan, billing/unit, included amount, source URL, exact quote, and unit-price arithmetic.
@@ -355,7 +231,7 @@ corrections—not only model execution.
 Publish this as one measured case, not a universal performance claim. Preserve cold-start, rate-limit,
 inaccessible-page, and correction caveats. Full protocol: [`time-saved-report.md`](time-saved-report.md).
 
-## 6. Submission-copy approval
+## 5. Submission-copy approval
 
 ### Human Judgment
 
@@ -380,8 +256,8 @@ Source draft: [`human-judgment.md`](human-judgment.md).
 
 Approve or correct these disclosures:
 
-- public company pages, archived copies, two MIT directory datasets, team-confirmed saved pages/synthetic
-  traps, and AVeriTeC CC BY-NC 4.0 are the disclosed data sources;
+- public company pages, archived copies, web search results (to find competitors), team-confirmed saved
+  pages/synthetic traps, and AVeriTeC CC BY-NC 4.0 are the disclosed data sources;
 - product descriptions and run results are stored in Postgres; the public demo uses a session cookie and a
   keyed network-address hash for limits, not a raw address in the run-limit table;
 - Scrapfly is used only after a bot challenge, never for login walls or robots-disallowed pages, and can use
@@ -406,7 +282,6 @@ Source draft: [`responsible-ai.md`](responsible-ai.md).
 - [ ] Time-saved result inserted.
 - [ ] Product-specific golden-set case count and results inserted.
 - [ ] AVeriTeC split/configuration and genuine result inserted, or clearly identified as incomplete.
-- [ ] Knowledge-base audit result inserted.
 - [ ] Public repository URL inserted after visibility change.
 - [ ] YouTube/Vimeo URL inserted.
 - [ ] Every `[TEAM INPUT]` removed.
@@ -415,7 +290,7 @@ Source draft: [`responsible-ai.md`](responsible-ai.md).
 
 Source draft: [`project-page.md`](project-page.md).
 
-## 7. Three-minute demo review
+## 6. Three-minute demo review
 
 Recommended sequence: describe product → proposal → human checkpoint → live progress → unit prices/evidence
 matrix → exact-passage citation → conflict review card → grounded follow-up → measured results/end slate.
@@ -438,7 +313,7 @@ matrix → exact-passage citation → conflict review card → grounded follow-u
 
 Detailed shot list: [`demo-script.md`](demo-script.md).
 
-## 8. Final release and submission checklist
+## 7. Final release and submission checklist
 
 ### Deploy and smoke
 
@@ -465,7 +340,6 @@ Detailed shot list: [`demo-script.md`](demo-script.md).
 ### Submission
 
 - [ ] Six-case pricing pilot completed and identified as a pilot.
-- [ ] All 20 knowledge-base verdicts recorded; suggestions were not counted as approval.
 - [ ] Time-saved measurement completed using the equivalent deliverable.
 - [ ] Human Judgment and Responsible AI copy approved.
 - [ ] Demo uploaded and link tested.
@@ -476,7 +350,7 @@ Detailed shot list: [`demo-script.md`](demo-script.md).
 - [ ] Keep the demo available through judging, 2026-12-19 to 2027-01-08.
 - [ ] After judging, execute the approved retention/key/service shutdown plan.
 
-## 9. Copy/paste teammate return template
+## 8. Copy/paste teammate return template
 
 ```text
 Reviewer: @github-name
@@ -490,10 +364,6 @@ Run ID: <run id>
 Verdict: pass | fail | cannot verify
 Notes: <blank on clean pass>
 
-KB audit ID: <audit id>
-Verdict: matches source | does not match | cannot verify
-Notes: <blank when accepting a clear fast-track row>
-
 Copy review: human judgment | responsible AI | project page | demo
 Verdict: approve | changes requested
 Changes: <smallest useful correction>
@@ -506,7 +376,6 @@ Changes: <smallest useful correction>
 - [`evaluation/drafts/review_packet.md`](../../evaluation/drafts/review_packet.md)
 - [`evaluation/drafts/README.md`](../../evaluation/drafts/README.md)
 - [`product-name-and-license.md`](product-name-and-license.md)
-- [`knowledge-base-audit.md`](knowledge-base-audit.md)
 - [`time-saved-report.md`](time-saved-report.md)
 - [`human-judgment.md`](human-judgment.md)
 - [`responsible-ai.md`](responsible-ai.md)

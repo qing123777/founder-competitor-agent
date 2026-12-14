@@ -15,7 +15,6 @@ from pricing_agent.app import create_app
 from pricing_agent.settings import Settings
 from tests.conftest import (
     FAQ_URL,
-    KNOWLEDGE_SEED,
     PRICING_HTML,
     PRICING_QUOTE,
     PRICING_URL,
@@ -25,10 +24,12 @@ from tests.conftest import (
     Pages,
     follow_up_model,
     main_and_evaluator,
+    search_hits,
     serve,
     tavily_answers,
     tool_steps,
     tool_turns,
+    web_company,
     with_fake_tavily,
 )
 
@@ -42,11 +43,11 @@ FAQ_USAGE_QUOTE = "The Pro plan includes 2,500 conversations / month."
 
 @pytest.fixture
 def live_app(settings: Settings, fake_web: FakeWeb) -> Iterator[str]:
-    """The app on a real port, with the real knowledge base seed and a fake Tavily on `fake_web`."""
+    """The app on a real port, with a fake Tavily on `fake_web`."""
     if not (WEB_DIST / "index.html").exists():
         pytest.fail("Build the frontend first (npm run build in web/); the check command does this.")
     searching = with_fake_tavily(settings, fake_web)
-    with serve(create_app(replace(searching, web_dist=WEB_DIST, knowledge_seed=KNOWLEDGE_SEED))) as base:
+    with serve(create_app(replace(searching, web_dist=WEB_DIST))) as base:
         yield base
 
 
@@ -93,21 +94,20 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
             ),
         )
     )
-    # The main agent reads the knowledge base and searches the web, then proposes Fernly, found by search.
-    hit = {"title": "Fernly: AI support agent", "url": "https://fernly.example/", "content": "Support"}
-    tavily_answers(fake_web, [hit])
-    fernly = {
-        "name": "Fernly",
-        "website": "https://fernly.example/",
-        "pricing_url": PRICING_URL,
-        "what_it_does": "AI support agent for SaaS",
-        "tags": ["does:customer support", "pricing_unit:seat"],
-    }
+    # The main agent searches the web twice at once, then proposes three companies search found.
+    found = [
+        web_company(
+            "Fernly", ["does:customer support", "pricing_unit:seat"], what="AI support agent for SaaS"
+        ),
+        web_company("Tidio", ["does:customer support"], what="AI customer service chatbot"),
+        web_company("Deskly", ["does:customer support"], what="AI help desk"),
+    ]
+    tavily_answers(fake_web, search_hits(found))
     fake_llm.script = main_and_evaluator(
         fake_llm.script,
         proposal=tool_turns(
-            [("search_knowledge_base", {"query": "support"}), ("search_web", {"query": "AI support agent"})],
-            [("propose_competitors", {"product_tags": ["does:customer support"], "competitors": [fernly]})],
+            [("search_web", {"query": "AI support agent"}), ("search_web", {"query": "AI help desk"})],
+            [("propose_competitors", {"product_tags": ["does:customer support"], "competitors": found})],
         ),
     )
     # The support check waits until the test lets it go, so the run is caught mid-way.
@@ -128,10 +128,9 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     proposal = page.get_by_role("region", name="Competitor proposal")
     expect(proposal).to_be_visible(timeout=60_000)
     chip = proposal.get_by_role("listitem", name="Fernly")
-    expect(chip.get_by_text("Web search only")).to_be_visible()
+    expect(proposal).to_contain_text("The tags are the model's reading of each product, not checked.")
     expect(chip.get_by_text("customer support (shared with you)")).to_be_visible()
-    # The other two come from the company directory and share the founder's customer-support tag; which ones
-    # depends on the seed, so remove both whatever their names.
+    # The other two share the founder's customer-support tag too; the founder removes both.
     expect(proposal.get_by_role("listitem")).to_have_count(3)
     expect(
         proposal.get_by_role("listitem").filter(has_text="customer support (shared with you)")
@@ -172,14 +171,14 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     expect(source).to_be_hidden()
 
     release.set()
-    # When the run ends, the stage folds to one line. Basic keeps the summary short; Advanced opens the
-    # complete matrix where every checked fact can be read.
+    # When the run ends, the stage folds to one line. "Prices only" keeps the summary short; "Prices + all
+    # facts" opens the complete matrix where every checked fact can be read.
     expect(progress.get_by_text(re.compile(r"^Finished in \d+:\d\d$"))).to_be_visible(timeout=30_000)
     expect(progress.get_by_role("table")).to_have_count(0)
 
-    expect(page.get_by_role("button", name="Basic")).to_have_attribute("aria-pressed", "true")
+    expect(page.get_by_role("button", name="Prices only")).to_have_attribute("aria-pressed", "true")
     expect(page.get_by_role("region", name="Evidence matrix")).to_have_count(0)
-    page.get_by_role("button", name="Advanced").click()
+    page.get_by_role("button", name="Prices + all facts").click()
     matrix = page.get_by_role("region", name="Evidence matrix")
     expect(matrix).to_be_visible(timeout=30_000)
     expect(matrix.get_by_role("columnheader", name="Fernly")).to_be_visible()
@@ -256,21 +255,22 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     expect(page.get_by_label("Your product and customers")).to_be_visible()
     expect(page.get_by_role("region", name="Evidence matrix")).to_have_count(0)
     history.get_by_role("button", name=re.compile("^An AI support agent for SaaS")).click()
-    expect(page.get_by_role("region", name="Evidence matrix")).to_have_count(0)
-    page.get_by_role("button", name="Advanced").click()
+    # The browser remembers "Prices + all facts", so the reopened run shows the matrix straight away.
+    expect(page.get_by_role("button", name="Prices + all facts")).to_have_attribute("aria-pressed", "true")
     expect(page.get_by_role("region", name="Evidence matrix")).to_be_visible()
     reopened_card = page.get_by_role("listitem", name=re.compile("^Review card: Fernly"))
     expect(reopened_card.get_by_role("radio", name=re.compile("2,500 conversations"))).to_be_checked()
 
 
 def test_founder_sees_the_main_agent_s_steps_and_a_timer_while_it_proposes_competitors(
-    live_app: str, page: Page, fake_llm: FakeLLM
+    live_app: str, page: Page, fake_llm: FakeLLM, fake_web: FakeWeb
 ) -> None:
     release = threading.Event()
-    turns = tool_turns([("search_knowledge_base", {"query": "support"})])
+    tavily_answers(fake_web, [])
+    turns = tool_turns([("search_web", {"query": "support"})])
 
     def held(body: dict) -> dict:
-        """After its directory search the model thinks until the test has looked at the page."""
+        """After its web search the model thinks until the test has looked at the page."""
         reply = turns(body)
         if "tool_calls" not in reply:
             release.wait(30)
@@ -283,27 +283,9 @@ def test_founder_sees_the_main_agent_s_steps_and_a_timer_while_it_proposes_compe
         page.get_by_role("button", name="Find competitors").click()
 
         steps = page.get_by_role("region", name="Finding competitors")
-        expect(
-            steps.get_by_role("listitem").filter(has_text="Searching the company directory: support")
-        ).to_be_visible(timeout=30_000)
+        expect(steps.get_by_role("listitem").filter(has_text="Searching the web: support")).to_be_visible(
+            timeout=30_000
+        )
         expect(steps.get_by_role("timer", name="Elapsed time")).to_have_text(re.compile(r"^\d+:\d\d$"))
     finally:
         release.set()
-
-
-def test_founder_searches_the_company_directory_and_sees_each_fact_s_source(
-    live_app: str, page: Page
-) -> None:
-    page.goto(live_app)
-    page.get_by_role("link", name="Company directory").click()
-
-    directory = page.get_by_role("region", name="Company directory")
-    page.get_by_label("Search companies").fill("voice")
-    directory.get_by_role("button", name="small businesses").click()
-
-    newo = directory.get_by_role("article", name="Newo")
-    expect(newo).to_be_visible()
-    expect(directory.get_by_role("article", name="Tidio")).to_have_count(0)
-    fact = newo.get_by_role("listitem").filter(has_text="Pricing page")
-    expect(fact.get_by_role("link", name="newo.ai").first).to_be_visible()
-    expect(fact).to_contain_text("read 20")

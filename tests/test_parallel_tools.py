@@ -8,28 +8,28 @@ from __future__ import annotations
 import json
 import threading
 from collections import Counter
-from dataclasses import replace
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from pricing_agent.app import create_app
-from pricing_agent.knowledge import KnowledgeBase
 from pricing_agent.providers import FetchedPage, SavedPageFetcher
+from pricing_agent.search import SearchHit, TavilySearch
 from pricing_agent.settings import Settings
 from tests.conftest import (
     PRICING_HTML,
     PRICING_URL,
     FakeLLM,
+    FakeWeb,
     Pages,
     is_page_reader_request,
-    kb_company,
     main_and_evaluator,
     propose,
+    search_hits,
     start_run,
     tool_turns,
-    write_seed,
+    web_company,
+    with_fake_tavily,
 )
 
 FAQ = "https://fernly.example/faq"
@@ -81,27 +81,26 @@ def test_the_main_agent_reads_several_pages_at_once_and_each_page_is_saved_once(
     assert run["records"]["tool_calls"] == 3
 
 
-def test_the_main_agent_searches_the_knowledge_base_several_times_at_once(
-    settings: Settings, fake_llm: FakeLLM, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_the_main_agent_searches_the_web_several_times_at_once(
+    settings: Settings, fake_llm: FakeLLM, fake_web: FakeWeb, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    seed = write_seed(tmp_path, [kb_company("tidio", "Tidio", ["does:customer support"])])
+    tidio = web_company("Tidio", ["does:customer support"])
     together = threading.Barrier(2, timeout=10)
-    search = KnowledgeBase.search
+    search = TavilySearch.search
 
-    def search_together(self: KnowledgeBase, query: str = "", tags=()) -> list[dict]:  # noqa: ANN001
-        if query:  # the main agent's searches, not the run's own read of every company
-            together.wait()
-        return search(self, query, tags)
+    def search_together(self: TavilySearch, query: str, limit: int) -> list[SearchHit]:
+        together.wait()  # both searches are running at the same time
+        return search(self, query, limit)
 
-    monkeypatch.setattr(KnowledgeBase, "search", search_together)
+    monkeypatch.setattr(TavilySearch, "search", search_together)
     fake_llm.script = tool_turns(
-        [("search_knowledge_base", {"query": "support"}), ("search_knowledge_base", {"query": "chat"})],
-        [("propose_competitors", {"product_tags": ["does:customer support"], "competitors": []})],
+        [("search_web", {"query": "support"}), ("search_web", {"query": "chat"})],
+        [("propose_competitors", {"product_tags": ["does:customer support"], "competitors": [tidio]})],
     )
-    with TestClient(create_app(replace(settings, knowledge_seed=seed))) as client:
+    with TestClient(create_app(with_fake_tavily(settings, fake_web, search_hits([tidio])))) as client:
         run = propose(client)
 
     first_turn = [m for m in fake_llm.requests[1]["messages"] if m.get("role") == "tool"]
-    assert [list(json.loads(m["content"])) for m in first_turn] == [["companies"], ["companies"]]
+    assert [list(json.loads(m["content"])) for m in first_turn] == [["results"], ["results"]]
     assert [c["name"] for c in run["proposal"]["competitors"]] == ["Tidio"]
     assert run["records"]["tool_calls"] == 3

@@ -102,7 +102,9 @@ CREATE INDEX IF NOT EXISTS provider_switches_run ON provider_switches (run_id);
 ALTER TABLE runs DROP CONSTRAINT IF EXISTS runs_status_check;
 ALTER TABLE runs ADD CONSTRAINT runs_status_check
     CHECK (status IN ('proposing', 'awaiting_confirmation', 'running', 'done', 'failed'));
-ALTER TABLE claims ADD COLUMN IF NOT EXISTS company_id TEXT;  -- the knowledge base company, if any
+-- The knowledge base was removed (2026-12-14): drop its tables and the columns that pointed into it.
+ALTER TABLE claims DROP COLUMN IF EXISTS company_id;
+DROP TABLE IF EXISTS kb_tags, kb_facts, kb_companies;
 
 CREATE TABLE IF NOT EXISTS proposals (
     run_id UUID PRIMARY KEY REFERENCES runs (id) ON DELETE CASCADE,
@@ -123,10 +125,11 @@ CREATE TABLE IF NOT EXISTS run_competitors (
     position INTEGER NOT NULL,
     name TEXT NOT NULL,
     pricing_url TEXT NOT NULL,
-    kb_id TEXT,
+    -- 'knowledge base' only on runs from before the knowledge base was removed.
     origin TEXT NOT NULL CHECK (origin IN ('knowledge base', 'web search', 'founder')),
     UNIQUE (run_id, position)
 );
+ALTER TABLE run_competitors DROP COLUMN IF EXISTS kb_id;
 
 -- Direction questions asked in a run (ticket #11 records the competitor confirmation; #12 adds the rest).
 CREATE TABLE IF NOT EXISTS direction_questions (

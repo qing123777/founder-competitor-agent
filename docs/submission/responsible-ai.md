@@ -6,8 +6,8 @@ publishing.
 ## Data used
 
 - Public competitor websites and public archived copies, fetched for the founder's requested investigation.
-- Two attributed MIT-licensed AI-agent directory datasets; only checked company-directory facts are seeded,
-  and no prices come from those datasets.
+- Web search results, used only to find competitor candidates; a candidate is kept only if search returned
+  its site.
 - Team-confirmed saved pages and synthetic traps for product evaluation.
 - AVeriTeC under CC BY-NC 4.0 for an external claim-verification benchmark. Its leakage-resistant adapter and
   deterministic development subset are implemented, but no system result exists until a genuine four-way
@@ -45,7 +45,9 @@ Before submission, the team must recheck Scrapfly's free plan and the terms of s
 
 ## Known limitations and failure cases
 
-- **Scope:** prompts and the directory are built for founders of AI-agent products, not arbitrary businesses.
+- **Scope:** prompts are built for founders of AI-agent products, not arbitrary businesses.
+- **Competitor tags:** what each candidate does, its customer type and pricing unit are the model's unchecked
+  reading of search results; the founder confirms the list before any price search.
 - **Coverage bias:** companies with English, public, text-readable pricing pages are easier to evaluate than
   regional, private, image-heavy, or sales-led businesses.
 - **Source bias:** a company page is authoritative for its own list price, but not independent proof of
@@ -82,7 +84,6 @@ founder should charge. The intended use is a small, reviewable market-evidence t
 
 - confirmed product-specific golden-set results;
 - AVeriTeC configuration and result;
-- the 20-row knowledge-base audit;
 - a secrets scan of repository and video;
 - the demo data-retention decision; and
 - a final check that every deployed provider is on an allowed free/open-weight plan.

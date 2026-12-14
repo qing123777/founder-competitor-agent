@@ -10,19 +10,18 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Annotated
 
-from fastapi import FastAPI, Header, HTTPException, Query, Request, Response
+from fastapi import FastAPI, Header, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sse_starlette import EventSourceResponse
 
-from pricing_agent import knowledge, llm_pace, progress
+from pricing_agent import llm_pace, progress
 from pricing_agent.checkpoint import CheckpointService, NoSuchAnswer, RunNotFinished
 from pricing_agent.checkpoint import NotFound as RunNotFound
 from pricing_agent.citations import saved_page_text
 from pricing_agent.currency import Rates, UnknownCurrency
 from pricing_agent.db import Database
 from pricing_agent.fetching import LiveFetcher, Scrapfly, WaybackArchive
-from pricing_agent.knowledge import KnowledgeBase
 from pricing_agent.proposal import MAX_COMPETITORS
 from pricing_agent.provider_config import search_chain
 from pricing_agent.providers import (
@@ -156,7 +155,6 @@ def create_app(settings: Settings) -> FastAPI:
         llm_fallbacks=settings.llm_fallbacks,
         rates=Rates(db, settings.rates_url),
     )
-    kb = KnowledgeBase(db)
     # Without a set secret, address hashes last only until the next restart; the per-visitor count stays.
     secret = (
         settings.visitor_hash_secret.encode() if settings.visitor_hash_secret else secrets.token_bytes(32)
@@ -166,13 +164,7 @@ def create_app(settings: Settings) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         db.init_schema()
-        knowledge.init_schema(db)
         visitor_limit.init_schema()
-        if settings.knowledge_seed:
-            knowledge.rebuild(db, knowledge.load_seed(settings.knowledge_seed))
-        else:
-            log.warning("No knowledge base seed file: the knowledge base keeps whatever it held before.")
-        knowledge.serve_to_agents(kb)
         checkpoints.init_schema()
         runs.fail_interrupted_runs()
         yield
@@ -295,11 +287,6 @@ def create_app(settings: Settings) -> FastAPI:
             # Tell proxies (nginx and others) not to buffer the stream.
             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
         )
-
-    @app.get("/api/companies")
-    def list_companies(q: str = "", tag: Annotated[list[str] | None, Query()] = None) -> dict:
-        """The company directory. `tag` is `kind:value`, such as `customer:SMB`; a company needs all."""
-        return {"companies": kb.search(q, knowledge.parse_tags(tag or [])), "tags": kb.all_tags()}
 
     @app.get("/api/runs/{run_id}/sources/{source_id}/page")
     def get_saved_page(run_id: str, source_id: int, request: Request) -> dict[str, str]:

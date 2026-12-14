@@ -42,14 +42,6 @@ _Avoid_: Snapshot, when our own copy is meant
 An old copy of a page kept by someone else, such as a web archive. Only an archived copy of an official page gives an unknown claim, with the old value shown.
 _Avoid_: Snapshot, old copy
 
-**Knowledge base**:
-A fixed store of basic facts about AI agent companies, such as what each does and where its pricing page is. Agents read it during a run but never change it. Each fact has a source and a date, and can be a claim.
-_Avoid_: Database, memory
-
-**Company directory**:
-The page where the founder browses and searches the knowledge base, filtering by tags (what a company does, its customer type, its pricing unit). Same data the agents read.
-_Avoid_: Catalog, marketplace
-
 **Bot check**:
 A site's test for automated visitors, such as a Cloudflare challenge. A login wall is not a bot check.
 _Avoid_: Firewall, captcha, when the whole check is meant
@@ -187,7 +179,7 @@ An agent, separate from the main agent, that checks each claim the main agent fi
 _Avoid_: Evaluator (alone), checker, judge, verifier
 
 **Module 1**:
-The search-and-check part of a run: the main agent, the evaluator agent and the knowledge base, ending with labelled claims.
+The search-and-check part of a run: the main agent and the evaluator agent, ending with labelled claims.
 _Avoid_: Agentic RAG, when the whole module is meant
 
 **Module 2**:

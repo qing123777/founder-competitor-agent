@@ -1,6 +1,6 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { PendingQuestion } from "./api";
+import { ApiError, type PendingQuestion } from "./api";
 import { DirectionQuestion } from "./DirectionQuestion";
 
 const question: PendingQuestion = {
@@ -51,5 +51,24 @@ describe("DirectionQuestion", () => {
   it("says when the evaluator agent asked the question", () => {
     setup({ ...question, asked_by: "evaluator agent" });
     expect(screen.getByText(/evaluator agent/)).toBeTruthy();
+  });
+
+  it("shows a failed answer under the question, in plain words, and lets the founder try again", async () => {
+    const onAnswer = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockRejectedValueOnce(new ApiError("The question is not waiting for an answer.", 409, true));
+    render(<DirectionQuestion question={question} onAnswer={onAnswer} />);
+    const option = screen.getByRole("button", { name: "Chat support agents" });
+
+    fireEvent.click(option);
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Your answer was not sent: the server did not answer. Try again.",
+    );
+    await waitFor(() => expect((option as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(option);
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toBe("The question is not waiting for an answer."),
+    );
   });
 });

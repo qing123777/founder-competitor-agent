@@ -1,12 +1,20 @@
 // The competitor confirmation step (#11): an overlap map (how close each competitor is) beside a table of the
-// tags each one shares with the founder's product. Optional candidate expansion can search again here, but
-// pricing pages and claims are not researched until the founder confirms the list.
-import { Check, Globe, LoaderCircle, Plus, Repeat2, Search, X } from "lucide-react";
+// tags each one shares with the founder's product. Replace opens under its own row; "More candidates" shows
+// the stored candidates first and searches the web again only when none are left. Pricing pages and claims
+// are not researched until the founder confirms the list.
+import { Check, LoaderCircle, Plus, Repeat2, Search, X } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import type { CompetitorChoice, Proposal, ProposedCompetitor, Tag, TagKind } from "./api";
+import {
+  type CompetitorChoice,
+  type Proposal,
+  type ProposedCompetitor,
+  plainError,
+  type Tag,
+  type TagKind,
+} from "./api";
 
 export const MAX_COMPETITORS = 3;
 const KIND_NAMES: Record<TagKind, string> = {
@@ -21,11 +29,6 @@ const KIND_HEADINGS: Record<TagKind, string> = {
 };
 const KINDS: TagKind[] = ["does", "customer", "pricing_unit"];
 
-const ORIGIN_TEXT: Record<string, string> = {
-  "knowledge base": "From the company directory",
-  "web search": "Found by web search, not in the company directory",
-};
-
 interface Item extends CompetitorChoice {
   key: number;
   proposed?: ProposedCompetitor;
@@ -33,7 +36,8 @@ interface Item extends CompetitorChoice {
 
 const describeTags = (tags: Tag[]) => tags.map((t) => `${KIND_NAMES[t.kind]}: ${t.value}`).join("; ");
 const shared = (i: Item) => i.proposed?.overlap.length ?? 0;
-const isWeb = (i: Item) => !i.proposed || i.proposed.origin === "web search";
+// Runs saved before the knowledge base was removed can still hold other origins: those get no origin line.
+const fromWeb = (i: Item) => i.proposed?.origin === "web search";
 
 /* ------------------------------------------------------------------ the overlap map */
 
@@ -115,7 +119,6 @@ function OverlapMap({
         </svg>
         {place(items).map(({ item, x, y }) => {
           const sel = selected === item.key;
-          const web = isWeb(item);
           // Names sit outward, except near the left and right edges, where they turn inward to stay on screen.
           const left = Math.abs(x - C) > 110 ? x > C : x < C;
           return (
@@ -123,7 +126,7 @@ function OverlapMap({
               key={item.key}
               type="button"
               aria-pressed={sel}
-              aria-label={`${item.name}, ${shared(item)} of 3 tags shared${web ? ", found by web search only" : ""}`}
+              aria-label={`${item.name}, ${shared(item)} of 3 tags shared${item.proposed ? "" : ", added by you"}`}
               onClick={() => onSelect(item.key)}
               className={cn(
                 "absolute flex cursor-pointer items-center gap-1.5 rounded-full text-xs",
@@ -140,7 +143,8 @@ function OverlapMap({
                 aria-hidden="true"
                 className={cn(
                   "size-5 shrink-0 rounded-full border-2 transition-colors duration-200",
-                  web && "border-dashed",
+                  // Dashed only for a competitor the founder typed in; every proposed one is solid.
+                  item.proposed ? "border-solid" : "border-dashed",
                   sel ? "border-brand bg-brand" : "border-ink-strong bg-background",
                 )}
               />
@@ -156,29 +160,8 @@ function OverlapMap({
           );
         })}
       </div>
-      <figcaption className="grid justify-items-center gap-1 text-center text-xs text-muted-foreground">
-        <span>The closer to the centre, the more tags a competitor shares with your product.</span>
-        <span className="flex flex-wrap justify-center gap-x-5 gap-y-1">
-          <span className="flex items-center gap-1.5">
-            <svg aria-hidden="true" viewBox="0 0 14 14" className="size-3.5">
-              <circle cx="7" cy="7" r="5.5" className="fill-background stroke-ink-strong" strokeWidth="1.5" />
-            </svg>
-            In the company directory
-          </span>
-          <span className="flex items-center gap-1.5">
-            <svg aria-hidden="true" viewBox="0 0 14 14" className="size-3.5">
-              <circle
-                cx="7"
-                cy="7"
-                r="5.5"
-                className="fill-background stroke-ink-strong"
-                strokeWidth="1.5"
-                strokeDasharray="2.5 2"
-              />
-            </svg>
-            Web search or added by you
-          </span>
-        </span>
+      <figcaption className="text-center text-xs text-muted-foreground">
+        The closer to the centre, the more tags a competitor shares with your product.
       </figcaption>
     </figure>
   );
@@ -215,19 +198,187 @@ function TagCell({ item, kind }: { item: Item; kind: TagKind }) {
   );
 }
 
+/* ------------------------------------------------------------------ more candidates */
+
+interface More {
+  /** The stored candidates shown so far. */
+  shown: ProposedCompetitor[];
+  /** Stored candidates not shown yet. */
+  left: number;
+  /** A web search for more can still run. */
+  canSearch: boolean;
+  expanding: boolean;
+  /** The search ran and found nothing new. */
+  noneFound: boolean;
+  /** Why the last search failed, in plain words. */
+  error: string | null;
+  onMore: () => void;
+}
+
+/** The stored candidates shown so far, each with one action, and one "More candidates" button: it shows the
+ * stored ones first and searches the web again only when none are left. */
+function MoreCandidates({
+  shown,
+  left,
+  canSearch,
+  expanding,
+  noneFound,
+  error,
+  onMore,
+  action,
+  onPick,
+}: More & {
+  action: (c: ProposedCompetitor) => string;
+  onPick: (c: ProposedCompetitor) => void;
+}) {
+  return (
+    <div className="grid gap-2">
+      {shown.length ? (
+        <ul aria-label="More candidates" className="grid gap-1.5">
+          {shown.map((candidate) => (
+            <li
+              key={`${candidate.pricing_url}:${candidate.name}`}
+              className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-md bg-muted px-3 py-2"
+            >
+              <span className="grid min-w-0 gap-0.5">
+                <span className="text-sm font-medium text-ink-strong">{candidate.name}</span>
+                {candidate.what_it_does ? (
+                  <span className="text-xs text-muted-foreground">{candidate.what_it_does}</span>
+                ) : null}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label={`${action(candidate)}: ${candidate.name}`}
+                onClick={() => onPick(candidate)}
+              >
+                {action(candidate)}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {left > 0 || canSearch ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="justify-self-start"
+          disabled={expanding}
+          onClick={onMore}
+        >
+          {expanding ? (
+            <LoaderCircle aria-hidden="true" className="animate-spin" />
+          ) : (
+            <Search aria-hidden="true" />
+          )}
+          {expanding ? "Searching…" : "More candidates"}
+        </Button>
+      ) : noneFound ? (
+        <p className="text-xs text-muted-foreground">No more candidates found.</p>
+      ) : null}
+      {error ? (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ name and pricing page */
+
+function OwnForm({
+  replacing,
+  onAdd,
+  onCancel,
+}: {
+  /** The competitor this form replaces; null: it adds one. */
+  replacing: Item | null;
+  onAdd: (name: string, url: string) => void;
+  onCancel?: () => void;
+}) {
+  const [name, setName] = useState("");
+  const [url, setUrl] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const id = replacing ? `replace-${replacing.key}` : "competitor";
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return setProblem("Give the competitor's name.");
+    if (!/^https?:\/\/\S+$/.test(url.trim()))
+      return setProblem("Give its pricing page as a web address starting with https://.");
+    onAdd(name.trim(), url.trim());
+    setName("");
+    setUrl("");
+    setProblem(null);
+  };
+  return (
+    <form
+      onSubmit={submit}
+      aria-label={replacing ? `Replace ${replacing.name} with your own` : "Add a competitor"}
+      className={cn("grid gap-2", replacing ? "" : "rounded-lg border border-dashed border-line-strong p-3")}
+    >
+      <p className="text-xs font-medium text-muted-foreground">
+        {replacing ? "Or your own" : "Add a competitor"}
+      </p>
+      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto]">
+        <label htmlFor={`${id}-name`} className="sr-only">
+          Competitor name
+        </label>
+        <Input
+          id={`${id}-name`}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Competitor name"
+          className="h-9 bg-background"
+        />
+        <label htmlFor={`${id}-pricing`} className="sr-only">
+          Pricing page
+        </label>
+        <Input
+          id={`${id}-pricing`}
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          placeholder="https://example.com/pricing"
+          className="h-9 bg-background"
+        />
+        {replacing ? (
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" className="h-9">
+              Put {name.trim() || "it"} in place of {replacing.name}
+            </Button>
+            <Button type="button" variant="ghost" className="h-9" onClick={onCancel}>
+              Cancel
+            </Button>
+          </div>
+        ) : (
+          <Button type="submit" variant="outline" className="h-9">
+            <Plus aria-hidden="true" />
+            Add competitor
+          </Button>
+        )}
+      </div>
+      {problem ? (
+        <p role="alert" className="text-xs text-destructive">
+          {problem}
+        </p>
+      ) : null}
+    </form>
+  );
+}
+
 /* ------------------------------------------------------------------ the screen */
 
 export interface CompetitorProposalProps {
   proposal: Proposal;
+  /** A failure is shown under the Confirm button, and the list is kept. */
   onConfirm: (competitors: CompetitorChoice[]) => Promise<void> | void;
+  /** A failure is shown under the "More candidates" button, which stays for a retry. */
   onSearchExpand: () => Promise<Proposal>;
 }
 
 const candidateKey = (candidate: ProposedCompetitor) =>
-  candidate.kb_id ||
-  candidate.website.toLowerCase() ||
-  candidate.pricing_url.toLowerCase() ||
-  candidate.name.toLowerCase();
+  candidate.website.toLowerCase() || candidate.pricing_url.toLowerCase() || candidate.name.toLowerCase();
 
 export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: CompetitorProposalProps) {
   const [items, setItems] = useState<Item[]>(() =>
@@ -243,69 +394,59 @@ export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: Comp
   const [nextKey, setNextKey] = useState(proposal.competitors.length + (proposal.alternatives?.length ?? 0));
   const [selected, setSelected] = useState<number | null>(items[0]?.key ?? null);
   const [replacing, setReplacing] = useState<number | null>(null);
-  const [name, setName] = useState("");
-  const [url, setUrl] = useState("");
-  const [problem, setProblem] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
   const [expanding, setExpanding] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [searchFinished, setSearchFinished] = useState((proposal.search_expansion_count ?? 0) > 0);
   const [searchAdded, setSearchAdded] = useState(proposal.search_expansion_added ?? 0);
 
-  const replaced = items.find((i) => i.key === replacing);
-  const full = items.length >= MAX_COMPETITORS && !replaced;
-  const selectedItem = items.find((i) => i.key === selected);
+  const full = items.length >= MAX_COMPETITORS;
   const youHave = (k: TagKind) => proposal.product_tags.find((t) => t.kind === k)?.value;
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!name.trim()) return setProblem("Give the competitor's name.");
-    if (!/^https?:\/\/\S+$/.test(url.trim()))
-      return setProblem("Give its pricing page as a web address starting with https://.");
-    const item: Item = { key: nextKey, name: name.trim(), pricing_url: url.trim() };
+  /** Puts `item` in the list: in place of `instead`, or at the end. */
+  const put = (item: Item, instead: Item | null) => {
+    setItems(instead ? items.map((i) => (i.key === instead.key ? item : i)) : [...items, item]);
     setNextKey(nextKey + 1);
-    setItems(replaced ? items.map((i) => (i.key === replaced.key ? item : i)) : [...items, item]);
     setSelected(item.key);
     setReplacing(null);
-    setName("");
-    setUrl("");
-    setProblem(null);
+  };
+  const addOwn = (instead: Item | null) => (name: string, pricing_url: string) =>
+    put({ key: nextKey, name, pricing_url }, instead);
+  const pick = (instead: Item | null) => (candidate: ProposedCompetitor) => {
+    const rest = alternatives.filter((c) => c !== candidate);
+    // A replaced proposal goes back among the candidates, shown, so it can be picked again.
+    if (instead?.proposed) rest.push(instead.proposed);
+    setAlternatives(rest);
+    setVisibleAlternatives(Math.max(0, visibleAlternatives - 1) + (instead?.proposed ? 1 : 0));
+    put(
+      { key: nextKey, name: candidate.name, pricing_url: candidate.pricing_url, proposed: candidate },
+      instead,
+    );
   };
 
   const confirm = async () => {
     setSending(true);
+    setConfirmError(null);
     try {
       await onConfirm(items.map(({ name, pricing_url }) => ({ name, pricing_url })));
+    } catch (err) {
+      setConfirmError(
+        plainError(
+          err,
+          "Could not confirm the competitors: the server did not answer. Your list is kept, so you can try again.",
+        ),
+      );
     } finally {
       setSending(false);
     }
   };
 
-  const selectAlternative = (candidate: ProposedCompetitor) => {
-    const item: Item = {
-      key: nextKey,
-      name: candidate.name,
-      pricing_url: candidate.pricing_url,
-      proposed: candidate,
-    };
-    const rest = alternatives.filter((c) => c !== candidate);
-    if (items.length < MAX_COMPETITORS) {
-      setItems([...items, item]);
-    } else if (selectedItem) {
-      setItems(items.map((current) => (current.key === selectedItem.key ? item : current)));
-      if (selectedItem.proposed) rest.push(selectedItem.proposed);
-    } else {
-      return;
-    }
-    setAlternatives(rest);
-    setNextKey(nextKey + 1);
-    setSelected(item.key);
-    setReplacing(null);
-  };
-
-  const revealStoredCandidates = () => setVisibleAlternatives(alternatives.length);
-
-  const searchForMoreCandidates = async () => {
+  // Stored candidates first; a new web search only once none are left.
+  const more = async () => {
+    if (alternatives.length > visibleAlternatives) return setVisibleAlternatives(alternatives.length);
     setExpanding(true);
+    setSearchError(null);
     try {
       const updated = await onSearchExpand();
       const incoming = [...updated.competitors.slice(MAX_COMPETITORS), ...(updated.alternatives ?? [])];
@@ -321,13 +462,25 @@ export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: Comp
       }
       setAlternatives(merged);
       setVisibleAlternatives(merged.length);
-      setSearchAdded(updated.search_expansion_added ?? merged.length - alternatives.length);
+      setSearchAdded(merged.length - alternatives.length);
       setSearchFinished(true);
-    } catch {
-      // The run page shows the request error; leave the button available for a safe retry.
+    } catch (err) {
+      // The button stays, for a safe retry.
+      setSearchError(
+        plainError(err, "Could not search for more candidates: the server did not answer. Try again."),
+      );
     } finally {
       setExpanding(false);
     }
+  };
+  const moreProps: More = {
+    shown: alternatives.slice(0, visibleAlternatives),
+    left: alternatives.length - visibleAlternatives,
+    canSearch: !searchFinished,
+    expanding,
+    noneFound: searchFinished && searchAdded === 0,
+    error: searchError,
+    onMore: more,
   };
 
   const cols = "md:grid-cols-[minmax(11rem,1.3fr)_repeat(3,minmax(0,1fr))_auto]";
@@ -350,30 +503,46 @@ export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: Comp
 
   return (
     <section aria-label="Competitor proposal" className="grid gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="grid max-w-[64ch] gap-1">
           <h2 className="text-xl font-semibold tracking-tight text-ink-strong">Who is closest to you</h2>
           <p className="text-[0.8125rem] text-muted-foreground">
-            Picked from the company directory and a web search, by the tags each one shares with your product.
-            No price search starts until you confirm this list.
+            Found by web search, ranked by the tags each one shares with your product. The tags are the
+            model's reading of each product, not checked. No price search starts until you confirm this list.
           </p>
+          {/* The table's header shows your tags on wider screens; a phone hides that header. */}
           {proposal.product_tags.length ? (
-            <p className="text-[0.8125rem] text-muted-foreground">
-              Your product, as the agent read it:{" "}
-              <span className="text-foreground">{describeTags(proposal.product_tags)}</span>.
+            <p className={cn("text-[0.8125rem] text-muted-foreground", items.length && "md:hidden")}>
+              Your product: <span className="text-foreground">{describeTags(proposal.product_tags)}</span>.
             </p>
           ) : null}
           {proposal.note ? <p className="text-[0.8125rem] text-foreground">{proposal.note}</p> : null}
         </div>
-        <Button
-          type="button"
-          size="lg"
-          disabled={!items.length || items.length > MAX_COMPETITORS || sending}
-          onClick={confirm}
-        >
-          <Check aria-hidden="true" />
-          Confirm competitors
-        </Button>
+        <div className="grid justify-items-start gap-2 sm:justify-items-end">
+          <Button
+            type="button"
+            size="lg"
+            disabled={!items.length || items.length > MAX_COMPETITORS || sending}
+            onClick={confirm}
+            aria-describedby={confirmError ? "confirm-error" : undefined}
+          >
+            {sending ? (
+              <LoaderCircle aria-hidden="true" className="animate-spin" />
+            ) : (
+              <Check aria-hidden="true" />
+            )}
+            Confirm competitors
+          </Button>
+          {confirmError ? (
+            <p
+              id="confirm-error"
+              role="alert"
+              className="max-w-[34ch] text-xs text-destructive sm:text-right"
+            >
+              {confirmError}
+            </p>
+          ) : null}
+        </div>
       </div>
 
       <div className="grid items-start gap-8 lg:grid-cols-[420px_1fr] xl:gap-12">
@@ -400,6 +569,7 @@ export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: Comp
               <ul aria-label="Competitors" className="divide-y divide-border">
                 {items.map((item) => {
                   const sel = selected === item.key;
+                  const open = replacing === item.key;
                   return (
                     <li
                       key={item.key}
@@ -407,7 +577,7 @@ export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: Comp
                       className={cn(
                         "grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 px-4 py-3 transition-colors md:items-start",
                         cols,
-                        sel ? "bg-brand-soft" : "hover:bg-muted",
+                        sel || open ? "bg-brand-soft" : "hover:bg-muted",
                       )}
                     >
                       <button
@@ -429,14 +599,12 @@ export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: Comp
                             ? item.proposed.what_it_does
                             : "Added by you. The agent reads its pricing page during the run."}
                         </span>
-                        {item.proposed?.origin === "web search" ? (
-                          <span className="mt-1 inline-flex items-center gap-1 rounded-sm border border-dashed border-line-strong px-1.5 py-px text-[11px] text-muted-foreground">
-                            <Globe aria-hidden="true" className="size-3" />
-                            Web search only
-                          </span>
-                        ) : null}
                         <span className="sr-only">
-                          {item.proposed ? ORIGIN_TEXT[item.proposed.origin] : "Added by you"}.
+                          {fromWeb(item)
+                            ? "Found by web search; its tags are the model's reading, not checked."
+                            : item.proposed
+                              ? ""
+                              : "Added by you."}
                           {item.proposed?.overlap.length
                             ? ` Shares ${describeTags(item.proposed.overlap)}.`
                             : ""}
@@ -464,11 +632,9 @@ export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: Comp
                           variant="ghost"
                           size="icon-sm"
                           aria-label={`Replace ${item.name}`}
-                          aria-pressed={replacing === item.key}
-                          onClick={() => {
-                            setReplacing(item.key);
-                            document.getElementById("competitor-name")?.focus();
-                          }}
+                          aria-expanded={open}
+                          title={`Replace ${item.name}`}
+                          onClick={() => setReplacing(open ? null : item.key)}
                         >
                           <Repeat2 aria-hidden="true" />
                         </Button>
@@ -477,14 +643,32 @@ export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: Comp
                           variant="ghost"
                           size="icon-sm"
                           aria-label={`Remove ${item.name}`}
+                          title={`Remove ${item.name}`}
                           onClick={() => {
                             setItems(items.filter((i) => i.key !== item.key));
-                            if (replacing === item.key) setReplacing(null);
+                            if (open) setReplacing(null);
+                            if (sel) setSelected(null);
                           }}
                         >
                           <X aria-hidden="true" />
                         </Button>
                       </div>
+                      {open ? (
+                        // Under its own row: the candidates to use instead, or the founder's own.
+                        <fieldset className="col-span-full grid min-w-0 gap-3 border-t border-border pt-3">
+                          <legend className="sr-only">Replace {item.name}</legend>
+                          <MoreCandidates
+                            {...moreProps}
+                            action={() => `Use instead of ${item.name}`}
+                            onPick={pick(item)}
+                          />
+                          <OwnForm
+                            replacing={item}
+                            onAdd={addOwn(item)}
+                            onCancel={() => setReplacing(null)}
+                          />
+                        </fieldset>
+                      ) : null}
                     </li>
                   );
                 })}
@@ -492,123 +676,17 @@ export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: Comp
             </div>
           ) : null}
 
-          {alternatives.length > visibleAlternatives ? (
-            <Button type="button" variant="outline" onClick={revealStoredCandidates}>
-              Reveal all {alternatives.length - visibleAlternatives} stored candidates
-            </Button>
-          ) : null}
-          {!searchFinished ? (
-            <Button type="button" variant="outline" disabled={expanding} onClick={searchForMoreCandidates}>
-              {expanding ? (
-                <LoaderCircle aria-hidden="true" className="animate-spin" />
-              ) : (
-                <Search aria-hidden="true" />
-              )}
-              {expanding ? "Searching for more candidates…" : "Search for 8–10 more candidates"}
-            </Button>
-          ) : searchAdded === 0 ? (
-            <p className="text-xs text-muted-foreground">The additional search found no new candidates.</p>
-          ) : null}
-          {visibleAlternatives > 0 && alternatives.length ? (
-            <section aria-label="More candidates" className="grid gap-2 rounded-lg border border-border p-3">
-              <div className="grid gap-0.5">
-                <h3 className="text-sm font-semibold text-ink-strong">More candidates</h3>
-                <p className="text-xs text-muted-foreground">
-                  Already ranked from this search. You can still confirm at most {MAX_COMPETITORS}.
-                </p>
-              </div>
-              <ul className="grid gap-2">
-                {alternatives.slice(0, visibleAlternatives).map((candidate) => {
-                  const replacingName = items.length >= MAX_COMPETITORS ? selectedItem?.name : null;
-                  const action = replacingName
-                    ? `Replace ${replacingName} with ${candidate.name}`
-                    : `Add ${candidate.name}`;
-                  return (
-                    <li
-                      key={`${candidate.kb_id ?? candidate.pricing_url}:${candidate.name}`}
-                      className="flex items-center justify-between gap-3 rounded-md bg-muted px-3 py-2"
-                    >
-                      <span className="grid gap-0.5">
-                        <span className="text-sm font-medium text-ink-strong">{candidate.name}</span>
-                        <span className="text-xs text-muted-foreground">{candidate.what_it_does}</span>
-                      </span>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={items.length >= MAX_COMPETITORS && !selectedItem}
-                        onClick={() => selectAlternative(candidate)}
-                      >
-                        {action}
-                      </Button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ) : null}
-
-          <form
-            onSubmit={submit}
-            aria-label={replaced ? `Replace ${replaced.name}` : "Add a competitor"}
-            className={cn(
-              "grid gap-2 rounded-lg border p-3",
-              replaced ? "border-brand bg-brand-soft" : "border-dashed border-line-strong",
-            )}
-          >
-            <p className="text-xs font-medium text-muted-foreground">
-              {replaced ? `Replace ${replaced.name} with` : "Add a competitor"}
+          {/* While a Replace panel is open, it holds the candidates and the form. */}
+          {replacing !== null ? null : full ? (
+            <p className="text-xs text-muted-foreground">
+              {MAX_COMPETITORS} is the most per run. To swap one, use Replace on its row.
             </p>
-            <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto]">
-              <div className="grid gap-1">
-                <label htmlFor="competitor-name" className="sr-only">
-                  Competitor name
-                </label>
-                <Input
-                  id="competitor-name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Competitor name"
-                  className="h-9"
-                />
-              </div>
-              <div className="grid gap-1">
-                <label htmlFor="competitor-pricing" className="sr-only">
-                  Pricing page
-                </label>
-                <Input
-                  id="competitor-pricing"
-                  value={url}
-                  onChange={(e) => setUrl(e.target.value)}
-                  placeholder="https://example.com/pricing"
-                  className="h-9"
-                />
-              </div>
-              {replaced ? (
-                <div className="flex gap-2">
-                  <Button type="submit" className="h-9">
-                    Put {name.trim() || "it"} in place of {replaced.name}
-                  </Button>
-                  <Button type="button" variant="ghost" className="h-9" onClick={() => setReplacing(null)}>
-                    Cancel
-                  </Button>
-                </div>
-              ) : (
-                <Button type="submit" variant="outline" className="h-9" disabled={full}>
-                  <Plus aria-hidden="true" />
-                  Add competitor
-                </Button>
-              )}
-            </div>
-            {full ? (
-              <p className="text-xs text-muted-foreground">{MAX_COMPETITORS} is the most per run.</p>
-            ) : null}
-            {problem ? (
-              <p role="alert" className="text-xs text-destructive">
-                {problem}
-              </p>
-            ) : null}
-          </form>
+          ) : (
+            <>
+              <MoreCandidates {...moreProps} action={() => "Add"} onPick={pick(null)} />
+              <OwnForm replacing={null} onAdd={addOwn(null)} />
+            </>
+          )}
         </div>
       </div>
     </section>

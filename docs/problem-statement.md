@@ -62,7 +62,6 @@ Targets stay open until we have baseline results from manual work and existing A
 | Debate (later version, not measured in the first version) | Planted traps in a decision that the opposing side finds, and labels a side misuses, compared with a single AI critic on the same cases |
 | Time saved | Manual time against agent time, including human review, on the same task |
 | Evaluator agent | On planted traps in the golden set (a quote that does not support its claim), the share it catches, and the number of correct claims it wrongly rejects (decided 2026-11-21) |
-| Knowledge base | Share of 20 randomly picked rows that match their source page, checked once before the contest (decided 2026-11-21) |
 | Direction questions | Number asked per run, and how many of them changed what was searched; a question that changed nothing was not needed (decided 2026-11-21) |
 
 Time saved is estimated from published per-step times (decided 2026-11-15). The method and sources are in `docs/research-summary.md` under "Time saved estimates". A timed run by a team member is the fallback, and can calibrate the estimate later. Review time always counts as agent time. On 2026-11-17 we decided the manual side stays this cited estimate; the agent side is our own measurement. Decided 2026-11-22: a team member also times one manual check of 3 competitors' prices (5 until 2026-11-29, when a run dropped to at most 3), because the judging criterion asks whether the saving is "credible and measured"; the cited estimate stays as support.

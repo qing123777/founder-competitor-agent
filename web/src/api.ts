@@ -49,7 +49,7 @@ export interface Claim {
   source: Source;
 }
 
-/** Knowledge base tag kinds: what a company does, its customer type, its pricing unit. */
+/** Tag kinds: what a company does, its customer type, its pricing unit. */
 export type TagKind = "does" | "customer" | "pricing_unit";
 
 export interface Tag {
@@ -59,10 +59,9 @@ export interface Tag {
 
 /** One competitor the main agent proposed, ranked by the tags it shares with the founder's product. */
 export interface ProposedCompetitor {
-  kb_id: string | null;
   name: string;
-  /** "knowledge base": from the company directory. "web search": found by search, not in the directory. */
-  origin: "knowledge base" | "web search";
+  /** Every candidate is found by web search; its tags are the model's reading, not checked. */
+  origin: "web search";
   website: string;
   pricing_url: string;
   what_it_does: string;
@@ -205,13 +204,13 @@ export async function confirmCompetitors(runId: string, competitors: CompetitorC
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ competitors }),
   });
-  if (!res.ok) throw new Error(`Could not confirm the competitors (${res.status}).`);
+  if (!res.ok) throw await refusal(res, `Could not confirm the competitors (${res.status}).`);
 }
 
 /** Run one real additional search before confirmation, returning the proposal with its new candidates. */
 export async function searchMoreCompetitors(runId: string): Promise<Proposal> {
   const res = await fetch(`/api/runs/${runId}/competitors/search`, { method: "POST" });
-  if (!res.ok) throw new Error(`Could not search for more competitors (${res.status}).`);
+  if (!res.ok) throw await refusal(res, `Could not search for more competitors (${res.status}).`);
   const run: Run = await res.json();
   if (!run.proposal) throw new Error("The additional search returned no competitor proposal.");
   return run.proposal;
@@ -229,7 +228,7 @@ export async function answerQuestion(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ answer, other }),
   });
-  if (!res.ok) throw new Error(`Could not send your answer (${res.status}).`);
+  if (!res.ok) throw await refusal(res, `Could not send your answer (${res.status}).`);
 }
 
 /** The cleaned text of a source's saved page. */
@@ -268,11 +267,27 @@ export async function listRuns(): Promise<RunSummary[]> {
 /** A request the server answered with an error status. */
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  /** The message is the server's own words for the founder (its `detail`), not a status code. */
+  plain: boolean;
+  constructor(message: string, status: number, plain = false) {
     super(message);
     this.status = status;
+    this.plain = plain;
   }
 }
+
+/** A refused request as an ApiError: the server's `detail` when it gave one in words, else `fallback`. */
+async function refusal(res: Response, fallback: string): Promise<ApiError> {
+  const detail = (await res.json().catch(() => null))?.detail;
+  return typeof detail === "string"
+    ? new ApiError(detail, res.status, true)
+    : new ApiError(fallback, res.status);
+}
+
+/** What to show when an action fails: the server's own words when it gave them, else `plain` (the network
+ * dropped, the server crashed, or anything unexpected). */
+export const plainError = (err: unknown, plain: string) =>
+  err instanceof ApiError && err.plain ? err.message : plain;
 
 export async function getRun(id: string): Promise<Run> {
   const res = await fetch(`/api/runs/${id}`);

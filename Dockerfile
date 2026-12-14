@@ -16,8 +16,7 @@ RUN uv run --no-project python scripts/fetch_hermes.py && uv sync --frozen --no-
 COPY src/ ./src/
 RUN uv sync --frozen --no-dev
 COPY --from=web /web/dist ./web/dist
-COPY data/knowledge_base/seed.json ./data/knowledge_base/seed.json
-ENV WEB_DIST=/app/web/dist HERMES_HOME=/app/.hermes-home PORT=8000 KNOWLEDGE_SEED=/app/data/knowledge_base/seed.json
+ENV WEB_DIST=/app/web/dist HERMES_HOME=/app/.hermes-home PORT=8000
 EXPOSE 8000
 # --proxy-headers: behind the host's proxy, the visitor's address (for the run limit per visitor, #16)
 # comes from X-Forwarded-For. A visitor who fakes that header and clears cookies starts a fresh count:
