@@ -11,9 +11,8 @@ const proposal: Proposal = {
   note: null,
   competitors: [
     {
-      kb_id: "tidio",
       name: "Tidio",
-      origin: "knowledge base",
+      origin: "web search",
       website: "https://www.tidio.com/",
       pricing_url: "https://www.tidio.com/pricing/",
       what_it_does: "AI customer service chatbot software",
@@ -24,7 +23,6 @@ const proposal: Proposal = {
       ],
     },
     {
-      kb_id: null,
       name: "Replydesk",
       origin: "web search",
       website: "",
@@ -55,7 +53,7 @@ describe("CompetitorProposal", () => {
     const { onConfirm, region } = setup();
 
     const tidio = within(region).getByRole("listitem", { name: "Tidio" });
-    expect(within(tidio).getByText(/company directory/)).toBeTruthy();
+    expect(within(tidio).getByText(/model's reading, not checked/)).toBeTruthy();
     expect(
       within(tidio).getByText(/what it does: customer support; customer type: small businesses/),
     ).toBeTruthy();
@@ -70,6 +68,17 @@ describe("CompetitorProposal", () => {
       { name: "Tidio", pricing_url: "https://www.tidio.com/pricing/" },
       { name: "Replydesk", pricing_url: "https://replydesk.example/pricing" },
     ]);
+  });
+
+  it("shows a candidate from an old run with another origin without an origin line", () => {
+    const old = {
+      ...proposal.competitors[0],
+      origin: "knowledge base",
+    } as unknown as Proposal["competitors"][0];
+    const { region } = setup({ ...proposal, competitors: [old] });
+    const tidio = within(region).getByRole("listitem", { name: "Tidio" });
+    expect(within(tidio).queryByText(/web search/i)).toBeNull();
+    expect(tidio.textContent).not.toMatch(/undefined|Added by you/);
   });
 
   it("lets the founder remove, add and replace competitors before confirming", () => {
@@ -92,16 +101,12 @@ describe("CompetitorProposal", () => {
   it("reveals all stored alternatives at once and swaps one in without searching again", () => {
     const alternatives = ["Fernly", "Assistly", "Answerly", "Supportly", "Helpdeskly"].map((name) => ({
       ...proposal.competitors[0],
-      kb_id: name.toLowerCase(),
       name,
       pricing_url: `https://${name.toLowerCase()}.example/pricing`,
     }));
     const { onConfirm, region } = setup({
       ...proposal,
-      competitors: [
-        ...proposal.competitors,
-        { ...proposal.competitors[0], kb_id: "helpwave", name: "Helpwave" },
-      ],
+      competitors: [...proposal.competitors, { ...proposal.competitors[0], name: "Helpwave" }],
       alternatives,
     });
 
@@ -128,7 +133,6 @@ describe("CompetitorProposal", () => {
   it("searches for another candidate pool separately from revealing stored candidates", async () => {
     const found = ["New One", "New Two"].map((name) => ({
       ...proposal.competitors[0],
-      kb_id: null,
       name,
       origin: "web search" as const,
       website: `https://${name.toLowerCase().replace(" ", "-")}.example/`,

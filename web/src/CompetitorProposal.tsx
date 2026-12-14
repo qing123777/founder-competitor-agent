@@ -21,11 +21,6 @@ const KIND_HEADINGS: Record<TagKind, string> = {
 };
 const KINDS: TagKind[] = ["does", "customer", "pricing_unit"];
 
-const ORIGIN_TEXT: Record<string, string> = {
-  "knowledge base": "From the company directory",
-  "web search": "Found by web search, not in the company directory",
-};
-
 interface Item extends CompetitorChoice {
   key: number;
   proposed?: ProposedCompetitor;
@@ -33,7 +28,8 @@ interface Item extends CompetitorChoice {
 
 const describeTags = (tags: Tag[]) => tags.map((t) => `${KIND_NAMES[t.kind]}: ${t.value}`).join("; ");
 const shared = (i: Item) => i.proposed?.overlap.length ?? 0;
-const isWeb = (i: Item) => !i.proposed || i.proposed.origin === "web search";
+// Runs saved before the knowledge base was removed can still hold other origins: those get no origin line.
+const fromWeb = (i: Item) => i.proposed?.origin === "web search";
 
 /* ------------------------------------------------------------------ the overlap map */
 
@@ -115,7 +111,6 @@ function OverlapMap({
         </svg>
         {place(items).map(({ item, x, y }) => {
           const sel = selected === item.key;
-          const web = isWeb(item);
           // Names sit outward, except near the left and right edges, where they turn inward to stay on screen.
           const left = Math.abs(x - C) > 110 ? x > C : x < C;
           return (
@@ -123,7 +118,7 @@ function OverlapMap({
               key={item.key}
               type="button"
               aria-pressed={sel}
-              aria-label={`${item.name}, ${shared(item)} of 3 tags shared${web ? ", found by web search only" : ""}`}
+              aria-label={`${item.name}, ${shared(item)} of 3 tags shared${fromWeb(item) ? ", found by web search" : ""}`}
               onClick={() => onSelect(item.key)}
               className={cn(
                 "absolute flex cursor-pointer items-center gap-1.5 rounded-full text-xs",
@@ -140,7 +135,7 @@ function OverlapMap({
                 aria-hidden="true"
                 className={cn(
                   "size-5 shrink-0 rounded-full border-2 transition-colors duration-200",
-                  web && "border-dashed",
+                  "border-dashed",
                   sel ? "border-brand bg-brand" : "border-ink-strong bg-background",
                 )}
               />
@@ -159,12 +154,6 @@ function OverlapMap({
       <figcaption className="grid justify-items-center gap-1 text-center text-xs text-muted-foreground">
         <span>The closer to the centre, the more tags a competitor shares with your product.</span>
         <span className="flex flex-wrap justify-center gap-x-5 gap-y-1">
-          <span className="flex items-center gap-1.5">
-            <svg aria-hidden="true" viewBox="0 0 14 14" className="size-3.5">
-              <circle cx="7" cy="7" r="5.5" className="fill-background stroke-ink-strong" strokeWidth="1.5" />
-            </svg>
-            In the company directory
-          </span>
           <span className="flex items-center gap-1.5">
             <svg aria-hidden="true" viewBox="0 0 14 14" className="size-3.5">
               <circle
@@ -224,10 +213,7 @@ export interface CompetitorProposalProps {
 }
 
 const candidateKey = (candidate: ProposedCompetitor) =>
-  candidate.kb_id ||
-  candidate.website.toLowerCase() ||
-  candidate.pricing_url.toLowerCase() ||
-  candidate.name.toLowerCase();
+  candidate.website.toLowerCase() || candidate.pricing_url.toLowerCase() || candidate.name.toLowerCase();
 
 export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: CompetitorProposalProps) {
   const [items, setItems] = useState<Item[]>(() =>
@@ -354,8 +340,8 @@ export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: Comp
         <div className="grid max-w-[64ch] gap-1">
           <h2 className="text-xl font-semibold tracking-tight text-ink-strong">Who is closest to you</h2>
           <p className="text-[0.8125rem] text-muted-foreground">
-            Picked from the company directory and a web search, by the tags each one shares with your product.
-            No price search starts until you confirm this list.
+            Found by web search, ranked by the tags each one shares with your product. No price search starts
+            until you confirm this list.
           </p>
           {proposal.product_tags.length ? (
             <p className="text-[0.8125rem] text-muted-foreground">
@@ -429,14 +415,18 @@ export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: Comp
                             ? item.proposed.what_it_does
                             : "Added by you. The agent reads its pricing page during the run."}
                         </span>
-                        {item.proposed?.origin === "web search" ? (
+                        {fromWeb(item) ? (
                           <span className="mt-1 inline-flex items-center gap-1 rounded-sm border border-dashed border-line-strong px-1.5 py-px text-[11px] text-muted-foreground">
                             <Globe aria-hidden="true" className="size-3" />
-                            Web search only
+                            Web search, tags unchecked
                           </span>
                         ) : null}
                         <span className="sr-only">
-                          {item.proposed ? ORIGIN_TEXT[item.proposed.origin] : "Added by you"}.
+                          {fromWeb(item)
+                            ? "Found by web search; its tags are the model's reading, not checked."
+                            : item.proposed
+                              ? ""
+                              : "Added by you."}
                           {item.proposed?.overlap.length
                             ? ` Shares ${describeTags(item.proposed.overlap)}.`
                             : ""}
@@ -525,7 +515,7 @@ export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: Comp
                     : `Add ${candidate.name}`;
                   return (
                     <li
-                      key={`${candidate.kb_id ?? candidate.pricing_url}:${candidate.name}`}
+                      key={`${candidate.pricing_url}:${candidate.name}`}
                       className="flex items-center justify-between gap-3 rounded-md bg-muted px-3 py-2"
                     >
                       <span className="grid gap-0.5">

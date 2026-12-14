@@ -21,7 +21,6 @@ from typing import Any, Protocol, cast
 
 from pricing_agent import llm_pace, usage
 from pricing_agent.includes import INCLUSIONS, MAX_FEATURES
-from pricing_agent.knowledge import SEARCH_TOOL_SCHEMA, search_tool
 from pricing_agent.limits import TIME_LIMIT, RunBudget
 from pricing_agent.llm_chain import LLMChain, SwitchSink
 from pricing_agent.proposal import PROPOSE_TOOL_SCHEMA
@@ -33,13 +32,12 @@ log = logging.getLogger(__name__)
 TOOLSET = "pricing"  # the price search: read_page, ask_founder
 CLAIM_TOOLSET = "claims"  # record_claim: all a page reader is given
 EVALUATOR_TOOLSET = "evaluator"  # check_support, relay_question: all an evaluator agent is given
-KNOWLEDGE_TOOLSET = "knowledge"  # search_knowledge_base, for the price search and the proposal
 PROPOSAL_TOOLSET = "proposal"  # search_web, propose_competitors
 # Read-only tools that Hermes may run several at a time when the model calls them in one turn. Hermes runs
 # only the tools in its own `_PARALLEL_SAFE_TOOLS` set in parallel, so `_ensure_hermes` adds these to it.
 # `read_page` is safe because the run saves each page once under a per-address lock (runs.py) and the run
 # budget counts under its own lock.
-PARALLEL_SAFE = frozenset({"search_knowledge_base", "search_web", "read_page"})
+PARALLEL_SAFE = frozenset({"search_web", "read_page"})
 HERMES_MAX_CHILDREN = 100
 
 RECORD_CLAIM_SCHEMA: dict[str, Any] = {
@@ -179,10 +177,7 @@ _NOT_YOURS = (
 SYSTEM_PROMPT = (
     _EXTRACTING
     + "You may open other pages that state the competitor's prices with read_page, which records their "
-    "claims for you: never record them again. The knowledge "
-    "base (search_knowledge_base) holds known companies' pricing and About page addresses, what each does "
-    "and its pricing unit, never prices: read it to find pages worth opening. Several read_page or "
-    "search_knowledge_base calls in one turn run at the same time. "
+    "claims for you: never record them again. Several read_page calls in one turn run at the same time. "
     "Ask the founder a direction question with ask_founder only when the answer changes what you search "
     "for next, such as which of several products they mean; never to ask for a price. " + _NOT_YOURS
 )
@@ -192,14 +187,11 @@ READER_PROMPT = _EXTRACTING + _NOT_YOURS
 
 PROPOSAL_TASK = "Propose competitors for this product."
 PROPOSAL_PROMPT = (
-    "Before any price search, you propose the founder's closest competitors. First read the knowledge base "
-    "of AI agent companies with search_knowledge_base, then use search_web to find competitors it lacks. "
-    "Several calls in one turn run at the same time. Then call propose_competitors once: the product's tags "
-    "(what it does, customer type, pricing unit), reusing the knowledge base's own words whenever one "
-    "describes the product, otherwise your own plain words (never force a product into a near value), "
-    "and up to 10 candidates that do what the product does: a knowledge base company by its id, a company "
-    "found by web search with its site. When the knowledge base has no company like the product, search "
-    "the web for them. "
+    "Before any price search, you propose the founder's closest competitors. Use search_web to find them; "
+    "several calls in one turn run at the same time. Then call propose_competitors once: the product's tags "
+    "(what it does, customer type, pricing unit) in short plain words, and up to 10 candidates that do what "
+    "the product does, each found by web search, with its site and its tags. Tag the candidates with the "
+    'same words as the product wherever they fit: a company matches only on the same "does" value. '
     "Never invent a company. Never suggest a price for the founder's product. Code ranks the candidates by "
     "shared tags, and the founder confirms or edits the list. "
     "Set ai_agent false only when the product is clearly not an AI agent product (no AI model does work "
@@ -553,22 +545,9 @@ def _read_with_a_reader(
     }
 
 
-def _search_knowledge_base(args: dict[str, Any], session_id: str | None = None, **kwargs: Any) -> str:
-    """The knowledge base search, counted as one tool call of the main agent's run. An evaluator agent's
-    session is not tied to a run Hermes lets us look up, so its calls are refused without being counted
-    (bounded by Hermes' own per-agent budget); its task never needs the knowledge base."""
-    with _lock:
-        owner = _runs.get(session_id or "") or _proposals.get(session_id or "")
-    if owner is None:
-        return json.dumps({"error": "Only the main agent of a run searches the knowledge base."})
-    if reason := owner.budget.use_tool_call():
-        return _refused(reason)
-    return search_tool(args, **kwargs)
-
-
 def _search_web(args: dict[str, Any], session_id: str | None = None, **_: Any) -> str:
     """Web search while proposing competitors, one tool call each. Hits only point to companies: the sites
-    they return are the only ones a candidate not in the knowledge base may come from."""
+    they return are the only ones a candidate may come from."""
     with _lock:
         proposal = _proposals.get(session_id or "")
     if proposal is None:
@@ -645,8 +624,6 @@ def _ensure_hermes(hermes_home: str) -> None:
     register("ask_founder", TOOLSET, ASK_FOUNDER_SCHEMA, _ask_founder)
     register("relay_question", EVALUATOR_TOOLSET, RELAY_QUESTION_SCHEMA, _relay_question)
     register("check_support", EVALUATOR_TOOLSET, CHECK_SUPPORT_SCHEMA, _check_support)
-    # Read only: the knowledge base's own connection refuses writes.
-    register("search_knowledge_base", KNOWLEDGE_TOOLSET, SEARCH_TOOL_SCHEMA, _search_knowledge_base)
     register("search_web", PROPOSAL_TOOLSET, SEARCH_WEB_SCHEMA, _search_web)
     register("propose_competitors", PROPOSAL_TOOLSET, PROPOSE_TOOL_SCHEMA, _propose_competitors)
     _registered = True
@@ -803,7 +780,7 @@ def find_and_check_claims(
     _ensure_hermes(hermes_home)
     session = f"run-{run_id}" if part == 0 else f"run-{run_id}-{part}"
     chain = LLMChain(llm, fallbacks, on_switch)
-    toolsets = [TOOLSET, CLAIM_TOOLSET, KNOWLEDGE_TOOLSET]
+    toolsets = [TOOLSET, CLAIM_TOOLSET]
     agent = _main_agent(llm, chain, session, SYSTEM_PROMPT, toolsets, 20, on_tool)
 
     def new_reader(reader_session: str) -> Any:
@@ -837,7 +814,6 @@ def find_competitors(
     *,
     run_id: str,
     product_description: str,
-    tag_values: Sequence[tuple[str, str]],
     llm: LLMConfig,
     hermes_home: str,
     search: WebSearch,
@@ -849,25 +825,15 @@ def find_competitors(
     task: str = PROPOSAL_TASK,
     session_kind: str = "proposal",
 ) -> str | None:
-    """Run the main agent on the founder's description, before any price search. It reads the knowledge
-    base, searches the web through `search`, and hands its candidates to `propose` once. `tag_values` are
-    the knowledge base's tags, so the product's tags can match them. Each tool call's start and end go to
+    """Run the main agent on the founder's description, before any price search. It searches the
+    web through `search` and hands its candidates to `propose` once. Each tool call's start and end go to
     `on_tool`, for the founder's live progress. Returns None, or why every LLM provider failed (for the
     server log)."""
     _ensure_hermes(hermes_home)
     session = f"{session_kind}-{run_id}"
     chain = LLMChain(llm, fallbacks, on_switch)
-    agent = _main_agent(
-        llm, chain, session, PROPOSAL_PROMPT, [PROPOSAL_TOOLSET, KNOWLEDGE_TOOLSET], 12, on_tool
-    )
-    kinds = dict.fromkeys(k for k, _ in tag_values)
-    vocabulary = "\n".join(f"- {kind}: " + ", ".join(v for k, v in tag_values if k == kind) for kind in kinds)
-    message = (
-        f"{task}\n\nThe founder's description of their product and customers:\n"
-        f"{product_description}\n\nTag values in the knowledge base (reuse one, word for word, whenever it "
-        f'describes the product: a company matches only on the same "does" value):\n'
-        f"{vocabulary or '- none yet'}"
-    )
+    agent = _main_agent(llm, chain, session, PROPOSAL_PROMPT, [PROPOSAL_TOOLSET], 12, on_tool)
+    message = f"{task}\n\nThe founder's description of their product and customers:\n{product_description}"
     with _lock:
         _proposals[session] = _Proposal(budget, search, propose)
     try:

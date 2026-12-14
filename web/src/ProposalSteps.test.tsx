@@ -17,7 +17,7 @@ const step = (call: number, kind: AgentStepEvent["step"], caption: string, at: s
   at,
 });
 
-const KB = "Searching the company directory: support agent";
+const KB = "Searching the web: AI support agents";
 const WEB = "Searching the web: AI support agent pricing";
 const steps = (): AgentStepEvent[] => [
   step(1, "tool_start", KB, "2026-12-04T10:00:03Z"),

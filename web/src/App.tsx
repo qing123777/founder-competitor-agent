@@ -13,7 +13,6 @@ import {
 } from "./api";
 import { CompetitorProposal } from "./CompetitorProposal";
 import { DirectionQuestion } from "./DirectionQuestion";
-import { Directory } from "./Directory";
 import { EvidenceSection } from "./EvidenceMatrix";
 import { ProposalSteps } from "./ProposalSteps";
 import { searchStartedAt } from "./pipeline";
@@ -25,7 +24,6 @@ import { hasUsage, RunUsage } from "./RunUsage";
 import { useRun } from "./useRun";
 import { useRunProgress } from "./useRunProgress";
 
-const DIRECTORY = "#/directory";
 const PREVIEW = "#/design-preview";
 const RUN_PREFIX = "#/runs/";
 
@@ -41,7 +39,7 @@ function useHash(): string {
 
 export function App() {
   const hash = useHash();
-  const page = hash === DIRECTORY ? "directory" : hash.startsWith(PREVIEW) ? "preview" : "run";
+  const page = hash.startsWith(PREVIEW) ? "preview" : "run";
   // The run is in the address, so a reload during a run shows it again.
   const runId = hash.startsWith(RUN_PREFIX) ? hash.slice(RUN_PREFIX.length) : null;
   const openRun = (id: string) => {
@@ -52,14 +50,9 @@ export function App() {
       nav={[
         // "New run" is the current page only on the start page, not while a past run is open.
         { href: "#/", label: "New run", current: page === "run" && runId === null },
-        { href: DIRECTORY, label: "Company directory", current: page === "directory" },
       ]}
     >
-      {page === "directory" ? (
-        <PageWidth>
-          <Directory />
-        </PageWidth>
-      ) : page === "preview" ? (
+      {page === "preview" ? (
         <PageWidth>
           <DesignPreview hash={hash} />
         </PageWidth>

@@ -49,7 +49,7 @@ export interface Claim {
   source: Source;
 }
 
-/** Knowledge base tag kinds: what a company does, its customer type, its pricing unit. */
+/** Tag kinds: what a company does, its customer type, its pricing unit. */
 export type TagKind = "does" | "customer" | "pricing_unit";
 
 export interface Tag {
@@ -59,10 +59,9 @@ export interface Tag {
 
 /** One competitor the main agent proposed, ranked by the tags it shares with the founder's product. */
 export interface ProposedCompetitor {
-  kb_id: string | null;
   name: string;
-  /** "knowledge base": from the company directory. "web search": found by search, not in the directory. */
-  origin: "knowledge base" | "web search";
+  /** Every candidate is found by web search; its tags are the model's reading, not checked. */
+  origin: "web search";
   website: string;
   pricing_url: string;
   what_it_does: string;

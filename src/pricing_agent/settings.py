@@ -35,8 +35,6 @@ class Settings:
     runs_per_visitor_per_day: int | None = None
     # Secret for the HMAC that stores a visitor's address (VISITOR_HASH_SECRET). None: a random one per start.
     visitor_hash_secret: str | None = field(default=None, repr=False)
-    # Seed file that rebuilds the knowledge base at every start. None leaves it empty.
-    knowledge_seed: Path | None = None
     # Provider chains (see provider_config.py). Keys come only from the server's environment.
     llm_name: str = "LLM"
     llm_fallbacks: tuple[LLMConfig, ...] = ()
@@ -72,7 +70,6 @@ class Settings:
 
         fixtures = os.environ.get("FETCH_FIXTURE_DIR")
         dist = os.environ.get("WEB_DIST", "web/dist")
-        seed = Path(os.environ.get("KNOWLEDGE_SEED", "data/knowledge_base/seed.json"))
         first, *fallbacks = llm_chain_from_env(os.environ)
         wayback = os.environ.get("WAYBACK_URL") or WAYBACK_ENDPOINT
         rates = os.environ.get("RATES_URL") or FRANKFURTER_ENDPOINT
@@ -103,7 +100,6 @@ class Settings:
             runs_per_visitor_per_day=int(limit)
             if (limit := os.environ.get("RUNS_PER_VISITOR_PER_DAY"))
             else None,
-            knowledge_seed=seed if seed.is_file() else None,
             max_competitor_workers=max(1, int(os.environ.get("MAX_COMPETITOR_WORKERS") or 3)),
             llm_pace=pace,
         )

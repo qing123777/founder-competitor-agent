@@ -155,11 +155,6 @@ def _plain(text: str) -> str:
 def tool_caption(name: str, args: dict[str, Any]) -> str:
     """What a tool call does in plain words, from a fixed table (no model call): never a tool name or JSON."""
     match name:
-        case "search_knowledge_base":
-            tags = args.get("tags")
-            tags = tags if isinstance(tags, list) else []
-            words = _plain(args.get("query") or ", ".join(str(t).split(":")[-1] for t in tags))
-            return f"Searching the company directory: {words}" if words else "Searching the company directory"
         case "search_web":
             words = _plain(args.get("query") or "")
             return f"Searching the web: {words}" if words else "Searching the web"
