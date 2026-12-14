@@ -13,11 +13,15 @@ export function shown(value: string): string {
 }
 
 /** A figure with its currency: a code goes after it ("0.22 MYR"), a symbol from the page before it
- * ("$0.05"). The value is what code worked out; it is only rounded for display here. */
-const money = (currency: string | null, value: string) =>
-  currency && /^[A-Z]{3}$/.test(currency)
-    ? `${shown(value)} ${currency}`
-    : `${currency ?? ""}${shown(value)}`;
+ * ("$0.05"). The value is what code worked out; it is only rounded for display here, marked "≈". */
+const money = (currency: string | null, value: string) => {
+  const text = shown(value);
+  // A rounded figure starts with "≈", so it is not read as the exact price on the page.
+  const about = Number(text) !== Number(value) ? "≈ " : "";
+  return currency && /^[A-Z]{3}$/.test(currency)
+    ? `${about}${text} ${currency}`
+    : `${about}${currency ?? ""}${text}`;
+};
 const priceText = (p: UnitPrice, value: string) => money(p.currency, value);
 
 const amount = (p: UnitPrice) =>

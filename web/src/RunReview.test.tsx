@@ -328,7 +328,7 @@ describe("unit prices on the review", () => {
 
     const table = await screen.findByRole("region", { name: "Unit prices" });
     expect(within(table).getByText("Per conversation")).toBeTruthy();
-    expect(within(table).getByText("$0.05")).toBeTruthy();
+    expect(within(table).getByText("≈ $0.05")).toBeTruthy();
     expect(within(table).getByText(/÷ 1000 conversation/)).toBeTruthy();
     expect(within(table).getAllByText("[2]").length).toBeGreaterThan(0);
     expect(within(table).getByText("$0.04 to $0.06")).toBeTruthy();
@@ -604,11 +604,11 @@ describe("unit prices in another currency", () => {
     render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
 
     const table = await screen.findByRole("region", { name: "Unit prices" });
-    expect(within(table).getByText("$0.05")).toBeTruthy();
+    expect(within(table).getByText("≈ $0.05")).toBeTruthy();
     expect(within(table).getByText("Prices as shown on the pages.")).toBeTruthy();
     fireEvent.change(within(table).getByLabelText("Show prices in"), { target: { value: "MYR" } });
 
-    expect(await within(table).findByText("0.22 MYR")).toBeTruthy();
+    expect(await within(table).findByText("≈ 0.22 MYR")).toBeTruthy();
     expect(api.getReview).toHaveBeenLastCalledWith("r1", "MYR");
     // The rate line under the dropdown, with the day and the rate as data.
     const rateLine = within(table).getByText(
@@ -656,7 +656,7 @@ describe("unit prices in another currency", () => {
     const warning = within(table).getByRole("alert");
     expect(warning.textContent).toMatch(/Exchange rates could not be fetched/);
     expect(warning.className).toContain("text-destructive");
-    expect(within(table).getByText("$0.05")).toBeTruthy();
+    expect(within(table).getByText("≈ $0.05")).toBeTruthy();
   });
 });
 
