@@ -197,8 +197,9 @@ runs", "New run") that the browser remembers (owner's decision 2026-12-06). Belo
 ## Do not
 
 - A second accent colour, gradients, glass, or colour used as decoration. One exception: the three running-light
-  effects (orbit, sweep, shimmer). They show state only, on the current item only, and are off under reduced
-  motion.
+  effects (orbit, sweep, shimmer). They show state only, on the live items only (several competitors can be
+  live at once), and are off under reduced motion. The Scout logo (`web/public/scout-logo.svg`, an owl with a
+  magnifying glass) keeps its own brown and cream; those colours stay in the logo and never style the UI.
 - A price suggestion, score or recommendation anywhere.
 - A label shown by colour alone.
 - Large solid cobalt panels used as decoration.
