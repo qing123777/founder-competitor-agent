@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
-/** The product name is not decided yet. Change it here and in index.html's <title>. */
-export const PRODUCT_NAME = "[Name]";
+/** The product name (decided 2026-12-15). Also in index.html's <title>; the logo is public/scout-logo.svg. */
+export const PRODUCT_NAME = "Scout";
 
 interface NavItem {
   href: string;
@@ -21,9 +21,7 @@ export function Shell({ nav, children }: { nav: NavItem[]; children: ReactNode }
             href="#/"
             className="flex items-center gap-2.5 text-lg font-semibold tracking-tight text-ink-strong no-underline"
           >
-            <span aria-hidden="true" className="grid size-7 place-items-center rounded-sm bg-brand">
-              <span className="size-2.5 rounded-full bg-background" />
-            </span>
+            <img src="/scout-logo.svg" alt="" aria-hidden="true" className="size-8" />
             {PRODUCT_NAME}
           </a>
           <nav aria-label="Pages" className="flex items-center gap-1">

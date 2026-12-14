@@ -273,7 +273,20 @@ function MiniTable({
 
 /* ------------------------------------------------------------------ the stage */
 
+/** The live cards' frame and line animations, put on one beat: each starts when its card goes live, so
+ * without this, competitors searched at once pulse out of step. */
+const IN_STEP = new Set(["run-orbit", "run-sweep"]);
+function useOneBeat() {
+  useEffect(() => {
+    if (typeof document.getAnimations !== "function") return;
+    for (const a of document.getAnimations()) {
+      if (a instanceof CSSAnimation && IN_STEP.has(a.animationName) && a.startTime !== 0) a.startTime = 0;
+    }
+  });
+}
+
 function StepCards({ competitors }: { competitors: CompetitorStep[] }) {
+  useOneBeat();
   return (
     <ol
       aria-label="Competitors"

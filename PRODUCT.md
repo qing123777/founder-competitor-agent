@@ -43,7 +43,7 @@ hackathon demo video must show the competitor-confirmation checkpoint.
 - The five labels each need a distinct, accessible treatment, not colour alone.
 - Runtime AI is open-weight or free tier only (hackathon rule).
 - Frontend: React 18, Vite, Tailwind CSS 4, shadcn/ui components (owner's decision, 2026-11-23).
-- Undecided: the product name. The UI shows a `[Name]` placeholder (`web/src/components/Shell.tsx`).
+- Name: Scout (decided 2026-12-15). Logo: an owl looking through a magnifying glass, `web/public/scout-logo.svg`, chosen by the owner; its brown and cream are the logo's own colours, not UI accents.
 
 ## Brand Commitments
 

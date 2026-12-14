@@ -15,8 +15,8 @@ they show:
 Re-render both after all feature branches land:
 
 ```sh
-npx --yes @mermaid-js/mermaid-cli -i docs/architecture.mmd -o docs/architecture.svg \
-  --backgroundColor transparent
+npx --yes @mermaid-js/mermaid-cli@11.4.2 -i docs/architecture.mmd -o docs/architecture.svg \
+  --backgroundColor white  # 11.4.2 has the ELK layout this diagram uses
 npx --yes @mermaid-js/mermaid-cli -i docs/submission-architecture.mmd \
   -o docs/submission-architecture.svg --backgroundColor transparent
 npx --yes @mermaid-js/mermaid-cli -i docs/submission-architecture.mmd \

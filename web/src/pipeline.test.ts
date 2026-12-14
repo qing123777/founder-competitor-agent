@@ -69,6 +69,17 @@ describe("pipeline", () => {
     expect(p.competitors[0].phase).toBe("reading");
   });
 
+  it("marks every competitor searched at once as live, not only the newest one", () => {
+    const steps = [
+      step("Tidio", 1, "tool_start", "Reading tidio.com/pricing", 5),
+      step("Hay", 2, "tool_start", "Reading hay.chat/pricing", 6),
+    ];
+    expect(run(steps).competitors.map((c) => [c.name, c.current])).toEqual([
+      ["Tidio", true],
+      ["Hay", true],
+    ]);
+  });
+
   it("moves a fact from the tray to the line, the desk and the table, and counts it", () => {
     const steps = [step("Tidio", 1, "tool_start", "Reading tidio.com/pricing")];
     const claims = [claim("c1", "Tidio", "$29 / month")];
