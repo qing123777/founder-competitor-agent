@@ -2,7 +2,8 @@
 
 `real_case_manifest.jsonl` is a 25-case, in-domain queue for running the deployed app. It is deliberately not
 the executable golden set: every case is `unconfirmed`, all expected outputs are blank, and the pricing URLs
-and units are routing hints copied from `data/knowledge_base/seed.json`, not ground truth.
+and units are routing hints copied from the knowledge base seed (removed 2026-12-14, ADR 0007), not ground
+truth.
 
 The cases cover customer support, voice agents, app and agent builders, email and meeting assistants, AI
 employees, and contact centres. Their review focuses span public and undisclosed prices, credits, seats,

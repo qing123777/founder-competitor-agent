@@ -33,7 +33,7 @@ checks each claim before it is labelled. The agent never recommends a price (ADR
 
 One run, in order: describe the product → review and confirm the competitors (#11, the human checkpoint) →
 watch the main agent and the evaluator agent work (#13) → read the evidence matrix with its citation side
-panel (#3) → answer review cards and ask follow-ups. The company directory (#10) is a separate page. The
+panel (#3) → answer review cards and ask follow-ups. The
 hackathon demo video must show the competitor-confirmation checkpoint.
 
 ## Capabilities and Constraints
@@ -53,8 +53,8 @@ accent (action, selection and the current step), over teal and indigo options.
 
 ## Evidence on Hand
 
-No customers, testimonials or benchmarks yet. Competitor names in mocks come from
-`data/knowledge_base/seed.json`; prices and quotes in the design preview are invented stub data and say so.
+No customers, testimonials or benchmarks yet. Competitor names in mocks stand for web-search finds; prices
+and quotes in the design preview are invented stub data and say so.
 
 ## Product Principles
 

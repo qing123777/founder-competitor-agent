@@ -36,7 +36,6 @@ publication.
 - [ ] Time a manual three-competitor check and the equivalent agent-plus-review workflow.
 - [ ] Fill the Time-Saved Report without counting only model execution time.
 - [ ] Complete the low-bandwidth evaluation pilot and identify it as a pilot, not the 25-case result.
-- [ ] Record the knowledge-base human verdicts; automation suggestions do not count as approval.
 - [ ] Record and upload the three-minute demo showing the initial human checkpoint.
 - [ ] Replace every remaining `[TEAM INPUT]` and verify all public links while logged out.
 - [ ] Submit before **2026-12-18 17:00 Europe/Paris**; use the earlier detailed deadline rather than the

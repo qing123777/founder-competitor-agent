@@ -8,13 +8,8 @@ turning automated suggestions into human approval.
 
 ## What counts as enough
 
-Do these two review blocks first:
-
-1. The six-case pricing coverage pilot in `evaluation/drafts/review_packet.md`.
-2. The seven `exception` rows in `docs/submission/knowledge-base-audit.md`.
-
-Then review the 13 knowledge-base `fast_track` rows. Stop there unless the six pricing cases expose a missing
-scenario, a repeated failure, or a disagreement that needs another case. Do not describe the six-case pilot
+Do the six-case pricing coverage pilot in `evaluation/drafts/review_packet.md` first. Stop there unless
+those cases expose a missing scenario, a repeated failure, or a disagreement that needs another case. Do not describe the six-case pilot
 as a 25-case evaluation.
 
 ## Safe defaults
@@ -29,18 +24,17 @@ as a 25-case evaluation.
 - Annual-only and monthly prices are different unless the page explicitly supplies a monthly equivalent.
 - A pricing case passes only when every material citation opens, supports the displayed claim, and any unit
   calculation can be reproduced from cited numbers.
-- Notes are optional for a clean pass or an accepted fast-track row. Add notes for a failure, correction,
+- Notes are optional for a clean pass. Add notes for a failure, correction,
   inaccessible source, ambiguity, or disagreement.
-- Never approve a row merely because the automated suggestion says `likely_matches`.
 
 ## Suggested three-person split
 
 This is a workload suggestion, not a requirement. Each person records their GitHub name and review date.
 
-- Reviewer A: Parloa and Rasa pricing cases, plus knowledge-base exceptions 1–3.
-- Reviewer B: Zendesk and Callin.io pricing cases, plus knowledge-base exceptions 4–5.
-- Reviewer C: Chatfuel and Tidio pricing cases, plus knowledge-base exceptions 6–7.
-- Coordinator: merge the answers, resolve disagreements, then divide the 13 fast-track rows roughly evenly.
+- Reviewer A: Parloa and Rasa pricing cases.
+- Reviewer B: Zendesk and Callin.io pricing cases.
+- Reviewer C: Chatfuel and Tidio pricing cases.
+- Coordinator: merge the answers and resolve disagreements.
 
 Actual teammates may use their normal browsers and daily demo allowance. Do not reset identities, rotate
 networks, or otherwise bypass the public-demo limit. If quota is unavailable, stop and continue after the
@@ -80,31 +74,13 @@ For each assigned case:
 
 These cues identify likely failure modes; they are not expected verdicts.
 
-## Knowledge-base procedure
-
-Review the worksheet in its existing order: seven exceptions, then 13 fast-track rows.
-
-For every row:
-
-1. Open the `Source` URL.
-2. Compare the stored value with the quoted passage or, for URL fields, the actual destination.
-3. Pick exactly one verdict:
-   - **matches source**: the source directly supports the stored value;
-   - **does not match**: the source contradicts it or supports a materially different value;
-   - **cannot verify**: the page is inaccessible, changed, or semantically ambiguous.
-4. Record reviewer and date. Add a note only for a mismatch, ambiguity, correction, or inaccessible page.
-
-For a `fast_track` row, **matches source** is the suggested route only when the page opens and either the
-normalized value appears in the quote or the URL relationship is directly visible. Otherwise override it.
-For an `exception` row, there is deliberately no suggested human verdict.
-
 ## Disagreements and quality control
 
 - If two reviewers disagree, keep the result **cannot verify** until they inspect the same saved/live evidence
   together. Do not resolve evidence disagreements by majority vote.
 - A second reviewer is most valuable for failures, corrections, and ambiguous cases. Clean passes do not need
   routine duplicate review for this hackathon; disclose that limitation.
-- The coordinator checks that every completed row has exactly one verdict, reviewer, and date, and that blank
+- The coordinator checks that every completed case has exactly one verdict, reviewer, and date, and that blank
   verdicts remain blank rather than silently becoming approval.
 - Do not edit source quotes to make them fit a claim. Correct the expected claim or mark the case failed.
 
@@ -120,10 +96,6 @@ Pricing case: <case id>
 Run ID: <run id>
 Verdict: pass | fail | cannot verify
 Notes: <blank on clean pass>
-
-KB audit ID: <audit id>
-Verdict: matches source | does not match | cannot verify
-Notes: <blank when accepting a clear fast-track suggestion>
 ```
 
 ## Where results go
@@ -131,12 +103,5 @@ Notes: <blank when accepting a clear fast-track suggestion>
 - Pricing verdicts: `evaluation/drafts/review_packet.md` during the pilot. Only fully reviewed claim-level
   answers should later be promoted from `evaluation/drafts/real_case_manifest.jsonl` into the executable
   golden set.
-- Knowledge-base verdicts: `evaluation/knowledge_base/audit-20.json`; keep
-  `docs/submission/knowledge-base-audit.md` synchronized with it.
-- Validate the deterministic knowledge-base sample after edits with:
-
-  ```sh
-  PYTHONPATH=src python scripts/prepare_knowledge_audit.py --check
-  ```
 
 The automation may validate structure and reproducibility. It must not supply or infer the human verdicts.

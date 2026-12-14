@@ -19,7 +19,6 @@ flowchart TB
 
         subgraph propose["Step 1: propose competitors"]
             main_p["Main agent (Hermes)"]
-            t_kb["search_knowledge_base"]
             t_sw["search_web"]
             t_pc["propose_competitors<br/>(proposal.py ranks up to 8;<br/>first 3 shown, remainder stored)"]
             t_expand["search expansion<br/>(new web search + model pass;<br/>deduplicate, rank up to 10 new)"]
@@ -61,7 +60,6 @@ flowchart TB
         scrape["Pages: direct fetch → Scrapfly<br/>→ Wayback Machine"]
         nli["NLI service (own small service,<br/>nli-deberta-v3-small)"]
         fx["Frankfurter<br/>exchange rates"]
-        kb[("Knowledge base<br/>seed.json")]
     end
 
     %% founder and UI
@@ -74,7 +72,6 @@ flowchart TB
 
     %% phase 1
     runsvc -->|start| main_p
-    main_p --> t_kb --> kb
     main_p --> t_sw --> search
     main_p --> t_pc
     t_pc -->|first 3 + alternatives| ui_confirm

@@ -30,7 +30,7 @@ the repository for technical reviewers.
 ## Plain-language walkthrough
 
 1. The founder describes an AI-agent product.
-2. The main agent proposes competitors from the directory and web search.
+2. The main agent proposes competitors found by web search.
 3. The founder confirms the market at the human checkpoint.
 4. The main agent reads public pages and records claims from saved copies.
 5. Parallel evaluator agents check whether the quoted evidence supports each claim; deterministic code handles

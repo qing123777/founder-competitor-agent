@@ -92,18 +92,17 @@ will be scored until a teammate confirms the saved evidence. See
 - Time saved: `[TEAM INPUT: measured manual time, agent time including review, and calculated saving]`
 - Product-specific golden set: `[TEAM INPUT: confirmed case count and scored results]`
 - Established benchmark: `[TEAM INPUT: AVeriTeC split/configuration and results]`
-- Knowledge-base audit: `[TEAM INPUT: checked rows and result]`
 
 Until those measurements are filled, this section makes no performance claim.
 
 ## Responsible AI and human judgment
 
-The agent uses public company material and an attributed public company directory. It is designed to say
+The agent uses public company material found by web search. It is designed to say
 unknown when evidence is missing, and it keeps archived or third-party figures visibly separate from verified
 current prices. The human confirms competitors, may resolve conflicts, and makes the final pricing decision.
 
-Known limitations include English-first prompts, a directory concentrated on publicly visible AI-agent
-companies, inaccessible or image-heavy pages, stale archives, provider outages, and imperfect source-support
+Known limitations include English-first prompts, competitor tags that are the model's unchecked reading of
+search results, inaccessible or image-heavy pages, stale archives, provider outages, and imperfect source-support
 classification. See [`docs/submission/responsible-ai.md`](responsible-ai.md) for the complete disclosure.
 
 ## Try it

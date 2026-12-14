@@ -9,12 +9,12 @@ import time
 from collections.abc import Iterator
 from dataclasses import replace
 from datetime import datetime
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from pricing_agent.app import create_app
+from pricing_agent.db import Database
 from pricing_agent.limits import RunLimits
 from pricing_agent.proposal import rank
 from pricing_agent.settings import Settings
@@ -27,46 +27,39 @@ from tests.conftest import (
     FakeWeb,
     Pages,
     confirm,
-    kb_company,
     main_and_evaluator,
     propose,
     record_claim_then_stop,
+    search_hits,
     tool_call,
     tool_turns,
     wait_for,
+    web_company,
+    web_proposal,
     with_fake_tavily,
-    write_seed,
 )
 
 SUPPORT_SMB_CONVERSATION = ["does:customer support", "customer:small businesses", "pricing_unit:conversation"]
 
-KB = [
-    kb_company("tidio", "Tidio", SUPPORT_SMB_CONVERSATION, what="AI customer service chatbot"),
-    kb_company("deskly", "Deskly", SUPPORT_SMB_CONVERSATION),
-    kb_company(
-        "fernly", "Fernly", ["does:customer support", "customer:small businesses", "pricing_unit:seat"]
-    ),
-    kb_company("helpwave", "Helpwave", ["does:customer support", "customer:enterprise", "pricing_unit:seat"]),
-    kb_company(
-        "tallowbot", "Tallowbot", ["does:voice agent", "customer:small businesses", "pricing_unit:minute"]
-    ),
-    kb_company("chatty", "Chatty", ["does:customer support", "customer:agencies", "pricing_unit:credit"]),
-    kb_company("ringo", "Ringo", ["does:voice agent", "customer:agencies", "pricing_unit:conversation"]),
-    kb_company("quillnote", "Quillnote", ["does:meeting notes", "customer:teams", "pricing_unit:seat"]),
-]
+TIDIO = web_company("Tidio", SUPPORT_SMB_CONVERSATION, what="AI customer service chatbot")
+DESKLY = web_company("Deskly", SUPPORT_SMB_CONVERSATION)
+FERNLY = web_company("Fernly", ["does:customer support", "customer:small businesses", "pricing_unit:seat"])
+HELPWAVE = web_company("Helpwave", ["does:customer support", "customer:enterprise", "pricing_unit:seat"])
+CHATTY = web_company("Chatty", ["does:customer support", "customer:agencies", "pricing_unit:credit"])
+RINGO = web_company("Ringo", ["does:voice agent", "customer:agencies", "pricing_unit:conversation"])
+QUILLNOTE = web_company("Quillnote", ["does:meeting notes", "customer:teams", "pricing_unit:seat"])
+FOUND = [TIDIO, DESKLY, FERNLY, HELPWAVE, CHATTY, RINGO, QUILLNOTE]
 
 
 @pytest.fixture
-def seeded(settings: Settings, tmp_path: Path) -> Settings:
-    return replace(settings, knowledge_seed=write_seed(tmp_path, KB))
+def searching(settings: Settings, fake_web: FakeWeb) -> Settings:
+    """Web search returns the site of every company in `FOUND`."""
+    return with_fake_tavily(settings, fake_web, search_hits(FOUND))
 
 
 def _proposal_model(competitors: list[dict], product_tags: list[str] = SUPPORT_SMB_CONVERSATION):
-    """The main agent reads the knowledge base, then proposes."""
-    return tool_turns(
-        [("search_knowledge_base", {"query": "support"})],
-        [("propose_competitors", {"product_tags": product_tags, "competitors": competitors})],
-    )
+    """The main agent searches the web, then proposes."""
+    return web_proposal(product_tags, competitors)
 
 
 def _tags(items: list[dict]) -> list[str]:
@@ -74,12 +67,13 @@ def _tags(items: list[dict]) -> list[str]:
 
 
 def test_a_description_yields_three_initial_proposals_and_keeps_more_ranked_candidates_to_expand(
-    seeded: Settings, fake_llm: FakeLLM
+    searching: Settings, fake_llm: FakeLLM
 ) -> None:
-    # The model names four companies; code ranks every matching knowledge base company. The three best are
-    # shown first, while the remaining ranked candidates are kept for a no-search "show more" action.
-    fake_llm.script = _proposal_model([{"kb_id": i} for i in ("deskly", "tidio", "fernly", "ringo")])
-    with TestClient(create_app(seeded)) as client:
+    # The model names six companies web search found; code keeps the five that do customer support and
+    # ranks them by shared tags. The three best are shown first, while the remaining ranked candidates are
+    # kept for a no-search "show more" action.
+    fake_llm.script = _proposal_model([DESKLY, TIDIO, FERNLY, RINGO, CHATTY, HELPWAVE])
+    with TestClient(create_app(searching)) as client:
         run = propose(client, "An AI support agent for small SaaS businesses, priced per conversation")
 
     assert run["status"] == "awaiting_confirmation", run
@@ -89,20 +83,20 @@ def test_a_description_yields_three_initial_proposals_and_keeps_more_ranked_cand
     assert names == ["Deskly", "Tidio", "Fernly"]
     assert [c["name"] for c in proposal["alternatives"]] == ["Chatty", "Helpwave"]
     tidio = proposal["competitors"][1]
-    assert tidio["origin"] == "knowledge base"
+    assert tidio["origin"] == "web search"
     assert tidio["pricing_url"] == "https://tidio.example/pricing"
     assert tidio["what_it_does"] == "AI customer service chatbot"
     assert _tags(tidio["overlap"]) == SUPPORT_SMB_CONVERSATION
     fernly = proposal["competitors"][2]
     assert _tags(fernly["overlap"]) == ["does:customer support", "customer:small businesses"]
-    assert proposal["note"] is None, "directory companies match, so nothing to warn about"
+    assert proposal["note"] is None, "companies like the product were found, so nothing to warn about"
     assert run["claims"] == []
     [question] = run["direction_questions"]
     assert question["options"] == ["Deskly", "Tidio", "Fernly"]
 
 
 def test_search_expansion_finds_up_to_ten_new_candidates_and_cannot_repeat(
-    seeded: Settings, fake_llm: FakeLLM, fake_web: FakeWeb
+    searching: Settings, fake_llm: FakeLLM, fake_web: FakeWeb
 ) -> None:
     hits = [
         {
@@ -112,8 +106,9 @@ def test_search_expansion_finds_up_to_ten_new_candidates_and_cannot_repeat(
         }
         for i in range(1, 10)
     ]
-    settings = with_fake_tavily(seeded, fake_web, hits)
-    initial = _proposal_model([{"kb_id": "tidio"}])
+    first_three = [TIDIO, DESKLY, FERNLY]  # shown first, so the new candidates all go to the alternatives
+    settings = with_fake_tavily(searching, fake_web, search_hits(first_three) + hits)
+    initial = _proposal_model(first_three)
     expanded = [
         {
             "name": f"Candidate {i}",
@@ -146,15 +141,16 @@ def test_search_expansion_finds_up_to_ten_new_candidates_and_cannot_repeat(
     assert proposal["search_expansion_added"] == 9
     assert [c["name"] for c in proposal["alternatives"][-9:]] == [f"Candidate {i}" for i in range(1, 10)]
     assert repeated.status_code == 409
-    [(_, _, query)] = fake_web.calls_to("/search")
-    assert json.loads(query)["max_results"] == 10
+    [(_, _, first), (_, _, expansion_query)] = fake_web.calls_to("/search")
+    assert json.loads(first)["max_results"] == 5
+    assert json.loads(expansion_query)["max_results"] == 10
 
 
 def test_the_proposal_says_when_it_was_ready_so_the_page_can_show_how_long_finding_competitors_took(
-    seeded: Settings, fake_llm: FakeLLM
+    searching: Settings, fake_llm: FakeLLM
 ) -> None:
-    fake_llm.script = _proposal_model([{"kb_id": "tidio"}])
-    with TestClient(create_app(seeded)) as client:
+    fake_llm.script = _proposal_model([TIDIO])
+    with TestClient(create_app(searching)) as client:
         run = propose(client)
 
     ready = datetime.fromisoformat(run["proposal"]["proposed_at"])
@@ -162,21 +158,22 @@ def test_the_proposal_says_when_it_was_ready_so_the_page_can_show_how_long_findi
 
 
 def test_the_model_sees_our_tools_directly_not_behind_hermes_tool_search(
-    seeded: Settings, fake_llm: FakeLLM
+    searching: Settings, fake_llm: FakeLLM
 ) -> None:
     # Found on the first real run (2026-11-29): Hermes hid our tools behind tool_search / tool_call, and the
     # model had to pass every call as a JSON string, which it got wrong, so no competitor was proposed.
-    fake_llm.script = _proposal_model([{"kb_id": "tidio"}])
-    with TestClient(create_app(seeded)) as client:
+    fake_llm.script = _proposal_model([TIDIO])
+    with TestClient(create_app(searching)) as client:
         propose(client)
 
     offered = {t["function"]["name"] for t in fake_llm.requests[0].get("tools", [])}
-    assert {"search_knowledge_base", "search_web", "propose_competitors"} <= offered
+    assert {"search_web", "propose_competitors"} <= offered
+    assert "search_knowledge_base" not in offered, "the knowledge base was removed (2026-12-14)"
     assert not offered & {"tool_search", "tool_describe", "tool_call"}
 
 
 @pytest.fixture
-def two_competitors(settings: Settings, tmp_path: Path, fake_llm: FakeLLM, pages: Pages) -> Settings:
+def two_competitors(settings: Settings, fake_web: FakeWeb, fake_llm: FakeLLM, pages: Pages) -> Settings:
     """Fernly's pricing page is saved and the main agent records its Pro price; Tidio's page has no saved
     copy. The main agent proposes both."""
     pages.add(PRICING_URL, PRICING_HTML)
@@ -188,10 +185,9 @@ def two_competitors(settings: Settings, tmp_path: Path, fake_llm: FakeLLM, pages
             value_text="$49 per seat / month",
             quote=PRICING_QUOTE,
         ),
-        proposal=_proposal_model([{"kb_id": "fernly"}, {"kb_id": "tidio"}]),
+        proposal=_proposal_model([FERNLY, TIDIO]),
     )
-    fernly = kb_company("fernly", "Fernly", ["does:customer support", "customer:small businesses"])
-    return replace(settings, knowledge_seed=write_seed(tmp_path, [fernly, KB[0]]))
+    return with_fake_tavily(settings, fake_web, search_hits([FERNLY, TIDIO]))
 
 
 def _as_proposed(run: dict) -> list[dict]:
@@ -225,7 +221,7 @@ def test_confirming_in_one_click_searches_the_proposed_competitors_and_counts_on
     by_company = {c["company"]: c for c in run["claims"]}
     assert by_company.keys() == {"Fernly", "Tidio"}  # the confirmed names, not the model's "Fernly Inc."
     assert by_company["Fernly"]["label"] == "verified"
-    assert by_company["Fernly"]["company_id"] == "fernly"
+    assert "company_id" not in by_company["Fernly"]
     assert by_company["Tidio"]["label"] == "unknown"
     assert by_company["Tidio"]["reason"] == "Page could not be read: no saved copy of it"
     assert run["records"]["direction_questions"] == 1
@@ -250,7 +246,7 @@ def test_the_founder_can_remove_add_and_replace_competitors_before_the_search(
     assert run["status"] == "done", run
     assert [(c["name"], c["origin"]) for c in run["competitors"]] == [
         ("Helpwave", "founder"),
-        ("Fernly", "knowledge base"),
+        ("Fernly", "web search"),
     ]
     assert {c["company"] for c in run["claims"]} == {"Helpwave", "Fernly"}
     assert run["records"]["direction_questions"] == 1
@@ -278,11 +274,11 @@ def test_a_competitor_list_is_confirmed_once_by_its_owner_with_one_to_three_comp
 
 
 def test_when_no_competitor_can_be_proposed_the_founder_adds_them_and_the_search_goes_on(
-    seeded: Settings, fake_llm: FakeLLM, pages: Pages
+    searching: Settings, fake_llm: FakeLLM, pages: Pages
 ) -> None:
     pages.add(PRICING_URL, PRICING_HTML)
     fake_llm.fail_status = 429  # the only LLM provider is out of quota while proposing
-    with TestClient(create_app(seeded)) as client:
+    with TestClient(create_app(searching)) as client:
         proposed = propose(client)
         assert proposed["status"] == "awaiting_confirmation"
         assert proposed["proposal"]["competitors"] == []
@@ -351,7 +347,7 @@ def test_each_competitor_gets_its_share_of_the_tool_calls_so_the_first_cannot_us
         stuck.wait(60)  # still busy, so only the main agents' calls count
         return {"content": "Too late."}
 
-    proposal = _proposal_model([{"kb_id": "fernly"}, {"kb_id": "tidio"}])
+    proposal = _proposal_model([FERNLY, TIDIO])
     fake_llm.script = main_and_evaluator(main, evaluator, proposal=proposal)
     # Proposing uses 2 tool calls; the 8 left are 4 for each competitor: 2 claims each.
     # One worker makes the exact stop reasons deterministic; fixed sharing is the same with parallel workers.
@@ -373,46 +369,40 @@ def test_each_competitor_gets_its_share_of_the_tool_calls_so_the_first_cannot_us
     assert run["records"]["tool_calls"] == 10
 
 
-def test_a_company_found_by_web_search_but_not_in_the_knowledge_base_can_be_proposed(
-    seeded: Settings, fake_llm: FakeLLM, fake_web: FakeWeb
+def test_only_companies_whose_site_web_search_returned_are_proposed(
+    settings: Settings, fake_llm: FakeLLM, fake_web: FakeWeb
 ) -> None:
     hit = {
         "title": "Replydesk: AI agent for SaaS support",
         "url": "https://www.replydesk.example/",
         "content": "x",
     }
-    settings = with_fake_tavily(seeded, fake_web, [hit])
+    searched = with_fake_tavily(settings, fake_web, [hit])
     replydesk = {
         "name": "Replydesk",
-        "website": "https://www.replydesk.example/",
+        "website": "https://replydesk.example/",
         "pricing_url": "https://replydesk.example/pricing",
         "what_it_does": "AI agent that answers SaaS support tickets",
         "tags": ["does:customer support", "customer:small businesses", "pricing_unit:resolution"],
     }
+    # Named by the model with tags that match better, but web search never returned their sites.
     made_up = {"name": "Ghostco", "website": "https://ghostco.example", "tags": SUPPORT_SMB_CONVERSATION}
-    fake_llm.script = tool_turns(
-        [("search_knowledge_base", {"query": "support"}), ("search_web", {"query": "AI support agent SaaS"})],
-        [
-            (
-                "propose_competitors",
-                {"product_tags": SUPPORT_SMB_CONVERSATION, "competitors": [replydesk, made_up]},
-            )
-        ],
+    fake_llm.script = web_proposal(
+        SUPPORT_SMB_CONVERSATION, [made_up, TIDIO, replydesk], "AI support agent SaaS"
     )
-    with TestClient(create_app(settings)) as client:
+    with TestClient(create_app(searched)) as client:
         run = propose(client)
 
     [(_, _, query)] = fake_web.calls_to("/search")
     assert json.loads(query)["query"] == "AI support agent SaaS"
-    competitors = {c["name"]: c for c in run["proposal"]["competitors"]}
-    assert "Ghostco" not in competitors, "a company web search never returned is not proposed"
-    found = competitors["Replydesk"]
+    competitors = run["proposal"]["competitors"]
+    assert [c["name"] for c in competitors] == ["Replydesk"], "a company web search never returned is dropped"
+    [found] = competitors
     assert found["origin"] == "web search"
-    assert found["kb_id"] is None
+    assert "kb_id" not in found
     assert found["pricing_url"] == "https://replydesk.example/pricing"
     assert _tags(found["overlap"]) == ["does:customer support", "customer:small businesses"]
-    # Ties go to the companies the model named, so Replydesk comes before Fernly (both share two tags).
-    assert [c["name"] for c in run["proposal"]["competitors"]] == ["Deskly", "Tidio", "Replydesk"]
+    assert run["proposal"]["note"] is None
 
 
 def test_a_company_must_do_what_the_product_does_sharing_only_customers_or_pricing_unit_is_not_enough() -> (
@@ -420,131 +410,120 @@ def test_a_company_must_do_what_the_product_does_sharing_only_customers_or_prici
 ):
     """Seen live (#46): a note-taking app for students, read as priced per seat, got three support and
     meeting-notes companies because they also charge per seat."""
-    companies = [
-        kb_company(
-            "quillnote", "Quillnote", ["does:meeting notes", "customer:students", "pricing_unit:seat"]
-        ),
-        kb_company("cardly", "Cardly", ["does:flashcards", "customer:teams", "pricing_unit:credit"]),
-    ]
-    seat_only = {
-        "name": "Seatco",
-        "website": "https://seatco.example",
-        "tags": ["does:customer support", "pricing_unit:seat"],
-    }
+    quillnote = web_company("Quillnote", ["does:meeting notes", "customer:students", "pricing_unit:seat"])
+    cardly = web_company("Cardly", ["does:flashcards", "customer:teams", "pricing_unit:credit"])
+    seat_only = web_company("Seatco", ["does:customer support", "pricing_unit:seat"])
 
     ranked = rank(
         [("does", "flashcards"), ("customer", "students"), ("pricing_unit", "seat")],
-        [seat_only],
-        companies,
-        {"seatco.example"},
+        [seat_only, quillnote, cardly],
+        {"seatco.example", "quillnote.example", "cardly.example"},
     )
 
     assert [c.name for c in ranked] == ["Cardly"]
 
 
+def test_more_shared_tags_rank_first_and_ties_keep_the_models_order() -> None:
+    named = [
+        web_company("Zendesk", ["does:customer support"]),
+        web_company("Druid AI", ["does:agent platform", "does:customer support"]),
+        web_company("Tidio", ["does:customer support", "customer:small businesses"]),
+    ]
+
+    ranked = rank(
+        [("does", "customer support"), ("customer", "small businesses")],
+        named,
+        {"zendesk.example", "druid-ai.example", "tidio.example"},
+    )
+
+    assert [c.name for c in ranked] == ["Tidio", "Zendesk", "Druid AI"]
+
+
+def test_a_company_web_search_found_on_its_pricing_page_counts_once_whatever_the_model_repeats() -> None:
+    by_pricing_page = {  # web search returned its pricing page, not its site
+        "name": "Fernly",
+        "website": "https://fernly.io",
+        "pricing_url": "https://www.fernly.example/pricing",
+        "tags": ["does:customer support"],
+    }
+    again = {**by_pricing_page, "name": "Fernly Inc."}
+
+    ranked = rank([("does", "customer support")], [by_pricing_page, again], {"fernly.example"})
+
+    assert [(c.name, c.origin) for c in ranked] == [("Fernly", "web search")]
+
+
 def test_expansion_ranking_excludes_the_existing_pool_and_caps_new_candidates_at_ten() -> None:
-    companies = [kb_company(f"support-{i}", f"Support {i}", ["does:customer support"]) for i in range(12)]
+    companies = [web_company(f"Support {i}", ["does:customer support"]) for i in range(12)]
 
     ranked = rank(
         [("does", "customer support")],
-        [],
         companies,
-        set(),
+        {f"support-{i}.example" for i in range(12)},
         limit=10,
-        excluded_kb_ids={"support-0"},
+        excluded_hosts={"support-0.example"},
+        excluded_names={"SUPPORT 1"},
     )
 
-    assert len(ranked) == 10
-    assert "support-0" not in {candidate.kb_id for candidate in ranked}
+    assert [c.name for c in ranked] == [f"Support {i}" for i in range(2, 12)]
 
 
-def test_with_no_directory_company_like_the_product_only_web_finds_are_proposed_and_the_page_says_so(
-    seeded: Settings, fake_llm: FakeLLM, fake_web: FakeWeb
+def test_web_finds_that_do_what_the_product_does_are_proposed_without_a_warning(
+    settings: Settings, fake_llm: FakeLLM, fake_web: FakeWeb
 ) -> None:
-    hit = {"title": "Studyfox: AI flashcards", "url": "https://studyfox.example/", "content": "x"}
-    settings = with_fake_tavily(seeded, fake_web, [hit])
-    studyfox = {
-        "name": "Studyfox",
-        "website": "https://studyfox.example/",
-        "what_it_does": "AI flashcards from your notes",
-        "tags": ["does:flashcards", "customer:students", "pricing_unit:subscription"],
-    }
-    product = ["does:flashcards", "customer:students", "pricing_unit:seat"]
-    fake_llm.script = tool_turns(
-        [("search_knowledge_base", {"query": "flashcards"}), ("search_web", {"query": "AI flashcards app"})],
-        [
-            (
-                "propose_competitors",
-                # Quillnote shares only the customer type and pricing unit: never proposed.
-                {"product_tags": product, "competitors": [{"kb_id": "quillnote"}, studyfox]},
-            )
-        ],
+    studyfox = web_company(
+        "Studyfox",
+        ["does:flashcards", "customer:students", "pricing_unit:subscription"],
+        what="AI flashcards from your notes",
     )
-    with TestClient(create_app(settings)) as client:
+    quillnote = web_company("Quillnote", ["does:meeting notes", "customer:students", "pricing_unit:seat"])
+    searched = with_fake_tavily(settings, fake_web, search_hits([studyfox, quillnote]))
+    product = ["does:flashcards", "customer:students", "pricing_unit:seat"]
+    # Quillnote shares only the customer type and pricing unit: never proposed.
+    fake_llm.script = web_proposal(product, [quillnote, studyfox], "AI flashcards app")
+    with TestClient(create_app(searched)) as client:
         run = propose(client, "A note-taking app for students with AI flashcards")
 
     proposal = run["proposal"]
     assert [c["name"] for c in proposal["competitors"]] == ["Studyfox"]
     assert proposal["competitors"][0]["origin"] == "web search"
-    assert proposal["note"] == (
-        "Our company directory has no company like yours. These were found by web search only: "
-        "check them before you confirm."
-    )
-
-
-def test_the_model_is_told_to_reuse_the_directorys_does_values_so_a_support_agent_gets_directory_companies(
-    seeded: Settings, fake_llm: FakeLLM
-) -> None:
-    """Only a "does" value spelled as the directory spells it can match (#46 review): the model sees the
-    directory's values and is told to reuse one whenever it fits."""
-    fake_llm.script = _proposal_model([], product_tags=["does:customer support"])
-    with TestClient(create_app(seeded)) as client:
-        run = propose(client, "An AI support agent that answers customer tickets")
-
-    told = json.dumps(fake_llm.requests[0]["messages"])
-    assert "- does: customer support, meeting notes, voice agent" in told
-    assert "reuse" in told
-    proposal = run["proposal"]
-    assert [c["origin"] for c in proposal["competitors"]] == ["knowledge base"] * 3
     assert proposal["note"] is None
 
 
-def test_the_directory_match_is_judged_on_the_whole_directory_not_on_what_the_model_searched_or_named(
-    seeded: Settings, fake_llm: FakeLLM, fake_web: FakeWeb
+def test_the_model_is_told_to_tag_candidates_with_the_products_words_and_not_given_a_directory(
+    searching: Settings, fake_llm: FakeLLM
 ) -> None:
-    hit = {"title": "Notewise", "url": "https://notewise.example/", "content": "x"}
-    settings = with_fake_tavily(seeded, fake_web, [hit])
-    notewise = {"name": "Notewise", "website": "https://notewise.example/", "tags": ["does:meeting notes"]}
-    fake_llm.script = tool_turns(
-        [("search_knowledge_base", {"query": "zzz"}), ("search_web", {"query": "meeting notes AI"})],
-        [("propose_competitors", {"product_tags": ["does:meeting notes"], "competitors": [notewise]})],
-    )
-    with TestClient(create_app(settings)) as client:
-        run = propose(client, "AI meeting notes for teams")
+    """Only a "does" value spelled the same way matches (#46 review), so the model is told to reuse the
+    product's words for its candidates. There is no company directory to reuse values from any more."""
+    fake_llm.script = _proposal_model([TIDIO, DESKLY], product_tags=["does:customer support"])
+    with TestClient(create_app(searching)) as client:
+        run = propose(client, "An AI support agent that answers customer tickets")
 
-    proposal = run["proposal"]
-    assert {c["name"] for c in proposal["competitors"]} == {"Quillnote", "Notewise"}
-    assert proposal["note"] is None, "Quillnote is in the directory, though the model never named it"
+    told = json.dumps(fake_llm.requests[0]["messages"])
+    assert "same words as the product" in told
+    assert "knowledge base" not in told.lower()
+    assert [c["name"] for c in run["proposal"]["competitors"]] == ["Tidio", "Deskly"]
 
 
 def test_a_product_that_is_not_an_ai_agent_is_told_plainly_it_is_outside_the_agents_scope(
-    seeded: Settings, fake_llm: FakeLLM
+    searching: Settings, fake_llm: FakeLLM
 ) -> None:
     """The owner's decision (2026-12-08, after #46): for a bakery the agent does not hunt for competitors; it
     says the product is outside what it covers. Any candidate it names anyway is dropped."""
     fake_llm.script = tool_turns(
+        [("search_web", {"query": "sourdough subscription"})],
         [
             (
                 "propose_competitors",
                 {
                     "ai_agent": False,
                     "product_tags": ["does:sourdough bread subscriptions"],
-                    "competitors": [{"kb_id": "tidio"}],
+                    "competitors": [TIDIO],
                 },
             )
         ],
     )
-    with TestClient(create_app(seeded)) as client:
+    with TestClient(create_app(searching)) as client:
         run = propose(
             client, "A bakery in Lyon selling sourdough bread subscriptions, priced per monthly box"
         )
@@ -563,54 +542,74 @@ def test_a_product_that_is_not_an_ai_agent_is_told_plainly_it_is_outside_the_age
 
 
 def test_an_ai_agent_product_marked_in_scope_gets_its_candidates_and_no_note(
-    seeded: Settings, fake_llm: FakeLLM
+    searching: Settings, fake_llm: FakeLLM
 ) -> None:
     fake_llm.script = tool_turns(
-        [("search_knowledge_base", {"query": "support"})],
+        [("search_web", {"query": "AI support agent"})],
         [
             (
                 "propose_competitors",
                 {
                     "ai_agent": True,
                     "product_tags": SUPPORT_SMB_CONVERSATION,
-                    "competitors": [{"kb_id": "tidio"}],
+                    "competitors": [TIDIO, FERNLY],
                 },
             )
         ],
     )
-    with TestClient(create_app(seeded)) as client:
+    with TestClient(create_app(searching)) as client:
         run = propose(client)
 
     proposal = run["proposal"]
-    assert [c["name"] for c in proposal["competitors"]] == ["Tidio", "Deskly", "Fernly"]
+    assert [c["name"] for c in proposal["competitors"]] == ["Tidio", "Fernly"]
     assert proposal["note"] is None
     assert proposal["outside_scope"] is False
 
 
 def test_a_product_read_with_no_does_tag_gets_the_plain_no_match_message(
-    seeded: Settings, fake_llm: FakeLLM
+    searching: Settings, fake_llm: FakeLLM
 ) -> None:
-    fake_llm.script = _proposal_model([{"kb_id": "tidio"}], product_tags=["customer:small businesses"])
-    with TestClient(create_app(seeded)) as client:
+    fake_llm.script = _proposal_model([TIDIO], product_tags=["customer:small businesses"])
+    with TestClient(create_app(searching)) as client:
         run = propose(client, "Something for small businesses")
 
     proposal = run["proposal"]
     assert proposal["competitors"] == []
     assert proposal["note"] == (
-        "Our company directory has no company like yours. Add the competitors you want compared."
+        "Web search found no company like yours. Add the competitors you want compared."
     )
 
 
-def test_on_a_tie_a_company_that_does_only_what_the_product_does_comes_first() -> None:
-    """Many directory companies share the one "does" tag: those that also do other things (an agent
-    platform, a knowledge base) come after those focused on it, whatever their names."""
-    companies = [
-        kb_company("druid", "Druid AI", ["does:agent platform", "does:customer support"]),
-        kb_company("egain", "eGain", ["does:customer support", "does:knowledge base"]),
-        kb_company("tidio", "Tidio", ["does:customer support", "customer:small businesses"]),
-        kb_company("zendesk", "Zendesk", ["does:customer support"]),
-    ]
+def test_when_no_company_web_search_found_does_what_the_product_does_the_page_says_so(
+    searching: Settings, fake_llm: FakeLLM
+) -> None:
+    fake_llm.script = _proposal_model([QUILLNOTE, RINGO], product_tags=["does:flashcards"])
+    with TestClient(create_app(searching)) as client:
+        run = propose(client, "AI flashcards for students")
 
-    ranked = rank([("does", "customer support")], [], companies, set())
+    proposal = run["proposal"]
+    assert proposal["competitors"] == []
+    assert proposal["note"] == (
+        "Web search found no company like yours. Add the competitors you want compared."
+    )
 
-    assert [c.name for c in ranked] == ["Tidio", "Zendesk", "Druid AI", "eGain"]
+
+def test_a_database_from_before_the_knowledge_base_was_removed_loses_its_tables_and_columns(
+    database_url: str,
+) -> None:
+    db = Database(database_url)
+    db.init_schema()
+    with db.connect() as conn:  # what a database made before 2026-12-14 still holds
+        conn.execute("CREATE TABLE kb_companies (id TEXT PRIMARY KEY)")
+        conn.execute("ALTER TABLE claims ADD COLUMN company_id TEXT")
+        conn.execute("ALTER TABLE run_competitors ADD COLUMN kb_id TEXT")
+
+    db.init_schema()
+
+    with db.connect() as conn:
+        rows = conn.execute("SELECT table_name, column_name FROM information_schema.columns").fetchall()
+    tables = {r["table_name"] for r in rows}
+    columns = {(r["table_name"], r["column_name"]) for r in rows}
+    assert not {t for t in tables if t.startswith("kb_")}
+    assert ("claims", "company_id") not in columns
+    assert ("run_competitors", "kb_id") not in columns

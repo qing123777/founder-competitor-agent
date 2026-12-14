@@ -1,6 +1,6 @@
 # Performance measurement
 
-The main agent can issue `search_knowledge_base`, `search_web` and `read_page` calls in parallel. Claims are
+The main agent can issue `search_web` and `read_page` calls in parallel. Claims are
 handed to evaluator agents concurrently, capped by `MAX_EVALUATORS` (three by default), while the shared model
 request pacer protects free-tier rate limits. More concurrency is not automatically faster: it can add 429s or
 make the main agent wait for an evaluator slot.

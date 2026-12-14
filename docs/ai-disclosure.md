@@ -61,7 +61,6 @@ Every variable the app reads at start (`src/pricing_agent/settings.py`, `provide
 | `MAX_COMPETITOR_WORKERS` | No | Confirmed competitors searched at once. Default 3 |
 | `HERMES_HOME` | No | Hermes' working folder. Default `.hermes-home` |
 | `WEB_DIST` | No | The built frontend. Default `web/dist` |
-| `KNOWLEDGE_SEED` | No | Seed file for the knowledge base. Default `data/knowledge_base/seed.json` |
 
 The NLI service (`nli_server.py`) reads its own: `NLI_API_KEY`, `HOST` (default `127.0.0.1`), `PORT` (default `8765`) and `NLI_MODEL_DIR`.
 
@@ -128,11 +127,11 @@ The two agent avatars on the run page are our own inline SVG, drawn in code.
 
 | Dataset | Licence | Use |
 |---|---|---|
-| [DeepNLP/AI-Agent-Marketplace-Index](https://huggingface.co/datasets/DeepNLP/AI-Agent-Marketplace-Index) (revision `1841a45c`) | MIT | Names and websites to pick the company directory's candidates (`data/knowledge_base/seed.json`) |
-| [DeepNLP/ai-agent-directory](https://huggingface.co/datasets/DeepNLP/ai-agent-directory) (revision `7d4b772b`) | MIT | Checked; no rows used yet |
+| [DeepNLP/AI-Agent-Marketplace-Index](https://huggingface.co/datasets/DeepNLP/AI-Agent-Marketplace-Index) (revision `1841a45c`) | MIT | Used during the submission period for the company directory's candidates. The directory was removed on 2026-12-14 (ADR 0007); the shipped app no longer uses it |
+| [DeepNLP/ai-agent-directory](https://huggingface.co/datasets/DeepNLP/ai-agent-directory) (revision `7d4b772b`) | MIT | Checked during the submission period; no rows used |
 | [AVeriTeC](https://fever.ai/dataset/averitec.html), public development split and frozen knowledge store pinned in `evaluation/averitec/sources.json` | CC BY-NC 4.0 | Established offline benchmark for web-evidence retrieval and four-way claim verification; adapter and deterministic subset are implemented, but no system score exists yet |
 
-The directory's facts were drafted with an AI build tool and checked by code against each company's official page. No price comes from a dataset.
+No price comes from a dataset.
 
 ## AI tools used to build the project
 

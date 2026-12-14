@@ -1,7 +1,7 @@
 # Low-bandwidth evaluation review
 
-For one teammate-ready document containing decisions, assignments, evaluation cases, the full knowledge-base
-audit, submission-copy approvals, and release checks, use
+For one teammate-ready document containing decisions, assignments, evaluation cases, submission-copy
+approvals, and release checks, use
 [`team-review-packet.md`](team-review-packet.md). The detailed procedure remains in
 [`team-review-playbook.md`](team-review-playbook.md).
 
@@ -22,7 +22,3 @@ Review the six cases marked **coverage pilot** in `evaluation/drafts/review_pack
 pricing, included usage/credits, per-minute pricing, mixed units, contact-sales/no-price handling, and
 seat-plus-resolution pricing. Run the deferred cases only when the pilot reveals a coverage gap or when more
 statistical confidence is needed. Do not describe the pilot as a 25-case result.
-
-For the knowledge-base audit, review rows marked **exception** first. Fast-track rows have only objective
-text or URL-alignment suggestions; open the source and accept or override the recommendation with one verdict.
-Unchecked rows remain unverified.
