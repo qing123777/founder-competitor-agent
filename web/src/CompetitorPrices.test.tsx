@@ -76,6 +76,23 @@ describe("companies", () => {
 describe("CompetitorPrices", () => {
   afterEach(cleanup);
 
+  it("says Free with no billing, and shows a sentence saved as a price as a quiet note", () => {
+    const sentence = "Prices shown in USD for the US. Pricing may vary by country.";
+    render(
+      <CompetitorPrices
+        claims={[
+          fact({ plan: "Basic", amount: "0" }),
+          fact({ plan: "", amount: null, value_text: sentence, unit: null, billing: null }),
+        ]}
+        loadSavedPage={async () => ""}
+      />,
+    );
+    const basic = screen.getByText("Basic").closest("li") as HTMLElement;
+    expect(within(basic).getByText("Free")).toBeTruthy();
+    expect(within(basic).queryByText(/billed/)).toBeNull();
+    expect(screen.getByText(sentence).className).toContain("text-muted-foreground");
+  });
+
   it("shows a verified price plainly, an unverified one with its label, and opens a source", async () => {
     const claims = [
       fact({ plan: "Starter" }),

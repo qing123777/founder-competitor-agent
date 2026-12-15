@@ -53,13 +53,43 @@ def host_of(url: str) -> str:
     return (urlparse(url).hostname or url).removeprefix("www.")
 
 
+# Hosts that many companies share, so a page there is no one company's own.
+SHARED_HOSTS = frozenset(
+    {
+        "github.io",
+        "notion.site",
+        "webflow.io",
+        "vercel.app",
+        "netlify.app",
+        "pages.dev",
+        "framer.website",
+        "wixsite.com",
+        "carrd.co",
+        "herokuapp.com",
+        "onrender.com",
+        "substack.com",
+        "medium.com",
+    }
+)
+_SECOND_LEVEL = frozenset({"co", "com", "net", "org", "ac", "gov", "edu"})
+
+
+def _owned(host: str) -> bool:
+    """Whether a host can belong to one company: not a shared host and not a public suffix like `co.uk`."""
+    labels = host.split(".")
+    if len(labels) < 2 or host in SHARED_HOSTS:
+        return False
+    return not (len(labels) == 2 and labels[0] in _SECOND_LEVEL and len(labels[1]) == 2)
+
+
 def source_type_for(url: str, competitor_url: str) -> str:
-    """Official when the page is on the competitor's own site, archived copy when it is a web archive's copy
-    of a page on that site, third-party otherwise."""
+    """Official when the page is on the competitor's own site, or on the site above it (search may find
+    `help.laxis.com` first; `laxis.com` is the same company); archived copy when it is a web archive's copy
+    of such a page; third-party otherwise."""
     site = host_of(competitor_url)
 
     def on_site(host: str) -> bool:
-        return host == site or host.endswith("." + site)
+        return host == site or host.endswith("." + site) or (site.endswith("." + host) and _owned(host))
 
     host = host_of(url)
     if host in ARCHIVE_HOSTS:
