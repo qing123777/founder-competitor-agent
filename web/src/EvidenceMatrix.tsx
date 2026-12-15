@@ -132,6 +132,7 @@ interface CellProps {
 /** Desktop: competitors across, rows down; the header row and the row names stay in view while it scrolls. */
 function MatrixTable({ matrix, cell }: { matrix: Matrix; cell: CellProps }) {
   const { companies, rows } = matrix;
+  const clear = clearCompanies(matrix, cell.filtered);
   return (
     <div className="max-h-[80dvh] overflow-auto rounded-lg border border-border bg-card">
       <table
@@ -153,7 +154,7 @@ function MatrixTable({ matrix, cell }: { matrix: Matrix; cell: CellProps }) {
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
+          {rows.map((row, i) => (
             <tr key={row.kind} className="[&:last-child>*]:border-b-0">
               <th
                 scope="row"
@@ -165,7 +166,14 @@ function MatrixTable({ matrix, cell }: { matrix: Matrix; cell: CellProps }) {
               </th>
               {companies.map((company) => (
                 <td key={company} className="border-b border-border px-4 py-4 align-top">
-                  <Cell entries={row.cells.get(company) ?? []} {...cell} />
+                  {/* Said once, at the top of the column, so a column left empty by the filter is not read as broken. */}
+                  {clear.has(company) ? (
+                    i === 0 ? (
+                      <NothingNeedsAttention />
+                    ) : null
+                  ) : (
+                    <Cell entries={row.cells.get(company) ?? []} {...cell} />
+                  )}
                 </td>
               ))}
             </tr>
@@ -176,14 +184,26 @@ function MatrixTable({ matrix, cell }: { matrix: Matrix; cell: CellProps }) {
   );
 }
 
+/** While filtered, the competitors with no fact that needs attention. */
+function clearCompanies(matrix: Matrix, filtered: boolean): Set<string> {
+  if (!filtered) return new Set();
+  return new Set(
+    matrix.companies.filter((company) =>
+      matrix.rows.every((row) => (row.cells.get(company) ?? []).length === 0),
+    ),
+  );
+}
+
+function NothingNeedsAttention() {
+  return <p className="text-sm text-muted-foreground">Nothing needs attention</p>;
+}
+
 /** Phone: one card per competitor, listing its rows. */
 function MatrixCards({ matrix, cell }: { matrix: Matrix; cell: CellProps }) {
-  const cards = matrix.companies
-    .map((company) => ({
-      company,
-      rows: matrix.rows.filter((row) => !cell.filtered || (row.cells.get(company) ?? []).length > 0),
-    }))
-    .filter((card) => card.rows.length > 0);
+  const cards = matrix.companies.map((company) => ({
+    company,
+    rows: matrix.rows.filter((row) => !cell.filtered || (row.cells.get(company) ?? []).length > 0),
+  }));
   return (
     <div className="grid gap-3">
       {cards.map(({ company, rows }) => (
@@ -204,6 +224,11 @@ function CompanyCard({ company, rows, cell }: { company: string; rows: Matrix["r
         </h3>
         {cell.filtered ? null : <FoundCount found={found} of={rows.length} />}
       </div>
+      {rows.length === 0 ? (
+        <div className="px-4 py-3">
+          <NothingNeedsAttention />
+        </div>
+      ) : null}
       <dl className="divide-y divide-border">
         {rows.map((row) => {
           const entries = row.cells.get(company) ?? [];
