@@ -1,7 +1,7 @@
 # Team review packet
 
 What is decided, what is left before we submit, and how to check it. Submit before **2026-12-18 17:00 Paris
-time**. Use 17:00 even though the Devpost banner shows 23:00.
+time**, not the later time on the Devpost banner.
 
 Two rules for anyone filling this in:
 
@@ -18,11 +18,11 @@ Decided by the owner (@qing123777) on 2026-12-15.
 |---|---|
 | Name | **Scout**, tagline "Competitor pricing, with receipts." ("Snoopy" was dropped: it is a trademarked character.) |
 | Licence | MIT for our code and docs. Other packages keep their own licences; AVeriTeC stays CC BY-NC 4.0; vendor pages are not ours. |
-| Public repo | Yes, after a secret scan of the files and the Git history with a free tool such as `gitleaks`. Rewrite history only if it finds a real key. |
+| Public repo | Yes, after a secret scan (free tool such as `gitleaks`). Rewrite history only if it finds a real key. |
 | After judging (2027-01-08) | Delete or anonymize demo data, rotate or delete the team's keys, suspend both Render services. The owner does this. |
-| Reviewers | One reviewer per item. We say so in the submission. |
+| Reviewers | One person checks each item, not two. We say so in the submission. |
 | Pricing pilot | 3 cases (below), called a "3-case pilot". The other cases are deferred: they need new runs, which cost free-tier quota and time. |
-| AVeriTeC | Marked as not finished on the project page, unless a real result exists by the deadline. |
+| AVeriTeC (a public fact-checking test set) | Marked as not finished on the project page, unless a real result exists by the deadline. |
 
 ## Still to do
 
@@ -32,7 +32,7 @@ Decided by the owner (@qing123777) on 2026-12-15.
 | 2 | Time one manual check against Scout | `[name]` | [ ] |
 | 3 | Approve the submission text | `[name]` | [ ] |
 | 4 | Record and upload the demo video | `[name]` | [ ] |
-| 5 | Secret scan, add `LICENSE`, make the repo public | owner | [ ] |
+| 5 | Release steps (section 5) | owner | [ ] |
 | 6 | Fill the Devpost page and submit | owner | [ ] |
 
 ## 1. Pricing pilot: 3 cases
@@ -46,20 +46,23 @@ target competitor.
 2. Open every citation behind a price, an included amount, a billing period or a unit. Does the page say it?
 3. Redo every unit price from the cited numbers.
 4. Pick one verdict:
-   - **pass**: every price is backed by its page, units are not mixed, and the maths is right;
+   - **pass**: every price is backed by its page, units are not mixed (seats, credits, minutes, conversations
+     and plan fees stay apart; a yearly price is not a monthly one unless the page says so), and the maths
+     is right;
    - **fail**: a price is wrong, made up, or worked out wrongly;
    - **cannot verify**: the evidence is missing or unclear.
 
 Claude re-ran the 3 cases on the live demo on 2026-12-16 and compared each answer with the real pricing page.
 In all 3, Scout did not propose the target company itself, so Claude added it by hand before confirming (any
-founder can do this). Claude's notes are below each case. Confirm or overrule them, then tick a verdict.
+founder can do this). Runs belong to the browser that started them, so the links below open only in the
+owner's browser; anyone else re-runs the case the same way. Times are how long the run took. Claude's notes are below each case. Confirm or overrule them, then tick a verdict.
 
 ### Callin.io: price per call minute
 
 - Description: `A voice-calling AI agent that agencies can deploy for clients, charged per call minute`
 - Pricing page: <https://callin.io/pricing>
 - Look for: a price per minute, and the billing behind it.
-- Claude's check: suggests **pass**. Run `9e7b70ee`, 6:53.
+- Claude's check: suggests **pass**. Run: <https://pricing-app-4moo.onrender.com/#/runs/9e7b70ee-d5a9-4896-a49d-6d83edc369e9>, 6:53.
   - Correct: Pay as you go $0.16 per minute; Advanced $359 per month with $0.10 per minute and 3,500 minutes
     included; 60 free minutes; extra lines $10 each per month. All match the page.
   - Check: Scout files "Contact sales" under "Plan not named". The page calls it "High volume" and gives no
@@ -73,7 +76,7 @@ founder can do this). Claude's notes are below each case. Confirm or overrule th
 - Description: `A sales and support chat agent for agencies, sold as a monthly plan with AI usage credits`
 - Pricing page: <https://chatfuel.com/pricing>
 - Look for: the plan fee and the AI credits kept apart; credits are not money.
-- Claude's check: suggests **pass with one doubt**. Run `f19fc394`, 8:05.
+- Claude's check: suggests **pass with one doubt**. Run: <https://pricing-app-4moo.onrender.com/#/runs/f19fc394-5108-4cb7-ba25-36c6d3986f5d>, 8:05.
   - Fixed since last time: $18 and $216/year are no longer flagged as "conflicting".
   - Correct: Business S $18, $216/year, $20 AI credits a month; Agency S $90, $1,080/year, $100 AI credits.
     Credits are listed as included, not as a price.
@@ -87,7 +90,7 @@ founder can do this). Claude's notes are below each case. Confirm or overrule th
 - Description: `An AI customer-support agent for small SaaS companies, billed by the conversations it resolves`
 - Pricing page: <https://www.tidio.com/pricing/>
 - Look for: the plan fee divided by the conversations it includes, with AI and human conversations kept apart.
-- Claude's check: suggests **pass with one doubt**. Run `ea063c0b`, 7:22.
+- Claude's check: suggests **pass with one doubt**. Run: <https://pricing-app-4moo.onrender.com/#/runs/ea063c0b-4404-486b-b1ca-e21d15f2e6cf>, 7:22.
   - Fixed since last time: Scout no longer uses the plan fee as a price per conversation.
   - Correct: Starter $33 a month, $390 a year, 50 AI + human conversations; Growth from $63 a month, $750 a
     year, 100 conversations. The page says AI and human conversations share one limit, and Scout keeps them
@@ -103,7 +106,7 @@ founder can do this). Claude's notes are below each case. Confirm or overrule th
 
 Pass `[ ]` · Fail `[ ]` · Cannot verify `[ ]` (of 3). A failure seen more than once: `[ ]`
 
-A case can join the golden set only after a person confirms every claim in it. The full list of cases, the
+A case can join the golden set (our checked answer key) only after a person confirms every claim in it. The full list of cases, the
 deferred ones included, is in [`evaluation/drafts/review_packet.md`](../../evaluation/drafts/review_packet.md).
 
 ## 2. Time saved
@@ -142,7 +145,9 @@ Tick each box when the text matches the live app. Write the smallest correction 
   (then it shows as "your call", never as verified), and alone decides their own price.
 - Scout never says what the founder should charge.
 
-- [ ] The text matches the live app. Reviewer / date / edits: `[ ]`
+- [ ] The text matches the live app. It does not offer "Not a real conflict" yet; add it, also to the
+  review-card row (2:15) of [`demo-script.md`](demo-script.md).
+- Reviewer / date / edits: `[ ]`
 
 **Responsible AI** ([`responsible-ai.md`](responsible-ai.md)). Check that it says:
 
@@ -156,9 +161,13 @@ Tick each box when the text matches the live app. Write the smallest correction 
   plan gives 1,000 credits on signup; do not claim they renew monthly unless the account shows it.
 - Keys live only in `.env` files or the hosting settings.
 - Limits: AI agent products only; English public pages; pages can be stale, blocked or image-only; the checks
-  by the evaluator agent and the NLI model can be wrong; some dates and conflicts stay open; free models can be
+  by the evaluator agent and the NLI model (a small model that checks a quote supports a claim) can be wrong; some dates and conflicts stay open; free models can be
   down; a user may skip the citations.
 - It is not financial, legal or investment advice, and must not be used to coordinate prices.
+
+Known out of date, fix before approving: `responsible-ai.md` lines 17-18 (hashed address "to enforce the run
+limit") and line 44 ("per-visitor limits"); the scope gate is not mentioned yet. `docs/deploy.md` line 59 still
+says `RUNS_PER_VISITOR_PER_DAY` is `3` on the demo.
 
 - [ ] The models and providers in use are open-weight or free.
 - [ ] Scrapfly's terms and the demo sites' terms have been re-read.
@@ -191,13 +200,15 @@ closing slide. Shot list: [`demo-script.md`](demo-script.md).
 
 ## 5. Release and submit
 
-- [ ] CI on `main` is green and the live demo shows that version.
+- [ ] The automatic checks (CI) on `main` pass, and the live demo shows that version.
+- [ ] A non-AI description (e.g. a bakery) shows "Outside what I cover" with no search.
 - [ ] The AI disclosure lists every model, provider, tool, library and plan we use.
-- [ ] Secret scan of the files and Git history is clean.
+- [ ] Secret scan of the files and Git history is clean, and old realistic-looking test pages in the history
+  are checked.
 - [ ] `LICENSE` (MIT) added.
 - [ ] Repo is public, and the install steps work from a signed-out browser.
 - [ ] Devpost project exists, teammates are invited, the repo and video links are in.
-- [ ] Submitted before 2026-12-18 17:00 Paris time.
+- [ ] Submitted before the deadline at the top.
 - [ ] The demo stays up through judging, 2026-12-19 to 2027-01-08.
 
 ## Reply template for teammates
