@@ -20,6 +20,9 @@ function figure(c: Claim): string {
   return money(c.currency ?? null, c.amount);
 }
 
+/** Longer than any figure ("Contact sales", "Custom pricing"): a sentence, shown as a note. */
+const NOTE_LENGTH = 24;
+
 const hasAmount = (c: Claim) => c.amount !== null && c.amount !== undefined;
 const amountOf = (c: Claim) => (hasAmount(c) ? Number(c.amount) : Number.POSITIVE_INFINITY);
 
@@ -214,12 +217,23 @@ function Cite({ n, onCite }: { n: number; onCite: OnCite }) {
 
 function PriceLine({ c, also = [], onCite }: { c: Claim; also?: number[]; onCite: OnCite }) {
   const unit = unitOf(c.unit);
-  const detail = [unit ? `per ${unit}` : null, c.billing ? BILLING[c.billing] : null]
+  const free = hasAmount(c) && Number(c.amount) === 0;
+  // A sentence the model saved as a price ("Prices shown in USD for the US…") reads as a note, not a figure.
+  const note = !hasAmount(c) && c.value_text.length > NOTE_LENGTH;
+  const detail = [unit ? `per ${unit}` : null, c.billing && !free ? BILLING[c.billing] : null]
     .filter(Boolean)
     .join(", ");
   return (
     <span className="flex flex-wrap items-baseline justify-end gap-x-1.5 text-right">
-      <span className="font-medium tabular-nums text-ink-strong">{figure(c)}</span>
+      <span
+        className={
+          note
+            ? "max-w-56 text-left text-xs text-muted-foreground"
+            : "font-medium tabular-nums text-ink-strong"
+        }
+      >
+        {figure(c)}
+      </span>
       {detail ? <span className="text-xs text-muted-foreground">{detail}</span> : null}
       {c.label !== "verified" && hasAmount(c) ? (
         <LabelTag label={c.label} className="text-[0.6875rem]" />
