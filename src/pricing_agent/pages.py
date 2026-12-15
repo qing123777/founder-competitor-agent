@@ -235,6 +235,24 @@ def price_only_in_image(html: str, text: str) -> bool:
     return False
 
 
+FREE = re.compile(r"\bfree\b", re.IGNORECASE)
+TRIAL = re.compile(r"\btrial\b", re.IGNORECASE)
+
+
+def price_amount_and_currency(value_text: str) -> tuple[str | None, str | None]:
+    """A price claim's amount and currency, as `amount_and_currency` reads them, with free plans and trials
+    read right: a free trial is no price ("14-day free trial" is not 14), and a free plan is 0 even when its
+    limits follow ("Free for up to 3 users" is not 3). A figure with a currency is a price as written."""
+    amount, currency = amount_and_currency(value_text)
+    if currency is not None:
+        return amount, currency
+    if TRIAL.search(value_text):
+        return None, None
+    if FREE.search(value_text):
+        return "0", None
+    return amount, currency
+
+
 def amount_and_currency(value_text: str) -> tuple[str | None, str | None]:
     """The amount and currency exactly as the value shows them, such as ("39", "€"): never converted."""
     price = Price.fromstring(value_text)

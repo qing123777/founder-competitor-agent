@@ -52,11 +52,11 @@ from pricing_agent.labels import (
 from pricing_agent.limits import ROUND_CAP, RunBudget, RunLimits
 from pricing_agent.pages import (
     NoSuchSentences,
-    amount_and_currency,
     excerpt,
     html_to_markdown,
     needs_javascript,
     page_date,
+    price_amount_and_currency,
     price_only_in_image,
     quote_from,
     shows_a_price,
@@ -1388,7 +1388,7 @@ def _as_shown(fields: dict[str, Any]) -> dict[str, Any]:
     fields = {k: v for k, v in fields.items() if k != "inclusion"}
     if is_contact_sales(kind, value, quote):
         return {**fields, "value_text": "Contact sales", "amount": None, "currency": None}
-    amount, currency = amount_and_currency(value)
+    amount, currency = price_amount_and_currency(value)
     return {**fields, "amount": Decimal(amount) if amount else None, "currency": currency}
 
 

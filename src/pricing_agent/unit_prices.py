@@ -11,6 +11,7 @@ the API shows them. The rules:
   unit price, unless the founder picked a source on the review card: then only that source's claim counts.
   An outdated claim is left out: its newer claim stands in its place.
 - Monthly prices only: an annual-only or one-off price is unknown, and so is "contact sales".
+- A free plan (a price of 0) has no unit price, so it is listed apart and never pulls a range down to 0.
 - Units are matched by a normalised name; a claim with no unit to match goes into its own group.
 """
 
@@ -23,6 +24,7 @@ from typing import Any
 
 from pricing_agent.includes import USAGE, plan_key
 from pricing_agent.numbers import significant
+from pricing_agent.pages import TRIAL
 
 KNOWN = {"verified", "company-claimed", "conflicting"}
 SEAT = "seat"
@@ -104,8 +106,13 @@ def _plan_unit_prices(plan: _Plan) -> list[tuple[str, dict[str, Any]]]:
 
 def _unknown_reason(price: dict[str, Any]) -> str | None:
     label, billing = price.get("label"), str(price.get("billing") or "monthly").casefold()
-    if _amount(price) is None:
+    amount = _amount(price)
+    if amount is None:
+        if TRIAL.search(str(price.get("value_text") or "")):
+            return "free trial: no price"
         return "contact sales: no price on the page"
+    if amount == 0:
+        return "free plan: no price per unit"  # a 0 in the range would hide the cheapest paid price
     if label not in KNOWN:
         return "price not verified" if label else "price not checked yet"
     if billing == "annual":
