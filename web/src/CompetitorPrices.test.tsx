@@ -93,6 +93,19 @@ describe("CompetitorPrices", () => {
     expect(screen.getByText(sentence).className).toContain("text-muted-foreground");
   });
 
+  it("shows a price the founder called not a real conflict with a your call tag, not verified", () => {
+    render(
+      <CompetitorPrices
+        claims={[fact({ plan: "Premium", label: "conflicting", founder_dismissed: true })]}
+        loadSavedPage={async () => ""}
+      />,
+    );
+    const premium = screen.getByText("Premium").closest("li") as HTMLElement;
+    expect(within(premium).getByText("your call")).toBeTruthy();
+    expect(within(premium).queryByText("conflicting")).toBeNull();
+    expect(within(premium).queryByText("verified")).toBeNull();
+  });
+
   it("shows a verified price plainly, an unverified one with its label, and opens a source", async () => {
     const claims = [
       fact({ plan: "Starter" }),

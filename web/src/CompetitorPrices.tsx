@@ -236,7 +236,7 @@ function PriceLine({ c, also = [], onCite }: { c: Claim; also?: number[]; onCite
       </span>
       {detail ? <span className="text-xs text-muted-foreground">{detail}</span> : null}
       {c.label !== "verified" && hasAmount(c) ? (
-        <LabelTag label={c.label} className="text-[0.6875rem]" />
+        <LabelTag label={c.label} dismissed={c.founder_dismissed} className="text-[0.6875rem]" />
       ) : null}
       <span>
         <Cite n={c.citation} onCite={onCite} />

@@ -43,7 +43,7 @@ for; this page adds the run's path through them, the tests, and the Hermes code 
    and their market price `ranges`
    (`unit_prices.py`, pure code over the labelled claims) and the review `cards` (`review_cards.py`: one per
    conflicting fact) to the review response. `checkpoint.answer_card` stores the founder's pick on the card's
-   claims (`founder_pick`, a source id); answers remain editable. `GET /review?currency=XXX` converts unit prices and ranges
+   claims (`founder_pick`, a source id), or "not a real conflict" (`founder_dismissed`, ADR 0009); answers remain editable. `GET /review?currency=XXX` converts unit prices and ranges
    (`currency.py`: Frankfurter rates, stored once per run in `run_rates`); the matrix never converts.
    A follow-up shows the model the worked-out unit prices, and its price check accepts their amounts
    (`unit_prices.worked_out_amounts`). `POST /followups` takes the same `currency` as the review: the model

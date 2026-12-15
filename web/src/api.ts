@@ -50,6 +50,8 @@ export interface Claim {
   replaced_by?: string | null;
   /** On a conflicting claim: the source the founder picked on its review card, or null (left in doubt). */
   founder_pick?: number | null;
+  /** On a conflicting claim: the founder said on its review card that both values are right. */
+  founder_dismissed?: boolean | null;
   support_check: SupportCheckResult | null;
   /** Search rounds the claim used, the page it came from included. */
   rounds_used?: number;
@@ -374,6 +376,8 @@ export interface ReviewCard {
   unit: string | null;
   sides: CardSide[];
   answer: number | null;
+  /** The founder said the values do not conflict: both are right (ADR 0009). */
+  dismissed: boolean;
 }
 
 /** The currency unit prices and ranges are shown in: the rates used (source code -> rate), their day and
@@ -414,6 +418,18 @@ export async function answerCard(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ source_id: sourceId }),
+  });
+  if (!res.ok) throw new Error(`Could not save your answer (${res.status}).`);
+  return res.json();
+}
+
+/** "Not a real conflict: both values are right" on a review card. Picking a side or leaving it in doubt
+ * (`answerCard`) clears it. */
+export async function dismissCard(runId: string, cardId: string): Promise<ReviewCard> {
+  const res = await fetch(`/api/runs/${runId}/cards/${cardId}/answer`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ source_id: null, dismissed: true }),
   });
   if (!res.ok) throw new Error(`Could not save your answer (${res.status}).`);
   return res.json();

@@ -1,6 +1,6 @@
 import { ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { CiteButton, LabelLegend, LabelTag } from "@/components/LabelTag";
+import { CiteButton, LabelLegend, LabelTag, YOUR_CALL } from "@/components/LabelTag";
 import { cn } from "@/lib/utils";
 import { type Claim, getSavedPage } from "./api";
 import { CitationPanel } from "./CitationPanel";
@@ -292,8 +292,10 @@ function EntryView({ entry, openId, onCite, byId }: Omit<CellProps, "filtered"> 
   const detailsId = useId();
   const c = entry.claim;
   const reason = reasonOf(c);
-  const pick =
-    c.label === "conflicting" && c.founder_pick != null
+  const yourCall = c.label === "conflicting" && Boolean(c.founder_dismissed);
+  const pick = yourCall
+    ? "Your call on its review card: not a real conflict; not verified by the agent"
+    : c.label === "conflicting" && c.founder_pick != null
       ? c.founder_pick === c.source.id
         ? "Your pick on its review card; not verified by the agent"
         : "Not your pick on its review card"
@@ -308,20 +310,20 @@ function EntryView({ entry, openId, onCite, byId }: Omit<CellProps, "filtered"> 
         <button
           type="button"
           // Starts with the label's visible name, so voice control finds it by what it shows.
-          aria-label={`${c.label ?? "checking"}, show details`}
+          aria-label={`${yourCall ? YOUR_CALL : (c.label ?? "checking")}, show details`}
           aria-expanded={shown}
           aria-controls={shown ? detailsId : undefined}
           onClick={() => setShown((s) => !s)}
           className="group inline-flex cursor-pointer items-center gap-1 rounded-sm"
         >
-          <LabelTag label={c.label} />
+          <LabelTag label={c.label} dismissed={c.founder_dismissed} />
           <ChevronDown
             aria-hidden="true"
             className="size-3.5 text-muted-foreground transition-transform group-hover:text-foreground group-aria-expanded:rotate-180"
           />
         </button>
       ) : (
-        <LabelTag label={c.label} />
+        <LabelTag label={c.label} dismissed={c.founder_dismissed} />
       )}
       {hasDetails && shown ? (
         <div

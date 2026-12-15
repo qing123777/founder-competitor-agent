@@ -23,7 +23,14 @@ function fakeApi(start: Start, reply = followUp({})): ReviewApi {
     answerCard: vi.fn(async (_id: string, cardId: string, sourceId: number | null) => {
       review = {
         ...review,
-        cards: review.cards.map((c) => (c.id === cardId ? { ...c, answer: sourceId } : c)),
+        cards: review.cards.map((c) => (c.id === cardId ? { ...c, answer: sourceId, dismissed: false } : c)),
+      };
+      return review.cards.find((c) => c.id === cardId) as ReviewCard;
+    }),
+    dismissCard: vi.fn(async (_id: string, cardId: string) => {
+      review = {
+        ...review,
+        cards: review.cards.map((c) => (c.id === cardId ? { ...c, answer: null, dismissed: true } : c)),
       };
       return review.cards.find((c) => c.id === cardId) as ReviewCard;
     }),
@@ -555,6 +562,7 @@ const card = (over: Partial<ReviewCard> = {}): ReviewCard => ({
     },
   ],
   answer: null,
+  dismissed: false,
   ...over,
 });
 
@@ -594,6 +602,33 @@ describe("review cards", () => {
     expect(((await screen.findByRole("radio", { name: /\$49 per seat/ })) as HTMLInputElement).checked).toBe(
       true,
     );
+  });
+
+  it("offers not a real conflict, then shows the card as the founder's call", async () => {
+    const onCardAnswered = vi.fn();
+    const api = fakeApi({ checkpoint: null, followups: [], unit_prices: [], ranges: [], cards: [card()] });
+    render(<RunReview runId="r1" onOpenRun={() => {}} onCardAnswered={onCardAnswered} api={api} />);
+
+    const notReal = await screen.findByRole("radio", { name: /Not a real conflict: both values are right/ });
+    expect(screen.getByText(/For example, two price tiers on the same page/)).toBeTruthy();
+    const item = screen.getByRole("listitem", { name: /Review card/ });
+    expect(within(item).getByText("conflicting")).toBeTruthy();
+    fireEvent.click(notReal);
+
+    await vi.waitFor(() => expect(onCardAnswered).toHaveBeenCalled());
+    expect(api.dismissCard).toHaveBeenCalledWith("r1", "c1");
+    await vi.waitFor(() => expect(within(item).getByText("not a conflict · your call")).toBeTruthy());
+    expect(within(item).queryByText("conflicting")).toBeNull();
+    const doubt = within(item).getByRole("radio", { name: /Leave in doubt/ }) as HTMLInputElement;
+    expect(doubt.checked).toBe(false);
+    expect(
+      (within(item).getByRole("radio", { name: /Not a real conflict/ }) as HTMLInputElement).checked,
+    ).toBe(true);
+
+    // Picking a side clears it.
+    fireEvent.click(within(item).getByRole("radio", { name: /\$49 per seat/ }));
+    await vi.waitFor(() => expect(within(item).getByText("conflicting")).toBeTruthy());
+    expect(api.answerCard).toHaveBeenCalledWith("r1", "c1", 12);
   });
 
   it("keeps a legacy checkpoint from locking review-card answers", async () => {
