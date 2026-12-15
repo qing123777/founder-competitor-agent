@@ -3,6 +3,7 @@ import { Composer } from "@/components/Composer";
 import { PageWidth, Shell } from "@/components/Shell";
 import { StartIntro } from "@/components/StartIntro";
 import { DesignPreview } from "@/design-preview/DesignPreview";
+import { PricesPrototype } from "@/design-preview/PricesPrototype.prototype";
 import {
   answerQuestion,
   type CompetitorChoice,
@@ -54,7 +55,11 @@ export function App() {
     >
       {page === "preview" ? (
         <PageWidth>
-          <DesignPreview hash={hash} />
+          {hash.startsWith("#/design-preview/prices") ? (
+            <PricesPrototype hash={hash} />
+          ) : (
+            <DesignPreview hash={hash} />
+          )}
         </PageWidth>
       ) : (
         <RunHistory currentId={runId} onOpen={openRun}>
