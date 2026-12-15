@@ -78,7 +78,7 @@ log = logging.getLogger(__name__)
 
 COMPETITOR_QUESTION = "Are these the competitors to compare? Confirm them, or remove, add or replace some."
 NO_SEARCH = "No web search provider is configured"
-NO_PROPOSAL = "No competitors could be proposed. Add the ones you want compared."
+NO_PROPOSAL = "We couldn't find any close competitors. Add the ones you'd like to compare below."
 OUTSIDE_SCOPE = (
     "This is outside what I cover: I compare the prices of AI agent products, and yours does not look like "
     "one. If an AI does the work in your product, say so in your description and start a new run."
