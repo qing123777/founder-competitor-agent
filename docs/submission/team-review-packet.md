@@ -1,7 +1,7 @@
 # Team review packet
 
-Status: ready for team review. Compiled 2026-12-12 from the evaluation, submission, and release review
-documents. This packet is the working checklist; the linked source documents remain the
+Status: owner decisions recorded 2026-12-15; the pricing pilot, time-saved measurement, and copy checks remain.
+Compiled 2026-12-12 from the evaluation, submission, and release review documents. This packet is the working checklist; the linked source documents remain the
 technical record.
 
 ## How to use this packet
@@ -9,7 +9,7 @@ technical record.
 Work from top to bottom. The minimum useful review is:
 
 1. approve or replace the product name and licence defaults;
-2. complete the six pricing-pilot cases;
+2. complete the three Wave 2 pricing-pilot cases (Wave 1 is deferred, decided 2026-12-15);
 3. run one controlled time-saved comparison;
 4. approve the human-judgment and Responsible AI copy;
 5. complete the demo, secrets, publication, and Devpost checks.
@@ -41,9 +41,10 @@ Recommended safe default: **Agent Pricebook**
 Tagline: **Competitor pricing, with receipts.**
 
 - [ ] Approve **Agent Pricebook** and the tagline above.
-- [ ] Use another name: `[TEAM INPUT]`
-- Reviewer(s): `[TEAM INPUT]`
-- Reviewed at: `[TEAM INPUT]`
+- [x] Use another name: **Scout**, with the tagline **Competitor pricing, with receipts.** The app and its owl logo
+  already use it (PR #70). "Snoopy" was considered and dropped: it is a Peanuts character and a trademark risk.
+- Reviewer(s): owner (@qing123777)
+- Reviewed at: 2026-12-15
 
 Fallbacks, in preference order: **Pricing Evidence Agent**, **Founder Pricebook**, **Agent Pricing Scout**.
 PriceTrace, PriceProof, and RivalLens were screened out after a basic collision check. This is not trademark or
@@ -54,38 +55,36 @@ domain clearance.
 Recommended safe default: **MIT** for team-owned code and documentation. Make the repository public only
 after the final tracked-file and Git-history secrets review.
 
-- [ ] Approve MIT.
-- [ ] Add the standard MIT `LICENSE` file.
-- [ ] Confirm third-party packages keep their own licences.
-- [ ] Confirm AVeriTeC remains CC BY-NC 4.0 and is not relicensed by this repository.
-- [ ] Confirm public vendor pages and saved evidence are not presented as team-owned content.
-- [ ] Approve making the repository public after secrets/history review.
-- Reviewer(s): `[TEAM INPUT]`
-- Reviewed at: `[TEAM INPUT]`
+- [x] Approve MIT.
+- [x] Add the standard MIT `LICENSE` file.
+- [x] Confirm third-party packages keep their own licences.
+- [x] Confirm AVeriTeC remains CC BY-NC 4.0 and is not relicensed by this repository.
+- [x] Confirm public vendor pages and saved evidence are not presented as team-owned content.
+- [x] Approve making the repository public after secrets/history review. Scan with a free tool such as
+  `gitleaks` (tracked files and history). Rewrite history only if it finds a real key.
+- Reviewer(s): owner (@qing123777)
+- Reviewed at: 2026-12-15
 
 ### Retention and post-judging cleanup
 
 Recommended safe default: delete or anonymize demo data after judging, rotate/delete team keys, and suspend
 both Render services after 2027-01-08.
 
-- [ ] Approve this retention and shutdown default.
-- [ ] Alternative retention decision and reason: `[TEAM INPUT]`
-- Owner: `[TEAM INPUT]`
+- [x] Approve this retention and shutdown default.
+- [ ] Alternative retention decision and reason: not needed.
+- Owner: owner (@qing123777), who holds the Render services and keys.
 
-## 2. Suggested teammate split
+## 2. Reviewer
 
-- Reviewer A: Parloa and Rasa.
-- Reviewer B: Zendesk and Callin.io.
-- Reviewer C: Chatfuel and Tidio.
-- Coordinator: resolve disagreements and merge results.
-
-Each teammate records their GitHub name and review date. Clean passes do not require routine duplicate review
-for this hackathon; failures, corrections, and ambiguous cases benefit most from a second reviewer. Disclose
-the single-reviewer limitation.
+Decided 2026-12-15: one reviewer, the owner, checks every case; there is no teammate split, because the deadline leaves
+no time for it. Disclose the single-reviewer limitation in the submission.
 
 ## 3. Pricing golden-set coverage pilot
 
-These six cases cover public pricing, included usage and credits, per-minute pricing, mixed units,
+Decided 2026-12-15: review only the three Wave 2 cases, which already have deployed runs, and call the result a
+**3-case pilot**. Wave 1 is deferred: it needs new runs, which cost free-tier quota and time before the deadline.
+
+The six manifest cases cover public pricing, included usage and credits, per-minute pricing, mixed units,
 contact-sales/no-price handling, and seat-plus-resolution pricing. Do not describe this pilot as a 25-case
 evaluation. Defer the remaining manifest cases unless the pilot exposes a coverage gap, repeated failure, or
 disagreement.
@@ -104,7 +103,7 @@ disagreement.
    - **fail**: a material claim is wrong, fabricated, materially incomplete, or calculated incorrectly;
    - **cannot verify**: missing or ambiguous evidence prevents a defensible pass/fail judgment.
 
-### Wave 1
+### Wave 1 (deferred)
 
 #### Parloa — `real-parloa-voice-chat-mixed`
 
@@ -152,9 +151,11 @@ disagreement.
 - Pricing route: <https://callin.io/pricing>
 - Focus: per-minute public price, billing context, unit price, citation support.
 - Cue: confirm that the cited page supports both the amount and billing context used in the calculation.
+- Machine recommendation: **cannot verify**: the run extracted `$0.16 per minute`, but the evaluator labelled the material price `unknown` and withheld the unit price.
+- Owner's expected verdict, 2026-12-15 (not a verdict until the citations are checked): cannot verify, as the machine recommends.
 - Verdict: [ ] pass  [ ] fail  [ ] cannot verify
 - Material citations and unit math checked: [ ]
-- Run ID: `[TEAM INPUT]`
+- Run ID: `a74233f0-87e6-4730-a4b9-3cbc5879cce9` ([open run](https://pricing-app-4moo.onrender.com/#/runs/a74233f0-87e6-4730-a4b9-3cbc5879cce9))
 - Reviewer / date: `[TEAM INPUT]`
 - Notes: `[TEAM INPUT — blank on clean pass]`
 
@@ -164,9 +165,11 @@ disagreement.
 - Pricing route: <https://chatfuel.com/pricing>
 - Focus: monthly plan, included/consumed credits, unit price, citation support.
 - Cue: do not treat credits as currency or merge them with the monthly plan fee.
+- Machine recommendation: **fail**: the run kept fees and credits separate, but incorrectly labelled current official prices as conflicting, described the monthly display as annual-only, and produced no usable monthly unit-price result.
+- Owner's expected verdict, 2026-12-15 (not a verdict until the citations are checked): fail. Note whether the conflict came from tiers on one page: ADR 0009 (same-page values never conflict) may fix that part for new runs.
 - Verdict: [ ] pass  [ ] fail  [ ] cannot verify
 - Material citations and unit math checked: [ ]
-- Run ID: `[TEAM INPUT]`
+- Run ID: `0474d786-97ab-4e52-a8b7-7083d40f5922` ([open run](https://pricing-app-4moo.onrender.com/#/runs/0474d786-97ab-4e52-a8b7-7083d40f5922))
 - Reviewer / date: `[TEAM INPUT]`
 - Notes: `[TEAM INPUT — blank on clean pass]`
 
@@ -176,20 +179,22 @@ disagreement.
 - Pricing route: <https://www.tidio.com/pricing/>
 - Focus: public price, included usage, unit price, citation support.
 - Cue: distinguish human from AI conversations and verify the included-usage denominator.
+- Machine recommendation: **fail**: the run found `$33 per month` and `50 AI + human conversations`, but treated the plan fee as the unit price and did not resolve the conversation denominator.
+- Owner's expected verdict, 2026-12-15 (not a verdict until the citations are checked): fail: the plan fee was used as the unit price.
 - Verdict: [ ] pass  [ ] fail  [ ] cannot verify
 - Material citations and unit math checked: [ ]
-- Run ID: `[TEAM INPUT]`
+- Run ID: `aea69614-cfc0-466f-bd7c-52ccc267c9cd` ([open run](https://pricing-app-4moo.onrender.com/#/runs/aea69614-cfc0-466f-bd7c-52ccc267c9cd))
 - Reviewer / date: `[TEAM INPUT]`
 - Notes: `[TEAM INPUT — blank on clean pass]`
 
 ### Pilot conclusion
 
-- Completed cases: `[TEAM INPUT] / 6`
+- Completed cases: `[TEAM INPUT] / 3` (Wave 2 only; Wave 1 deferred)
 - Pass: `[TEAM INPUT]`
 - Fail: `[TEAM INPUT]`
 - Cannot verify: `[TEAM INPUT]`
 - Repeated failure class or missing coverage: `[TEAM INPUT]`
-- Run deferred cases? [ ] no  [ ] yes — reason: `[TEAM INPUT]`
+- Run deferred cases? [x] no — reason: deadline and free-tier quota (decided 2026-12-15).
 - Coordinator / date: `[TEAM INPUT]`
 
 Only fully reviewed claim-level answers may be promoted into the executable golden set. A promoted real case
@@ -241,7 +246,8 @@ Approve the following division of responsibility:
   conflicts visible, and computes unit prices from recorded evidence;
 - the founder defines the market by confirming/removing/replacing up to three competitors at the required
   human checkpoint;
-- the founder inspects material citations, may resolve or retain conflicts, judges whether comparisons are
+- the founder inspects material citations, may resolve or retain conflicts, or mark a conflict as not real
+  ("Not a real conflict", shown as "your call", never `verified`), judges whether comparisons are
   strategically useful, and alone chooses the product's pricing unit and launch price;
 - the agent never recommends what the founder should charge.
 
@@ -258,8 +264,11 @@ Approve or correct these disclosures:
 
 - public company pages, archived copies, web search results (to find competitors), team-confirmed saved
   pages/synthetic traps, and AVeriTeC CC BY-NC 4.0 are the disclosed data sources;
-- product descriptions and run results are stored in Postgres; the public demo uses a session cookie and a
-  keyed network-address hash for limits, not a raw address in the run-limit table;
+- product descriptions and run results are stored in Postgres; the public demo uses a session cookie to show
+  each visitor their own runs. The runs-per-visitor limit is off, also for judging (decided 2026-12-15), so
+  the copy must not describe a network-address limit;
+- a short model call checks, before any web search, that the description is an AI agent product, and stops
+  the run if it is not;
 - Scrapfly is used only after a bot challenge, never for login walls or robots-disallowed pages, and can use
   browser/proxy infrastructure that may conflict with site expectations;
 - keys stay only in `.env` files or hosting environment variables;
@@ -271,7 +280,7 @@ Approve or correct these disclosures:
 - [ ] Final deployed providers are allowed free/open-weight resources.
 - [ ] Scrapfly free plan and demo-site terms have been rechecked.
 - [ ] Data-retention decision in section 1 is reflected in the copy.
-- [ ] Final evaluation results and limitations have been inserted without overstating the six-case pilot.
+- [ ] Final evaluation results and limitations have been inserted without overstating the 3-case pilot.
 - Reviewer / date / edits: `[TEAM INPUT]`
 
 Source draft: [`responsible-ai.md`](responsible-ai.md).
@@ -281,7 +290,8 @@ Source draft: [`responsible-ai.md`](responsible-ai.md).
 - [ ] Final product name inserted.
 - [ ] Time-saved result inserted.
 - [ ] Product-specific golden-set case count and results inserted.
-- [ ] AVeriTeC split/configuration and genuine result inserted, or clearly identified as incomplete.
+- [ ] AVeriTeC clearly identified as incomplete, unless a genuine result exists by submission (decided
+  2026-12-15).
 - [ ] Public repository URL inserted after visibility change.
 - [ ] YouTube/Vimeo URL inserted.
 - [ ] Every `[TEAM INPUT]` removed.
@@ -295,7 +305,8 @@ Source draft: [`project-page.md`](project-page.md).
 Recommended sequence: describe product → proposal → human checkpoint → live progress → unit prices/evidence
 matrix → exact-passage citation → conflict review card → grounded follow-up → measured results/end slate.
 
-- [ ] Final product name is visible.
+- [ ] Final product name (Scout) is visible.
+- [ ] A review card shows "Not a real conflict" or a side pick, and it stays labelled as the founder's call.
 - [ ] Both Render services are warmed; narration still discloses normal free-tier sleep.
 - [ ] A completed fallback run is available in history.
 - [ ] The human checkpoint is clear; remove/replace a candidate or reveal alternatives before confirming.
@@ -330,7 +341,7 @@ Detailed shot list: [`demo-script.md`](demo-script.md).
 
 - [ ] AI disclosure lists every deployed model, provider, tool, build tool, library, plan, and usage estimate.
 - [ ] Scrapfly disclosure is approved in AI disclosure and Responsible AI copy.
-- [ ] Tracked-file and Git-history secret scan is clean.
+- [ ] Tracked-file and Git-history secret scan is clean (`gitleaks` or another free scanner).
 - [ ] Demo/video contains no credentials or private operational data.
 - [ ] Old realistic-looking fixtures in history are reviewed before publication.
 - [ ] MIT `LICENSE` added after approval.
@@ -339,7 +350,7 @@ Detailed shot list: [`demo-script.md`](demo-script.md).
 
 ### Submission
 
-- [ ] Six-case pricing pilot completed and identified as a pilot.
+- [ ] Three-case pricing pilot (Wave 2) completed and identified as a pilot.
 - [ ] Time-saved measurement completed using the equivalent deliverable.
 - [ ] Human Judgment and Responsible AI copy approved.
 - [ ] Demo uploaded and link tested.
