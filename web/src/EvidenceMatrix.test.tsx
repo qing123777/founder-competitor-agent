@@ -298,6 +298,15 @@ describe("EvidenceMatrix", () => {
       expect(screen.queryByText("5 seats")).toBeNull();
     });
 
+    it("says so in the column of a competitor with nothing that needs attention, instead of leaving it blank", () => {
+      const all = [...mixed(), claim({ id: "c5", citation: 5, company: "Quillo", value_text: "$9 / month" })];
+      render(<EvidenceMatrix runId="r1" claims={all} />);
+      fireEvent.click(screen.getByRole("button", { name: "Needs attention" }));
+      expect(screen.getByRole("columnheader", { name: "Quillo" })).toBeTruthy();
+      expect(screen.getAllByText("Nothing needs attention")).toHaveLength(1);
+      expect(screen.queryByText("$9 / month")).toBeNull();
+    });
+
     it("says so when nothing needs attention", () => {
       render(<EvidenceMatrix runId="r1" claims={[claim({})]} />);
       fireEvent.click(screen.getByRole("button", { name: "Needs attention" }));
@@ -346,7 +355,10 @@ describe("EvidenceMatrix", () => {
         />,
       );
       fireEvent.click(screen.getByRole("button", { name: "Needs attention" }));
-      expect(screen.queryByRole("article", { name: "Fernly" })).toBeNull();
+      // Fernly keeps its card, saying nothing there needs attention, so no competitor seems to vanish.
+      const fernly = screen.getByRole("article", { name: "Fernly" });
+      expect(within(fernly).getByText("Nothing needs attention")).toBeTruthy();
+      expect(within(fernly).queryByText("$49 per seat / month")).toBeNull();
       expect(screen.getByRole("article", { name: "Tallowbot" })).toBeTruthy();
     });
   });
