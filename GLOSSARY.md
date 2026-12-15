@@ -117,7 +117,7 @@ A message the founder sends after a run about its evidence. The model only picks
 _Avoid_: Chat, query
 
 **Outside scope**:
-A product that is clearly not an AI agent product. The run ends after the proposal with a plain "outside what I cover" note and no competitor search (decided 2026-12-08).
+A product that is clearly not an AI agent product. The run ends after the proposal with a plain "outside what I cover" note and no competitor search (decided 2026-12-08). Since 2026-12-15 the scope gate decides this before any web search; the main agent's own reading is the second check (ADR 0009).
 _Avoid_: Rejected, invalid product
 
 **Usage per run**:
