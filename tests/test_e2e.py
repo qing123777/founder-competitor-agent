@@ -129,7 +129,7 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     proposal = page.get_by_role("region", name="Competitor proposal")
     expect(proposal).to_be_visible(timeout=60_000)
     chip = proposal.get_by_role("listitem", name="Fernly")
-    expect(proposal).to_contain_text("The tags are the model's reading of each product, not checked.")
+    expect(proposal).to_contain_text("The tags are our best guess, so give them a quick check.")
     expect(chip.get_by_text("customer support (shared with you)")).to_be_visible()
     # The other two share the founder's customer-support tag too; the founder removes both.
     expect(proposal.get_by_role("listitem")).to_have_count(3)
@@ -172,9 +172,10 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     expect(source).to_be_hidden()
 
     release.set()
-    # When the run ends, the stage folds to one line. "Prices only" keeps the summary short; "Prices + all
-    # facts" opens the complete matrix where every checked fact can be read.
-    expect(progress.get_by_text(re.compile(r"^Finished in \d+:\d\d$"))).to_be_visible(timeout=30_000)
+    # When the run ends, the stage wraps up and gives way to the results banner. "Prices only" keeps the
+    # summary short; "Prices + all facts" opens the complete matrix where every checked fact can be read.
+    banner = progress.get_by_text(re.compile(r"^\d+ facts? checked in \d+:\d\d$"))
+    expect(banner).to_be_visible(timeout=30_000)
     expect(progress.get_by_role("table")).to_have_count(0)
 
     # Each competitor's plans and prices come first, as its pages list them.

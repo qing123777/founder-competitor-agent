@@ -38,7 +38,7 @@ function readDetail(): DetailLevel {
   }
 }
 
-/** The finished page's detail level, remembered by the browser, and "See the evidence": it shows every fact
+/** The finished page's detail level, remembered by the browser, and "See your results": it shows every fact
  * and then scrolls to the matrix, once the matrix is on the page. */
 export function useResultDetail() {
   const [detail, setDetailState] = useState<DetailLevel>(readDetail);
@@ -119,7 +119,7 @@ interface Props {
   loadSavedPage?: (sourceId: number) => Promise<string>;
   /** The evidence matrix, shown under the market range and unit prices when the detail level asks for it. */
   evidence?: ReactNode;
-  /** The detail level, when the page holds it (so "See the evidence" can switch it); else kept here. */
+  /** The detail level, when the page holds it (so "See your results" can switch it); else kept here. */
   detail?: DetailLevel;
   onDetail?: (level: DetailLevel) => void;
 }

@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentStepEvent, Claim, ProgressEvent, ProgressStep } from "./api";
-import { DWELL_MS, RunProgress } from "./RunProgress";
+import { DWELL_MS, FOLD_MS, RunProgress, WRAP_MS } from "./RunProgress";
 import { useRunProgress } from "./useRunProgress";
 
 const NOW = Date.UTC(2026, 11, 6, 10, 1, 0);
@@ -195,7 +195,7 @@ describe("RunProgress", () => {
     expect(screen.getByRole("dialog").textContent).toContain("Starter: $29 per month, billed monthly.");
   });
 
-  it("folds to one line when the run ends", () => {
+  it("shows a finished run as one results banner, with no animation when it was over before the page opened", () => {
     const steps = opening(); // from 10:00:10
     const events = [
       ev("c1", "found"),
@@ -214,8 +214,43 @@ describe("RunProgress", () => {
       />,
     );
     const view = screen.getByRole("region", { name: "Live progress" });
-    expect(view.textContent).toBe("Finished in 1:25·1 fact checked·1 sent backSee the evidenceRun finished.");
+    expect(view.textContent).toBe(
+      "Your results are ready1 fact checked in 1:25See your resultsRun finished.",
+    );
     expect(within(view).queryByRole("table")).toBeNull();
+    expect(within(view).queryByText("Wrapping up your results…")).toBeNull();
+  });
+
+  it("wraps up, then folds the stage, then shows the results banner when the run ends on the page", () => {
+    const events = [ev("c1", "found"), ev("c1", "handed"), ev("c1", "checking")];
+    const props = { steps: opening(), claims: [claim("c1", "$29 / month")], competitors };
+    const { rerender } = render(<RunProgress events={events} {...props} />);
+    const done = [...events, { ...ev("c1", "labelled", "Verified", "verified"), at: at(95) }];
+    rerender(<RunProgress events={done} {...props} done />);
+    const view = screen.getByRole("region", { name: "Live progress" });
+    // The stage stays while the last facts land; a screen reader already hears that the run finished.
+    expect(within(view).getByText("Wrapping up your results…")).toBeTruthy();
+    expect(within(view).getByRole("table")).toBeTruthy();
+    expect(within(view).getByText("Run finished.")).toBeTruthy();
+    act(() => vi.advanceTimersByTime(WRAP_MS));
+    expect(within(view).getByText("Wrapping up your results…")).toBeTruthy();
+    act(() => vi.advanceTimersByTime(FOLD_MS));
+    expect(within(view).queryByText("Wrapping up your results…")).toBeNull();
+    expect(within(view).getByText("Your results are ready")).toBeTruthy();
+    expect(within(view).queryByRole("table")).toBeNull();
+  });
+
+  it("goes straight to the results banner under prefers-reduced-motion", () => {
+    const matchMedia = vi.fn((query: string) => ({ matches: query.includes("reduce") }) as MediaQueryList);
+    vi.stubGlobal("matchMedia", matchMedia);
+    try {
+      const { rerender } = render(<RunProgress events={[]} claims={[]} />);
+      rerender(<RunProgress events={[]} claims={[]} done />);
+      expect(screen.queryByText("Wrapping up your results…")).toBeNull();
+      expect(screen.getByText("Your results are ready")).toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("counts the summary from where the live timer counted to when the run really ended", () => {
@@ -227,16 +262,16 @@ describe("RunProgress", () => {
     document.body.append(matrix);
     render(<RunProgress events={[]} steps={steps} claims={[]} done finishedAt={at(130)} />);
     // A direction question kept the run waiting after its last step: the wait counts.
-    expect(screen.getByText("Finished in 2:00")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "See the evidence" }));
+    expect(screen.getByText("0 facts checked in 2:00")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "See your results" }));
     expect(scroll).toHaveBeenCalled();
     matrix.remove();
   });
 
-  it("hands See the evidence to the page, which shows every fact before scrolling", () => {
+  it("hands See your results to the page, which shows every fact before scrolling", () => {
     const onSeeEvidence = vi.fn();
     render(<RunProgress events={[]} claims={[]} done finishedAt={null} onSeeEvidence={onSeeEvidence} />);
-    fireEvent.click(screen.getByRole("button", { name: "See the evidence" }));
+    fireEvent.click(screen.getByRole("button", { name: "See your results" }));
     expect(onSeeEvidence).toHaveBeenCalledOnce();
   });
 

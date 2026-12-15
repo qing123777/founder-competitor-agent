@@ -3,9 +3,10 @@
 // competitor, then three stations. 1: the main agent finds facts, each a slip in its tray. 2: the evaluator
 // agent checks each one on its desk (real runs check several at once) and stamps a label on it, or sends it
 // back with a reason. 3: the labelled fact lands in its cell of a small evidence table. Clicking a slip or a
-// cell opens the fact's source. When the run ends, the stage folds to one line: the evidence matrix below is
-// the place to read the results.
-import { ArrowDown, ArrowLeft, ArrowRight, Table2 } from "lucide-react";
+// cell opens the fact's source. When the run ends while the page is open, a short "wrapping up" bar fills,
+// the stage slides away and a "Your results are ready" banner slides in; the evidence matrix below is the
+// place to read the results.
+import { ArrowDown, ArrowLeft, ArrowRight, CircleCheck, Table2 } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { LabelTag } from "@/components/LabelTag";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,12 @@ const TRAY_MAX = 4;
 const QUEUE_MAX = 3;
 const DESK_MAX = 3;
 const CELL_MAX = 2;
+/** How long the "wrapping up" bar fills after the run ends, so the last facts land before the stage goes. */
+export const WRAP_MS = 2600;
+/** The stage's fade and slide up once wrapped up. */
+export const FOLD_MS = 650;
+/** The results banner's slide in from above. */
+const ENTER_MS = 750;
 
 /** What a screen reader hears for the step the run is at. */
 const SAID_STEP: Record<ProgressEvent["step"] | "start", string> = {
@@ -391,7 +398,7 @@ export function RunProgress({
   claims: Claim[];
   /** The confirmed competitors' names, in the order the search reads them. */
   competitors?: string[];
-  /** The run has ended: the stage folds to one line. */
+  /** The run has ended: the stage wraps up and gives way to the results banner. */
   done?: boolean;
   /** When the run ended: the summary's duration counts to here, from where the live timer counted. */
   finishedAt?: string | null;
@@ -400,10 +407,23 @@ export function RunProgress({
   runId?: string;
   /** Loads a source's saved page; defaults to the API. The design preview passes stub text. */
   loadSavedPage?: (sourceId: number) => Promise<string>;
-  /** "See the evidence" on the finished line: the page shows every fact, then scrolls to the matrix. Without
+  /** "See your results" on the results banner: the page shows every fact, then scrolls to the matrix. Without
    * it, the button only scrolls to a matrix already on the page. */
   onSeeEvidence?: () => void;
 }) {
+  const { phase, enter } = useFinishPhase(done);
+  const stage = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (phase !== "folding" || typeof stage.current?.animate !== "function") return;
+    const fold = stage.current.animate(
+      [
+        { opacity: 1, transform: "none" },
+        { opacity: 0, transform: "translateY(-24px)" },
+      ],
+      { duration: FOLD_MS, easing: "cubic-bezier(0.4, 0, 0.2, 1)", fill: "forwards" },
+    );
+    return () => fold.cancel();
+  }, [phase]);
   const fresh = useFresh(events);
   const p = pipeline({ steps, events, claims, competitors, done, fresh });
   const root = useRef<HTMLDivElement>(null);
@@ -450,27 +470,12 @@ export function RunProgress({
   };
 
   return (
-    <section aria-label="Live progress" className="grid gap-4">
-      {done ? (
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border bg-card px-4 py-3 text-sm">
-          <span className="font-semibold text-ink-strong">Finished in {clock(took)}</span>
-          <span aria-hidden="true" className="text-muted-foreground">
-            ·
-          </span>
-          <span>
-            {p.counts.checked} {p.counts.checked === 1 ? "fact" : "facts"} checked
-          </span>
-          <span aria-hidden="true" className="text-muted-foreground">
-            ·
-          </span>
-          <span>{p.counts.sentBack} sent back</span>
-          <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={seeEvidence}>
-            <ArrowDown aria-hidden="true" />
-            See the evidence
-          </Button>
-        </p>
+    <section ref={stage} aria-label="Live progress" className="grid gap-4">
+      {phase === "done" ? (
+        <FinishedBanner took={clock(took)} checked={p.counts.checked} onSee={seeEvidence} enter={enter} />
       ) : (
         <>
+          {phase === "live" ? null : <WrapUp />}
           <div className="grid gap-0.5">
             <h2 className="text-xl font-semibold tracking-tight text-ink-strong">
               Checking your competitors' prices
@@ -582,5 +587,115 @@ export function RunProgress({
       <output className="sr-only">{said}</output>
       {open ? <CitationPanel claim={open} loadSavedPage={load} onClose={close} /> : null}
     </section>
+  );
+}
+
+type FinishPhase = "live" | "wrapping" | "folding" | "done";
+
+/** live → wrapping (the last facts land while a bar fills) → folding (the stage slides away) → done. A run
+ * already finished when the page opens starts at done, and so does one that ends under prefers-reduced-motion:
+ * then nothing moves. `enter`: the banner slides in, as the run ended while the page was open. */
+function useFinishPhase(done: boolean): { phase: FinishPhase; enter: boolean } {
+  const [phase, setPhase] = useState<FinishPhase>(done ? "done" : "live");
+  const [enter, setEnter] = useState(false);
+  const was = useRef(done);
+  useEffect(() => {
+    if (done === was.current) return;
+    was.current = done;
+    if (!done) {
+      setPhase("live");
+      setEnter(false);
+      return;
+    }
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      setPhase("done");
+      return;
+    }
+    setEnter(true);
+    setPhase("wrapping");
+    const fold = setTimeout(() => setPhase("folding"), WRAP_MS);
+    const end = setTimeout(() => setPhase("done"), WRAP_MS + FOLD_MS);
+    return () => {
+      clearTimeout(fold);
+      clearTimeout(end);
+    };
+  }, [done]);
+  return { phase, enter };
+}
+
+/** The buffer between the last fact and the results: a bar that fills while the run wraps up. The bar starts
+ * at an inline scaleX(0): Tailwind v4's `scale-x-0` sets the `scale` property, which would hold the bar at 0
+ * whatever the animation's `transform` does. */
+function WrapUp() {
+  const bar = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (typeof bar.current?.animate !== "function") return;
+    const fill = bar.current.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], {
+      duration: WRAP_MS,
+      easing: "cubic-bezier(0.3, 0, 0.2, 1)",
+      fill: "forwards",
+    });
+    return () => fill.cancel();
+  }, []);
+  return (
+    <output className="grid gap-2 rounded-lg border border-border bg-card px-4 py-3">
+      <span className="flex items-center gap-2 text-sm font-medium text-ink-strong">
+        <span aria-hidden="true" className="size-2 rounded-full bg-brand motion-safe:animate-pulse" />
+        Wrapping up your results…
+      </span>
+      <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-border">
+        <span
+          ref={bar}
+          className="block h-full origin-left rounded-full bg-brand"
+          style={{ transform: "scaleX(0)" }}
+        />
+      </span>
+    </output>
+  );
+}
+
+/** "Your results are ready": the finished run's one line, with the way to the results. */
+function FinishedBanner({
+  took,
+  checked,
+  onSee,
+  enter,
+}: {
+  took: string;
+  checked: number;
+  onSee: () => void;
+  /** Slide in from above: the run ended while the page was open. */
+  enter: boolean;
+}) {
+  const box = useRef<HTMLOutputElement>(null);
+  useEffect(() => {
+    if (!enter || typeof box.current?.animate !== "function") return;
+    const slide = box.current.animate(
+      [
+        { opacity: 0, transform: "translateY(-20px)" },
+        { opacity: 1, transform: "translateY(2px)", offset: 0.75 },
+        { opacity: 1, transform: "none" },
+      ],
+      { duration: ENTER_MS, easing: "cubic-bezier(0.2, 0, 0, 1)" },
+    );
+    return () => slide.cancel();
+  }, [enter]);
+  return (
+    <output
+      ref={box}
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border-2 border-brand bg-brand-soft px-4 py-4"
+    >
+      <CircleCheck aria-hidden="true" className="size-6 text-brand" />
+      <span className="grid">
+        <span className="text-base font-semibold text-ink-strong">Your results are ready</span>
+        <span className="text-[0.8125rem] text-foreground">
+          {checked} {checked === 1 ? "fact" : "facts"} checked in {took}
+        </span>
+      </span>
+      <Button type="button" size="sm" className="ml-auto" onClick={onSee}>
+        <ArrowDown aria-hidden="true" />
+        See your results
+      </Button>
+    </output>
   );
 }

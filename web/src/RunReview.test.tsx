@@ -713,7 +713,7 @@ describe("unit prices in another currency", () => {
   });
 });
 
-describe("See the evidence on a finished run", () => {
+describe("See your results on a finished run", () => {
   afterEach(() => {
     cleanup();
     localStorage.clear();
@@ -758,7 +758,7 @@ describe("See the evidence on a finished run", () => {
       await screen.findByRole("region", { name: "Follow-up questions" });
       expect(screen.queryByRole("region", { name: "Evidence matrix" })).toBeNull();
 
-      fireEvent.click(screen.getByRole("button", { name: "See the evidence" }));
+      fireEvent.click(screen.getByRole("button", { name: "See your results" }));
 
       const matrix = screen.getByRole("region", { name: "Evidence matrix" });
       expect(screen.getByRole("button", { name: "Prices + all facts" }).getAttribute("aria-pressed")).toBe(
