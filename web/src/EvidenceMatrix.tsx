@@ -2,6 +2,7 @@ import { ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { CiteButton, LabelLegend, LabelTag } from "@/components/LabelTag";
 import { cn } from "@/lib/utils";
+import { isAfter } from "@/prototype/variant";
 import { type Claim, getSavedPage } from "./api";
 import { CitationPanel } from "./CitationPanel";
 import { buildMatrix, type Entry, type Matrix, reasonOf } from "./evidence";
@@ -270,7 +271,10 @@ function Cell({ entries, filtered, ...rest }: CellProps & { entries: Entry[] }) 
     return (
       <>
         <span className="sr-only">Not found</span>
-        <span aria-hidden="true" className="text-sm text-line-strong">
+        <span
+          aria-hidden="true"
+          className={isAfter() ? "text-sm font-bold text-ink-strong" : "text-sm text-line-strong"}
+        >
           —
         </span>
       </>

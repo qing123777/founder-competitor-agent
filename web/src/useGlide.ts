@@ -6,6 +6,7 @@
 // Web Animations (the tests' jsdom). It measures only when `layout` (a short key of where each slip is)
 // changes, not on every render.
 import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
+import { isAfter } from "@/prototype/variant";
 
 /** The `--ease-glide` token in styles.css, used when it cannot be read. */
 const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
@@ -104,7 +105,7 @@ export function useGlide(root: RefObject<HTMLElement | null>, layout: string): v
           ];
       const glide = node.animate(
         frames.map((f) => Object.fromEntries(Object.entries(f).filter(([, v]) => v !== undefined))),
-        { duration: far ? GLIDE_MS : GLIDE_MS * 0.6, easing: ease },
+        { duration: (far ? GLIDE_MS : GLIDE_MS * 0.6) * (isAfter() ? 1.7 : 1), easing: ease },
       );
       track(node, glide);
     }

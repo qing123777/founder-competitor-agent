@@ -5,11 +5,12 @@
 // back with a reason. 3: the labelled fact lands in its cell of a small evidence table. Clicking a slip or a
 // cell opens the fact's source. When the run ends, the stage folds to one line: the evidence matrix below is
 // the place to read the results.
-import { ArrowDown, ArrowLeft, ArrowRight, Table2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, CircleCheck, Table2 } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { LabelTag } from "@/components/LabelTag";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { isAfter, variant } from "@/prototype/variant";
 import { AgentAvatar } from "./AgentAvatar";
 import { type AgentStepEvent, type Claim, getSavedPage, type ProgressEvent } from "./api";
 import { CitationPanel } from "./CitationPanel";
@@ -404,8 +405,12 @@ export function RunProgress({
    * it, the button only scrolls to a matrix already on the page. */
   onSeeEvidence?: () => void;
 }) {
+  // PROTOTYPE (after): the stage stays up a little after the run ends, so the last facts land before it folds.
+  const late = useLateDone(done && isAfter());
+  const doneWas = done;
+  done = isAfter() ? late : done;
   const fresh = useFresh(events);
-  const p = pipeline({ steps, events, claims, competitors, done, fresh });
+  const p = pipeline({ steps, events, claims, competitors, done: doneWas, fresh });
   const root = useRef<HTMLDivElement>(null);
   // The slips' glide runs only when a slip moves or the table changes shape.
   useGlide(root, `${p.slips.map((s) => `${s.claimId}:${s.place}`).join()}|${p.rows.join()}`);
@@ -451,7 +456,9 @@ export function RunProgress({
 
   return (
     <section aria-label="Live progress" className="grid gap-4">
-      {done ? (
+      {done && isAfter() ? (
+        <FinishedBanner took={clock(took)} checked={p.counts.checked} onSee={seeEvidence} />
+      ) : done ? (
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border bg-card px-4 py-3 text-sm">
           <span className="font-semibold text-ink-strong">Finished in {clock(took)}</span>
           <span aria-hidden="true" className="text-muted-foreground">
@@ -582,5 +589,68 @@ export function RunProgress({
       <output className="sr-only">{said}</output>
       {open ? <CitationPanel claim={open} loadSavedPage={load} onClose={close} /> : null}
     </section>
+  );
+}
+
+/** PROTOTYPE: true 2.5 s after `on` turns true (at once if it was already true when the page opened). */
+function useLateDone(on: boolean) {
+  const [late, setLate] = useState(on);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (!on) return setLate(false);
+    const id = setTimeout(() => setLate(true), 2500);
+    return () => clearTimeout(id);
+  }, [on]);
+  return late;
+}
+
+/** PROTOTYPE (after): a clear "your results are ready" banner. Variant B also changes the tab's title and
+ * sends a browser notification while the tab is in the background. */
+function FinishedBanner({ took, checked, onSee }: { took: string; checked: number; onSee: () => void }) {
+  const [pop, setPop] = useState(true);
+  useEffect(() => {
+    const id = setTimeout(() => setPop(false), 900);
+    if (variant() === "after-b") {
+      const old = document.title;
+      document.title = "✓ Results ready · Scout";
+      if ("Notification" in window && Notification.permission === "granted" && document.hidden)
+        new Notification("Scout: your results are ready", { body: `${checked} facts checked in ${took}.` });
+      const back = () => {
+        if (!document.hidden) document.title = old;
+      };
+      document.addEventListener("visibilitychange", back);
+      const t = setTimeout(back, 4000);
+      return () => {
+        clearTimeout(id);
+        clearTimeout(t);
+        document.removeEventListener("visibilitychange", back);
+        document.title = old;
+      };
+    }
+    return () => clearTimeout(id);
+  }, [checked, took]);
+  return (
+    <output
+      className={cn(
+        "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border-2 border-brand bg-brand-soft px-4 py-4 transition-transform duration-500",
+        pop ? "scale-[1.02]" : "scale-100",
+      )}
+    >
+      <CircleCheck aria-hidden="true" className="size-6 text-brand" />
+      <span className="grid">
+        <span className="text-base font-semibold text-ink-strong">Your results are ready</span>
+        <span className="text-[0.8125rem] text-foreground">
+          {checked} {checked === 1 ? "fact" : "facts"} checked in {took}
+        </span>
+      </span>
+      <Button type="button" size="sm" className="ml-auto" onClick={onSee}>
+        <ArrowDown aria-hidden="true" />
+        See your results
+      </Button>
+    </output>
   );
 }

@@ -7,6 +7,7 @@ import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { isAfter } from "@/prototype/variant";
 import {
   type CompetitorChoice,
   type Proposal,
@@ -175,7 +176,17 @@ function TagCell({ item, kind }: { item: Item; kind: TagKind }) {
   if (!own)
     return (
       <span className="text-xs text-muted-foreground md:pt-0.5">
-        <span className="md:hidden">{KIND_HEADINGS[kind]}: </span>not known
+        <span className="md:hidden">{KIND_HEADINGS[kind]}: </span>
+        {isAfter() ? (
+          <>
+            <span aria-hidden="true" className="text-sm font-bold text-ink-strong">
+              –
+            </span>
+            <span className="sr-only">not known</span>
+          </>
+        ) : (
+          "not known"
+        )}
       </span>
     );
   const hit = p?.overlap.some((t) => t.kind === kind && t.value === own.value) ?? false;
@@ -227,10 +238,15 @@ function MoreCandidates({
   onMore,
   action,
   onPick,
+  swapFor,
+  onSwap,
 }: More & {
   action: (c: ProposedCompetitor) => string;
   onPick: (c: ProposedCompetitor) => void;
+  swapFor?: Item[];
+  onSwap?: (c: ProposedCompetitor, instead: Item) => void;
 }) {
+  const [swapping, setSwapping] = useState<ProposedCompetitor | null>(null);
   return (
     <div className="grid gap-2">
       {shown.length ? (
@@ -246,15 +262,38 @@ function MoreCandidates({
                   <span className="text-xs text-muted-foreground">{candidate.what_it_does}</span>
                 ) : null}
               </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-label={`${action(candidate)}: ${candidate.name}`}
-                onClick={() => onPick(candidate)}
-              >
-                {action(candidate)}
-              </Button>
+              {swapFor && swapping === candidate ? (
+                <span className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs text-muted-foreground">Instead of</span>
+                  {swapFor.map((it) => (
+                    <Button
+                      key={it.key}
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setSwapping(null);
+                        onSwap?.(candidate, it);
+                      }}
+                    >
+                      {it.name}
+                    </Button>
+                  ))}
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setSwapping(null)}>
+                    Cancel
+                  </Button>
+                </span>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label={`${action(candidate)}: ${candidate.name}`}
+                  onClick={() => (swapFor ? setSwapping(candidate) : onPick(candidate))}
+                >
+                  {action(candidate)}
+                </Button>
+              )}
             </li>
           ))}
         </ul>
@@ -507,11 +546,34 @@ export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: Comp
         <div className="grid max-w-[64ch] gap-1">
           <h2 className="text-xl font-semibold tracking-tight text-ink-strong">Who is closest to you</h2>
           <p className="text-[0.8125rem] text-muted-foreground">
-            Found by web search, ranked by the tags each one shares with your product. The tags are the
-            model's reading of each product, not checked. No price search starts until you confirm this list.
+            {isAfter()
+              ? "We searched the web and ranked these by how much they have in common with your product. The tags are our best guess, so give them a quick check. Nothing gets priced until you confirm."
+              : "Found by web search, ranked by the tags each one shares with your product. The tags are the model's reading of each product, not checked. No price search starts until you confirm this list."}
           </p>
+          {isAfter() && proposal.product_tags.length ? (
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[0.8125rem]">
+              <span className="font-medium text-ink-strong">Your product:</span>
+              {KINDS.map((k) => {
+                const v = youHave(k);
+                return v ? (
+                  <span
+                    key={k}
+                    className="rounded-sm bg-brand-soft px-1.5 py-px text-xs font-semibold text-ink-strong"
+                  >
+                    {v}
+                  </span>
+                ) : null;
+              })}
+              <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                <span className="inline-flex items-center rounded-sm border border-ink-strong px-1 text-ink-strong">
+                  <Check aria-hidden="true" className="size-3" strokeWidth={2.5} />
+                </span>
+                = same as yours
+              </span>
+            </div>
+          ) : null}
           {/* The table's header shows your tags on wider screens; a phone hides that header. */}
-          {proposal.product_tags.length ? (
+          {!isAfter() && proposal.product_tags.length ? (
             <p className={cn("text-[0.8125rem] text-muted-foreground", items.length && "md:hidden")}>
               Your product: <span className="text-foreground">{describeTags(proposal.product_tags)}</span>.
             </p>
@@ -561,7 +623,7 @@ export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: Comp
                 {KINDS.map((k) => (
                   <span key={k} className="grid">
                     <span className="font-medium">{KIND_HEADINGS[k]}</span>
-                    <span>You: {youHave(k) ?? "not known"}</span>
+                    {isAfter() ? null : <span>You: {youHave(k) ?? "not known"}</span>}
                   </span>
                 ))}
                 <span />
@@ -676,8 +738,27 @@ export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: Comp
             </div>
           ) : null}
 
-          {/* While a Replace panel is open, it holds the candidates and the form. */}
-          {replacing !== null ? null : full ? (
+          {isAfter() ? (
+            <div className="grid gap-3 rounded-lg border border-border p-4">
+              <div className="grid gap-0.5">
+                <h3 className="text-sm font-semibold text-ink-strong">More candidates</h3>
+                <p className="text-xs text-muted-foreground">
+                  {full
+                    ? `${MAX_COMPETITORS} is the most per run, so a candidate you pick swaps in for one above.`
+                    : "Add one to the list above, or search the web for more."}
+                </p>
+              </div>
+              <MoreCandidates
+                {...moreProps}
+                action={() => (full ? "Swap in" : "Add")}
+                swapFor={full ? items : undefined}
+                onSwap={(c, instead) => pick(instead)(c)}
+                onPick={pick(null)}
+              />
+              {full ? null : <OwnForm replacing={null} onAdd={addOwn(null)} />}
+            </div>
+          ) : /* While a Replace panel is open, it holds the candidates and the form. */
+          replacing !== null ? null : full ? (
             <p className="text-xs text-muted-foreground">
               {MAX_COMPETITORS} is the most per run. To swap one, use Replace on its row.
             </p>

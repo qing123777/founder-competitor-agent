@@ -3,7 +3,11 @@
 // second, so the numbers move with it.
 import { ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
+import { isAfter } from "@/prototype/variant";
 import type { RunUsage as Usage } from "./api";
+
+/** "private/nvidia/nemotron-3.5" → "nemotron-3.5": the model, without the provider's path. */
+const modelName = (name: string) => name.split("/").pop() || name;
 
 const number = new Intl.NumberFormat("en-US");
 
@@ -152,7 +156,12 @@ export function RunUsage({
           <Table
             name="Models"
             columns={["Name", "Calls", "Tokens in", "Tokens out"]}
-            rows={usage.models.map((m) => [m.name, m.calls, m.input_tokens, m.output_tokens])}
+            rows={usage.models.map((m) => [
+              isAfter() ? modelName(m.name) : m.name,
+              m.calls,
+              m.input_tokens,
+              m.output_tokens,
+            ])}
           />
           <Table name="Tools" columns={["Name", "Calls"]} rows={usage.tools.map((t) => [t.name, t.calls])} />
           <Table

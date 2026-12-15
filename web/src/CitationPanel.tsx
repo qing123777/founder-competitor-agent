@@ -2,6 +2,8 @@ import { ChevronDown, ExternalLink, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { LabelTag } from "@/components/LabelTag";
 import { Button } from "@/components/ui/button";
+import { QuoteMarkdown } from "@/prototype/QuoteMarkdown";
+import { isAfter } from "@/prototype/variant";
 import type { Claim } from "./api";
 import { findQuote, liveQuoteUrl } from "./citation";
 import { SupportCheck } from "./SupportCheck";
@@ -53,7 +55,7 @@ function SavedPage({ text, quote }: { text: string; quote: string }) {
 
 /** The lines around the quote on the saved page: two before, two after, without the page's markdown marks. */
 function inContext(text: string, range: [number, number]): [string, string, string] {
-  const clean = (t: string) => t.replace(/^#+ /gm, "").replace(/\n{3,}/g, "\n\n");
+  const clean = (t: string) => (isAfter() ? t : t.replace(/^#+ /gm, "")).replace(/\n{3,}/g, "\n\n");
   return [
     clean(text.slice(0, range[0]).split("\n").slice(-3).join("\n")),
     text.slice(range[0], range[1]),
@@ -144,7 +146,9 @@ export function CitationPanel({ claim, loadSavedPage, onClose }: Props) {
 
         <div className="grid gap-2">
           <h3 className="text-xs font-medium text-muted-foreground">What the page says</h3>
-          {claim.quote ? (
+          {claim.quote && isAfter() && around ? (
+            <QuoteMarkdown before={around[0]} quote={around[1]} after={around[2]} />
+          ) : claim.quote ? (
             <p className="whitespace-pre-wrap rounded-md bg-muted px-3 py-2.5 text-[0.8125rem] leading-relaxed [overflow-wrap:anywhere]">
               {around ? (
                 <>

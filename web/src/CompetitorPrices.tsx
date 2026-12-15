@@ -2,6 +2,7 @@ import { ExternalLink } from "lucide-react";
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import { LabelTag } from "@/components/LabelTag";
 import { cn } from "@/lib/utils";
+import { isAfter } from "@/prototype/variant";
 import type { Claim } from "./api";
 import { CitationPanel } from "./CitationPanel";
 import { money } from "./UnitPrices";
@@ -249,6 +250,7 @@ function PriceLine({ c, also = [], onCite }: { c: Claim; also?: number[]; onCite
 }
 
 function PlanRow({ p, onCite }: { p: Plan; onCite: OnCite }) {
+  if (isAfter()) return <PlanRowAfter p={p} onCite={onCite} />;
   return (
     <li className="grid gap-1 py-2.5">
       <div className="flex items-start justify-between gap-3">
@@ -271,6 +273,46 @@ function PlanRow({ p, onCite }: { p: Plan; onCite: OnCite }) {
             </span>
           ))}
         </p>
+      ) : null}
+    </li>
+  );
+}
+
+/** PROTOTYPE (after): the name and its figures on one line; long sentences saved as a price, and what the
+ * plan includes, below at full width, one per line. */
+function PlanRowAfter({ p, onCite }: { p: Plan; onCite: OnCite }) {
+  const isNote = (c: Claim) => !hasAmount(c) && c.value_text.length > NOTE_LENGTH;
+  const figures = p.prices.filter((c) => !isNote(c));
+  const notes = p.prices.filter(isNote);
+  return (
+    <li className="grid gap-1.5 py-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <span className="text-sm font-medium text-ink-strong">{p.name || "Plan not named"}</span>
+        <span className="grid justify-items-end gap-1 text-sm">
+          {figures.length ? (
+            figures.map((c) => <PriceLine key={c.id} c={c} also={p.same[c.id]} onCite={onCite} />)
+          ) : (
+            <span aria-hidden="true" className="font-bold text-ink-strong">
+              –
+            </span>
+          )}
+        </span>
+      </div>
+      {notes.map((c) => (
+        <p key={c.id} className="max-w-[70ch] text-xs text-muted-foreground">
+          {c.value_text}
+          <Cite n={c.citation} onCite={onCite} />
+        </p>
+      ))}
+      {p.included.length ? (
+        <ul className="grid list-disc gap-0.5 pl-4 text-xs text-muted-foreground marker:text-line-strong">
+          {p.included.slice(0, 3).map((c) => (
+            <li key={c.id}>
+              {c.value_text}
+              <Cite n={c.citation} onCite={onCite} />
+            </li>
+          ))}
+        </ul>
       ) : null}
     </li>
   );

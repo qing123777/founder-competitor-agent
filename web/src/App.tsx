@@ -3,6 +3,7 @@ import { Composer } from "@/components/Composer";
 import { PageWidth, Shell } from "@/components/Shell";
 import { StartIntro } from "@/components/StartIntro";
 import { DesignPreview } from "@/design-preview/DesignPreview";
+import { isAfter, PrototypeSwitcher } from "@/prototype/variant";
 import {
   answerQuestion,
   type CompetitorChoice,
@@ -62,6 +63,7 @@ export function App() {
           <RunPage key={runId ?? "new"} runId={runId} openRun={openRun} />
         </RunHistory>
       )}
+      <PrototypeSwitcher />
     </Shell>
   );
 }
@@ -149,7 +151,9 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
     <div className="flex flex-1 flex-col gap-8">
       {runId ? (
         <div className="grid gap-1">
-          <h1 className="text-xl font-semibold tracking-tight text-ink-strong">Evidence for your pricing</h1>
+          <h1 className="text-xl font-semibold tracking-tight text-ink-strong">
+            {isAfter() ? "What You Asked For" : "Evidence for your pricing"}
+          </h1>
           {current ? (
             <p className="max-w-[70ch] text-[0.8125rem] text-muted-foreground">
               {current.product_description}

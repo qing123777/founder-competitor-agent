@@ -5,6 +5,7 @@ import { Composer } from "@/components/Composer";
 import { StartIntro } from "@/components/StartIntro";
 import { EvidenceMatrix, EvidenceSection } from "@/EvidenceMatrix";
 import { cn } from "@/lib/utils";
+import { isAfter } from "@/prototype/variant";
 import { RunProgress } from "@/RunProgress";
 import { RunReview, useResultDetail } from "@/RunReview";
 import { RunUsage } from "@/RunUsage";
@@ -115,7 +116,9 @@ function Review() {
   return (
     <div className="grid gap-8">
       <div className="grid gap-1">
-        <h2 className="text-xl font-semibold tracking-tight text-ink-strong">Your review</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-ink-strong">
+          {isAfter() ? "What You Asked For" : "Your review"}
+        </h2>
         <p className="text-[0.8125rem] text-muted-foreground">{PRODUCT_DESCRIPTION}</p>
       </div>
       <RunProgress
