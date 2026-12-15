@@ -5,7 +5,12 @@ import { hasUsage, RunUsage, shortCount } from "./RunUsage";
 
 const USAGE: Usage = {
   models: [
-    { name: "openai/gpt-oss-120b:free", calls: 12, input_tokens: 41_200, output_tokens: 3_100 },
+    {
+      name: "private/nvidia/nemotron-3.5-super-120b-a12b",
+      calls: 12,
+      input_tokens: 41_200,
+      output_tokens: 3_100,
+    },
     { name: "llama-3.3-70b", calls: 2, input_tokens: 5_000, output_tokens: 700 },
   ],
   tools: [
@@ -36,7 +41,7 @@ describe("RunUsage", () => {
     const details = container.querySelector("details");
     expect(details?.open).toBe(false);
     const summary = container.querySelector("summary");
-    // The same span as the run's "Finished in": from the same start to the run's end.
+    // The same span as the run's results banner: from the same start to the run's end.
     expect(summary?.textContent).toBe("Usage · 14 model calls · 50k tokens · 21 tool calls · 3:07");
   });
 
@@ -69,7 +74,7 @@ describe("RunUsage", () => {
       within(first)
         .getAllByRole("cell")
         .map((c) => c.textContent),
-    ).toEqual(["openai/gpt-oss-120b:free", "12", "41,200", "3,100"]);
+    ).toEqual(["nemotron-3.5-super-120b-a12b", "12", "41,200", "3,100"]);
     const tools = screen.getByRole("table", { name: "Tools" });
     expect(within(tools).getByRole("row", { name: "record_claim 9" })).toBeTruthy();
     const services = screen.getByRole("table", { name: "Outside services" });

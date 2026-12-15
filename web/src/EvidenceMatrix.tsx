@@ -270,7 +270,7 @@ function Cell({ entries, filtered, ...rest }: CellProps & { entries: Entry[] }) 
     return (
       <>
         <span className="sr-only">Not found</span>
-        <span aria-hidden="true" className="text-sm text-line-strong">
+        <span aria-hidden="true" className="text-sm font-bold text-ink-strong">
           —
         </span>
       </>

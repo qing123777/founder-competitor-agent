@@ -127,7 +127,7 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
     await answerQuestion(current.id, question.id, answerText, other);
     setRun({ ...current, pending_question: null });
   };
-  // The finished page's "Prices only" / "Prices + all facts"; "See the evidence" switches it and scrolls.
+  // The finished page's "Prices only" / "Prices + all facts"; "See your results" switches it and scrolls.
   const { detail, setDetail, seeEvidence } = useResultDetail();
   const labelledClaims = current?.claims.filter((c) => c.label !== null) ?? [];
   const matrix = current ? (
@@ -138,7 +138,7 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
     current && hasUsage(current.usage) ? (
       <RunUsage
         usage={current.usage}
-        // The same span as the run's live timer and its "Finished in": from the search's first step (the
+        // The same span as the run's live timer and its results banner: from the search's first step (the
         // run's start before any), to the run's end.
         since={searchStartedAt(steps, events) ?? current.started_at}
         until={current.finished_at ?? null}
@@ -149,7 +149,7 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
     <div className="flex flex-1 flex-col gap-8">
       {runId ? (
         <div className="grid gap-1">
-          <h1 className="text-xl font-semibold tracking-tight text-ink-strong">Evidence for your pricing</h1>
+          <h1 className="text-xl font-semibold tracking-tight text-ink-strong">What You Asked For</h1>
           {current ? (
             <p className="max-w-[70ch] text-[0.8125rem] text-muted-foreground">
               {current.product_description}

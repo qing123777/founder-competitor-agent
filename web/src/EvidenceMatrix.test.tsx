@@ -173,6 +173,10 @@ describe("EvidenceMatrix", () => {
     const cells = screen.getAllByRole("cell", { name: "Not found" });
     expect(cells.length).toBe(2);
     expect(cells.every((c) => c.textContent === "Not found—")).toBe(true);
+    // The dash is bold and dark, so an empty cell reads as a gap, not as faded text.
+    const dash = within(cells[0]).getByText("—");
+    expect(dash.className).toContain("font-bold");
+    expect(dash.className).toContain("text-ink-strong");
   });
 
   it("sums up each row in its header: how many competitors it was found for", () => {
