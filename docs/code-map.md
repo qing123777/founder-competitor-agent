@@ -6,7 +6,7 @@ for; this page adds the run's path through them, the tests, and the Hermes code 
 ## One run, in order
 
 1. `app.py`: HTTP routes call `RunService` in `runs.py`.
-2. `runs.py` `RunService.start` → `_propose` → `agent.find_competitors` (main agent proposes, `proposal.py`
+2. `runs.py` `RunService.start` → `_propose`, which first asks the scope gate (`scope_gate.check`: one paced model call; outside scope ends the proposal before any search, a failed call goes on, ADR 0010) → `agent.find_competitors` (main agent proposes, `proposal.py`
    ranks web-search finds, keeping only companies that share the product's "does" tag; with none like it,
    the proposal's `note` says so, #46; a product the agent reads as clearly not an AI agent (`ai_agent`
    false) gets no candidates and the `OUTSIDE_SCOPE` note, and the page (`outside_scope`) offers only a new
@@ -43,7 +43,7 @@ for; this page adds the run's path through them, the tests, and the Hermes code 
    and their market price `ranges`
    (`unit_prices.py`, pure code over the labelled claims) and the review `cards` (`review_cards.py`: one per
    conflicting fact) to the review response. `checkpoint.answer_card` stores the founder's pick on the card's
-   claims (`founder_pick`, a source id); answers remain editable. `GET /review?currency=XXX` converts unit prices and ranges
+   claims (`founder_pick`, a source id), or "not a real conflict" (`founder_dismissed`, ADR 0009); answers remain editable. `GET /review?currency=XXX` converts unit prices and ranges
    (`currency.py`: Frankfurter rates, stored once per run in `run_rates`); the matrix never converts.
    A follow-up shows the model the worked-out unit prices, and its price check accepts their amounts
    (`unit_prices.worked_out_amounts`). `POST /followups` takes the same `currency` as the review: the model

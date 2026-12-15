@@ -9,8 +9,9 @@ import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 
 /** The `--ease-glide` token in styles.css, used when it cannot be read. */
 const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
-/** A slip's long glide; the one longer move DESIGN.md allows. Short moves take 60% of it. */
-export const GLIDE_MS = 760;
+/** A slip's long glide; the one longer move DESIGN.md allows (slowed 1.7x on 2026-12-15 so the eye can
+ * follow it). Short moves take 60% of it. */
+export const GLIDE_MS = 1290;
 const FAR_PX = 140;
 const REST = "0 4px 14px -8px rgb(0 0 0 / 0.25)";
 const LIFTED = "0 22px 36px -16px rgb(0 0 0 / 0.35)";

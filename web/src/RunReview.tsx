@@ -8,6 +8,7 @@ import {
   answerCard,
   askFollowUp,
   type Claim,
+  dismissCard,
   type FollowUp,
   getReview,
   getSavedPage,
@@ -38,7 +39,7 @@ function readDetail(): DetailLevel {
   }
 }
 
-/** The finished page's detail level, remembered by the browser, and "See the evidence": it shows every fact
+/** The finished page's detail level, remembered by the browser, and "See your results": it shows every fact
  * and then scrolls to the matrix, once the matrix is on the page. */
 export function useResultDetail() {
   const [detail, setDetailState] = useState<DetailLevel>(readDetail);
@@ -99,9 +100,10 @@ export interface ReviewApi {
   getReview: (runId: string, currency?: string | null) => Promise<Review>;
   askFollowUp: (runId: string, message: string, currency?: string | null) => Promise<FollowUp>;
   answerCard: (runId: string, cardId: string, sourceId: number | null) => Promise<ReviewCard>;
+  dismissCard: (runId: string, cardId: string) => Promise<ReviewCard>;
 }
 
-const realApi: ReviewApi = { getReview, askFollowUp, answerCard };
+const realApi: ReviewApi = { getReview, askFollowUp, answerCard, dismissCard };
 
 interface Props {
   runId: string;
@@ -119,7 +121,7 @@ interface Props {
   loadSavedPage?: (sourceId: number) => Promise<string>;
   /** The evidence matrix, shown under the market range and unit prices when the detail level asks for it. */
   evidence?: ReactNode;
-  /** The detail level, when the page holds it (so "See the evidence" can switch it); else kept here. */
+  /** The detail level, when the page holds it (so "See your results" can switch it); else kept here. */
   detail?: DetailLevel;
   onDetail?: (level: DetailLevel) => void;
 }
@@ -228,6 +230,12 @@ export function RunReview({
                 // The unit prices follow the pick, so read the review again.
                 const fresh = await api.getReview(runId, currency);
                 setReview(fresh);
+                onCardAnswered?.(saved);
+              }}
+              onDismiss={async (card) => {
+                const saved = await api.dismissCard(runId, card.id);
+                // The unit prices count both values again, so read the review again.
+                setReview(await api.getReview(runId, currency));
                 onCardAnswered?.(saved);
               }}
             />

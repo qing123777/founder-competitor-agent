@@ -284,7 +284,7 @@ def test_when_no_competitor_can_be_proposed_the_founder_adds_them_and_the_search
         assert proposed["proposal"]["competitors"] == []
         assert (
             proposed["proposal"]["note"]
-            == "No competitors could be proposed. Add the ones you want compared."
+            == "We couldn't find any close competitors. Add the ones you'd like to compare below."
         )
         fake_llm.fail_status = None
         fake_llm.script = main_and_evaluator(

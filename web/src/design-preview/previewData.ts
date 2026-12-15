@@ -450,6 +450,7 @@ export function stubReviewApi(): ReviewApi {
           },
         ],
         answer: null,
+        dismissed: false,
       },
     ],
     unit_prices: [
@@ -532,7 +533,16 @@ export function stubReviewApi(): ReviewApi {
     answerCard: async (_id, cardId, sourceId) => {
       review = {
         ...review,
-        cards: review.cards.map((c) => (c.id === cardId ? { ...c, answer: sourceId } : c)),
+        cards: review.cards.map((c) => (c.id === cardId ? { ...c, answer: sourceId, dismissed: false } : c)),
+      };
+      return review.cards.find((c) => c.id === cardId) as (typeof review.cards)[number];
+    },
+    // "Not a real conflict", with a short wait like a real request.
+    dismissCard: async (_id, cardId) => {
+      await new Promise((done) => setTimeout(done, 500));
+      review = {
+        ...review,
+        cards: review.cards.map((c) => (c.id === cardId ? { ...c, answer: null, dismissed: true } : c)),
       };
       return review.cards.find((c) => c.id === cardId) as (typeof review.cards)[number];
     },

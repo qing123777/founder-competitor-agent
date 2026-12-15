@@ -16,7 +16,9 @@ from pricing_agent.numbers import numbers_in
 from pricing_agent.pages import quote_on_page
 from pricing_agent.providers import NLI
 
-_FREE = re.compile(r"\bfree\b", re.IGNORECASE)
+# "Free" states a price of 0, but a free trial ("free trial", "free 14-day trial", "free for 14 days")
+# does not.
+_FREE = re.compile(r"\bfree\b(?!\s+(?:\d+[- ]?days?\s+)?trial\b|\s+for\s+\d+\s+days?\b)", re.IGNORECASE)
 
 QUOTE_MISSING = "Quote not found on the saved page"
 NOT_SUPPORTED = "Source does not support the claim"
@@ -58,7 +60,7 @@ def numbers_match(claim: dict[str, Any], quote: str) -> bool:
         claimed.add(Decimal(str(claim["amount"])).normalize())
     found = numbers_in(quote)
     if _FREE.search(quote):
-        found.add(Decimal(0))  # "Free" states a price of 0 without the digit
+        found.add(Decimal(0))  # "Free" states a price of 0 without the digit, unless it is a trial
     return claimed <= found
 
 

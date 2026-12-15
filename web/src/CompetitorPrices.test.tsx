@@ -90,7 +90,45 @@ describe("CompetitorPrices", () => {
     const basic = screen.getByText("Basic").closest("li") as HTMLElement;
     expect(within(basic).getByText("Free")).toBeTruthy();
     expect(within(basic).queryByText(/billed/)).toBeNull();
-    expect(screen.getByText(sentence).className).toContain("text-muted-foreground");
+    const note = screen.getByText(sentence);
+    expect(note.tagName).toBe("P");
+    expect(note.className).toContain("text-muted-foreground");
+    const unnamed = note.closest("li") as HTMLElement;
+    expect(within(unnamed).getByText("No price recorded")).toBeTruthy();
+  });
+
+  it("lists up to three things a plan includes, one per line", () => {
+    render(
+      <CompetitorPrices
+        claims={[
+          fact({ plan: "Pro" }),
+          ...["Unlimited users", "API access", "SSO", "Audit log"].map((value_text) =>
+            fact({ plan: "Pro", kind: "included", amount: null, value_text, unit: null, billing: null }),
+          ),
+        ]}
+        loadSavedPage={async () => ""}
+      />,
+    );
+    const pro = screen.getByText("Pro").closest("li") as HTMLElement;
+    const items = within(pro).getAllByRole("listitem");
+    expect(items.map((i) => i.textContent?.replace(/\d+$/, ""))).toEqual([
+      "Unlimited users",
+      "API access",
+      "SSO",
+    ]);
+  });
+
+  it("shows a price the founder called not a real conflict with a your call tag, not verified", () => {
+    render(
+      <CompetitorPrices
+        claims={[fact({ plan: "Premium", label: "conflicting", founder_dismissed: true })]}
+        loadSavedPage={async () => ""}
+      />,
+    );
+    const premium = screen.getByText("Premium").closest("li") as HTMLElement;
+    expect(within(premium).getByText("your call")).toBeTruthy();
+    expect(within(premium).queryByText("conflicting")).toBeNull();
+    expect(within(premium).queryByText("verified")).toBeNull();
   });
 
   it("shows a verified price plainly, an unverified one with its label, and opens a source", async () => {

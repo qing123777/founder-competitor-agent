@@ -26,19 +26,22 @@ const pageName = (url: string) => {
 export function ReviewCards({
   cards,
   onAnswer,
+  onDismiss,
 }: {
   cards: ReviewCard[];
   onAnswer: (card: ReviewCard, sourceId: number | null) => Promise<void>;
+  /** "Not a real conflict: both values are right". */
+  onDismiss: (card: ReviewCard) => Promise<void>;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   if (cards.length === 0) return null;
 
-  const pick = async (card: ReviewCard, sourceId: number | null) => {
+  const run = async (card: ReviewCard, act: () => Promise<void>) => {
     setBusy(card.id);
     setError(null);
     try {
-      await onAnswer(card, sourceId);
+      await act();
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -67,16 +70,22 @@ export function ReviewCards({
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold text-ink-strong">{card.company}</span>
               <span className="text-[0.8125rem] text-muted-foreground">· {factName(card)}</span>
-              <LabelTag label="conflicting" className="ml-auto" />
+              {card.dismissed ? (
+                <span className="ml-auto rounded-sm border border-line-strong px-1.5 py-px text-xs text-muted-foreground">
+                  not a conflict · your call
+                </span>
+              ) : (
+                <LabelTag label="conflicting" className="ml-auto" />
+              )}
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
               {card.sides.map((side) => (
                 <Choice
                   key={side.source_id}
                   name={`card-${card.id}`}
-                  checked={card.answer === side.source_id}
+                  checked={!card.dismissed && card.answer === side.source_id}
                   disabled={busy === card.id}
-                  onPick={() => pick(card, side.source_id)}
+                  onPick={() => run(card, () => onAnswer(card, side.source_id))}
                 >
                   <span className="text-lg font-semibold text-ink-strong">{side.value_text}</span>
                   <span className="text-[0.8125rem]">
@@ -90,11 +99,25 @@ export function ReviewCards({
             </div>
             <Choice
               name={`card-${card.id}`}
-              checked={card.answer === null}
+              checked={!card.dismissed && card.answer === null}
               disabled={busy === card.id}
-              onPick={() => pick(card, null)}
+              onPick={() => run(card, () => onAnswer(card, null))}
             >
               <span className="text-[0.8125rem] text-ink-strong">Leave in doubt: show both values</span>
+            </Choice>
+            <Choice
+              name={`card-${card.id}`}
+              checked={card.dismissed}
+              disabled={busy === card.id}
+              onPick={() => run(card, () => onDismiss(card))}
+            >
+              <span className="text-[0.8125rem] text-ink-strong">
+                Not a real conflict: both values are right
+              </span>
+              <span className="text-xs text-muted-foreground">
+                For example, two price tiers on the same page. The values show without the conflict label,
+                marked as your call.
+              </span>
             </Choice>
           </li>
         ))}

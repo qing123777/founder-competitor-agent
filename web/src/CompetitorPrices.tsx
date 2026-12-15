@@ -24,6 +24,8 @@ function figure(c: Claim): string {
 const NOTE_LENGTH = 24;
 
 const hasAmount = (c: Claim) => c.amount !== null && c.amount !== undefined;
+/** A sentence the model saved as a price ("Prices shown in USD for the US…"): a note, not a figure. */
+const isNote = (c: Claim) => !hasAmount(c) && c.value_text.length > NOTE_LENGTH;
 const amountOf = (c: Claim) => (hasAmount(c) ? Number(c.amount) : Number.POSITIVE_INFINITY);
 
 interface Plan {
@@ -218,25 +220,15 @@ function Cite({ n, onCite }: { n: number; onCite: OnCite }) {
 function PriceLine({ c, also = [], onCite }: { c: Claim; also?: number[]; onCite: OnCite }) {
   const unit = unitOf(c.unit);
   const free = hasAmount(c) && Number(c.amount) === 0;
-  // A sentence the model saved as a price ("Prices shown in USD for the US…") reads as a note, not a figure.
-  const note = !hasAmount(c) && c.value_text.length > NOTE_LENGTH;
   const detail = [unit ? `per ${unit}` : null, c.billing && !free ? BILLING[c.billing] : null]
     .filter(Boolean)
     .join(", ");
   return (
     <span className="flex flex-wrap items-baseline justify-end gap-x-1.5 text-right">
-      <span
-        className={
-          note
-            ? "max-w-56 text-left text-xs text-muted-foreground"
-            : "font-medium tabular-nums text-ink-strong"
-        }
-      >
-        {figure(c)}
-      </span>
+      <span className="font-medium tabular-nums text-ink-strong">{figure(c)}</span>
       {detail ? <span className="text-xs text-muted-foreground">{detail}</span> : null}
       {c.label !== "verified" && hasAmount(c) ? (
-        <LabelTag label={c.label} className="text-[0.6875rem]" />
+        <LabelTag label={c.label} dismissed={c.founder_dismissed} className="text-[0.6875rem]" />
       ) : null}
       <span>
         <Cite n={c.citation} onCite={onCite} />
@@ -248,29 +240,38 @@ function PriceLine({ c, also = [], onCite }: { c: Claim; also?: number[]; onCite
   );
 }
 
+/** The plan's name and its figures on one line; below at full width, long sentences saved as a price and
+ * up to three things the plan includes, one per line. */
 function PlanRow({ p, onCite }: { p: Plan; onCite: OnCite }) {
+  const figures = p.prices.filter((c) => !isNote(c));
+  const notes = p.prices.filter(isNote);
   return (
-    <li className="grid gap-1 py-2.5">
-      <div className="flex items-start justify-between gap-3">
+    <li className="grid gap-1.5 py-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <span className="text-sm font-medium text-ink-strong">{p.name || "Plan not named"}</span>
         <span className="grid justify-items-end gap-1 text-sm">
-          {p.prices.length ? (
-            p.prices.map((c) => <PriceLine key={c.id} c={c} also={p.same[c.id]} onCite={onCite} />)
+          {figures.length ? (
+            figures.map((c) => <PriceLine key={c.id} c={c} also={p.same[c.id]} onCite={onCite} />)
           ) : (
             <span className="text-[0.8125rem] text-muted-foreground">No price recorded</span>
           )}
         </span>
       </div>
+      {notes.map((c) => (
+        <p key={c.id} className="max-w-[70ch] text-xs text-muted-foreground">
+          {c.value_text}
+          <Cite n={c.citation} onCite={onCite} />
+        </p>
+      ))}
       {p.included.length ? (
-        <p className="text-xs text-muted-foreground">
-          {p.included.slice(0, 2).map((c, i) => (
-            <span key={c.id}>
-              {i > 0 ? " · " : null}
+        <ul className="grid list-disc gap-0.5 pl-4 text-xs text-muted-foreground marker:text-line-strong">
+          {p.included.slice(0, 3).map((c) => (
+            <li key={c.id}>
               {c.value_text}
               <Cite n={c.citation} onCite={onCite} />
-            </span>
+            </li>
           ))}
-        </p>
+        </ul>
       ) : null}
     </li>
   );

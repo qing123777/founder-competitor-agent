@@ -67,7 +67,7 @@ export interface Pipeline {
 const isSearchStep = (s: AgentStepEvent) => Boolean(s.competitor) && s.step !== "competitor_done";
 
 /** When the price search began: its first step with a competitor, or its first claim event. The live timer,
- * the "Finished in" summary and the usage card (#43) all count from here. */
+ * the results banner's time and the usage card (#43) all count from here. */
 export function searchStartedAt(steps: AgentStepEvent[], events: ProgressEvent[]): string | null {
   const first = [...steps.filter(isSearchStep), ...events].sort((a, b) => a.id - b.id)[0];
   return first?.at ?? null;

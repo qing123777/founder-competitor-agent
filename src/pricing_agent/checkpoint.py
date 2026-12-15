@@ -132,8 +132,11 @@ class CheckpointService:
         figures = any(not p["unknown"] for group in groups for p in group["prices"])
         return convert(groups, currency, self.rates.for_run(run_id) if currency and figures else None)
 
-    def answer_card(self, *, session_id: str, run_id: str, card_id: str, source_id: int | None) -> dict:
-        """Save the founder's answer on one review card; answering again replaces it.
+    def answer_card(
+        self, *, session_id: str, run_id: str, card_id: str, source_id: int | None, dismissed: bool = False
+    ) -> dict:
+        """Save the founder's answer on one review card; answering again replaces it. `dismissed`: not a real
+        conflict, both values are right (with no source); any other answer clears it.
 
         Legacy checkpoint receipts do not freeze cards: competitor confirmation is now the workflow's only
         human checkpoint.
@@ -142,11 +145,14 @@ class CheckpointService:
         found = card_claims(run["claims"], card_id)
         if found is None or (source_id is not None and source_id not in found.source_ids):
             raise NoSuchAnswer
+        if dismissed and source_id is not None:
+            raise NoSuchAnswer
         claim_ids = found.claim_ids
         with self.db.connect() as conn:
             conn.execute(
-                "UPDATE claims SET founder_pick = %s WHERE run_id = %s AND id = ANY(%s)",
-                (source_id, run_id, claim_ids),
+                "UPDATE claims SET founder_pick = %s, founder_dismissed = %s "
+                "WHERE run_id = %s AND id = ANY(%s)",
+                (source_id, dismissed or None, run_id, claim_ids),
             )
         run = self.runs.get(session_id=session_id, run_id=run_id)
         assert run is not None

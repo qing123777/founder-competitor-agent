@@ -87,11 +87,12 @@ Longer motions, each on the run page only, and why:
 
 | Motion | Duration, easing | Why it is longer |
 |---|---|---|
-| A fact slip's long glide between stations (over 140 px; FLIP, `web/src/useGlide.ts`): it lifts (scale 1.045, a deeper shadow) half-way and settles | 760 ms, `--ease-glide` | The eye has to follow one fact across the screen |
-| Short glides: neighbours closing a gap, a fact fading into its cell of the small table | 456 ms, `--ease-glide` | Matches the long glide so moves read as one |
+| A fact slip's long glide between stations (over 140 px; FLIP, `web/src/useGlide.ts`): it lifts (scale 1.045, a deeper shadow) half-way and settles | 1290 ms, `--ease-glide` | The eye has to follow one fact across the screen |
+| Short glides: neighbours closing a gap, a fact fading into its cell of the small table | 774 ms, `--ease-glide` | Matches the long glide so moves read as one |
 | A label stamped onto a slip (from scale 2.2, ending tilted 3°) | 420 ms, `--ease-out` | The stamp is the evaluator agent's verdict landing |
 | The evaluator agent's hop when it stamps a label | 550 ms, `--ease-glide` | Ties the stamp to who made it |
 | Step bars and the current competitor card's border changing colour | 500 ms transition | A calm change of step, not a flash |
+| The run ends while the page is open: a "Wrapping up your results…" bar fills, then the stage fades and slides up, then the "Your results are ready" banner slides in from above (`web/src/RunProgress.tsx`) | 2.6 s fill, 650 ms fold, 750 ms entry | The last facts land before the stage goes, and the results read as an arrival |
 
 `--ease-glide` (`cubic-bezier(0.22, 1, 0.36, 1)`) is a softer ease-out, for these longer moves.
 
@@ -101,7 +102,7 @@ the main agent's eyes looking left and right (2.8 s loop), the evaluator agent's
 faster blink (3.2 s).
 
 Everything collapses to 1 ms under `prefers-reduced-motion`: the faces stay still, slips do not glide, a
-follow-up answer shows whole at once, and the running light is off (the current card keeps a plain cobalt
+follow-up answer shows whole at once, a finished run shows its results banner at once, and the running light is off (the current card keeps a plain cobalt
 border).
 
 ## Components
@@ -145,9 +146,10 @@ the evaluator agent with round glasses and a flat mouth).
    is dashed and shows the evaluator agent's reason, and goes back to the tray. A slip or a cell opens the
    citation panel. A card says Done only once that competitor's search has ended (the server says so); one
    the run's limits skipped says "Not checked:" and why; one not started shows no count. When the run
-   ends, the stage folds to one line ("Finished in m:ss · N facts checked · M sent back", counted from the
-   same start as the live timer to the run's real end) with a "See the evidence" button that scrolls to the
-   full matrix below (it switches the review to "Prices + all facts" first). Under the live stage (and under
+   ends while the page is open, a "Wrapping up your results…" bar fills (2.6 s) so the last facts land, the
+   stage fades and slides up, and a "Your results are ready · N facts checked in m:ss" banner slides in
+   (m:ss counted from the same start as the live timer to the run's real end; a run already finished shows
+   the banner at once) with a "See your results" button that scrolls to the full matrix below (it switches the review to "Prices + all facts" first). Under the live stage (and under
    the proposal while the founder confirms; at the very end of a finished run, below the follow-ups), the
    **usage card (#43, variant A)**: a `<details>` closed by default, one line "Usage · N model
    calls · Nk tokens · N tool calls · m:ss" with a cobalt chevron and mono numbers; open, three small tables
@@ -155,7 +157,7 @@ the evaluator agent with round glasses and a flat mouth).
    Outside services (searches, pages fetched, through Scrapfly, Wayback copies, NLI checks, exchange-rate
    calls), then "All on free tiers. Saved with the run." The numbers move while the run goes on (the page reads
    the run every second) and after each follow-up. It shows once the run has used anything, in every state
-   (waiting for the founder, failed, done). Its m:ss is the same span as the live timer and "Finished in"
+   (waiting for the founder, failed, done). Its m:ss is the same span as the live timer and the results banner
    (from the search's first step, or the run's start before any, to the run's end), counted in the browser
    so it never jumps back. Screen readers hear one line, the
    current step in plain words. Below 1280 px the stations stack, with the arrows pointing down; the small

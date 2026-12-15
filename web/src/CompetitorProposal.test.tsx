@@ -144,7 +144,7 @@ describe("CompetitorProposal", () => {
     });
     expect(within(region).queryByRole("form", { name: "Add a competitor" })).toBeNull();
     expect(
-      within(region).getByText("3 is the most per run. To swap one, use Replace on its row."),
+      within(region).getByText("3 is the most per run, so a candidate you pick swaps in for one above."),
     ).toBeTruthy();
 
     fireEvent.click(within(region).getByRole("button", { name: "Remove Helpwave" }));
@@ -249,12 +249,16 @@ describe("CompetitorProposal", () => {
     expect(within(region).getByRole("link", { name: "Start a new run" }).getAttribute("href")).toBe("#/");
     expect(within(region).queryByRole("button", { name: "Confirm competitors" })).toBeNull();
     expect(within(region).queryByRole("form", { name: "Add a competitor" })).toBeNull();
-    expect(within(region).queryByText(/No price search starts until you confirm/)).toBeNull();
+    expect(within(region).queryByText(/Nothing gets priced until you confirm/)).toBeNull();
   });
 
   it("asks for a web address and allows at most three competitors", () => {
-    const { region } = setup({ ...proposal, competitors: [], note: "No competitors could be proposed." });
-    expect(within(region).getByText("No competitors could be proposed.")).toBeTruthy();
+    const { region } = setup({
+      ...proposal,
+      competitors: [],
+      note: "We couldn't find any close competitors.",
+    });
+    expect(within(region).getByText("We couldn't find any close competitors.")).toBeTruthy();
     const confirmButton = within(region).getByRole("button", {
       name: "Confirm competitors",
     }) as HTMLButtonElement;
@@ -285,10 +289,51 @@ describe("CompetitorProposal", () => {
     expect(dot(/^Fernly, 0 of 3 tags shared, added by you/)).toMatch(/border-dashed/);
     expect(within(region).queryByText(/Web search or added by you/)).toBeNull();
     expect(within(region).queryByText("Web search, tags unchecked")).toBeNull();
-    // One sentence says the tags are the model's reading.
+    // One sentence says the tags are a guess to check.
     expect(
-      within(region).getByText(/The tags are the model's reading of each product, not checked\./),
+      within(region).getByText(/The tags\s+are our best guess, so give them a quick check\./),
     ).toBeTruthy();
+  });
+
+  it("shows the product's tags once above the table, with what the tick means", () => {
+    const { region } = setup();
+    expect(within(region).getByText("Your product:")).toBeTruthy();
+    expect(within(region).getByText("customer support", { selector: "span.bg-brand-soft" })).toBeTruthy();
+    expect(within(region).getByText("= same as yours")).toBeTruthy();
+    expect(within(region).queryByText(/^You:/)).toBeNull();
+  });
+
+  it("shows a bold dash for a tag that is not known, read out as not known", () => {
+    const { region } = setup();
+    const tidio = within(region).getByRole("listitem", { name: "Tidio" });
+    // Tidio has no "pricing" tag.
+    const dash = within(tidio).getByText("–");
+    expect(dash.className).toContain("font-bold");
+    expect(dash.getAttribute("aria-hidden")).toBe("true");
+    expect(within(tidio).getByText("not known").className).toContain("sr-only");
+  });
+
+  it("keeps More candidates below a full list, where a candidate swaps in for the one you pick", () => {
+    const { onConfirm, region } = setup({
+      ...proposal,
+      competitors: [...proposal.competitors, { ...proposal.competitors[0], name: "Helpwave" }],
+      alternatives: [{ ...proposal.competitors[0], name: "Fernly", website: "https://fernly.example/" }],
+    });
+    fireEvent.click(within(region).getByRole("button", { name: "More candidates" }));
+    fireEvent.click(within(region).getByRole("button", { name: "Swap in: Fernly" }));
+    const choose = within(region).getByRole("group", { name: "Swap in Fernly instead of" });
+    fireEvent.click(within(choose).getByRole("button", { name: "Cancel" }));
+    expect(within(region).queryByRole("group", { name: /^Swap in/ })).toBeNull();
+
+    fireEvent.click(within(region).getByRole("button", { name: "Swap in: Fernly" }));
+    fireEvent.click(within(region).getByRole("button", { name: "Replydesk" }));
+    expect(within(region).queryByRole("listitem", { name: "Replydesk" })).toBeNull();
+    fireEvent.click(within(region).getByRole("button", { name: "Confirm competitors" }));
+    expect(onConfirm).toHaveBeenCalledWith([
+      { name: "Tidio", pricing_url: "https://www.tidio.com/pricing/" },
+      { name: "Fernly", pricing_url: "https://www.tidio.com/pricing/" },
+      { name: "Helpwave", pricing_url: "https://www.tidio.com/pricing/" },
+    ]);
   });
 
   it("places each dot inside its ring's band, not on a ring's edge", () => {

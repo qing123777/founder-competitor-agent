@@ -115,7 +115,7 @@ function Review() {
   return (
     <div className="grid gap-8">
       <div className="grid gap-1">
-        <h2 className="text-xl font-semibold tracking-tight text-ink-strong">Your review</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-ink-strong">What You Asked For</h2>
         <p className="text-[0.8125rem] text-muted-foreground">{PRODUCT_DESCRIPTION}</p>
       </div>
       <RunProgress

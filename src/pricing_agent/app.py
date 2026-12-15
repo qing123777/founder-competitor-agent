@@ -12,7 +12,7 @@ from typing import Annotated
 
 from fastapi import FastAPI, Header, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sse_starlette import EventSourceResponse
 
 from pricing_agent import llm_pace, progress
@@ -82,6 +82,14 @@ class CheckIn(BaseModel):
 class CardAnswer(BaseModel):
     # The source the founder trusts; null leaves the card in doubt.
     source_id: int | None = None
+    # Not a real conflict: both values are right (ADR 0009). Comes with no source.
+    dismissed: bool = False
+
+    @model_validator(mode="after")
+    def _no_source_when_dismissed(self) -> CardAnswer:
+        if self.dismissed and self.source_id is not None:
+            raise ValueError("Not a real conflict picks no source.")
+        return self
 
 
 class FollowUp(BaseModel):
@@ -324,7 +332,11 @@ def create_app(settings: Settings) -> FastAPI:
         try:
             return _after_run(
                 lambda: checkpoints.answer_card(
-                    session_id=sid, run_id=run_id, card_id=card_id, source_id=body.source_id
+                    session_id=sid,
+                    run_id=run_id,
+                    card_id=card_id,
+                    source_id=body.source_id,
+                    dismissed=body.dismissed,
                 )
             )
         except NoSuchAnswer:

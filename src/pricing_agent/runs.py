@@ -17,7 +17,7 @@ from typing import Any
 
 from psycopg.types.json import Jsonb
 
-from pricing_agent import progress, usage
+from pricing_agent import progress, scope_gate, usage
 from pricing_agent.agent import (
     ClaimRefused,
     Question,
@@ -52,11 +52,11 @@ from pricing_agent.labels import (
 from pricing_agent.limits import ROUND_CAP, RunBudget, RunLimits
 from pricing_agent.pages import (
     NoSuchSentences,
-    amount_and_currency,
     excerpt,
     html_to_markdown,
     needs_javascript,
     page_date,
+    price_amount_and_currency,
     price_only_in_image,
     quote_from,
     shows_a_price,
@@ -78,7 +78,7 @@ log = logging.getLogger(__name__)
 
 COMPETITOR_QUESTION = "Are these the competitors to compare? Confirm them, or remove, add or replace some."
 NO_SEARCH = "No web search provider is configured"
-NO_PROPOSAL = "No competitors could be proposed. Add the ones you want compared."
+NO_PROPOSAL = "We couldn't find any close competitors. Add the ones you'd like to compare below."
 OUTSIDE_SCOPE = (
     "This is outside what I cover: I compare the prices of AI agent products, and yours does not look like "
     "one. If an AI does the work in your product, say so in your description and start a new run."
@@ -243,6 +243,17 @@ class RunService:
 
     def _propose_counted(self, run_id: str, description: str) -> None:
         budget = RunBudget(self.limits)
+        # The scope gate, before any web search (ADR 0010). None means it could not answer: fail open, so a
+        # model error never blocks a run, and the main agent's own `ai_agent` reading below still applies.
+        try:
+            verdict = scope_gate.check(description, self.llm, self.llm_fallbacks)
+        except Exception:
+            log.exception("run %s: the scope gate failed; searching anyway", run_id)
+            verdict = None
+        if verdict is not None and not verdict.in_scope:
+            log.info("run %s: outside scope before any search: %s", run_id, verdict.reason)
+            self._finish_proposal(run_id, [], [], scope_gate.outside_scope_note(description), budget, True)
+            return
         # The product's tags, the ranked candidates, and whether the product is an AI agent.
         proposed: list[tuple[list[tuple[str, str]], list[Candidate], bool]] = []
         note = None
@@ -299,8 +310,19 @@ class RunService:
         elif not ranked:  # also when the product has no "does" tag
             note = NONE_LIKE_IT
         competitors = [c.as_dict() for c in ranked]
+        self._finish_proposal(run_id, product_tags, competitors, note, budget, not ai_agent)
+
+    def _finish_proposal(
+        self,
+        run_id: str,
+        product_tags: list[tuple[str, str]],
+        competitors: list[dict[str, Any]],
+        note: str | None,
+        budget: RunBudget,
+        outside_scope: bool,
+    ) -> None:
         try:
-            self._store_proposal(run_id, product_tags, competitors, note, budget)
+            self._store_proposal(run_id, product_tags, competitors, note, budget, outside_scope)
         except Exception as exc:  # the run must always end, with the reason recorded
             log.exception("run %s: could not store the proposal", run_id)
             with self.db.connect() as conn:
@@ -316,11 +338,19 @@ class RunService:
         competitors: list[dict[str, Any]],
         note: str | None,
         budget: RunBudget,
+        outside_scope: bool = False,
     ) -> None:
         with self.db.connect() as conn:
             conn.execute(
-                "INSERT INTO proposals (run_id, product_tags, competitors, note) VALUES (%s, %s, %s, %s)",
-                (run_id, Jsonb([{"kind": k, "value": v} for k, v in product_tags]), Jsonb(competitors), note),
+                "INSERT INTO proposals (run_id, product_tags, competitors, note, outside_scope) "
+                "VALUES (%s, %s, %s, %s, %s)",
+                (
+                    run_id,
+                    Jsonb([{"kind": k, "value": v} for k, v in product_tags]),
+                    Jsonb(competitors),
+                    note,
+                    outside_scope,
+                ),
             )
             # Confirming the list is the run's first direction question.
             conn.execute(
@@ -1243,7 +1273,7 @@ class RunService:
         with self.db.connect() as conn:
             rows = conn.execute(
                 "SELECT r.id, r.product_description, r.status, r.created_at, "
-                "       COALESCE(p.note = %s, false) AS outside_scope "
+                "       COALESCE(p.outside_scope OR p.note = %s, false) AS outside_scope "
                 "FROM runs r LEFT JOIN proposals p ON p.run_id = r.id "
                 "WHERE r.session_id = %s ORDER BY r.created_at DESC, r.id",
                 (OUTSIDE_SCOPE, session_id),
@@ -1275,7 +1305,8 @@ class RunService:
             claims = conn.execute(
                 """SELECT c.id, c.company, c.plan, c.kind, c.inclusion, c.value_text, c.amount,
                           c.currency, c.billing, c.unit, c.quote, c.label, c.reason, c.replaced_by_id,
-                          c.founder_pick, c.quote_found, c.numbers_match, c.nli_score, c.value_in_quote,
+                          c.founder_pick, c.founder_dismissed, c.quote_found, c.numbers_match, c.nli_score,
+                          c.value_in_quote,
                           c.rounds_used, s.url AS source_url,
                           s.id AS source_id, s.source_type, s.access_state, s.read_at, s.page_date,
                           EXISTS (SELECT 1 FROM saved_pages p WHERE p.source_id = s.id) AS has_saved_page
@@ -1284,7 +1315,7 @@ class RunService:
                 (run_id,),
             ).fetchall()
             proposal = conn.execute(
-                "SELECT product_tags, competitors, note, created_at AS proposed_at, "
+                "SELECT product_tags, competitors, note, outside_scope, created_at AS proposed_at, "
                 "search_expansion_status, search_expansion_error, search_expansion_count, "
                 "search_expansion_added FROM proposals "
                 "WHERE run_id = %s",
@@ -1325,7 +1356,8 @@ class RunService:
                     "competitors": proposal_candidates[:MAX_COMPETITORS],
                     "alternatives": proposal_candidates[MAX_COMPETITORS:],
                     "proposed_at": proposal["proposed_at"].isoformat(),
-                    "outside_scope": proposal["note"] == OUTSIDE_SCOPE,
+                    # Runs from before the column carry only the agent's note.
+                    "outside_scope": proposal["outside_scope"] or proposal["note"] == OUTSIDE_SCOPE,
                 }
                 if proposal
                 else None
@@ -1357,7 +1389,7 @@ def _as_shown(fields: dict[str, Any]) -> dict[str, Any]:
     fields = {k: v for k, v in fields.items() if k != "inclusion"}
     if is_contact_sales(kind, value, quote):
         return {**fields, "value_text": "Contact sales", "amount": None, "currency": None}
-    amount, currency = amount_and_currency(value)
+    amount, currency = price_amount_and_currency(value)
     return {**fields, "amount": Decimal(amount) if amount else None, "currency": currency}
 
 
