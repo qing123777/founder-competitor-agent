@@ -14,9 +14,9 @@ publishing.
   verifier is implemented and run with the pinned frozen corpus (`docs/averitec.md`).
 
 The application is not designed to collect personal or sensitive information. A founder's product description
-and run results are stored in Postgres for run history. The public demo uses a session cookie and stores a
-keyed hash of the visitor's network address to enforce the run limit; it does not store the raw address in the
-run-limit table. The team must delete or anonymize demo data after judging according to its retention plan.
+and run results are stored in Postgres for run history. The public demo uses a browser cookie so each visitor
+sees only their own runs. It does not limit how many runs a visitor starts, and it does not store visitors'
+network addresses. The team must delete or anonymize demo data after judging according to its retention plan.
 
 ## Source access and Scrapfly
 
@@ -41,7 +41,10 @@ Before submission, the team must recheck Scrapfly's free plan and the terms of s
 - Saved pages can contain unrelated public text. The interface exposes only pages collected for that visitor's
   run, and the team should not enter personal data in product descriptions.
 - Citations point to a saved copy for reproducibility and provide a separate link to the live source.
-- The demo has per-visitor limits to protect shared free quotas and reduce abuse.
+- Before any web search, one short model call checks that the description is about an AI agent product. If it
+  is not (for example, a bakery), the run stops and no search is made (`docs/adr/0010-scope-gate-before-search.md`).
+- The demo has no per-visitor run limit during judging, so judges are never turned away. The cost is that heavy
+  use can run out the shared free model quota for a while.
 
 ## Known limitations and failure cases
 

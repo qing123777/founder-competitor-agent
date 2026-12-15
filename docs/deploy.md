@@ -56,17 +56,18 @@ which is now retired.
 | `GROQ_API_KEY`, `OPENROUTER_API_KEY` | Fallback LLMs (secret, optional; at least one LLM is required) |
 | `NLI_URL`, `NLI_API_KEY` | The NLI service's URL, and the same key as on that service (secret) |
 | `SECURE_COOKIES` | `1` (the site is served over HTTPS) |
-| `RUNS_PER_VISITOR_PER_DAY` | `3` on the demo. Unset: no limit |
-| `VISITOR_HASH_SECRET` | Any long random string (secret; Render's "Generate" button) |
+| `RUNS_PER_VISITOR_PER_DAY` | Leave unset on the demo: no limit (decided 2026-12-15, also for judging) |
+| `VISITOR_HASH_SECRET` | Only needed if the run limit is turned on |
 
 All variables, with the optional ones, are listed in `docs/ai-disclosure.md`. Keys live only in the host's
 environment, never in git.
 
 ### Limits on the demo
 
-- Per visitor (session cookie): `RUNS_PER_VISITOR_PER_DAY` runs a day. Per IP address: 3 times that, so a visitor
-  who clears cookies is still capped. 10 follow-up questions per run. Code: `src/pricing_agent/visitor_limit.py`.
-  Over the limit, the app answers 429 and the page shows its reason.
+- No run limit: `RUNS_PER_VISITOR_PER_DAY` is unset, so anyone can start as many runs and follow-up questions as
+  they like. If it is ever set, each visitor gets that many runs a day, one network address 3 times that, and
+  10 follow-up questions per run; over the limit the page explains why
+  (`src/pricing_agent/visitor_limit.py`).
 - Render free: 0.1 CPU and 512 MB per service, sleeps after 15 minutes idle, 750 instance hours a month shared
   by both services. A run on it takes longer than locally: the competitor proposal alone took about 3 minutes
   on 2026-12-06.

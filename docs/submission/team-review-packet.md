@@ -165,10 +165,6 @@ Tick each box when the text matches the live app. Write the smallest correction 
   down; a user may skip the citations.
 - It is not financial, legal or investment advice, and must not be used to coordinate prices.
 
-Known out of date, fix before approving: `responsible-ai.md` lines 17-18 (hashed address "to enforce the run
-limit") and line 44 ("per-visitor limits"); the scope gate is not mentioned yet. `docs/deploy.md` line 59 still
-says `RUNS_PER_VISITOR_PER_DAY` is `3` on the demo.
-
 - [ ] The models and providers in use are open-weight or free.
 - [ ] Scrapfly's terms and the demo sites' terms have been re-read.
 - [ ] Results and limits are in, without making the 3-case pilot sound bigger than it is.
