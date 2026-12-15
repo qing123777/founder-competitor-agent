@@ -73,7 +73,7 @@ The claim was true at an earlier date and a newer source replaces it.
 _Avoid_: Stale, old
 
 **Conflicting**:
-Two usable sources disagree and neither clearly replaces the other.
+Two usable sources disagree and neither clearly replaces the other. Values from one page are tiers or variants, never a conflict with each other (decided 2026-12-15, ADR 0009).
 _Avoid_: Contradiction
 
 **Unknown**:
@@ -137,7 +137,7 @@ A point where the founder reviews, challenges or validates the agent's output be
 _Avoid_: Approval step
 
 **Review card**:
-A prompt that shows the founder one fact that official pages disagree on, with one side per source, and asks which source they trust or whether to leave it in doubt (the default). Only conflicting claims get a card; the answer can be changed later.
+A prompt that shows the founder one fact that official pages disagree on, with one side per source, and asks which source they trust, whether to leave it in doubt (the default), or whether it is not a real conflict (both values are right; they then show as "your call", never verified, ADR 0009). Only conflicting claims get a card; the answer can be changed later.
 _Avoid_: Alert, notification
 
 **Debate**:

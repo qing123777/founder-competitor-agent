@@ -234,7 +234,11 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
               r
                 ? {
                     ...r,
-                    claims: r.claims.map((c) => (ids.has(c.id) ? { ...c, founder_pick: card.answer } : c)),
+                    claims: r.claims.map((c) =>
+                      ids.has(c.id)
+                        ? { ...c, founder_pick: card.answer, founder_dismissed: card.dismissed }
+                        : c,
+                    ),
                   }
                 : r,
             );

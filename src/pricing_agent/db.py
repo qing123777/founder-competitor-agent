@@ -88,6 +88,8 @@ ALTER TABLE runs ADD COLUMN IF NOT EXISTS limit_reached TEXT;
 -- empty when it states none; and, on an outdated claim, the claim that replaces it.
 ALTER TABLE sources ADD COLUMN IF NOT EXISTS page_date DATE;
 ALTER TABLE claims ADD COLUMN IF NOT EXISTS replaced_by_id BIGINT REFERENCES claims (id);
+-- The founder said a review card's values do not conflict ("Not a real conflict", ADR 0009); empty otherwise.
+ALTER TABLE claims ADD COLUMN IF NOT EXISTS founder_dismissed BOOLEAN;
 
 CREATE TABLE IF NOT EXISTS provider_switches (
     id BIGSERIAL PRIMARY KEY,

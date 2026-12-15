@@ -8,6 +8,7 @@ import {
   answerCard,
   askFollowUp,
   type Claim,
+  dismissCard,
   type FollowUp,
   getReview,
   getSavedPage,
@@ -99,9 +100,10 @@ export interface ReviewApi {
   getReview: (runId: string, currency?: string | null) => Promise<Review>;
   askFollowUp: (runId: string, message: string, currency?: string | null) => Promise<FollowUp>;
   answerCard: (runId: string, cardId: string, sourceId: number | null) => Promise<ReviewCard>;
+  dismissCard: (runId: string, cardId: string) => Promise<ReviewCard>;
 }
 
-const realApi: ReviewApi = { getReview, askFollowUp, answerCard };
+const realApi: ReviewApi = { getReview, askFollowUp, answerCard, dismissCard };
 
 interface Props {
   runId: string;
@@ -228,6 +230,12 @@ export function RunReview({
                 // The unit prices follow the pick, so read the review again.
                 const fresh = await api.getReview(runId, currency);
                 setReview(fresh);
+                onCardAnswered?.(saved);
+              }}
+              onDismiss={async (card) => {
+                const saved = await api.dismissCard(runId, card.id);
+                // The unit prices count both values again, so read the review again.
+                setReview(await api.getReview(runId, currency));
                 onCardAnswered?.(saved);
               }}
             />

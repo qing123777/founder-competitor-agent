@@ -163,6 +163,24 @@ describe("EvidenceMatrix", () => {
     expect(within(cell).getByText("Your pick on its review card; not verified by the agent")).toBeTruthy();
   });
 
+  it("shows a claim the founder called not a real conflict as your call, never conflicting or verified", () => {
+    const reason =
+      "Official pages disagree: $59 (fernly.example/pricing, no date); $49 (fernly.example/faq, no date)";
+    render(
+      <EvidenceMatrix
+        runId="r1"
+        claims={[claim({ label: "conflicting", reason, founder_pick: null, founder_dismissed: true })]}
+      />,
+    );
+    const cell = screen.getByRole("cell", { name: /\$49 per seat/ });
+    expect(within(cell).queryByText("conflicting")).toBeNull();
+    expect(within(cell).queryByText("verified")).toBeNull();
+    fireEvent.click(within(cell).getByRole("button", { name: "your call, show details" }));
+    expect(
+      within(cell).getByText("Your call on its review card: not a real conflict; not verified by the agent"),
+    ).toBeTruthy();
+  });
+
   it("shows a quiet dash, named not found, for a competitor with no claim in a row", () => {
     render(
       <EvidenceMatrix

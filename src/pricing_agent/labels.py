@@ -3,8 +3,8 @@
 Two steps. `label_claim` labels one claim as soon as its support check is done, from its own source alone.
 `settle` runs once the run's claims are all checked and applies the rules that compare claims: a newer
 official page replaces an older one (outdated), official pages that disagree with no way to tell which is
-newer (conflicting), an official value beats a differing third-party figure, and third-party figures alone
-never settle a price (every one is listed).
+newer (conflicting; values from one page are tiers, never a conflict), an official value beats a differing
+third-party figure, and third-party figures alone never settle a price (every one is listed).
 """
 
 from __future__ import annotations
@@ -235,20 +235,50 @@ def _distinct(claims: Iterable[Evidence]) -> list[Evidence]:
     return out
 
 
-def _newest(official: Sequence[Evidence]) -> Evidence | None:
-    """The claim whose value replaces the others, or None when the pages disagree and no date tells which is
-    newer: two pages with the same date, or an undated page that differs from the newest dated one."""
-    if len(_distinct(official)) == 1:
-        return official[0]
-    dated = [c for c in official if c.source_date]
+def _pages(claims: Sequence[Evidence]) -> list[list[Evidence]]:
+    """The claims of each page, in order. Values from one page never conflict with each other: they are
+    tiers or variants of the fact, such as a fee per asset band (ADR 0009)."""
+    by_page: dict[tuple[str, date | None], list[Evidence]] = defaultdict(list)
+    for c in claims:
+        by_page[(c.source_url, c.source_date)].append(c)
+    return list(by_page.values())
+
+
+def _same_values(a: Sequence[Evidence], b: Sequence[Evidence]) -> bool:
+    """Two pages show the same values, each one in the other."""
+    return all(any(_same_value(x, y) for y in b) for x in a) and all(
+        any(_same_value(y, x) for x in a) for y in b
+    )
+
+
+def _newest(official: Sequence[Evidence]) -> list[Evidence] | None:
+    """The values that replace the others (one per value, from the newest page), or None when pages
+    disagree and no date tells which is newer: two pages with the same date, or an undated page that differs
+    from the newest dated one. Pages are compared by all the values each shows."""
+    pages = _pages(official)
+    if all(_same_values(p, pages[0]) for p in pages):
+        return _distinct(official)
+    dated = [p for p in pages if p[0].source_date]
     if not dated:
         return None
-    latest = max(c.source_date for c in dated if c.source_date)
-    top = [c for c in dated if c.source_date == latest]
-    if len(_distinct(top)) != 1:
+    latest = max(p[0].source_date for p in dated if p[0].source_date)
+    top = [p for p in dated if p[0].source_date == latest]
+    if not all(_same_values(p, top[0]) for p in top):
         return None
-    undated = [c for c in official if c.source_date is None]
-    return top[0] if all(_same_value(c, top[0]) for c in undated) else None
+    undated = [p for p in pages if p[0].source_date is None]
+    return _distinct(top[0]) if all(_same_values(p, top[0]) for p in undated) else None
+
+
+def _any_same(c: Evidence, values: Sequence[Evidence]) -> bool:
+    return any(_same_value(c, v) for v in values)
+
+
+def _figures(values: Sequence[Evidence]) -> str:
+    return "; ".join(_figure(v) for v in values)
+
+
+def _texts(values: Sequence[Evidence]) -> str:
+    return "; ".join(v.value_text for v in values)
 
 
 def settle(claims: Sequence[Evidence], official_failure: str | None = None) -> dict[int, Label]:
@@ -272,18 +302,18 @@ def settle(claims: Sequence[Evidence], official_failure: str | None = None) -> d
         if official:
             newest = _newest(official)
             if newest is None:
-                values = "; ".join(_figure(c) for c in _distinct(official))
+                values = _figures(_distinct(official))
                 for c in official:
                     out[c.id] = Label("conflicting", f"Official pages disagree: {values}")
             else:
                 for c in official:
-                    if not _same_value(c, newest):
+                    if not _any_same(c, newest):
                         out[c.id] = Label(
-                            "outdated", f"Replaced by a newer official page: {_figure(newest)}", newest.id
+                            "outdated", f"Replaced by a newer official page: {_figures(newest)}", newest[0].id
                         )
-            current = newest or official[0]
+            current = newest or official[:1]
             for c in archived:
-                if newest is not None and _same_value(c, newest):
+                if newest is not None and _any_same(c, newest):
                     out[c.id] = Label(
                         "unknown", f"Archived copy ({_day(c.source_date)}); the official page says the same"
                     )
@@ -291,16 +321,16 @@ def settle(claims: Sequence[Evidence], official_failure: str | None = None) -> d
                     out[c.id] = Label(
                         "outdated",
                         f"Archived copy ({_day(c.source_date)}); the official page now says "
-                        f"{current.value_text}",
-                        current.id,
+                        f"{_texts(current)}",
+                        current[0].id,
                     )
             for c in third:
                 if newest is None:
                     note = "official pages disagree"
-                elif _same_value(c, newest):
+                elif _any_same(c, newest):
                     note = "the official page says the same"
                 else:
-                    note = f"the official page says {newest.value_text}"
+                    note = f"the official page says {_texts(newest)}"
                 out[c.id] = Label(
                     "unknown", f"Third-party figure ({_where(c)}, {_day(c.source_date)}); {note}"
                 )

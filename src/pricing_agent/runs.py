@@ -1275,7 +1275,8 @@ class RunService:
             claims = conn.execute(
                 """SELECT c.id, c.company, c.plan, c.kind, c.inclusion, c.value_text, c.amount,
                           c.currency, c.billing, c.unit, c.quote, c.label, c.reason, c.replaced_by_id,
-                          c.founder_pick, c.quote_found, c.numbers_match, c.nli_score, c.value_in_quote,
+                          c.founder_pick, c.founder_dismissed, c.quote_found, c.numbers_match, c.nli_score,
+                          c.value_in_quote,
                           c.rounds_used, s.url AS source_url,
                           s.id AS source_id, s.source_type, s.access_state, s.read_at, s.page_date,
                           EXISTS (SELECT 1 FROM saved_pages p WHERE p.source_id = s.id) AS has_saved_page

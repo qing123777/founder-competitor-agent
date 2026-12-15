@@ -1,4 +1,4 @@
-import { Check, CircleHelp, History, Loader, Quote, Split } from "lucide-react";
+import { Check, CircleHelp, History, Loader, Quote, Split, UserRound } from "lucide-react";
 import type { Label } from "@/api";
 import { cn } from "@/lib/utils";
 
@@ -15,7 +15,33 @@ const STYLE: Record<Label, { icon: typeof Check; className: string }> = {
   },
 };
 
-export function LabelTag({ label, className }: { label: Label | null; className?: string }) {
+/** What a conflicting claim shows once the founder said on its review card that both values are right: a
+ * human choice, never shown as verified (ADR 0009). */
+export const YOUR_CALL = "your call";
+
+export function LabelTag({
+  label,
+  dismissed,
+  className,
+}: {
+  label: Label | null;
+  /** The founder called its review card not a real conflict. */
+  dismissed?: boolean | null;
+  className?: string;
+}) {
+  if (label === "conflicting" && dismissed) {
+    return (
+      <span
+        className={cn(
+          "inline-flex w-fit items-center gap-1 rounded-sm border border-line-strong bg-background px-1.5 py-px text-xs font-medium leading-5 text-muted-foreground",
+          className,
+        )}
+      >
+        <UserRound aria-hidden="true" className="size-3 shrink-0" strokeWidth={2.25} />
+        {YOUR_CALL}
+      </span>
+    );
+  }
   if (!label) {
     return (
       <span
