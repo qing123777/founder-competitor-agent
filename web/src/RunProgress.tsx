@@ -659,7 +659,11 @@ function WrapUp() {
         Wrapping up your results…
       </span>
       <span className="h-1.5 overflow-hidden rounded-full bg-border">
-        <span ref={bar} className="block h-full origin-left scale-x-0 rounded-full bg-brand" />
+        <span
+          ref={bar}
+          className="block h-full origin-left rounded-full bg-brand"
+          style={{ transform: "scaleX(0)" }}
+        />
       </span>
     </output>
   );
