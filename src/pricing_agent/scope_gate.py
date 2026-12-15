@@ -1,5 +1,5 @@
 """Scope gate: one cheap model call, before any web search, that asks whether the founder's description is an
-AI agent product (ADR 0009). Scout covers only those, so anything else ends the proposal with no search.
+AI agent product (ADR 0010). Scout covers only those, so anything else ends the proposal with no search.
 
 The call goes through the same pacing transport as the agents (`llm_pace.PacedTransport`), so it waits its
 turn under the provider's per-minute limit and counts to the run's usage. It tries each link of the LLM chain

@@ -1,4 +1,4 @@
-"""Scope gate (owner, 2026-12-15; ADR 0009): before any web search, one model call asks whether the
+"""Scope gate (owner, 2026-12-15; ADR 0010): before any web search, one model call asks whether the
 description is an AI agent product. Outside scope ends the proposal with the "Outside what I cover" page and
 no search; when the call fails, the run goes on to the search (fail open)."""
 

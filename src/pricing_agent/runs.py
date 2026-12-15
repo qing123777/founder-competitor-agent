@@ -243,7 +243,7 @@ class RunService:
 
     def _propose_counted(self, run_id: str, description: str) -> None:
         budget = RunBudget(self.limits)
-        # The scope gate, before any web search (ADR 0009). None means it could not answer: fail open, so a
+        # The scope gate, before any web search (ADR 0010). None means it could not answer: fail open, so a
         # model error never blocks a run, and the main agent's own `ai_agent` reading below still applies.
         try:
             verdict = scope_gate.check(description, self.llm, self.llm_fallbacks)
