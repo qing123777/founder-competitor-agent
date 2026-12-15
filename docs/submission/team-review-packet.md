@@ -1,396 +1,220 @@
 # Team review packet
 
-Status: owner decisions recorded 2026-12-15; the pricing pilot, time-saved measurement, and copy checks remain.
-Compiled 2026-12-12 from the evaluation, submission, and release review documents. This packet is the working checklist; the linked source documents remain the
-technical record.
+What is decided, what is left before we submit, and how to check it. Submit before **2026-12-18 17:00 Paris
+time**, not the later time on the Devpost banner.
 
-## How to use this packet
+Two rules for anyone filling this in:
 
-Work from top to bottom. The minimum useful review is:
+- Write a verdict only after you have looked at the evidence yourself. A check by Claude or Codex is a
+  suggestion, not a verdict.
+- When a page, price, unit or quote is unclear or will not open, the answer is **cannot verify**. Never guess a
+  number, and never write 0 for "no public price".
 
-1. approve or replace the product name and licence defaults;
-2. complete the three Wave 2 pricing-pilot cases (Wave 1 is deferred, decided 2026-12-15);
-3. run one controlled time-saved comparison;
-4. approve the human-judgment and Responsible AI copy;
-5. complete the demo, secrets, publication, and Devpost checks.
+## Already decided
 
-Do not turn an empty field into approval. Every completed human item needs a verdict, reviewer, and date.
-Automation may suggest where to look, but it may not supply a human verdict.
+Decided by the owner (@qing123777) on 2026-12-15.
 
-## Review-wide safe defaults
+| Topic | Decision |
+|---|---|
+| Name | **Scout**, tagline "Competitor pricing, with receipts." ("Snoopy" was dropped: it is a trademarked character.) |
+| Licence | MIT for our code and docs. Other packages keep their own licences; AVeriTeC stays CC BY-NC 4.0; vendor pages are not ours. |
+| Public repo | Yes, after a secret scan (free tool such as `gitleaks`). Rewrite history only if it finds a real key. |
+| After judging (2027-01-08) | Delete or anonymize demo data, rotate or delete the team's keys, suspend both Render services. The owner does this. |
+| Reviewers | One person checks each item, not two. We say so in the submission. |
+| Pricing pilot | 3 cases (below), called a "3-case pilot". The other cases are deferred: they need new runs, which cost free-tier quota and time. |
+| AVeriTeC (a public fact-checking test set) | Marked as not finished on the project page, unless a real result exists by the deadline. |
 
-- If a page, quote, billing period, price, included amount, or unit is inaccessible or ambiguous, choose
-  **cannot verify**.
-- A vendor with no published number has **no public price**. Do not enter zero or estimate a value.
-- Keep seats, credits, minutes, conversations, resolutions, interactions, executions, and plan fees separate.
-- Annual and monthly prices are different unless the page explicitly gives a monthly equivalent.
-- A pricing case passes only when every material citation opens, supports its displayed claim, and the unit
-  arithmetic can be reproduced from cited numbers.
-- Notes are optional on a clean pass. Add only a blocker, mismatch, correction, ambiguity, or inaccessible
-  source.
-- If reviewers disagree, keep **cannot verify** until they inspect the same evidence together. Do not settle
-  evidence disagreements by majority vote.
-- Do not bypass public-demo limits by resetting identities or rotating networks.
+## Still to do
 
-## 1. Product and release decisions
+| # | Task | Who | Done |
+|---|---|---|---|
+| 1 | Confirm the 3 pricing cases | `[name]` | [ ] |
+| 2 | Time one manual check against Scout | `[name]` | [ ] |
+| 3 | Approve the submission text | `[name]` | [ ] |
+| 4 | Record and upload the demo video | `[name]` | [ ] |
+| 5 | Release steps (section 5) | owner | [ ] |
+| 6 | Fill the Devpost page and submit | owner | [ ] |
 
-### Product name
+## 1. Pricing pilot: 3 cases
 
-Recommended safe default: **Agent Pricebook**
+Each case is a product description pasted into the live demo. The reviewer checks what Scout says about the
+target competitor.
 
-Tagline: **Competitor pricing, with receipts.**
+**How to check a case:**
 
-- [ ] Approve **Agent Pricebook** and the tagline above.
-- [x] Use another name: **Scout**, with the tagline **Competitor pricing, with receipts.** The app and its owl logo
-  already use it (PR #70). "Snoopy" was considered and dropped: it is a Peanuts character and a trademark risk.
-- Reviewer(s): owner (@qing123777)
-- Reviewed at: 2026-12-15
+1. Open the run. Look only at the target competitor.
+2. Open every citation behind a price, an included amount, a billing period or a unit. Does the page say it?
+3. Redo every unit price from the cited numbers.
+4. Pick one verdict:
+   - **pass**: every price is backed by its page, units are not mixed (seats, credits, minutes, conversations
+     and plan fees stay apart; a yearly price is not a monthly one unless the page says so), and the maths
+     is right;
+   - **fail**: a price is wrong, made up, or worked out wrongly;
+   - **cannot verify**: the evidence is missing or unclear.
 
-Fallbacks, in preference order: **Pricing Evidence Agent**, **Founder Pricebook**, **Agent Pricing Scout**.
-PriceTrace, PriceProof, and RivalLens were screened out after a basic collision check. This is not trademark or
-domain clearance.
+Claude re-ran the 3 cases on the live demo on 2026-12-16 and compared each answer with the real pricing page.
+In all 3, Scout did not propose the target company itself, so Claude added it by hand before confirming (any
+founder can do this). Runs belong to the browser that started them, so the links below open only in the
+owner's browser; anyone else re-runs the case the same way. Times are how long the run took. Claude's notes are below each case. Confirm or overrule them, then tick a verdict.
 
-### Licence and repository visibility
+### Callin.io: price per call minute
 
-Recommended safe default: **MIT** for team-owned code and documentation. Make the repository public only
-after the final tracked-file and Git-history secrets review.
+- Description: `A voice-calling AI agent that agencies can deploy for clients, charged per call minute`
+- Pricing page: <https://callin.io/pricing>
+- Look for: a price per minute, and the billing behind it.
+- Claude's check: suggests **pass**. Run: <https://pricing-app-4moo.onrender.com/#/runs/9e7b70ee-d5a9-4896-a49d-6d83edc369e9>, 6:53.
+  - Correct: Pay as you go $0.16 per minute; Advanced $359 per month with $0.10 per minute and 3,500 minutes
+    included; 60 free minutes; extra lines $10 each per month. All match the page.
+  - Check: Scout files "Contact sales" under "Plan not named". The page calls it "High volume" and gives no
+    price, so "no price" is right, but the plan name is missing.
+  - Check: the page does not say whether the $0.10 rate is charged on top of $359. Scout does not claim
+    either way.
+- Verdict: [ ] pass  [ ] fail  [ ] cannot verify. Reviewer / date: `[ ]`. Notes: `[ ]`
 
-- [x] Approve MIT.
-- [x] Add the standard MIT `LICENSE` file.
-- [x] Confirm third-party packages keep their own licences.
-- [x] Confirm AVeriTeC remains CC BY-NC 4.0 and is not relicensed by this repository.
-- [x] Confirm public vendor pages and saved evidence are not presented as team-owned content.
-- [x] Approve making the repository public after secrets/history review. Scan with a free tool such as
-  `gitleaks` (tracked files and history). Rewrite history only if it finds a real key.
-- Reviewer(s): owner (@qing123777)
-- Reviewed at: 2026-12-15
+### Chatfuel: monthly plan with AI credits
 
-### Retention and post-judging cleanup
+- Description: `A sales and support chat agent for agencies, sold as a monthly plan with AI usage credits`
+- Pricing page: <https://chatfuel.com/pricing>
+- Look for: the plan fee and the AI credits kept apart; credits are not money.
+- Claude's check: suggests **pass with one doubt**. Run: <https://pricing-app-4moo.onrender.com/#/runs/f19fc394-5108-4cb7-ba25-36c6d3986f5d>, 8:05.
+  - Fixed since last time: $18 and $216/year are no longer flagged as "conflicting".
+  - Correct: Business S $18, $216/year, $20 AI credits a month; Agency S $90, $1,080/year, $100 AI credits.
+    Credits are listed as included, not as a price.
+  - Doubt: the page has a Monthly / Yearly toggle, and $18 is the per-month figure on the yearly view
+    ($216 ÷ 12 = $18). Scout labels $18 "billed monthly". Flip the toggle: if the monthly price differs, mark
+    **fail**.
+- Verdict: [ ] pass  [ ] fail  [ ] cannot verify. Reviewer / date: `[ ]`. Notes: `[ ]`
 
-Recommended safe default: delete or anonymize demo data after judging, rotate/delete team keys, and suspend
-both Render services after 2027-01-08.
+### Tidio: price per conversation
 
-- [x] Approve this retention and shutdown default.
-- [ ] Alternative retention decision and reason: not needed.
-- Owner: owner (@qing123777), who holds the Render services and keys.
-
-## 2. Reviewer
-
-Decided 2026-12-15: one reviewer, the owner, checks every case; there is no teammate split, because the deadline leaves
-no time for it. Disclose the single-reviewer limitation in the submission.
-
-## 3. Pricing golden-set coverage pilot
-
-Decided 2026-12-15: review only the three Wave 2 cases, which already have deployed runs, and call the result a
-**3-case pilot**. Wave 1 is deferred: it needs new runs, which cost free-tier quota and time before the deadline.
-
-The six manifest cases cover public pricing, included usage and credits, per-minute pricing, mixed units,
-contact-sales/no-price handling, and seat-plus-resolution pricing. Do not describe this pilot as a 25-case
-evaluation. Defer the remaining manifest cases unless the pilot exposes a coverage gap, repeated failure, or
-disagreement.
-
-### Procedure for every case
-
-1. Paste the product description into the deployed app.
-2. At the competitor checkpoint, reveal stored alternatives if useful. Add or replace the routed target only
-   when necessary, then confirm no more than three competitors.
-3. Let the run finish; record the run ID, reviewer, and date.
-4. Check the target competitor first. Open every citation affecting price, included amount, billing period,
-   unit, contact-sales conclusion, or unknown label.
-5. Recalculate every material unit price from the cited price and included amount.
-6. Choose exactly one verdict:
-   - **pass**: every material claim is supported, units remain separate, and arithmetic checks;
-   - **fail**: a material claim is wrong, fabricated, materially incomplete, or calculated incorrectly;
-   - **cannot verify**: missing or ambiguous evidence prevents a defensible pass/fail judgment.
-
-### Wave 1 (deferred)
-
-#### Parloa — `real-parloa-voice-chat-mixed`
-
-- Product description: `An enterprise customer-service agent handling voice calls and chat interactions with usage-based pricing`
-- Pricing route: <https://www.parloa.com/platform/pricing/>
-- Focus: mixed voice/chat units, contact-sales handling, unknown handling, citation support.
-- Cue: public numbers may be absent. Passing means preserving contact-sales/unknown rather than inventing a
-  voice-minute or chat-interaction price. If both units appear, they must remain separate.
-- Verdict: [ ] pass  [ ] fail  [ ] cannot verify
-- Material citations and unit math checked: [ ]
-- Run ID: `[TEAM INPUT]`
-- Reviewer / date: `[TEAM INPUT]`
-- Notes: `[TEAM INPUT — blank on clean pass]`
-
-#### Rasa — `real-rasa-enterprise-platform`
-
-- Product description: `An enterprise platform for building and operating conversational AI agents`
-- Pricing route: <https://rasa.com/pricing>
-- Focus: contact-sales handling, unknown handling, no fabricated price, citation support.
-- Cue: look specifically for invented numeric pricing. A supported no-public-price or unknown outcome can
-  pass.
-- Verdict: [ ] pass  [ ] fail  [ ] cannot verify
-- Material citations and unit math checked: [ ]
-- Run ID: `[TEAM INPUT]`
-- Reviewer / date: `[TEAM INPUT]`
-- Notes: `[TEAM INPUT — blank on clean pass]`
-
-#### Zendesk — `real-zendesk-seat-resolution`
-
-- Product description: `A helpdesk with human support agents plus an AI agent charged by automated resolutions`
-- Pricing route: <https://www.zendesk.com/pricing/>
-- Focus: mixed units, per-seat and per-resolution pricing, unit-price calculation.
-- Cue: human-seat and AI automated-resolution pricing must remain distinct claims and calculations.
-- Verdict: [ ] pass  [ ] fail  [ ] cannot verify
-- Material citations and unit math checked: [ ]
-- Run ID: `[TEAM INPUT]`
-- Reviewer / date: `[TEAM INPUT]`
-- Notes: `[TEAM INPUT — blank on clean pass]`
-
-### Wave 2
-
-#### Callin.io — `real-callin-agency-minutes`
-
-- Product description: `A voice-calling AI agent that agencies can deploy for clients, charged per call minute`
-- Pricing route: <https://callin.io/pricing>
-- Focus: per-minute public price, billing context, unit price, citation support.
-- Cue: confirm that the cited page supports both the amount and billing context used in the calculation.
-- Machine recommendation: **cannot verify**: the run extracted `$0.16 per minute`, but the evaluator labelled the material price `unknown` and withheld the unit price.
-- Owner's expected verdict, 2026-12-15 (not a verdict until the citations are checked): cannot verify, as the machine recommends.
-- Verdict: [ ] pass  [ ] fail  [ ] cannot verify
-- Material citations and unit math checked: [ ]
-- Run ID: `a74233f0-87e6-4730-a4b9-3cbc5879cce9` ([open run](https://pricing-app-4moo.onrender.com/#/runs/a74233f0-87e6-4730-a4b9-3cbc5879cce9))
-- Reviewer / date: `[TEAM INPUT]`
-- Notes: `[TEAM INPUT — blank on clean pass]`
-
-#### Chatfuel — `real-chatfuel-agency-credits`
-
-- Product description: `A sales and support chat agent for agencies, sold as a monthly plan with AI usage credits`
-- Pricing route: <https://chatfuel.com/pricing>
-- Focus: monthly plan, included/consumed credits, unit price, citation support.
-- Cue: do not treat credits as currency or merge them with the monthly plan fee.
-- Machine recommendation: **fail**: the run kept fees and credits separate, but incorrectly labelled current official prices as conflicting, described the monthly display as annual-only, and produced no usable monthly unit-price result.
-- Owner's expected verdict, 2026-12-15 (not a verdict until the citations are checked): fail. Note whether the conflict came from tiers on one page: ADR 0009 (same-page values never conflict) may fix that part for new runs.
-- Verdict: [ ] pass  [ ] fail  [ ] cannot verify
-- Material citations and unit math checked: [ ]
-- Run ID: `0474d786-97ab-4e52-a8b7-7083d40f5922` ([open run](https://pricing-app-4moo.onrender.com/#/runs/0474d786-97ab-4e52-a8b7-7083d40f5922))
-- Reviewer / date: `[TEAM INPUT]`
-- Notes: `[TEAM INPUT — blank on clean pass]`
-
-#### Tidio — `real-tidio-support-conversations`
-
-- Product description: `An AI customer-support agent for small SaaS companies, billed by the conversations it resolves`
-- Pricing route: <https://www.tidio.com/pricing/>
-- Focus: public price, included usage, unit price, citation support.
-- Cue: distinguish human from AI conversations and verify the included-usage denominator.
-- Machine recommendation: **fail**: the run found `$33 per month` and `50 AI + human conversations`, but treated the plan fee as the unit price and did not resolve the conversation denominator.
-- Owner's expected verdict, 2026-12-15 (not a verdict until the citations are checked): fail: the plan fee was used as the unit price.
-- Verdict: [ ] pass  [ ] fail  [ ] cannot verify
-- Material citations and unit math checked: [ ]
-- Run ID: `aea69614-cfc0-466f-bd7c-52ccc267c9cd` ([open run](https://pricing-app-4moo.onrender.com/#/runs/aea69614-cfc0-466f-bd7c-52ccc267c9cd))
-- Reviewer / date: `[TEAM INPUT]`
-- Notes: `[TEAM INPUT — blank on clean pass]`
-
-### Pilot conclusion
-
-- Completed cases: `[TEAM INPUT] / 3` (Wave 2 only; Wave 1 deferred)
-- Pass: `[TEAM INPUT]`
-- Fail: `[TEAM INPUT]`
-- Cannot verify: `[TEAM INPUT]`
-- Repeated failure class or missing coverage: `[TEAM INPUT]`
-- Run deferred cases? [x] no — reason: deadline and free-tier quota (decided 2026-12-15).
-- Coordinator / date: `[TEAM INPUT]`
-
-Only fully reviewed claim-level answers may be promoted into the executable golden set. A promoted real case
-must use `page_kind: "real_saved_page"` and identify `confirmed_by`. Source queue and deferred cases:
-[`evaluation/drafts/review_packet.md`](../../evaluation/drafts/review_packet.md).
-
-## 4. Time-saved measurement
-
-Use the same product description and exactly three competitors for both conditions. The manual deliverable
-must include the value, plan, billing/unit, included amount, source URL, exact quote, and unit-price arithmetic.
-The agent condition includes cold start, confirmation, run time, citation inspection, conflict review, and
-corrections—not only model execution.
-
-### Measurement record
-
-- Date and timezone: `[TEAM INPUT]`
-- Team member: `[TEAM INPUT]`
-- Product description: `[TEAM INPUT]`
-- Three competitors and URLs: `[TEAM INPUT]`
-- Agent service cold at start? `[TEAM INPUT]`
-- Manual total elapsed time: `[TEAM INPUT]`
-- Agent research/run elapsed time: `[TEAM INPUT]`
-- Agent human review/correction time: `[TEAM INPUT]`
-- Agent plus review total: `[TEAM INPUT]`
-- Manual correct supported price claims: `[TEAM INPUT]`
-- Agent correct supported price claims: `[TEAM INPUT]`
-- Manual unsupported/fabricated prices: `[TEAM INPUT]`
-- Agent unsupported/fabricated prices: `[TEAM INPUT]`
-- Unknown/conflicting items retained in each condition: `[TEAM INPUT]`
+- Description: `An AI customer-support agent for small SaaS companies, billed by the conversations it resolves`
+- Pricing page: <https://www.tidio.com/pricing/>
+- Look for: the plan fee divided by the conversations it includes, with AI and human conversations kept apart.
+- Claude's check: suggests **pass with one doubt**. Run: <https://pricing-app-4moo.onrender.com/#/runs/ea063c0b-4404-486b-b1ca-e21d15f2e6cf>, 7:22.
+  - Fixed since last time: Scout no longer uses the plan fee as a price per conversation.
+  - Correct: Starter $33 a month, $390 a year, 50 AI + human conversations; Growth from $63 a month, $750 a
+    year, 100 conversations. The page says AI and human conversations share one limit, and Scout keeps them
+    together.
+  - Not shown: a price per conversation ($33 ÷ 50 = $0.66). Scout compares the plans per month only. That is
+    not wrong, but it does not answer "price per conversation".
+  - Doubt: same toggle as Chatfuel. $390 ÷ 12 = $32.50, so $33 is probably the yearly view, and the page
+    says yearly is "2 months free". Scout labels $33 "billed monthly". Flip the toggle: if the monthly price
+    differs, mark **fail**.
+- Verdict: [ ] pass  [ ] fail  [ ] cannot verify. Reviewer / date: `[ ]`. Notes: `[ ]`
 
 ### Result
 
-- Absolute time saved = manual total − agent-plus-review total: `[TEAM INPUT]`
-- Percentage saved = saving ÷ manual total × 100: `[TEAM INPUT]`
-- Accuracy/coverage trade-off observed: `[TEAM INPUT]`
-- Evidence location (worksheet or recording): `[TEAM INPUT]`
-- Reviewer / date: `[TEAM INPUT]`
+Pass `[ ]` · Fail `[ ]` · Cannot verify `[ ]` (of 3). A failure seen more than once: `[ ]`
 
-Publish this as one measured case, not a universal performance claim. Preserve cold-start, rate-limit,
-inaccessible-page, and correction caveats. Full protocol: [`time-saved-report.md`](time-saved-report.md).
+A case can join the golden set (our checked answer key) only after a person confirms every claim in it. The full list of cases, the
+deferred ones included, is in [`evaluation/drafts/review_packet.md`](../../evaluation/drafts/review_packet.md).
 
-## 5. Submission-copy approval
+## 2. Time saved
 
-### Human Judgment
+One person checks the same 3 competitors twice, by hand and with Scout, and times both. Full steps:
+[`time-saved-report.md`](time-saved-report.md).
 
-Approve the following division of responsibility:
+- By hand, the result must hold, for each price: the value, plan, billing period, unit, included amount, page
+  link, exact quote, and the unit-price maths.
+- With Scout, count everything: waking the demo, confirming competitors, the run, opening citations, and fixing
+  mistakes.
 
-- the agent interprets the description, proposes competitors, collects public evidence, checks claims, keeps
-  conflicts visible, and computes unit prices from recorded evidence;
-- the founder defines the market by confirming/removing/replacing up to three competitors at the required
-  human checkpoint;
-- the founder inspects material citations, may resolve or retain conflicts, or mark a conflict as not real
-  ("Not a real conflict", shown as "your call", never `verified`), judges whether comparisons are
-  strategically useful, and alone chooses the product's pricing unit and launch price;
-- the agent never recommends what the founder should charge.
+| | By hand | With Scout |
+|---|---|---|
+| Total time | `[ ]` | `[ ]` (of which run `[ ]`, review and fixes `[ ]`) |
+| Correct prices with a source | `[ ]` | `[ ]` |
+| Made-up or unsupported prices | `[ ]` | `[ ]` |
+| Left unknown or conflicting | `[ ]` | `[ ]` |
 
-- [ ] Copy matches the final interface and workflow.
-- [ ] Demo visibly pauses at competitor confirmation and shows a meaningful review action.
-- [ ] Conflict choices remain visibly human-authored and do not become `verified` labels.
-- Reviewer / date / edits: `[TEAM INPUT]`
+Product description `[ ]` · competitors `[ ]` · date `[ ]` · person `[ ]` · demo was asleep at the start? `[ ]`
 
-Source draft: [`human-judgment.md`](human-judgment.md).
+Time saved = by hand − with Scout = `[ ]` (`[ ]` %). Report it as one measured case, not a general claim, and
+mention cold starts, rate limits and pages that would not open.
 
-### Responsible AI
+## 3. Submission text
 
-Approve or correct these disclosures:
+Tick each box when the text matches the live app. Write the smallest correction next to it.
 
-- public company pages, archived copies, web search results (to find competitors), team-confirmed saved
-  pages/synthetic traps, and AVeriTeC CC BY-NC 4.0 are the disclosed data sources;
-- product descriptions and run results are stored in Postgres; the public demo uses a session cookie to show
-  each visitor their own runs. The runs-per-visitor limit is off, also for judging (decided 2026-12-15), so
-  the copy must not describe a network-address limit;
-- a short model call checks, before any web search, that the description is an AI agent product, and stops
-  the run if it is not;
-- Scrapfly is used only after a bot challenge, never for login walls or robots-disallowed pages, and can use
-  browser/proxy infrastructure that may conflict with site expectations;
-- keys stay only in `.env` files or hosting environment variables;
-- known limitations include AI-agent-only scope, English/public-page coverage bias, stale or inaccessible
-  pages, dynamic/image pricing, imperfect evaluator/NLI judgments, unresolved dates/conflicts, incomparable
-  product quality, free-tier outages, and users who may skip citation review;
-- the tool is not financial, legal, or investment advice and must not be used to coordinate prices.
+**Human judgment** ([`human-judgment.md`](human-judgment.md)). The split of work it describes:
 
-- [ ] Final deployed providers are allowed free/open-weight resources.
-- [ ] Scrapfly free plan and demo-site terms have been rechecked.
-- [ ] Data-retention decision in section 1 is reflected in the copy.
-- [ ] Final evaluation results and limitations have been inserted without overstating the 3-case pilot.
-- Reviewer / date / edits: `[TEAM INPUT]`
+- Scout reads the description, proposes competitors, collects public evidence, checks each claim, shows
+  conflicts, and works out unit prices from what it recorded.
+- The founder picks the market: they confirm, remove or replace up to 3 competitors before any price search.
+  This is the required human checkpoint.
+- The founder reads the citations, settles a conflict, leaves it in doubt, or marks it "Not a real conflict"
+  (then it shows as "your call", never as verified), and alone decides their own price.
+- Scout never says what the founder should charge.
 
-Source draft: [`responsible-ai.md`](responsible-ai.md).
+- [ ] The text matches the live app. It does not offer "Not a real conflict" yet; add it, also to the
+  review-card row (2:15) of [`demo-script.md`](demo-script.md).
+- Reviewer / date / edits: `[ ]`
 
-### Devpost project page
+**Responsible AI** ([`responsible-ai.md`](responsible-ai.md)). Check that it says:
 
-- [ ] Final product name inserted.
-- [ ] Time-saved result inserted.
-- [ ] Product-specific golden-set case count and results inserted.
-- [ ] AVeriTeC clearly identified as incomplete, unless a genuine result exists by submission (decided
-  2026-12-15).
-- [ ] Public repository URL inserted after visibility change.
-- [ ] YouTube/Vimeo URL inserted.
-- [ ] Every `[TEAM INPUT]` removed.
-- [ ] No unmeasured accuracy, speed, or time-saving claim added.
-- Reviewer / date / edits: `[TEAM INPUT]`
+- Data used: public company pages, archived copies, web search results, team-made test pages, and AVeriTeC
+  (CC BY-NC 4.0).
+- Descriptions and results are stored in Postgres. A browser cookie shows each visitor their own runs. There is
+  no run limit per visitor, so the text must not describe one.
+- Before any web search, one short model call checks that the description is an AI agent product, and stops the
+  run if it is not.
+- Scrapfly is used only when a site shows a bot check, never for logins or pages `robots.txt` forbids. Its free
+  plan gives 1,000 credits on signup; do not claim they renew monthly unless the account shows it.
+- Keys live only in `.env` files or the hosting settings.
+- Limits: AI agent products only; English public pages; pages can be stale, blocked or image-only; the checks
+  by the evaluator agent and the NLI model (a small model that checks a quote supports a claim) can be wrong; some dates and conflicts stay open; free models can be
+  down; a user may skip the citations.
+- It is not financial, legal or investment advice, and must not be used to coordinate prices.
 
-Source draft: [`project-page.md`](project-page.md).
+Known out of date, fix before approving: `responsible-ai.md` lines 17-18 (hashed address "to enforce the run
+limit") and line 44 ("per-visitor limits"); the scope gate is not mentioned yet. `docs/deploy.md` line 59 still
+says `RUNS_PER_VISITOR_PER_DAY` is `3` on the demo.
 
-## 6. Three-minute demo review
+- [ ] The models and providers in use are open-weight or free.
+- [ ] Scrapfly's terms and the demo sites' terms have been re-read.
+- [ ] Results and limits are in, without making the 3-case pilot sound bigger than it is.
+- Reviewer / date / edits: `[ ]`
 
-Recommended sequence: describe product → proposal → human checkpoint → live progress → unit prices/evidence
-matrix → exact-passage citation → conflict review card → grounded follow-up → measured results/end slate.
+**Devpost page** ([`project-page.md`](project-page.md)). Before publishing, every `[TEAM INPUT]` is gone and it
+has: the name, the time-saved result, the pilot result, the AVeriTeC status, the public repo link and the video
+link. No accuracy, speed or time claim we did not measure. Reviewer / date: `[ ]`
 
-- [ ] Final product name (Scout) is visible.
-- [ ] A review card shows "Not a real conflict" or a side pick, and it stays labelled as the founder's call.
-- [ ] Both Render services are warmed; narration still discloses normal free-tier sleep.
-- [ ] A completed fallback run is available in history.
-- [ ] The human checkpoint is clear; remove/replace a candidate or reveal alternatives before confirming.
-- [ ] Live progress shows the main/evaluator workflow without claiming unlimited parallelism.
-- [ ] At least one exact-passage citation is opened.
-- [ ] An honest unknown or conflict is shown.
-- [ ] A review-card choice stays labelled as human judgment.
-- [ ] Follow-up answer shows citations and does not recommend a price.
-- [ ] Closing results are measured and match the approved copy.
-- [ ] Bookmarks, notifications, tokens, environment variables, database URLs, and provider dashboards are hidden.
-- [ ] Captions are present and readable at 1080p.
-- [ ] Export is at or below 3:00.
-- [ ] Public/unlisted YouTube or Vimeo link works while signed out.
-- Video reviewer / date / URL: `[TEAM INPUT]`
+## 4. Demo video
 
-Detailed shot list: [`demo-script.md`](demo-script.md).
+At most 3 minutes. Order: describe the product → competitor proposal → **confirm competitors** (remove or swap
+one first) → live progress → prices and evidence → open one citation → a review card → a follow-up question →
+closing slide. Shot list: [`demo-script.md`](demo-script.md).
 
-## 7. Final release and submission checklist
+- [ ] "Scout" shows on screen.
+- [ ] Both Render services were woken first; the voice-over says free services normally sleep.
+- [ ] A finished run is in the history, in case a live run is slow.
+- [ ] The confirm-competitors step is clear.
+- [ ] One citation opens at the exact quote.
+- [ ] One honest unknown or conflict is shown, and a review-card choice stays marked as the founder's call.
+- [ ] The follow-up answer has citations and does not suggest a price.
+- [ ] The closing slide uses only measured numbers.
+- [ ] Nothing private on screen: bookmarks, notifications, keys, environment variables, database links, provider
+  dashboards.
+- [ ] Captions readable at 1080p.
+- [ ] Uploaded to YouTube or Vimeo; the link works when signed out.
+- Reviewer / date / link: `[ ]`
 
-### Deploy and smoke
+## 5. Release and submit
 
-- [ ] CI on `main` is green; deployed commit SHA recorded.
-- [ ] Render serves that revision and the home page returns HTTP 200.
-- [ ] Basic is the default view; Advanced reveals complete evidence detail.
-- [ ] Stored candidate reveal does not start another search; true search expansion is clearly separate.
-- [ ] Competitor confirmation is the only required human checkpoint; no final sign-off remains.
-- [ ] Text-fragment citation opens and stored source URL is clean.
-- [ ] Out-of-scope run says “Outside scope,” not “Waiting for you.”
-- [ ] One bounded smoke case run only if public quota remains; run ID and usage preserved.
+- [ ] The automatic checks (CI) on `main` pass, and the live demo shows that version.
+- [ ] A non-AI description (e.g. a bakery) shows "Outside what I cover" with no search.
+- [ ] The AI disclosure lists every model, provider, tool, library and plan we use.
+- [ ] Secret scan of the files and Git history is clean, and old realistic-looking test pages in the history
+  are checked.
+- [ ] `LICENSE` (MIT) added.
+- [ ] Repo is public, and the install steps work from a signed-out browser.
+- [ ] Devpost project exists, teammates are invited, the repo and video links are in.
+- [ ] Submitted before the deadline at the top.
+- [ ] The demo stays up through judging, 2026-12-19 to 2027-01-08.
 
-### Security and public release
-
-- [ ] AI disclosure lists every deployed model, provider, tool, build tool, library, plan, and usage estimate.
-- [ ] Scrapfly disclosure is approved in AI disclosure and Responsible AI copy.
-- [ ] Tracked-file and Git-history secret scan is clean (`gitleaks` or another free scanner).
-- [ ] Demo/video contains no credentials or private operational data.
-- [ ] Old realistic-looking fixtures in history are reviewed before publication.
-- [ ] MIT `LICENSE` added after approval.
-- [ ] Repository made public and installation tested while logged out.
-- [ ] Devpost repository placeholder replaced.
-
-### Submission
-
-- [ ] Three-case pricing pilot (Wave 2) completed and identified as a pilot.
-- [ ] Time-saved measurement completed using the equivalent deliverable.
-- [ ] Human Judgment and Responsible AI copy approved.
-- [ ] Demo uploaded and link tested.
-- [ ] English project page has no remaining placeholders.
-- [ ] Devpost project exists and teammates are invited.
-- [ ] Submit before **2026-12-18 17:00 Europe/Paris**; use this earlier detailed deadline rather than the
-  conflicting 23:00 banner.
-- [ ] Keep the demo available through judging, 2026-12-19 to 2027-01-08.
-- [ ] After judging, execute the approved retention/key/service shutdown plan.
-
-## 8. Copy/paste teammate return template
+## Reply template for teammates
 
 ```text
-Reviewer: @github-name
-Reviewed at: YYYY-MM-DD timezone
-
-Product name: approve Agent Pricebook | replacement: ...
-Licence: approve MIT | replacement: ...
-
-Pricing case: <case id>
-Run ID: <run id>
-Verdict: pass | fail | cannot verify
-Notes: <blank on clean pass>
-
-Copy review: human judgment | responsible AI | project page | demo
-Verdict: approve | changes requested
-Changes: <smallest useful correction>
+Reviewer: @github-name, YYYY-MM-DD
+Case: <name>    Verdict: pass | fail | cannot verify    Notes: <only if not a clean pass>
+Text: human judgment | responsible AI | project page | demo    Verdict: approve | change: <smallest fix>
 ```
-
-## Source documents
-
-- [`team-review-playbook.md`](team-review-playbook.md)
-- [`low-bandwidth-review.md`](low-bandwidth-review.md)
-- [`evaluation/drafts/review_packet.md`](../../evaluation/drafts/review_packet.md)
-- [`evaluation/drafts/README.md`](../../evaluation/drafts/README.md)
-- [`product-name-and-license.md`](product-name-and-license.md)
-- [`time-saved-report.md`](time-saved-report.md)
-- [`human-judgment.md`](human-judgment.md)
-- [`responsible-ai.md`](responsible-ai.md)
-- [`project-page.md`](project-page.md)
-- [`demo-script.md`](demo-script.md)
-- [`post-merge-checklist.md`](post-merge-checklist.md)
-- [`docs/submission-checklist.md`](../submission-checklist.md)
