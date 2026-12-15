@@ -65,6 +65,18 @@ describe("CitationPanel", () => {
     );
   });
 
+  it("shows a conflict the founder called not real as their call, not as conflicting", () => {
+    render(
+      <CitationPanel
+        claim={claim({ label: "conflicting", founder_dismissed: true })}
+        loadSavedPage={async () => PAGE}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getByText("your call")).toBeTruthy();
+    expect(screen.queryByText("conflicting")).toBeNull();
+  });
+
   it("shows our saved page with the quote highlighted once its fold is opened", async () => {
     const load = vi.fn(async () => PAGE);
     const { container } = render(<CitationPanel claim={claim()} loadSavedPage={load} onClose={() => {}} />);

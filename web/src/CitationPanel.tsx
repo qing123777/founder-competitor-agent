@@ -138,7 +138,7 @@ export function CitationPanel({ claim, loadSavedPage, onClose }: Props) {
         <div className="grid gap-2">
           <p className="text-lg font-semibold leading-snug text-ink-strong">{claim.value_text}</p>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <LabelTag label={claim.label} />
+            <LabelTag label={claim.label} dismissed={claim.founder_dismissed} />
             {claim.reason ? <span className="text-[0.8125rem] text-foreground">{claim.reason}</span> : null}
           </div>
         </div>
