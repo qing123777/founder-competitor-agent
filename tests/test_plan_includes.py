@@ -95,14 +95,13 @@ def test_a_plan_with_a_price_an_included_quota_and_features_gives_separate_check
         None,
         None,
     )
-    # Each one went through the evaluator agent's support check and got its label like a price.
+    # Each one went through the evaluator agent's support check and got its label like a price. Each value
+    # is word for word in its quote, so no NLI model was asked (ADR 0008).
     for c in run["claims"]:
         assert c["label"] == "verified", c
         assert c["support_check"]["quote_found"] is True
-    assert len(fake_nli.requests) == 5
-    assert "It includes Email and live chat channels." in [
-        r["inputs"]["text_pair"] for r in fake_nli.requests
-    ]
+        assert c["support_check"]["value_in_quote"] is True
+    assert fake_nli.requests == []
 
 
 def test_a_plan_keeps_at_most_two_features_and_the_main_agent_is_told_when_it_records_a_third(

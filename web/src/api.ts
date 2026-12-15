@@ -8,6 +8,8 @@ export interface SupportCheckResult {
   quote_found: boolean;
   numbers_match: boolean | null;
   nli_score: number | null;
+  /** The value is written word for word in the quote, so no NLI model was asked. Missing on older runs. */
+  value_in_quote?: boolean | null;
 }
 
 export type SourceType = "official" | "third-party" | "archived copy";

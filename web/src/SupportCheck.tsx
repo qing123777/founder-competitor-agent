@@ -41,6 +41,12 @@ export function SupportCheck({ check, rounds }: Props) {
               <span>Numbers match the quote: {yesNo(check.numbers_match)}</span>
             </li>
           ) : null}
+          {check.value_in_quote ? (
+            <li className={row}>
+              <Mark ok={true} />
+              <span>Value written word for word in the quote: yes</span>
+            </li>
+          ) : null}
           {check.nli_score !== null ? (
             <li className={row}>
               <Mark ok={null} />

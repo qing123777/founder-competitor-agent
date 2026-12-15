@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS claims (
     quote_found BOOLEAN,
     numbers_match BOOLEAN,
     nli_score REAL,
+    value_in_quote BOOLEAN,
     rounds_used INTEGER NOT NULL DEFAULT 1,
     replaces_id BIGINT REFERENCES claims (id),
     founder_pick BIGINT REFERENCES sources (id)
@@ -75,6 +76,8 @@ ALTER TABLE claims ALTER COLUMN reason DROP NOT NULL;
 ALTER TABLE claims ADD COLUMN IF NOT EXISTS quote_found BOOLEAN;
 ALTER TABLE claims ADD COLUMN IF NOT EXISTS numbers_match BOOLEAN;
 ALTER TABLE claims ADD COLUMN IF NOT EXISTS nli_score REAL;
+-- The value was word for word in the quote, so no NLI model was asked (2026-12-15).
+ALTER TABLE claims ADD COLUMN IF NOT EXISTS value_in_quote BOOLEAN;
 -- Run records (ticket #8): what each run used of its limits; empty while it runs.
 ALTER TABLE runs ADD COLUMN IF NOT EXISTS run_seconds REAL;
 ALTER TABLE runs ADD COLUMN IF NOT EXISTS tool_calls INTEGER;

@@ -93,17 +93,23 @@ def test_an_unreachable_source_has_no_saved_page(settings: Settings, fake_llm: F
 def test_the_evaluator_agent_checks_the_quote_supports_the_claim_and_the_nli_score_is_kept(
     settings: Settings, fake_llm: FakeLLM, fake_nli: FakeNLI, pages: Pages
 ) -> None:
-    pricing_page_and_model(pages, fake_llm)
+    # Reworded, so not word for word in the quote: the NLI model decides (ADR 0008).
+    pricing_page_and_model(pages, fake_llm, value_text="$49 a seat each month")
     fake_nli.entailment = lambda premise, hypothesis: 0.93
     with TestClient(create_app(settings)) as client:
         run = _run(client)
 
     [claim] = run["claims"]
     assert claim["label"] == "verified"
-    assert claim["support_check"] == {"quote_found": True, "numbers_match": True, "nli_score": 0.93}
+    assert claim["support_check"] == {
+        "quote_found": True,
+        "numbers_match": True,
+        "nli_score": 0.93,
+        "value_in_quote": None,
+    }
     [nli_request] = fake_nli.requests
     assert nli_request["inputs"]["text"] == PRICING_QUOTE
-    assert "$49 per seat / month" in nli_request["inputs"]["text_pair"]
+    assert "$49 a seat each month" in nli_request["inputs"]["text_pair"]
     assert any(is_evaluator_request(r) for r in fake_llm.requests)
 
 
@@ -115,7 +121,7 @@ def test_the_main_agent_keeps_working_while_the_evaluator_agent_checks_a_claim(
     pages.add(PRICING_URL, PRICING_HTML)
     main_turn_ended = threading.Event()
     record = record_claim_then_stop(
-        company="Fernly", plan="Pro", kind="price", value_text="$49 per seat / month", quote=PRICING_QUOTE
+        company="Fernly", plan="Pro", kind="price", value_text="$49 a seat each month", quote=PRICING_QUOTE
     )
 
     def main(body: dict) -> dict:
@@ -194,7 +200,12 @@ def test_a_quote_that_does_not_support_its_claim_gives_unknown_with_the_reason(
     [claim] = run["claims"]
     assert claim["label"] == "unknown"
     assert claim["reason"] == "Source does not support the claim"
-    assert claim["support_check"] == {"quote_found": True, "numbers_match": True, "nli_score": 0.08}
+    assert claim["support_check"] == {
+        "quote_found": True,
+        "numbers_match": True,
+        "nli_score": 0.08,
+        "value_in_quote": None,
+    }
 
 
 def test_a_quote_with_a_different_price_never_verifies_the_claim_even_if_the_nli_model_agrees(
@@ -253,7 +264,7 @@ def test_a_claim_citing_a_sentence_the_page_lacks_is_refused_and_never_reaches_t
 def test_when_the_nli_provider_fails_the_claim_is_unknown_with_the_reason(
     settings: Settings, fake_llm: FakeLLM, fake_nli: FakeNLI, pages: Pages
 ) -> None:
-    pricing_page_and_model(pages, fake_llm)
+    pricing_page_and_model(pages, fake_llm, value_text="$49 a seat each month")
 
     def broken(premise: str, hypothesis: str) -> float:
         raise RuntimeError("model crashed")

@@ -19,6 +19,16 @@ describe("SupportCheck", () => {
     expect(screen.queryByText(/NLI support score/)).toBeNull();
   });
 
+  it("says the value was word for word in the quote when no NLI model was asked", () => {
+    render(
+      <SupportCheck
+        check={{ quote_found: true, numbers_match: true, nli_score: null, value_in_quote: true }}
+      />,
+    );
+    expect(screen.getByText("Value written word for word in the quote: yes")).toBeTruthy();
+    expect(screen.queryByText(/NLI support score/)).toBeNull();
+  });
+
   it("shows how many search rounds the claim used", () => {
     render(<SupportCheck check={{ quote_found: true, numbers_match: true, nli_score: 0.93 }} rounds={2} />);
     expect(screen.getByText("Search rounds used: 2")).toBeTruthy();

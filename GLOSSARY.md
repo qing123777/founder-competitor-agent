@@ -175,7 +175,7 @@ The evaluator agent returns a claim to the main agent because another source dis
 _Avoid_: Retry, escalation
 
 **Evaluator agent**:
-An agent, separate from the main agent, that checks each claim the main agent finds. It confirms the quote supports the claim (code plus an NLI model), and, under fixed rules, looks for another source to settle it (decided 2026-11-21).
+An agent, separate from the main agent, that checks each claim the main agent finds. It confirms the quote supports the claim (code, plus an NLI model when the value is not word for word in the quote), and, under fixed rules, looks for another source to settle it (decided 2026-11-21).
 _Avoid_: Evaluator (alone), checker, judge, verifier
 
 **Module 1**:
