@@ -38,6 +38,9 @@ class _NeverAsked:
     def entailment(self, premise: str, hypothesis: str) -> float:
         raise AssertionError("the NLI model should not be asked")
 
+    def wake(self) -> None:
+        pass
+
 
 class _Scores:
     def __init__(self, score: float) -> None:
@@ -45,6 +48,9 @@ class _Scores:
 
     def entailment(self, premise: str, hypothesis: str) -> float:
         return self.score
+
+    def wake(self) -> None:
+        pass
 
 
 PAGE = "Scale For a sales team 99€/ month\n\nper workspace 9,000 credits Free 0€ No card required"
