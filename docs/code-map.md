@@ -58,7 +58,7 @@ and `checkpoint.ask` (follow-ups) set; Hermes copies context variables into the 
 `usage` its reply reports), the tool handlers `agent._ensure_hermes` and `followup._ensure_tools` register
 (`usage.counted_tool`), `agent._spawn_evaluator` (`delegate_task`), `progress.CodeStep` (`open_page`,
 `read_saved_page`), `SearchChain.search`, `RunService._fetch_page` / `_first_page`, `LiveFetcher` (Scrapfly),
-`evaluator.support_check` (NLI) and `currency.Rates.for_run` (Frankfurter). `GET /api/runs/{id}` returns it as
+`evaluator.support_check` (NLI, skipped when the value is word for word in the quote: ADR 0008) and `currency.Rates.for_run` (Frankfurter). `GET /api/runs/{id}` returns it as
 `usage`; `web/src/RunUsage.tsx` shows it.
 
 Run history (#33): `GET /api/runs` → `RunService.history` lists this browser's runs (the `sid` cookie), newest

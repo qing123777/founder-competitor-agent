@@ -923,7 +923,8 @@ class RunService:
             with self.db.connect() as conn:
                 updated = conn.execute(
                     "UPDATE claims SET label = %s, reason = %s, quote_found = %s, numbers_match = %s, "
-                    "nli_score = %s, value_text = %s, amount = CASE WHEN %s THEN amount END "
+                    "nli_score = %s, value_in_quote = %s, value_text = %s, "
+                    "amount = CASE WHEN %s THEN amount END "
                     "WHERE id = %s AND label IS NULL",
                     (
                         label,
@@ -931,6 +932,7 @@ class RunService:
                         support.get("quote_found"),
                         support.get("numbers_match"),
                         support.get("nli_score"),
+                        support.get("value_in_quote"),
                         value,
                         value != UNKNOWN_VALUE,
                         claim_id,
@@ -1273,8 +1275,8 @@ class RunService:
             claims = conn.execute(
                 """SELECT c.id, c.company, c.plan, c.kind, c.inclusion, c.value_text, c.amount,
                           c.currency, c.billing, c.unit, c.quote, c.label, c.reason, c.replaced_by_id,
-                          c.founder_pick, c.quote_found, c.numbers_match, c.nli_score, c.rounds_used,
-                          s.url AS source_url,
+                          c.founder_pick, c.quote_found, c.numbers_match, c.nli_score, c.value_in_quote,
+                          c.rounds_used, s.url AS source_url,
                           s.id AS source_id, s.source_type, s.access_state, s.read_at, s.page_date,
                           EXISTS (SELECT 1 FROM saved_pages p WHERE p.source_id = s.id) AS has_saved_page
                    FROM claims c JOIN sources s ON s.id = c.source_id
@@ -1398,7 +1400,7 @@ def _usual_company(claims: Any) -> str | None:
 
 # Row columns that go into `support_check` or `source` rather than the claim's top level.
 _NESTED = {
-    *("quote_found", "numbers_match", "nli_score", "replaced_by_id", "amount"),
+    *("quote_found", "numbers_match", "nli_score", "value_in_quote", "replaced_by_id", "amount"),
     *("source_id", "source_url", "source_type", "access_state", "read_at", "page_date", "has_saved_page"),
 }
 
@@ -1414,6 +1416,7 @@ def _claim_out(row: dict[str, Any], citation: int) -> dict[str, Any]:
             "quote_found": row["quote_found"],
             "numbers_match": row["numbers_match"],
             "nli_score": None if row["nli_score"] is None else round(float(row["nli_score"]), 4),
+            "value_in_quote": row["value_in_quote"],
         }
     source = {
         "id": row["source_id"],

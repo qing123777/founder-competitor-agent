@@ -1,0 +1,100 @@
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import type { Claim } from "./api";
+import { CompetitorPrices, companies } from "./CompetitorPrices";
+import { unitOf } from "./units";
+
+let n = 0;
+const fact = (over: Partial<Claim>): Claim => {
+  n += 1;
+  return {
+    id: `c${n}`,
+    company: "Goelo",
+    plan: "Starter",
+    kind: "price",
+    value_text: "19€/ month per workspace",
+    amount: "19",
+    currency: "€",
+    unit: "workspace",
+    billing: "monthly",
+    quote: "19€/ month per workspace",
+    label: "verified",
+    reason: "Official pricing page",
+    citation: n,
+    support_check: null,
+    source: {
+      id: 1,
+      url: "https://www.goelo.com/pricing",
+      source_type: "official",
+      access_state: "readable",
+      read_at: "2026-12-15T07:44:00+00:00",
+      has_saved_page: true,
+    },
+    ...over,
+  };
+};
+
+describe("unitOf", () => {
+  it("reads what a price is charged per, without the time it covers", () => {
+    expect(unitOf("per user per month")).toBe("user");
+    expect(unitOf("user/month")).toBe("user");
+    expect(unitOf("seat")).toBe("seat");
+    expect(unitOf("month")).toBeNull();
+    expect(unitOf("forever")).toBeNull();
+    expect(unitOf(null)).toBeNull();
+  });
+});
+
+describe("companies", () => {
+  it("lists each competitor's plans from free to dearest, a plan with no figure last", () => {
+    const [goelo] = companies([
+      fact({ plan: "Scale", amount: "99" }),
+      fact({ plan: "Custom", amount: null, value_text: "Contact sales", label: "unknown" }),
+      fact({ plan: "Free", amount: "0" }),
+      fact({ plan: "Starter" }),
+    ]);
+    expect(goelo.plans.map((p) => p.name)).toEqual(["Free", "Starter", "Scale", "Custom"]);
+    expect(goelo.charges).toBe("Per workspace, billed monthly");
+  });
+
+  it("keeps a confirmed competitor with no facts, and shows a repeated price once", () => {
+    const [goelo, tidio] = companies(
+      [fact({ plan: "Free", amount: "0" }), fact({ plan: "Free", amount: "0" })],
+      ["Goelo", "Tidio"],
+    );
+    expect(goelo.plans[0].prices).toHaveLength(1);
+    expect(Object.values(goelo.plans[0].same)).toEqual([[expect.any(Number)]]);
+    expect(tidio.plans).toEqual([]);
+  });
+
+  it("says monthly or yearly when a competitor lists both", () => {
+    const [c] = companies([fact({}), fact({ billing: "annual", amount: "15" })]);
+    expect(c.charges).toBe("Per workspace, monthly or yearly");
+  });
+});
+
+describe("CompetitorPrices", () => {
+  afterEach(cleanup);
+
+  it("shows a verified price plainly, an unverified one with its label, and opens a source", async () => {
+    const claims = [
+      fact({ plan: "Starter" }),
+      fact({ plan: "Scale", amount: "99", label: "unknown", reason: "Source does not support the claim" }),
+      fact({ company: "Tidio", plan: "Free", amount: "0", unit: null, billing: null }),
+    ];
+    render(<CompetitorPrices claims={claims} loadSavedPage={async () => "Scale 99€/ month per workspace"} />);
+
+    expect(screen.getByText(/2 of 3 prices verified/)).toBeTruthy();
+    const goelo = screen.getByRole("region", { name: "Goelo" });
+    const starter = within(goelo).getByText("Starter").closest("li") as HTMLElement;
+    expect(within(starter).getByText("€19")).toBeTruthy();
+    expect(within(starter).queryByText("unknown")).toBeNull();
+    const scale = within(goelo).getByText("Scale").closest("li") as HTMLElement;
+    expect(within(scale).getByText("unknown")).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Tidio" })).getAllByText("Free")).toHaveLength(2); // the plan and its price
+
+    fireEvent.click(within(scale).getByRole("button", { name: `Citation ${claims[1].citation}` }));
+    const panel = screen.getByRole("dialog", { name: `Citation ${claims[1].citation}` });
+    expect(within(panel).getByText("Source does not support the claim")).toBeTruthy();
+  });
+});

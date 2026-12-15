@@ -168,14 +168,22 @@ the evaluator agent with round glasses and a flat mouth).
    verified; a replaced outdated value does not count) with a count, remembered by the browser. "3 of 4
    found" (mono) per row, hidden while filtered. Header row and row names stick inside a frame 80% of the
    window high. Below 768 px, one card per competitor. Legend under it; cites open the citation panel.
-5. **Your review (#14)**: at the end of a run the market price range and unit prices come first (the number
-   the founder came for, owner's decision 2026-12-06), then the matrix, then editable review cards and
-   follow-up questions (answers as safe markdown, each [n] a cite button). Competitor confirmation earlier
-   in the workflow is the human checkpoint; this screen has no final sign-off section.
-   A small two-way switch in the Unit prices header, "Prices only" / "Prices + all facts", remembered by the
-   browser (it opens on "Prices only"). "Prices only" keeps the market range, unit prices, editable review
-   cards and follow-up questions in view; "Prices + all facts" adds the full evidence matrix between the
-   prices and review cards. With no unit prices the switch stands alone on the right. The control uses text
+5. **Your review (#14)**: at the end of a run "What your competitors charge" comes first (owner's decision
+   2026-12-15, prototype branch `prototype-competitor-prices`): one block per competitor, side by side on a
+   wide screen, stacked on a phone. Each block says how the competitor charges ("Per user, monthly or
+   yearly"), links its pricing page, and lists its plans from free to custom, each price as the page lists
+   it with its citation; a price that is not verified shows its label, a verified one shows none. Under the
+   blocks, "Compared by unit" shows a unit's range and table only when two or more competitors have a
+   verified price in it (units that mean the same, such as "user" and "user per month", are merged), with
+   the currency dropdown; otherwise one line says nothing is ranked. Then the matrix, then editable review
+   cards and follow-up questions (answers as safe markdown, each [n] a cite button). Competitor
+   confirmation earlier in the workflow is the human checkpoint; this screen has no final sign-off section.
+   A small two-way switch in the prices' header, "Prices only" / "Prices + all facts", remembered by the
+   browser (it opens on "Prices only"). "Prices + all facts" adds the full evidence matrix between the
+   prices and review cards.
+   The citation side panel puts what matters first: the fact, its label and reason; the page's lines around
+   the quote with the quote highlighted, a live link, and one line on the source. "How it was checked" and
+   "Our saved copy of the page" are folded until opened. The control uses text
    and `aria-pressed`, not colour alone. A failed answer to a direction question shows under that question.
    A follow-up (#42, variant A: check first, then type out): the server writes the whole answer and runs the
    no-price check before sending anything, so while it does the question joins the list with a "Writing and

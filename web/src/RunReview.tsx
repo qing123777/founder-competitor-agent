@@ -15,8 +15,10 @@ import {
   type ReviewCard,
 } from "./api";
 import { CitationPanel } from "./CitationPanel";
+import { CompetitorPrices } from "./CompetitorPrices";
 import { ReviewCards } from "./ReviewCards";
 import { UnitPrices } from "./UnitPrices";
+import { sharedUnits } from "./units";
 
 /** Unit prices open in US dollars (decided 2026-11-29). When the rates cannot be fetched they stay as the
  * pages show them, with a red warning under the dropdown. */
@@ -109,8 +111,10 @@ interface Props {
   /** Told after each card answer, so the evidence matrix can show the founder's pick. */
   onCardAnswered?: (card: ReviewCard) => void;
   api?: ReviewApi;
-  /** The run's claims, so a citation in a follow-up answer opens its source. */
+  /** The run's claims: the prices per competitor, and the sources a citation opens. */
   claims?: Claim[];
+  /** The confirmed competitors, in order, so one with no facts still has its block. */
+  competitors?: string[];
   /** Loads a source's saved page; defaults to the API. */
   loadSavedPage?: (sourceId: number) => Promise<string>;
   /** The evidence matrix, shown under the market range and unit prices when the detail level asks for it. */
@@ -128,6 +132,7 @@ export function RunReview({
   onCardAnswered,
   api = realApi,
   claims = [],
+  competitors = [],
   loadSavedPage,
   evidence,
   detail,
@@ -165,26 +170,53 @@ export function RunReview({
   }, [runId, api, currency]);
 
   const toggle = <DetailToggle value={detailLevel} onChange={setDetailLevel} />;
+  const savedPage = loadSavedPage ?? ((sourceId: number) => getSavedPage(runId, sourceId));
+  // A unit's range and table are shown only when two or more competitors have a price in it (decided by the
+  // owner 2026-12-15): a range of one company's prices compares nothing.
+  const shared = review ? sharedUnits(review.unit_prices) : { groups: [], ranges: [] };
+  const companyCount = new Set(claims.map((c) => c.company)).size;
 
   return (
-    // The market range and unit prices first: they are the number the founder came for (decided by the owner).
+    // What each competitor charges first: it is what the founder came for (decided by the owner).
     // Then the evidence, review cards and follow-ups. The competitor confirmation earlier in the workflow is
     // the human checkpoint; this page has no second sign-off step. The evidence keeps its place while the
     // review loads, so a citation panel opened meanwhile stays open.
     <div className="grid grid-cols-1 gap-10">
-      {review && review.unit_prices.length > 0 ? (
-        <UnitPrices
-          groups={review.unit_prices}
-          ranges={review.ranges}
-          inCurrency={review.currency}
-          currencies={review.currencies}
-          onCurrency={setCurrency}
+      {claims.length > 0 ? (
+        <CompetitorPrices
+          claims={claims}
+          competitors={competitors}
+          loadSavedPage={savedPage}
           extra={toggle}
         />
-      ) : review || error ? (
-        // No unit prices to head: the switch stands alone, so the full evidence stays one click away.
+      ) : (
+        // No facts to show: the switch stands alone, so the full evidence stays one click away.
         <div className="flex justify-end">{toggle}</div>
-      ) : null}
+      )}
+      {review ? (
+        shared.groups.length > 0 ? (
+          <UnitPrices
+            title="Compared by unit"
+            intro="Where two or more competitors charge by the same unit: what one unit costs on each plan, worked out by code from the facts above."
+            groups={shared.groups}
+            ranges={shared.ranges}
+            inCurrency={review.currency}
+            currencies={review.currencies}
+            onCurrency={setCurrency}
+          />
+        ) : companyCount > 1 ? (
+          <p className="text-xs text-muted-foreground">
+            No two competitors have a verified price in the same unit (per user, per seat…), so their prices
+            are not ranked against each other.
+          </p>
+        ) : null
+      ) : error ? null : (
+        // The comparison takes a few seconds (currency rates, review cards): say so, not a blank page.
+        <output className="flex items-center gap-2 text-sm text-muted-foreground">
+          <span aria-hidden="true" className="size-2 rounded-full bg-brand motion-safe:animate-pulse" />
+          Working out the unit prices…
+        </output>
+      )}
       {detailLevel === "advanced" ? evidence : null}
       {review ? (
         <div className="grid grid-cols-1 gap-10">
@@ -204,7 +236,7 @@ export function RunReview({
             <FollowUps
               followups={review.followups}
               claims={claims}
-              loadSavedPage={loadSavedPage ?? ((sourceId) => getSavedPage(runId, sourceId))}
+              loadSavedPage={savedPage}
               ask={(message) => api.askFollowUp(runId, message, currency)}
               onAnswered={(f) => {
                 setReview((r) => (r ? { ...r, followups: [...r.followups, f] } : r));

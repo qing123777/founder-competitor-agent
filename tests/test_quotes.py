@@ -146,7 +146,12 @@ def test_a_sentence_that_does_not_support_the_claim_ends_unknown(
     [claim] = run["claims"]
     assert claim["label"] == "unknown"
     assert claim["reason"] == "Source does not support the claim"
-    assert claim["support_check"] == {"quote_found": True, "numbers_match": True, "nli_score": 0.05}
+    assert claim["support_check"] == {
+        "quote_found": True,
+        "numbers_match": True,
+        "nli_score": 0.05,
+        "value_in_quote": None,
+    }
 
 
 def test_a_quote_of_several_sentences_is_on_the_saved_page_the_citation_panel_shows(

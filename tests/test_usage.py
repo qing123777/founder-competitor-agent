@@ -39,7 +39,9 @@ def _tools(run: dict) -> dict[str, int]:
 def test_a_run_counts_its_model_requests_tokens_tool_calls_and_outside_services(
     settings: Settings, fake_llm: FakeLLM, pages: Pages
 ) -> None:
-    pricing_page_and_model(pages, fake_llm)
+    pricing_page_and_model(
+        pages, fake_llm, value_text="$49 a seat each month"
+    )  # reworded: the NLI model is asked
     with TestClient(create_app(settings)) as client:
         run = start_run(client)
 

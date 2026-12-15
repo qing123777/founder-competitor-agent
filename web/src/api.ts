@@ -8,6 +8,8 @@ export interface SupportCheckResult {
   quote_found: boolean;
   numbers_match: boolean | null;
   nli_score: number | null;
+  /** The value is written word for word in the quote, so no NLI model was asked. Missing on older runs. */
+  value_in_quote?: boolean | null;
 }
 
 export type SourceType = "official" | "third-party" | "archived copy";
@@ -34,6 +36,11 @@ export interface Claim {
   /** Set on an `included` claim only. */
   inclusion?: Inclusion | null;
   value_text: string;
+  /** A price's figure, currency (a code or the page's symbol), unit and billing, as the main agent read them. */
+  amount?: string | null;
+  currency?: string | null;
+  unit?: string | null;
+  billing?: "monthly" | "annual" | "one-off" | null;
   quote: string;
   /** Empty while the evaluator agent is still checking the claim. */
   label: Label | null;

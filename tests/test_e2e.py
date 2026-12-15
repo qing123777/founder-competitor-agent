@@ -76,7 +76,8 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
                     "company": "Fernly",
                     "plan": "Pro",
                     "kind": "price",
-                    "value_text": "$49 per seat / month",
+                    # Reworded from the page, so the NLI model checks it and the test can hold it (ADR 0008).
+                    "value_text": "$49 a seat per month",
                     "quote": PRICING_QUOTE,
                 },
             ),
@@ -152,7 +153,7 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     expect(landed).to_be_visible(timeout=30_000)
     # The price is still on the evaluator agent's desk, and Fernly's step card says it is being checked.
     price = progress.get_by_role(
-        "button", name="Fernly Pro, plan price: $49 per seat / month. being checked. Open its source"
+        "button", name="Fernly Pro, plan price: $49 a seat per month. being checked. Open its source"
     )
     expect(price).to_be_visible(timeout=30_000)
     card = progress.get_by_role("list", name="Competitors").get_by_role("listitem").filter(has_text="Fernly")
@@ -176,13 +177,16 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     expect(progress.get_by_text(re.compile(r"^Finished in \d+:\d\d$"))).to_be_visible(timeout=30_000)
     expect(progress.get_by_role("table")).to_have_count(0)
 
+    # Each competitor's plans and prices come first, as its pages list them.
+    prices = page.get_by_role("region", name="What your competitors charge")
+    expect(prices.get_by_role("region", name="Fernly").get_by_text("$49", exact=True)).to_be_visible()
     expect(page.get_by_role("button", name="Prices only")).to_have_attribute("aria-pressed", "true")
     expect(page.get_by_role("region", name="Evidence matrix")).to_have_count(0)
     page.get_by_role("button", name="Prices + all facts").click()
     matrix = page.get_by_role("region", name="Evidence matrix")
     expect(matrix).to_be_visible(timeout=30_000)
     expect(matrix.get_by_role("columnheader", name="Fernly")).to_be_visible()
-    cell = matrix.get_by_role("cell", name="$49 per seat / month")
+    cell = matrix.get_by_role("cell", name="$49 a seat per month")
     expect(cell.get_by_text("verified")).to_be_visible()
     expect(cell.get_by_role("button", name="Citation 1")).to_be_visible()
     expect(matrix.get_by_role("columnheader")).to_have_count(1)  # only the confirmed competitor
@@ -191,15 +195,17 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     expect(features.get_by_text(FEATURE)).to_be_visible()
     expect(features.get_by_text("verified")).to_be_visible()
 
-    # The citation opens a side panel: our saved page with the quote highlighted, a live link to the quote,
-    # the source details and what the evaluator agent did.
+    # The citation opens a side panel: the quote highlighted in its lines on the page, a live link to it and
+    # the source, first; how it was checked and our saved copy are folded until opened.
     cell.get_by_role("button", name="Citation 1").click()
     panel = page.get_by_role("dialog", name="Citation 1")
     expect(panel.locator("mark")).to_have_text(PRICING_QUOTE)
     expect(panel.get_by_role("link", name="Open the live page at the quote")).to_have_attribute(
         "href", re.compile(r"^https://fernly\.example/pricing#:~:text=%2449%20per%20seat")
     )
-    expect(panel.get_by_text("official")).to_be_visible()
+    expect(panel.get_by_text("Official page on fernly.example", exact=False)).to_be_visible()
+    expect(panel.get_by_text("Quote on the saved page: yes")).to_be_hidden()
+    panel.get_by_text("How it was checked").click()
     expect(panel.get_by_text("Quote on the saved page: yes")).to_be_visible()
     expect(panel.get_by_text("NLI support score: 0.97")).to_be_visible()
 
