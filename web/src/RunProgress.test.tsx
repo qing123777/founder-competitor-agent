@@ -188,7 +188,11 @@ describe("RunProgress", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: /plan price: \$29 \/ month/ }));
     await act(async () => {});
-    expect(screen.getByText("Starter: $29 per month, billed monthly.")).toBeTruthy();
+    // The saved page sits in its fold, open it as a click on the summary would.
+    const fold = screen.getByText("Our saved copy of the page").closest("details") as HTMLDetailsElement;
+    fold.open = true;
+    fireEvent(fold, new Event("toggle"));
+    expect(screen.getByRole("dialog").textContent).toContain("Starter: $29 per month, billed monthly.");
   });
 
   it("folds to one line when the run ends", () => {

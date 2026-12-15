@@ -35,15 +35,41 @@ const blocked = (): Claim =>
     source: { ...claim().source, access_state: "blocked", has_saved_page: false },
   });
 
+/** Opens a folded section, as a click on its summary does in a browser. */
+const openFold = (title: string) => {
+  const fold = screen.getByText(title).closest("details") as HTMLDetailsElement;
+  fold.open = true;
+  fireEvent(fold, new Event("toggle"));
+};
+
 describe("CitationPanel", () => {
   afterEach(cleanup);
 
-  it("shows our saved page with the quote highlighted", async () => {
+  it("shows the fact, its label and reason, and the page's lines around the quote first", async () => {
+    render(
+      <CitationPanel
+        claim={claim({ reason: "Official pricing page" })}
+        loadSavedPage={async () => PAGE}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getByRole("dialog", { name: "Citation 1" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /Fernly · Pro/ })).toBeTruthy();
+    expect(screen.getByText("Official pricing page")).toBeTruthy();
+    const mark = await screen.findByText("$49 per seat / month, billed monthly", { selector: "mark" });
+    // The lines around it, not the whole page: the saved copy stays folded.
+    expect(mark.parentElement?.textContent).toBe(PAGE);
+    expect(document.querySelector(".saved-page")).toBeNull();
+    expect((screen.getByText("How it was checked").closest("details") as HTMLDetailsElement).open).toBe(
+      false,
+    );
+  });
+
+  it("shows our saved page with the quote highlighted once its fold is opened", async () => {
     const load = vi.fn(async () => PAGE);
     const { container } = render(<CitationPanel claim={claim()} loadSavedPage={load} onClose={() => {}} />);
-    expect(
-      await screen.findByText("$49 per seat / month, billed monthly", { selector: "mark" }),
-    ).toBeTruthy();
+    await screen.findByText("$49 per seat / month, billed monthly", { selector: "mark" });
+    openFold("Our saved copy of the page");
     expect(container.querySelector(".saved-page")?.textContent).toBe(PAGE);
     expect(load).toHaveBeenCalledWith(7);
   });
@@ -53,9 +79,9 @@ describe("CitationPanel", () => {
     const { rerender } = render(
       <CitationPanel claim={dated} loadSavedPage={async () => PAGE} onClose={() => {}} />,
     );
-    expect(screen.getByText("Page date").nextElementSibling?.textContent).toBe("2026-10-01");
+    expect(screen.getByText(/page dated 2026-10-01/)).toBeTruthy();
     rerender(<CitationPanel claim={claim()} loadSavedPage={async () => PAGE} onClose={() => {}} />);
-    expect(screen.getByText("Page date").nextElementSibling?.textContent).toBe("No date on the page");
+    expect(screen.getByText(/no date on the page/)).toBeTruthy();
   });
 
   it("shows the page without a highlight and says so when the quote is not on it", async () => {
@@ -66,6 +92,8 @@ describe("CitationPanel", () => {
         onClose={() => {}}
       />,
     );
+    expect(await screen.findByText("“Only $49 forever”")).toBeTruthy();
+    openFold("Our saved copy of the page");
     expect(await screen.findByText("The quote was not found on the saved page.")).toBeTruthy();
     expect(document.querySelector("mark")).toBeNull();
   });
@@ -94,10 +122,9 @@ describe("CitationPanel", () => {
     expect(link.getAttribute("href")).toBe("https://fernly.example/pricing#:~:text=%2499-,Team,%2499");
   });
 
-  it("shows the source type, access state and read time", () => {
+  it("shows the source type, its site and the read time in one line", () => {
     render(<CitationPanel claim={claim()} loadSavedPage={async () => PAGE} onClose={() => {}} />);
-    expect(screen.getByText("official")).toBeTruthy();
-    expect(screen.getByText("readable")).toBeTruthy();
+    expect(screen.getByText(/Official page on fernly\.example/)).toBeTruthy();
     const time = screen.getByText((_, el) => el?.tagName === "TIME");
     expect(time.getAttribute("datetime")).toBe("2026-11-22T09:30:00+00:00");
   });
@@ -107,6 +134,7 @@ describe("CitationPanel", () => {
     render(<CitationPanel claim={blocked()} loadSavedPage={load} onClose={() => {}} />);
     expect(screen.queryByRole("link", { name: /Open the live page/ })).toBeNull();
     expect(screen.getByText(/No live page to open/)).toBeTruthy();
+    openFold("Our saved copy of the page");
     expect(screen.getByText(/No saved page/)).toBeTruthy();
     expect(load).not.toHaveBeenCalled();
   });
@@ -125,12 +153,14 @@ describe("CitationPanel", () => {
     expect(screen.getByRole("link", { name: "Open the live page" }).getAttribute("href")).toBe(
       "https://fernly.example/pricing",
     );
+    openFold("Our saved copy of the page");
     expect(screen.getByText(/No saved page/)).toBeTruthy();
     expect(load).not.toHaveBeenCalled();
   });
 
-  it("shows what the evaluator agent did", () => {
+  it("shows what the evaluator agent did under How it was checked", () => {
     render(<CitationPanel claim={claim()} loadSavedPage={async () => PAGE} onClose={() => {}} />);
+    openFold("How it was checked");
     expect(screen.getByText("Quote on the saved page: yes")).toBeTruthy();
     expect(screen.getByText("NLI support score: 0.97")).toBeTruthy();
   });
@@ -153,6 +183,7 @@ describe("CitationPanel", () => {
         onClose={() => {}}
       />,
     );
+    openFold("Our saved copy of the page");
     expect(await screen.findByText("Could not load the saved page (500).")).toBeTruthy();
   });
 });

@@ -44,6 +44,46 @@ const unitPrice = (over: Partial<UnitPrice>): UnitPrice => ({
   ...over,
 });
 
+/** A second competitor's price in the same unit: a unit is compared only when two or more have a price. */
+const rival = (over: Partial<UnitPrice> = {}): UnitPrice =>
+  unitPrice({
+    company: "Tidio",
+    plan: "Starter",
+    low: "0.03",
+    high: "0.03",
+    working: "listed",
+    claim_ids: ["c9"],
+    citations: [9],
+    ...over,
+  });
+
+/** One checked price claim, for the per-competitor prices. */
+const priceClaim = (over: Partial<Claim> = {}): Claim => ({
+  id: "c1",
+  company: "Fernly",
+  plan: "Pro",
+  kind: "price",
+  value_text: "$49 per seat / month",
+  amount: "49",
+  currency: "$",
+  unit: "seat",
+  billing: "monthly",
+  quote: "$49 per seat / month",
+  label: "verified",
+  reason: "Official pricing page",
+  citation: 1,
+  support_check: null,
+  source: {
+    id: 7,
+    url: "https://fernly.example/pricing",
+    source_type: "official",
+    access_state: "readable",
+    read_at: "2026-11-22T09:30:00+00:00",
+    has_saved_page: true,
+  },
+  ...over,
+});
+
 describe("RunReview", () => {
   afterEach(cleanup);
 
@@ -319,6 +359,7 @@ describe("unit prices on the review", () => {
             unitPrice({}),
             unitPrice({ plan: "Team", low: "0.04", high: "0.06", working: "two prices", citations: [3] }),
             unitPrice({ plan: "Free", low: null, high: null, working: null, unknown: "annual price only" }),
+            rival(),
           ],
         },
       ],
@@ -326,9 +367,9 @@ describe("unit prices on the review", () => {
     });
     render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
 
-    const table = await screen.findByRole("region", { name: "Unit prices" });
+    const table = await screen.findByRole("region", { name: "Compared by unit" });
     expect(within(table).getByText("Per conversation")).toBeTruthy();
-    expect(within(table).getByText("≈ $0.05")).toBeTruthy();
+    expect(within(table).getAllByText("≈ $0.05")[0]).toBeTruthy();
     expect(within(table).getByText(/÷ 1000 conversation/)).toBeTruthy();
     expect(within(table).getAllByText("[2]").length).toBeGreaterThan(0);
     expect(within(table).getByText("$0.04 to $0.06")).toBeTruthy();
@@ -343,7 +384,7 @@ describe("market price range on the review", () => {
     localStorage.clear();
   });
 
-  it("opens on prices only and shows every fact behind the switch in the Unit prices header", async () => {
+  it("opens on prices only and shows every fact behind the switch in the prices' header", async () => {
     const api = fakeApi({
       checkpoint: null,
       followups: [],
@@ -356,11 +397,12 @@ describe("market price range on the review", () => {
         runId="r1"
         onOpenRun={() => {}}
         api={api}
+        claims={[priceClaim()]}
         evidence={<section aria-label="Evidence matrix">matrix details</section>}
       />,
     );
 
-    const prices = await screen.findByRole("region", { name: "Unit prices" });
+    const prices = await screen.findByRole("region", { name: "What your competitors charge" });
     // No separate "Result detail" section: the switch sits in the prices' own header.
     expect(screen.queryByRole("heading", { name: "Result detail" })).toBeNull();
     const levels = within(prices).getByRole("group", { name: "Result detail" });
@@ -418,7 +460,7 @@ describe("market price range on the review", () => {
     expect(onDetail).toHaveBeenCalledWith("basic");
   });
 
-  it("puts the range and unit prices first, then the evidence, review cards and follow-ups", async () => {
+  it("puts each competitor's prices first, then the evidence, review cards and follow-ups", async () => {
     const api = fakeApi({
       checkpoint: null,
       followups: [],
@@ -431,11 +473,12 @@ describe("market price range on the review", () => {
         runId="r1"
         onOpenRun={() => {}}
         api={api}
+        claims={[priceClaim()]}
         evidence={<section aria-label="Evidence matrix">matrix</section>}
       />,
     );
 
-    const prices = await screen.findByRole("region", { name: "Unit prices" });
+    const prices = await screen.findByRole("region", { name: "What your competitors charge" });
     fireEvent.click(screen.getByRole("button", { name: "Prices + all facts" }));
     const matrix = screen.getByRole("region", { name: "Evidence matrix" });
     const cards = screen.getByText("1 value needs your judgment");
@@ -448,29 +491,38 @@ describe("market price range on the review", () => {
     expect(screen.queryByRole("region", { name: "Human checkpoint" })).toBeNull();
   });
 
-  it("shows each range next to its group, with how many competitors it covers and the unknown ones", async () => {
+  it("shows a unit's range only when two or more competitors have a price in it", async () => {
     const api = fakeApi({
       checkpoint: null,
       followups: [],
-      unit_prices: [{ unit: "seat", prices: [unitPrice({ low: "29", high: "29" })] }],
-      ranges: [
-        {
-          unit: "seat",
-          currency: "$",
-          low: "29",
-          high: "49",
-          known: 2,
-          total: 3,
-          unknown: [{ company: "Gorgias", plan: "Pro", reason: "contact sales: no price on the page" }],
-        },
+      unit_prices: [
+        { unit: "seat", prices: [unitPrice({ low: "29", high: "29" })] },
+        { unit: "workspace", prices: [rival({ low: "19", high: "19" })] },
       ],
+      ranges: [],
+    });
+    const claims = [priceClaim(), priceClaim({ id: "c9", company: "Tidio", citation: 9 })];
+    render(<RunReview runId="r1" onOpenRun={() => {}} api={api} claims={claims} />);
+
+    expect(await screen.findByText(/No two competitors have a verified price in the same unit/)).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Compared by unit" })).toBeNull();
+  });
+
+  it("merges units that mean the same, then shows the range across the competitors", async () => {
+    const api = fakeApi({
+      checkpoint: null,
+      followups: [],
+      unit_prices: [
+        { unit: "user", prices: [unitPrice({ low: "29", high: "29" })] },
+        { unit: "user per month", prices: [rival({ low: "49", high: "49" })] },
+      ],
+      ranges: [],
     });
     render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
 
-    const range = await screen.findByRole("region", { name: "Market price range per seat" });
+    const range = await screen.findByRole("region", { name: "Market price range per user" });
     expect(within(range).getByText("$29 to $49")).toBeTruthy();
-    expect(within(range).getByText(/known for 2 of 3/)).toBeTruthy();
-    expect(within(range).getByText(/contact sales/)).toBeTruthy();
+    expect(within(range).getByText(/known for 2 of 2/)).toBeTruthy();
     expect(within(range).queryByText(/recommend|should|suggest/i)).toBeNull();
   });
 });
@@ -569,7 +621,7 @@ describe("unit prices in another currency", () => {
       checkpoint: null,
       followups: [],
       cards: [],
-      unit_prices: [{ unit: "conversation", prices: [unitPrice({})] }],
+      unit_prices: [{ unit: "conversation", prices: [unitPrice({}), rival()] }],
       ranges: [],
       currency: null,
       currencies: ["MYR", "USD"],
@@ -586,6 +638,7 @@ describe("unit prices in another currency", () => {
               high: "0.2156",
               original: { currency: "$", low: "0.049", high: "0.049" },
             }),
+            rival({ currency: "MYR", low: "0.13", high: "0.13" }),
           ],
         },
       ],
@@ -603,12 +656,12 @@ describe("unit prices in another currency", () => {
     );
     render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
 
-    const table = await screen.findByRole("region", { name: "Unit prices" });
-    expect(within(table).getByText("≈ $0.05")).toBeTruthy();
+    const table = await screen.findByRole("region", { name: "Compared by unit" });
+    expect(within(table).getAllByText("≈ $0.05")[0]).toBeTruthy();
     expect(within(table).getByText("Prices as shown on the pages.")).toBeTruthy();
     fireEvent.change(within(table).getByLabelText("Show prices in"), { target: { value: "MYR" } });
 
-    expect(await within(table).findByText("≈ 0.22 MYR")).toBeTruthy();
+    expect(await within(table).findAllByText("≈ 0.22 MYR")).toBeTruthy();
     expect(api.getReview).toHaveBeenLastCalledWith("r1", "MYR");
     // The rate line under the dropdown, with the day and the rate as data.
     const rateLine = within(table).getByText(
@@ -621,13 +674,13 @@ describe("unit prices in another currency", () => {
     const api = fakeApi({
       checkpoint: null,
       followups: [],
-      unit_prices: [{ unit: "conversation", prices: [unitPrice({})] }],
+      unit_prices: [{ unit: "conversation", prices: [unitPrice({}), rival()] }],
       ranges: [],
       currencies: ["MYR", "USD"],
     });
     render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
 
-    const table = await screen.findByRole("region", { name: "Unit prices" });
+    const table = await screen.findByRole("region", { name: "Compared by unit" });
     expect(api.getReview).toHaveBeenCalledWith("r1", "USD");
     expect(api.getReview).not.toHaveBeenCalledWith("r1", null);
     fireEvent.change(within(table).getByLabelText("Show prices in"), { target: { value: "" } });
@@ -638,7 +691,7 @@ describe("unit prices in another currency", () => {
     const api = fakeApi({
       checkpoint: null,
       followups: [],
-      unit_prices: [{ unit: "conversation", prices: [unitPrice({})] }],
+      unit_prices: [{ unit: "conversation", prices: [unitPrice({}), rival()] }],
       ranges: [],
       currency: {
         code: "MYR",
@@ -651,12 +704,12 @@ describe("unit prices in another currency", () => {
     });
     render(<RunReview runId="r1" onOpenRun={() => {}} api={api} />);
 
-    const table = await screen.findByRole("region", { name: "Unit prices" });
+    const table = await screen.findByRole("region", { name: "Compared by unit" });
     // A warning, in red, right where the founder picked the currency.
     const warning = within(table).getByRole("alert");
     expect(warning.textContent).toMatch(/Exchange rates could not be fetched/);
     expect(warning.className).toContain("text-destructive");
-    expect(within(table).getByText("≈ $0.05")).toBeTruthy();
+    expect(within(table).getAllByText("≈ $0.05")[0]).toBeTruthy();
   });
 });
 
@@ -702,7 +755,7 @@ describe("See the evidence on a finished run", () => {
         ranges: [],
       });
       render(<FinishedPage api={api} />);
-      await screen.findByRole("region", { name: "Unit prices" });
+      await screen.findByRole("region", { name: "Follow-up questions" });
       expect(screen.queryByRole("region", { name: "Evidence matrix" })).toBeNull();
 
       fireEvent.click(screen.getByRole("button", { name: "See the evidence" }));

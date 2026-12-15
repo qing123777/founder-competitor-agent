@@ -224,6 +224,7 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
           onOpenRun={openRun}
           onFollowUp={() => setFollowUps((n) => n + 1)}
           claims={current.claims}
+          competitors={current.competitors?.map((c) => c.name) ?? []}
           evidence={matrix}
           detail={detail}
           onDetail={setDetail}

@@ -91,7 +91,7 @@ What one unit of a pricing unit costs on one plan: the plan's monthly price divi
 _Avoid_: Comparable bill, normalized price, estimate, recommended price
 
 **Market price range**:
-For one pricing unit, the lowest and highest unit prices among the competitors that charge by it, using only the unit prices that could be worked out, and saying how many competitors those are ("known for 2 of 3"). Unit prices are compared only within the same pricing unit. Competitors with an unknown unit price are listed apart, with the reason. It describes the market and does not suggest a price (decided 2026-11-29).
+For one pricing unit, the lowest and highest unit prices among the competitors that charge by it, using only the unit prices that could be worked out, and saying how many competitors those are ("known for 2 of 3"). Unit prices are compared only within the same pricing unit. Competitors with an unknown unit price are listed apart, with the reason. It describes the market and does not suggest a price (decided 2026-11-29). Shown only for a unit where two or more competitors have a known unit price; units that mean the same ("user", "user per month") count as one (decided 2026-12-15).
 _Avoid_: Recommended range
 
 **Inclusion**:

@@ -36,6 +36,11 @@ export interface Claim {
   /** Set on an `included` claim only. */
   inclusion?: Inclusion | null;
   value_text: string;
+  /** A price's figure, currency (a code or the page's symbol), unit and billing, as the main agent read them. */
+  amount?: string | null;
+  currency?: string | null;
+  unit?: string | null;
+  billing?: "monthly" | "annual" | "one-off" | null;
   quote: string;
   /** Empty while the evaluator agent is still checking the claim. */
   label: Label | null;

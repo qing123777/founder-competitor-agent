@@ -7,6 +7,8 @@ interface Props {
   check: SupportCheckResult | null;
   /** Search rounds the claim used (the page it came from counts as the first). */
   rounds?: number;
+  /** False inside a fold that already names it ("How it was checked"). */
+  heading?: boolean;
 }
 
 function Mark({ ok }: { ok: boolean | null }) {
@@ -23,12 +25,10 @@ function Mark({ ok }: { ok: boolean | null }) {
 const row = "flex items-center gap-2";
 
 /** What the evaluator agent did for one claim. Shown in the citation side panel. */
-export function SupportCheck({ check, rounds }: Props) {
+export function SupportCheck({ check, rounds, heading = true }: Props) {
   return (
-    <section className="grid gap-2" aria-labelledby="support-heading">
-      <h3 id="support-heading" className="text-[0.8125rem] font-semibold">
-        What the evaluator agent did
-      </h3>
+    <section className="grid gap-2" aria-label="What the evaluator agent did">
+      {heading ? <h3 className="text-[0.8125rem] font-semibold">What the evaluator agent did</h3> : null}
       {check ? (
         <ul className="grid gap-1 text-[0.8125rem]">
           <li className={row}>

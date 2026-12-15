@@ -14,7 +14,7 @@ export function shown(value: string): string {
 
 /** A figure with its currency: a code goes after it ("0.22 MYR"), a symbol from the page before it
  * ("$0.05"). The value is what code worked out; it is only rounded for display here, marked "≈". */
-const money = (currency: string | null, value: string) => {
+export const money = (currency: string | null, value: string) => {
   const text = shown(value);
   // A rounded figure starts with "≈", so it is not read as the exact price on the page.
   const about = Number(text) !== Number(value) ? "≈ " : "";
@@ -40,6 +40,8 @@ export function UnitPrices({
   currencies = [],
   onCurrency,
   extra,
+  title = "Unit prices",
+  intro = "What one unit costs on each plan, worked out by code from the claims in the evidence matrix. A unit price is compared only with others of the same pricing unit.",
 }: {
   groups: UnitPriceGroup[];
   ranges: MarketRange[];
@@ -48,6 +50,9 @@ export function UnitPrices({
   onCurrency?: (code: string | null) => void;
   /** A control for the header row, beside the currency: the review's detail switch. */
   extra?: ReactNode;
+  /** The section's heading and the line under it. */
+  title?: string;
+  intro?: string;
 }) {
   if (groups.length === 0) return null;
   const currency =
@@ -58,14 +63,11 @@ export function UnitPrices({
       </div>
     ) : null;
   return (
-    <section aria-label="Unit prices" className="grid grid-cols-1 gap-4">
+    <section aria-label={title} className="grid grid-cols-1 gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="grid gap-1">
-          <h2 className="text-base font-semibold text-ink-strong">Unit prices</h2>
-          <p className="max-w-[70ch] text-xs text-muted-foreground">
-            What one unit costs on each plan, worked out by code from the claims in the evidence matrix. A
-            unit price is compared only with others of the same pricing unit.
-          </p>
+          <h2 className="text-base font-semibold text-ink-strong">{title}</h2>
+          <p className="max-w-[70ch] text-xs text-muted-foreground">{intro}</p>
         </div>
         {extra || currency ? (
           <div className="flex flex-wrap items-start justify-end gap-3">
