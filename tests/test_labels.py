@@ -483,3 +483,67 @@ def test_a_claim_from_a_page_the_run_has_not_read_is_refused(
     assert [c["reason"] for c in run["claims"]] == ["No price was recorded from the page"]
     tool_results = [m for r in fake_llm.requests for m in r["messages"] if m.get("role") == "tool"]
     assert NOT_READ in str(tool_results)
+
+
+def test_two_values_from_the_same_page_are_tiers_not_a_conflict(
+    settings: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    # Betterment on the live demo (2026-12-15): two fee tiers of one page were labelled conflicting.
+    quote = "Pro: $49 per seat / month for up to 10 seats, $39 per seat / month from 11 seats"
+    pages.add(PRICING_URL, f"<p>{quote}</p>")
+    fake_llm.script = main_and_evaluator(
+        tool_steps(
+            _price("Pro", "$49 per seat / month", quote),
+            _price("Pro", "$39 per seat / month", quote),
+        )
+    )
+    with TestClient(create_app(settings)) as client:
+        run = _run(client)
+        review = client.get(f"/api/runs/{run['id']}/review").json()
+
+    assert [(c["label"], c["reason"]) for c in run["claims"]] == [
+        ("verified", "Official pricing page"),
+        ("verified", "Official pricing page"),
+    ]
+    assert review["cards"] == []
+
+
+def test_two_pages_that_show_the_same_tiers_do_not_conflict(
+    settings: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    tiers = "Pro: $49 per seat / month for up to 10 seats, $39 per seat / month from 11 seats"
+    pages.add(PRICING_URL, f"<p>{tiers}</p>")
+    pages.add(FAQ_URL, f"<p>{tiers}</p>")
+    fake_llm.script = main_and_evaluator(
+        tool_steps(
+            _price("Pro", "$49 per seat / month", tiers),
+            _price("Pro", "$39 per seat / month", tiers),
+            _read(FAQ_URL),
+            _price("Pro", "$49 per seat / month", tiers, FAQ_URL),
+            _price("Pro", "$39 per seat / month", tiers, FAQ_URL),
+        )
+    )
+    with TestClient(create_app(settings)) as client:
+        run = _run(client)
+
+    assert {c["label"] for c in run["claims"]} == {"verified"}
+
+
+def test_a_newer_page_with_tiers_replaces_an_older_page_with_another_value(
+    settings: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    tiers = "Pro: $49 per seat / month for up to 10 seats, $39 per seat / month from 11 seats"
+    pages.add(PRICING_URL, _dated(f"<p>{tiers}</p>", "2026-10-01"))
+    pages.add(FAQ_URL, _dated("<p>The Pro plan is $59 per seat / month.</p>", "2026-03-01"))
+    fake_llm.script = main_and_evaluator(
+        tool_steps(
+            _price("Pro", "$49 per seat / month", tiers),
+            _price("Pro", "$39 per seat / month", tiers),
+            _read(FAQ_URL),
+            _price("Pro", "$59 per seat / month", "The Pro plan is $59 per seat / month.", FAQ_URL),
+        )
+    )
+    with TestClient(create_app(settings)) as client:
+        run = _run(client)
+
+    assert [c["label"] for c in run["claims"]] == ["verified", "verified", "outdated"]

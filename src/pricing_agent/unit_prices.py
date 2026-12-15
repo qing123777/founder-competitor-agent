@@ -9,6 +9,7 @@ the API shows them. The rules:
   groups: the usage group divides the price of one seat by the included usage.
 - Only `verified`, `company-claimed` and `conflicting` claims count. Conflicting claims give a low and a high
   unit price, unless the founder picked a source on the review card: then only that source's claim counts.
+  When the founder said the card is not a real conflict, each claim counts as its own value (ADR 0009).
   An outdated claim is left out: its newer claim stands in its place.
 - Monthly prices only: an annual-only or one-off price is unknown, and so is "contact sales".
 - Units are matched by a normalised name; a claim with no unit to match goes into its own group.
@@ -145,7 +146,11 @@ def _entry(plan: _Plan, low: Decimal, high: Decimal, currency: Any, working: str
         "claim_ids": [c["id"] for c in claims],
         "citations": _citations(claims),
         "unknown": None,
-        "_conflicting": all(c.get("label") == "conflicting" for c in claims if c["kind"] == "price"),
+        "_conflicting": all(
+            c.get("label") == "conflicting" and not c.get("founder_dismissed")
+            for c in claims
+            if c["kind"] == "price"
+        ),
     }
 
 
