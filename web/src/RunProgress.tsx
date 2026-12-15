@@ -10,7 +10,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { LabelTag } from "@/components/LabelTag";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { isAfter, variant } from "@/prototype/variant";
+import { isAfter } from "@/prototype/variant";
 import { AgentAvatar } from "./AgentAvatar";
 import { type AgentStepEvent, type Claim, getSavedPage, type ProgressEvent } from "./api";
 import { CitationPanel } from "./CitationPanel";
@@ -406,9 +406,22 @@ export function RunProgress({
   onSeeEvidence?: () => void;
 }) {
   // PROTOTYPE (after): the stage stays up a little after the run ends, so the last facts land before it folds.
-  const late = useLateDone(done && isAfter());
+  // Then a short "wrapping up" buffer, the stage slides away, and the results banner slides in.
+  const { phase, animated } = useFinishPhase(done && isAfter());
   const doneWas = done;
-  done = isAfter() ? late : done;
+  done = isAfter() ? phase === "done" : done;
+  const stage = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (phase !== "folding" || !stage.current) return;
+    const fold = stage.current.animate(
+      [
+        { opacity: 1, transform: "none" },
+        { opacity: 0, transform: "translateY(-24px)" },
+      ],
+      { duration: FOLD_MS, easing: "cubic-bezier(0.4, 0, 0.2, 1)", fill: "forwards" },
+    );
+    return () => fold.cancel();
+  }, [phase]);
   const fresh = useFresh(events);
   const p = pipeline({ steps, events, claims, competitors, done: doneWas, fresh });
   const root = useRef<HTMLDivElement>(null);
@@ -455,9 +468,9 @@ export function RunProgress({
   };
 
   return (
-    <section aria-label="Live progress" className="grid gap-4">
+    <section ref={stage} aria-label="Live progress" className="grid gap-4">
       {done && isAfter() ? (
-        <FinishedBanner took={clock(took)} checked={p.counts.checked} onSee={seeEvidence} />
+        <FinishedBanner took={clock(took)} checked={p.counts.checked} onSee={seeEvidence} enter={animated} />
       ) : done ? (
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border bg-card px-4 py-3 text-sm">
           <span className="font-semibold text-ink-strong">Finished in {clock(took)}</span>
@@ -478,6 +491,7 @@ export function RunProgress({
         </p>
       ) : (
         <>
+          {phase === "wrapping" || phase === "folding" ? <WrapUp /> : null}
           <div className="grid gap-0.5">
             <h2 className="text-xl font-semibold tracking-tight text-ink-strong">
               Checking your competitors' prices
@@ -592,53 +606,94 @@ export function RunProgress({
   );
 }
 
-/** PROTOTYPE: true 2.5 s after `on` turns true (at once if it was already true when the page opened). */
-function useLateDone(on: boolean) {
-  const [late, setLate] = useState(on);
+const WRAP_MS = 2600;
+const FOLD_MS = 650;
+const ENTER_MS = 750;
+type FinishPhase = "live" | "wrapping" | "folding" | "done";
+
+/** PROTOTYPE: live → wrapping (the last facts land, a buffer bar fills) → folding (the stage slides away) →
+ * done. A run already finished when the page opened goes straight to done, with no animation. */
+function useFinishPhase(on: boolean): { phase: FinishPhase; animated: boolean } {
+  const [phase, setPhase] = useState<FinishPhase>(on ? "done" : "live");
+  const [animated, setAnimated] = useState(false);
   const first = useRef(true);
   useEffect(() => {
     if (first.current) {
       first.current = false;
       return;
     }
-    if (!on) return setLate(false);
-    const id = setTimeout(() => setLate(true), 2500);
-    return () => clearTimeout(id);
+    if (!on) {
+      setPhase("live");
+      setAnimated(false);
+      return;
+    }
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (still) return setPhase("done");
+    setAnimated(true);
+    setPhase("wrapping");
+    const a = setTimeout(() => setPhase("folding"), WRAP_MS);
+    const b = setTimeout(() => setPhase("done"), WRAP_MS + FOLD_MS);
+    return () => {
+      clearTimeout(a);
+      clearTimeout(b);
+    };
   }, [on]);
-  return late;
+  return { phase, animated };
 }
 
-/** PROTOTYPE (after): a clear "your results are ready" banner. Variant B also changes the tab's title and
- * sends a browser notification while the tab is in the background. */
-function FinishedBanner({ took, checked, onSee }: { took: string; checked: number; onSee: () => void }) {
-  const [pop, setPop] = useState(true);
+/** PROTOTYPE: the buffer between the last fact and the results: a bar that fills while the run wraps up. */
+function WrapUp() {
+  const bar = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    const id = setTimeout(() => setPop(false), 900);
-    if (variant() === "after-b") {
-      const old = document.title;
-      document.title = "✓ Results ready · Scout";
-      if ("Notification" in window && Notification.permission === "granted" && document.hidden)
-        new Notification("Scout: your results are ready", { body: `${checked} facts checked in ${took}.` });
-      const back = () => {
-        if (!document.hidden) document.title = old;
-      };
-      document.addEventListener("visibilitychange", back);
-      const t = setTimeout(back, 4000);
-      return () => {
-        clearTimeout(id);
-        clearTimeout(t);
-        document.removeEventListener("visibilitychange", back);
-        document.title = old;
-      };
-    }
-    return () => clearTimeout(id);
-  }, [checked, took]);
+    const fill = bar.current?.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], {
+      duration: WRAP_MS,
+      easing: "cubic-bezier(0.3, 0, 0.2, 1)",
+      fill: "forwards",
+    });
+    return () => fill?.cancel();
+  }, []);
+  return (
+    <output className="grid gap-2 rounded-lg border border-border bg-card px-4 py-3">
+      <span className="flex items-center gap-2 text-sm font-medium text-ink-strong">
+        <span aria-hidden="true" className="size-2 rounded-full bg-brand motion-safe:animate-pulse" />
+        Wrapping up your results…
+      </span>
+      <span className="h-1.5 overflow-hidden rounded-full bg-border">
+        <span ref={bar} className="block h-full origin-left scale-x-0 rounded-full bg-brand" />
+      </span>
+    </output>
+  );
+}
+
+/** PROTOTYPE (after): a clear "your results are ready" banner that slides in from above. */
+function FinishedBanner({
+  took,
+  checked,
+  onSee,
+  enter,
+}: {
+  took: string;
+  checked: number;
+  onSee: () => void;
+  enter: boolean;
+}) {
+  const box = useRef<HTMLOutputElement>(null);
+  useEffect(() => {
+    if (!enter) return;
+    const slide = box.current?.animate(
+      [
+        { opacity: 0, transform: "translateY(-20px)" },
+        { opacity: 1, transform: "translateY(2px)", offset: 0.75 },
+        { opacity: 1, transform: "none" },
+      ],
+      { duration: ENTER_MS, easing: "cubic-bezier(0.2, 0, 0, 1)" },
+    );
+    return () => slide?.cancel();
+  }, [enter]);
   return (
     <output
-      className={cn(
-        "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border-2 border-brand bg-brand-soft px-4 py-4 transition-transform duration-500",
-        pop ? "scale-[1.02]" : "scale-100",
-      )}
+      ref={box}
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border-2 border-brand bg-brand-soft px-4 py-4"
     >
       <CircleCheck aria-hidden="true" className="size-6 text-brand" />
       <span className="grid">

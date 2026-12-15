@@ -536,6 +536,15 @@ export function stubReviewApi(): ReviewApi {
       };
       return review.cards.find((c) => c.id === cardId) as (typeof review.cards)[number];
     },
+    // PROTOTYPE mock: "not a real conflict", with a short wait like a real request.
+    dismissCard: async (_id, cardId, dismissed) => {
+      await new Promise((done) => setTimeout(done, 500));
+      review = {
+        ...review,
+        cards: review.cards.map((c) => (c.id === cardId ? { ...c, dismissed } : c)),
+      };
+      return review.cards.find((c) => c.id === cardId) as (typeof review.cards)[number];
+    },
     // Waits like the real server, which writes and checks the whole answer before sending it (#42).
     askFollowUp: async (_id, message) => {
       await new Promise((done) => setTimeout(done, 1800));

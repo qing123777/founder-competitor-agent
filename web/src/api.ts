@@ -374,6 +374,8 @@ export interface ReviewCard {
   unit: string | null;
   sides: CardSide[];
   answer: number | null;
+  /** PROTOTYPE: the founder said the values do not conflict (mock API only for now). */
+  dismissed?: boolean;
 }
 
 /** The currency unit prices and ranges are shown in: the rates used (source code -> rate), their day and

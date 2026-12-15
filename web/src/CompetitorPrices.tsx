@@ -292,9 +292,7 @@ function PlanRowAfter({ p, onCite }: { p: Plan; onCite: OnCite }) {
           {figures.length ? (
             figures.map((c) => <PriceLine key={c.id} c={c} also={p.same[c.id]} onCite={onCite} />)
           ) : (
-            <span aria-hidden="true" className="font-bold text-ink-strong">
-              –
-            </span>
+            <span className="text-[0.8125rem] text-muted-foreground">No price recorded</span>
           )}
         </span>
       </div>

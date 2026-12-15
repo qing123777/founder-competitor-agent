@@ -105,17 +105,7 @@ export function LiveProgress() {
             {c.playing ? "Pause" : "Resume"}
           </Button>
         ) : null}
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            // PROTOTYPE: variant B asks for the browser notification on a click.
-            if ("Notification" in window && Notification.permission === "default")
-              void Notification.requestPermission();
-            c.replay();
-          }}
-        >
+        <Button type="button" variant="outline" size="sm" onClick={c.replay}>
           <RotateCcw aria-hidden="true" />
           Replay
         </Button>

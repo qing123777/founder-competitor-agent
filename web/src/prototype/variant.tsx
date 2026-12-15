@@ -1,13 +1,12 @@
 // PROTOTYPE (throwaway, branch ui-polish-1215): before/after switch for the 2026-12-15 polish review.
-// ?variant=before | after | after-b in the address (before the #). Not for main.
+// ?variant=before | after in the address (before the #). Not for main.
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect } from "react";
 
-export const VARIANTS = ["before", "after", "after-b"] as const;
+export const VARIANTS = ["before", "after"] as const;
 const NAMES: Record<string, string> = {
   before: "Before (live today)",
-  after: "After · finish notice A",
-  "after-b": "After · finish notice B",
+  after: "After",
 };
 
 export const variant = (): string => {

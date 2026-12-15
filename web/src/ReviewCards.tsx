@@ -27,26 +27,29 @@ const pageName = (url: string) => {
 export function ReviewCards({
   cards,
   onAnswer,
+  onDismiss,
 }: {
   cards: ReviewCard[];
   onAnswer: (card: ReviewCard, sourceId: number | null) => Promise<void>;
+  onDismiss?: (card: ReviewCard, dismissed: boolean) => Promise<void>;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // PROTOTYPE: "not a real conflict" is kept in the page only.
-  const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   if (cards.length === 0) return null;
-
-  const pick = async (card: ReviewCard, sourceId: number | null) => {
+  const dismissed = new Set(cards.filter((c) => c.dismissed).map((c) => c.id));
+  const run = async (card: ReviewCard, act: () => Promise<void>) => {
     setBusy(card.id);
     setError(null);
     try {
-      await onAnswer(card, sourceId);
+      await act();
     } catch (err) {
       setError((err as Error).message);
     } finally {
       setBusy(null);
     }
+  };
+  const undismiss = async (card: ReviewCard) => {
+    if (card.dismissed) await onDismiss?.(card, false);
   };
 
   return (
@@ -85,10 +88,12 @@ export function ReviewCards({
                   name={`card-${card.id}`}
                   checked={!dismissed.has(card.id) && card.answer === side.source_id}
                   disabled={busy === card.id}
-                  onPick={() => {
-                    setDismissed((d) => new Set([...d].filter((x) => x !== card.id)));
-                    pick(card, side.source_id);
-                  }}
+                  onPick={() =>
+                    run(card, async () => {
+                      await undismiss(card);
+                      await onAnswer(card, side.source_id);
+                    })
+                  }
                 >
                   <span className="text-lg font-semibold text-ink-strong">{side.value_text}</span>
                   <span className="text-[0.8125rem]">
@@ -104,19 +109,21 @@ export function ReviewCards({
               name={`card-${card.id}`}
               checked={!dismissed.has(card.id) && card.answer === null}
               disabled={busy === card.id}
-              onPick={() => {
-                setDismissed((d) => new Set([...d].filter((x) => x !== card.id)));
-                pick(card, null);
-              }}
+              onPick={() =>
+                run(card, async () => {
+                  await undismiss(card);
+                  await onAnswer(card, null);
+                })
+              }
             >
               <span className="text-[0.8125rem] text-ink-strong">Leave in doubt: show both values</span>
             </Choice>
-            {isAfter() ? (
+            {isAfter() && onDismiss ? (
               <Choice
                 name={`card-${card.id}`}
                 checked={dismissed.has(card.id)}
                 disabled={busy === card.id}
-                onPick={() => setDismissed((d) => new Set([...d, card.id]))}
+                onPick={() => run(card, () => onDismiss(card, true))}
               >
                 <span className="text-[0.8125rem] text-ink-strong">
                   Not a real conflict: both values are right

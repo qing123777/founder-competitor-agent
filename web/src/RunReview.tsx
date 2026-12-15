@@ -99,6 +99,8 @@ export interface ReviewApi {
   getReview: (runId: string, currency?: string | null) => Promise<Review>;
   askFollowUp: (runId: string, message: string, currency?: string | null) => Promise<FollowUp>;
   answerCard: (runId: string, cardId: string, sourceId: number | null) => Promise<ReviewCard>;
+  /** PROTOTYPE: "not a real conflict". Only the design preview's mock API has it so far. */
+  dismissCard?: (runId: string, cardId: string, dismissed: boolean) => Promise<ReviewCard>;
 }
 
 const realApi: ReviewApi = { getReview, askFollowUp, answerCard };
@@ -230,6 +232,14 @@ export function RunReview({
                 setReview(fresh);
                 onCardAnswered?.(saved);
               }}
+              onDismiss={
+                api.dismissCard
+                  ? async (card, dismissed) => {
+                      await api.dismissCard?.(runId, card.id, dismissed);
+                      setReview(await api.getReview(runId, currency));
+                    }
+                  : undefined
+              }
             />
           </div>
           <div>
