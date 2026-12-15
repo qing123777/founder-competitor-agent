@@ -6,7 +6,7 @@ for; this page adds the run's path through them, the tests, and the Hermes code 
 ## One run, in order
 
 1. `app.py`: HTTP routes call `RunService` in `runs.py`.
-2. `runs.py` `RunService.start` → `_propose` → `agent.find_competitors` (main agent proposes, `proposal.py`
+2. `runs.py` `RunService.start` → `_propose`, which first asks the scope gate (`scope_gate.check`: one paced model call; outside scope ends the proposal before any search, a failed call goes on, ADR 0009) → `agent.find_competitors` (main agent proposes, `proposal.py`
    ranks web-search finds, keeping only companies that share the product's "does" tag; with none like it,
    the proposal's `note` says so, #46; a product the agent reads as clearly not an AI agent (`ai_agent`
    false) gets no candidates and the `OUTSIDE_SCOPE` note, and the page (`outside_scope`) offers only a new

@@ -29,6 +29,7 @@ from psycopg import sql
 
 from pricing_agent.llm_pace import LLMPace
 from pricing_agent.pages import MAX_QUOTE_SENTENCES
+from pricing_agent.scope_gate import MARKER as SCOPE_GATE_MARKER
 from pricing_agent.settings import Settings
 
 
@@ -328,11 +329,31 @@ RateLimit = Callable[[dict], float | None]
 """Decides whether a chat request is answered with HTTP 429: the Retry-After seconds, or None to answer it."""
 
 
+def is_scope_gate_request(body: dict) -> bool:
+    """The scope gate's one model call before a proposal: is the description an AI agent product?"""
+    return SCOPE_GATE_MARKER in str(body.get("messages", []))
+
+
+def gate_answers(in_scope: bool, reason: str = "") -> Script:
+    """The scope gate's model, answering `in_scope` with the JSON the gate asks for."""
+
+    def script(body: dict) -> dict:
+        return {"content": json.dumps({"in_scope": in_scope, "reason": reason or "scripted"})}
+
+    return script
+
+
 @dataclass
 class FakeLLM:
+    """A scripted OpenAI-style model. The scope gate's request (one per proposal) goes to `scope_gate`, in
+    scope by default, and is kept in `gate_requests`, so `requests` and `script` see only the agents. A
+    `scope_gate` reply holding `fail_status` is answered with that HTTP status."""
+
     base_url: str
     script: Script
     requests: list[dict] = field(default_factory=list)
+    scope_gate: Script = field(default_factory=lambda: gate_answers(True))
+    gate_requests: list[dict] = field(default_factory=list)
     fail_status: int | None = None
     rate_limit: RateLimit | None = None
     rate_limited: list[dict] = field(default_factory=list)  # the chat requests answered with 429
@@ -388,10 +409,41 @@ def _handler_for(llm: FakeLLM) -> type[BaseHTTPRequestHandler]:
                 "application/json", json.dumps({"object": "list", "data": [{"id": "fake-model"}]}).encode()
             )
 
+        def _answer_gate(self, body: dict) -> None:
+            llm.gate_requests.append(body)
+            spec = llm.scope_gate(body)
+            status = spec.get("fail_status") or llm.fail_status
+            if status:
+                self.send_response(int(status))
+                payload = json.dumps({"error": {"message": "provider down"}}).encode()
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+                return
+            reply = {
+                "id": "g",
+                "object": "chat.completion",
+                "created": 1,
+                "model": body.get("model", "fake-model"),
+                "choices": [
+                    {
+                        "index": 0,
+                        "message": {"role": "assistant", "content": spec.get("content")},
+                        "finish_reason": "stop",
+                    }
+                ],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 4, "total_tokens": 14},
+            }
+            self._send("application/json", json.dumps(reply).encode())
+
         def do_POST(self) -> None:
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             if "messages" not in body:  # Hermes probes the endpoint first; not a chat request
                 self._send("application/json", b"{}")
+                return
+            if is_scope_gate_request(body):
+                self._answer_gate(body)
                 return
             retry_after = llm.rate_limit(body) if llm.rate_limit else None
             if retry_after is not None:

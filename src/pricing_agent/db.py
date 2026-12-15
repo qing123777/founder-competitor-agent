@@ -122,6 +122,8 @@ ALTER TABLE proposals ADD COLUMN IF NOT EXISTS search_expansion_status TEXT NOT 
 ALTER TABLE proposals ADD COLUMN IF NOT EXISTS search_expansion_error TEXT;
 ALTER TABLE proposals ADD COLUMN IF NOT EXISTS search_expansion_count INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE proposals ADD COLUMN IF NOT EXISTS search_expansion_added INTEGER NOT NULL DEFAULT 0;
+-- Outside scope: not an AI agent product, by the scope gate or the main agent (ADR 0009).
+ALTER TABLE proposals ADD COLUMN IF NOT EXISTS outside_scope BOOLEAN NOT NULL DEFAULT false;
 
 -- The competitors the founder confirmed, in order; the price search reads only these.
 CREATE TABLE IF NOT EXISTS run_competitors (
