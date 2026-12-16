@@ -78,7 +78,7 @@ owner's browser; anyone else re-runs the case the same way. Times are how long t
 - Look for: the plan fee and the AI credits kept apart; credits are not money.
 - Claude's check: suggests **fail**. Run: <https://pricing-app-4moo.onrender.com/#/runs/f19fc394-5108-4cb7-ba25-36c6d3986f5d>, 8:05.
   - Fixed since last time: $18 and $216/year are no longer flagged as "conflicting".
-  - Correct: Business S $18, $216/year, $20 AI credits a month; Agency S $90, $1,080/year, $100 AI credits.
+  - Matches the yearly view: Business S $18, $216/year, $20 AI credits a month; Agency S $90, $1,080/year, $100 AI credits.
     Credits are listed as included, not as a price.
   - Wrong: the page has a Monthly / Yearly toggle and opens on Yearly. Scout took the Yearly view's $18 and $90
     and labelled them "billed monthly". On Monthly the page shows **$20** and **$100** (Claude checked
@@ -92,7 +92,7 @@ owner's browser; anyone else re-runs the case the same way. Times are how long t
 - Look for: the plan fee divided by the conversations it includes, with AI and human conversations kept apart.
 - Claude's check: suggests **fail**. Run: <https://pricing-app-4moo.onrender.com/#/runs/ea063c0b-4404-486b-b1ca-e21d15f2e6cf>, 7:22.
   - Fixed since last time: Scout no longer uses the plan fee as a price per conversation.
-  - Correct: Starter $33 a month, $390 a year, 50 AI + human conversations; Growth from $63 a month, $750 a
+  - Matches the annual view: Starter $33 a month, $390 a year, 50 AI + human conversations; Growth from $63 a month, $750 a
     year, 100 conversations. The page says AI and human conversations share one limit, and Scout keeps them
     together.
   - Not shown: a price per conversation ($33 ÷ 50 = $0.66). Scout compares the plans per month only. That is
