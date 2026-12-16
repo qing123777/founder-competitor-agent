@@ -4,13 +4,15 @@ The established external benchmark is **AVeriTeC**, used at the retrieval/evalua
 labels and official scorer. See `docs/averitec.md`. The pricing golden set below remains a separate end-to-end
 product benchmark.
 
-Status: schema and scorer implemented; the team-confirmed golden cases and issue #15 targets are still to be
-filled in. This harness does not call a model, search service or live page. It scores a prediction file made by
-an earlier run, so the same files always produce the same result and do not consume free-tier quota.
+Status: schema and scorer implemented; the first three real claims and six fixture controls are confirmed in
+`evaluation/confirmed.jsonl`. The reviewed pilot prediction file is reconstructed from the approved written
+review, so it is a diagnostic rather than a publishable raw-system baseline. This harness does not call a model,
+search service or live page. It scores a prediction file made by an earlier run, so the same files always
+produce the same result and do not consume free-tier quota.
 
-The proposed first real cases and their conservative defaults are in
-[`docs/submission/golden-set-review.md`](submission/golden-set-review.md). Their machine-readable draft is
-`evaluation/drafts/local_gold_review.jsonl`; it cannot be scored until a team member approves the real rows.
+The approved first real cases and their conservative defaults are recorded in
+[`docs/submission/golden-set-review.md`](submission/golden-set-review.md). The original proposal remains in
+`evaluation/drafts/local_gold_review.jsonl`; the promoted answer key is `evaluation/confirmed.jsonl`.
 
 ## One command
 
