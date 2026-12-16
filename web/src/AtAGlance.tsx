@@ -35,6 +35,30 @@ const LADDER: { name: string; pick: (c: Company) => Plan | undefined }[] = [
 /** A price in a cell: the figure and how it is billed, as one line of text (also what "Copy table" copies). */
 const line = (c: Claim) => [figure(c), c.billing ? BILLED[c.billing] : null].filter(Boolean).join(" ");
 
+/** The lowest paid figure as listed, in the currency most prices use: with no shared unit, the figure a
+ * founder still asks for ("where do paid plans start?"). Not a ranking: its unit is said with it. */
+function lowestListed(claims: Claim[]) {
+  const paid = claims.filter(
+    (c) => c.kind === "price" && c.label === "verified" && priced(c) && Number(c.amount) > 0,
+  );
+  const count = new Map<string, number>();
+  for (const c of paid) count.set(c.currency ?? "", (count.get(c.currency ?? "") ?? 0) + 1);
+  const main = [...count].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const low = paid
+    .filter((c) => (c.currency ?? "") === main)
+    .sort((a, b) => Number(a.amount) - Number(b.amount))[0];
+  return { low, paid: paid.length };
+}
+
+/** At most one monthly and one yearly price per cell, so the table stays readable; the rest are counted. */
+function few(prices: Claim[]): { shown: Claim[]; more: number } {
+  const monthly = prices.find((c) => c.billing === "monthly");
+  const yearly = prices.find((c) => c.billing === "annual");
+  const shown =
+    monthly || yearly ? [monthly, yearly].filter((c): c is Claim => Boolean(c)) : prices.slice(0, 2);
+  return { shown, more: prices.length - shown.length };
+}
+
 /** The unit most competitors can be compared on, with its range: the headline figure. */
 function headline(groups: UnitPriceGroup[], ranges: MarketRange[]) {
   const range = [...ranges].sort((a, b) => b.known - a.known).find((r) => r.low !== null && r.high !== null);
@@ -66,6 +90,7 @@ export function AtAGlance({
 }) {
   const list = companies(claims, competitors);
   const { range, known, cheapest } = headline(groups, ranges);
+  const listed = lowestListed(claims);
   const withFree = list.filter((c) => c.plans.some(isFree)).map((c) => c.name);
   const rows = LADDER.map((r) => ({ name: r.name, cells: list.map(r.pick) })).filter((r) =>
     r.cells.some(Boolean),
@@ -81,7 +106,10 @@ export function AtAGlance({
   const copy = async () => {
     const head = ["", ...list.map((c) => c.name)].join("\t");
     const body = rows.map((r) =>
-      [r.name, ...r.cells.map((p) => (p ? `${p.name}: ${p.prices.map(line).join(" / ")}` : "–"))].join("\t"),
+      [
+        r.name,
+        ...r.cells.map((p) => (p ? `${p.name}: ${few(p.prices).shown.map(line).join(" / ")}` : "–")),
+      ].join("\t"),
     );
     try {
       await navigator.clipboard.writeText([head, ...body].join("\n"));
@@ -111,26 +139,32 @@ export function AtAGlance({
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Figure
-          value={
-            range?.low && range.high
-              ? `${money(range.currency, range.low)} – ${money(range.currency, range.high)}`
-              : "–"
-          }
-          label={
-            range
-              ? `Price range per ${range.unit}, ${range.known} of ${range.total} competitors known`
-              : "No two competitors charge by the same unit, so there is no shared range"
-          }
-        />
-        <Figure
-          value={cheapest ? money(cheapest.currency, cheapest.low) : "–"}
-          label={
-            cheapest
-              ? `Lowest per ${range?.unit}: ${cheapest.company}, ${cheapest.plan}`
-              : "No comparable price"
-          }
-        />
+        {range?.low && range.high ? (
+          <Figure
+            value={`${money(range.currency, range.low)} – ${money(range.currency, range.high)}`}
+            label={`Price range per ${range.unit}, ${range.known} of ${range.total} competitors known`}
+          />
+        ) : (
+          <Figure
+            value={listed.low ? `From ${figure(listed.low)}` : "–"}
+            label={
+              listed.low
+                ? `Lowest paid price listed: ${listed.low.company} ${listed.low.plan}, ${[listed.low.unit ? `per ${listed.low.unit}` : null, listed.low.billing ? BILLED[listed.low.billing] : null].filter(Boolean).join(", ")}. Competitors charge by different units, so prices are not ranked.`
+                : "No paid price found"
+            }
+          />
+        )}
+        {cheapest ? (
+          <Figure
+            value={money(cheapest.currency, cheapest.low)}
+            label={`Lowest per ${range?.unit}: ${cheapest.company}, ${cheapest.plan}`}
+          />
+        ) : (
+          <Figure
+            value={`${listed.paid}`}
+            label={`paid prices found across ${list.length} competitors, each with its source`}
+          />
+        )}
         <Figure
           value={`${withFree.length} of ${list.length}`}
           label={withFree.length ? `offer a free plan: ${withFree.join(", ")}` : "offer a free plan"}
@@ -215,10 +249,11 @@ export function AtAGlance({
                       <td key={list[i].name} className="px-3 py-2.5">
                         {p ? (
                           <div className="grid gap-0.5">
-                            <span className="text-xs text-muted-foreground">
-                              {p.name || "Plan not named"}
-                            </span>
-                            {p.prices.map((c) => (
+                            {/* "Free" over "Free" says it twice: the name shows only when it adds something. */}
+                            {p.name && !(p.prices.length === 1 && figure(p.prices[0]) === p.name) ? (
+                              <span className="text-xs text-muted-foreground">{p.name}</span>
+                            ) : null}
+                            {few(p.prices).shown.map((c) => (
                               <span key={c.id} className="flex flex-wrap items-baseline gap-x-1.5">
                                 <span className="font-semibold tabular-nums text-ink-strong">
                                   {figure(c)}
@@ -241,6 +276,11 @@ export function AtAGlance({
                                 </button>
                               </span>
                             ))}
+                            {few(p.prices).more ? (
+                              <span className="text-[0.6875rem] text-muted-foreground">
+                                +{few(p.prices).more} more in the list below
+                              </span>
+                            ) : null}
                           </div>
                         ) : (
                           <>

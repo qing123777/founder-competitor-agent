@@ -95,7 +95,7 @@ describe("AtAGlance", () => {
     view();
     const table = screen.getByRole("table");
     const row = (name: string) => within(table).getByRole("rowheader", { name }).closest("tr") as HTMLElement;
-    expect(within(row("Free plan")).getAllByText("Free")).toHaveLength(2); // the plan, and its price
+    expect(within(row("Free plan")).getAllByText("Free")).toHaveLength(1); // "Free" over "Free" says it once
     expect(within(row("Free plan")).getByText("none listed")).toBeTruthy();
     expect(within(row("Cheapest paid plan")).getByText("$11")).toBeTruthy();
     expect(within(row("Cheapest paid plan")).getByText("$16.99")).toBeTruthy();
@@ -119,5 +119,36 @@ describe("AtAGlance", () => {
     view();
     fireEvent.click(within(screen.getByRole("table")).getAllByRole("button", { name: "Citation 2" })[0]);
     expect(await screen.findByRole("dialog")).toBeTruthy();
+  });
+
+  it("with no shared unit, says where paid prices start and with what unit, not a range", () => {
+    render(
+      <AtAGlance
+        claims={claims}
+        competitors={["Fellow", "Otter.ai"]}
+        groups={[]}
+        ranges={[]}
+        loadSavedPage={async () => ""}
+      />,
+    );
+    const section = screen.getByRole("region", { name: "At a glance" });
+    expect(within(section).getByText("From $11")).toBeTruthy();
+    expect(
+      within(section).getByText(/Lowest paid price listed: Fellow Team, per user, monthly\. .*not ranked/),
+    ).toBeTruthy();
+    expect(
+      within(section).getByText(/paid prices found across 2 competitors/).previousSibling?.textContent,
+    ).toBe("4");
+  });
+
+  it("keeps a cell to one monthly and one yearly price, and counts the rest", () => {
+    const many = [
+      fact({ company: "Otter.ai", plan: "Pro", value_text: "$8.49", amount: "8.49" }),
+      fact({ company: "Otter.ai", plan: "Pro", value_text: "$16.99", amount: "16.99" }),
+      fact({ company: "Otter.ai", plan: "Pro", value_text: "$8.33", amount: "8.33", billing: "annual" }),
+    ];
+    render(<AtAGlance claims={many} groups={[]} ranges={[]} loadSavedPage={async () => ""} />);
+    const cell = within(screen.getByRole("table")).getByText("+1 more in the list below");
+    expect(cell).toBeTruthy();
   });
 });
