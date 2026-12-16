@@ -319,9 +319,9 @@ function FollowUps({
   };
 
   return (
-    <section aria-label="Follow-up questions" className="grid gap-4">
+    <section id="follow-up" aria-label="Follow-up questions" className="grid scroll-mt-36 gap-4">
       <div className="grid gap-1">
-        <h2 className="text-base font-semibold text-ink-strong">Follow-up questions</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-ink-strong">Follow-up questions</h2>
         <p className="text-xs text-muted-foreground">
           Answers come from the evidence above. Asking to add a competitor starts a new run.
         </p>
@@ -379,7 +379,8 @@ function FollowUps({
         {said}
       </output>
       <form className="grid gap-1.5" onSubmit={submit}>
-        <label htmlFor="followup" className="text-xs font-medium text-muted-foreground">
+        {/* Not shown: the heading and the box's example question say it. Screen readers still read it. */}
+        <label htmlFor="followup" className="sr-only">
           Ask about the evidence
         </label>
         <div className="flex gap-2">

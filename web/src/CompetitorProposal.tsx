@@ -531,7 +531,9 @@ export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: Comp
     onMore: more,
   };
 
-  const cols = "md:grid-cols-[minmax(11rem,1.3fr)_repeat(3,minmax(0,1fr))_auto]";
+  // A fixed last column (the Replace and Remove buttons), so the header, whose last cell is empty, lines up
+  // with the rows: with `auto` it took no width in the header and the other columns came out wider.
+  const cols = "md:grid-cols-[minmax(11rem,1.3fr)_repeat(3,minmax(0,1fr))_4.5rem]";
 
   if (proposal.outside_scope) {
     // Not an AI agent product: the agent covers only those, so it says so and offers no hunt (owner, 2026-12-08).

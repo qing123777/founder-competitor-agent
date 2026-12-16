@@ -276,18 +276,61 @@ function Cell({ entries, filtered, ...rest }: CellProps & { entries: Entry[] }) 
       </>
     );
   }
+  const groups = byPlan(entries);
+  if (groups.length === 1 && !groups[0].plan) {
+    return (
+      <div className="grid gap-3">
+        {entries.map((entry) => (
+          <EntryView key={entry.claim.id} entry={entry} {...rest} />
+        ))}
+      </div>
+    );
+  }
+  // One block per plan, cheapest first as in "What your competitors charge", its monthly price above its yearly
+  // one, so a competitor's prices can be read plan by plan (2026-12-16, prototype "by plan").
   return (
-    <div className="grid gap-3">
-      {entries.map((entry) => (
-        <EntryView key={entry.claim.id} entry={entry} {...rest} />
+    <div className="grid divide-y divide-border">
+      {groups.map((g) => (
+        <div key={g.plan} className="grid gap-2 py-3 first:pt-0 last:pb-0">
+          {g.plan ? <span className="text-xs font-medium text-ink-strong">{g.plan}</span> : null}
+          {g.entries.map((entry) => (
+            <EntryView key={entry.claim.id} entry={entry} inPlan {...rest} />
+          ))}
+        </div>
       ))}
     </div>
   );
 }
 
+const BILLING_ORDER: Record<string, number> = { monthly: 0, annual: 1, "one-off": 2 };
+const amountOf = (c: Claim) =>
+  c.amount === null || c.amount === undefined ? Number.POSITIVE_INFINITY : Number(c.amount);
+
+/** A cell's entries by plan: plans from cheapest, and in each a current price before an outdated one, then
+ * monthly before yearly. Entries with no plan come last, as one group with no name. */
+export function byPlan(entries: Entry[]): { plan: string; entries: Entry[] }[] {
+  const groups = new Map<string, Entry[]>();
+  for (const e of entries) {
+    const plan = e.claim.plan ?? "";
+    groups.set(plan, [...(groups.get(plan) ?? []), e]);
+  }
+  const cheapest = (list: Entry[]) => Math.min(...list.map((e) => amountOf(e.claim)));
+  const rank = (e: Entry) =>
+    Number(e.claim.label === "outdated") * 10 + (BILLING_ORDER[e.claim.billing ?? ""] ?? 3);
+  return [...groups]
+    .map(([plan, list]) => ({ plan, entries: [...list].sort((a, b) => rank(a) - rank(b)) }))
+    .sort((a, b) => Number(!a.plan) - Number(!b.plan) || cheapest(a.entries) - cheapest(b.entries));
+}
+
 /** A value, its citation and its label. What explains the label (the reason, the founder's pick, the values it
  * replaced, what replaced it) sits behind the label, which opens it below. */
-function EntryView({ entry, openId, onCite, byId }: Omit<CellProps, "filtered"> & { entry: Entry }) {
+function EntryView({
+  entry,
+  inPlan = false,
+  openId,
+  onCite,
+  byId,
+}: Omit<CellProps, "filtered"> & { entry: Entry; inPlan?: boolean }) {
   const [shown, setShown] = useState(false);
   const detailsId = useId();
   const c = entry.claim;
@@ -305,7 +348,7 @@ function EntryView({ entry, openId, onCite, byId }: Omit<CellProps, "filtered"> 
 
   return (
     <div className="grid justify-items-start gap-1.5 animate-drop-in">
-      <Value claim={c} openId={openId} onCite={onCite} />
+      <Value claim={c} inPlan={inPlan} openId={openId} onCite={onCite} />
       {hasDetails ? (
         <button
           type="button"
@@ -356,10 +399,25 @@ function EntryView({ entry, openId, onCite, byId }: Omit<CellProps, "filtered"> 
   );
 }
 
-function Value({ claim: c, openId, onCite }: { claim: Claim; openId: string | null; onCite: OnCite }) {
+const BILLING_TAG: Record<string, string> = { monthly: "monthly", annual: "yearly", "one-off": "one-off" };
+
+/** The value as the page words it. Under its plan's name (`inPlan`) it does not repeat the plan, and says how
+ * it is billed, which the page's words often leave out. */
+function Value({
+  claim: c,
+  inPlan = false,
+  openId,
+  onCite,
+}: {
+  claim: Claim;
+  inPlan?: boolean;
+  openId: string | null;
+  onCite: OnCite;
+}) {
+  const billing = inPlan && c.billing ? BILLING_TAG[c.billing] : undefined;
   return (
     <div>
-      {c.plan ? <span className="text-xs text-muted-foreground">{c.plan}: </span> : null}
+      {c.plan && !inPlan ? <span className="text-xs text-muted-foreground">{c.plan}: </span> : null}
       <span
         className={cn(
           "value font-semibold text-ink-strong",
@@ -368,6 +426,11 @@ function Value({ claim: c, openId, onCite }: { claim: Claim; openId: string | nu
       >
         {c.value_text}
       </span>
+      {billing ? (
+        <span className="ml-1.5 rounded-full border border-border bg-muted px-1.5 text-[0.6875rem] text-muted-foreground">
+          {billing}
+        </span>
+      ) : null}
       <CiteButton n={c.citation} open={openId === c.id} onOpen={(button) => onCite(button, c)} />
     </div>
   );
@@ -380,9 +443,9 @@ export function EvidenceSection(props: Props) {
     <section
       id="evidence-matrix"
       aria-label="Evidence matrix"
-      className="grid scroll-mt-20 grid-cols-1 gap-3"
+      className="grid scroll-mt-36 grid-cols-1 gap-3"
     >
-      <h2 className="text-base font-semibold text-ink-strong">Evidence matrix</h2>
+      <h2 className="text-xl font-semibold tracking-tight text-ink-strong">Evidence matrix</h2>
       <EvidenceMatrix {...props} />
     </section>
   );

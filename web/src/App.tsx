@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Composer } from "@/components/Composer";
+import { SectionBar } from "@/components/SectionBar";
 import { PageWidth, Shell } from "@/components/Shell";
 import { StartIntro } from "@/components/StartIntro";
 import { DesignPreview } from "@/design-preview/DesignPreview";
@@ -17,7 +18,7 @@ import { EvidenceSection } from "./EvidenceMatrix";
 import { ProposalSteps } from "./ProposalSteps";
 import { searchStartedAt } from "./pipeline";
 import { RunFailed } from "./RunFailed";
-import { RunHistory } from "./RunHistory";
+import { RUN_STATUS_CHANGED, RunHistory } from "./RunHistory";
 import { RunProgress } from "./RunProgress";
 import { RunReview, useResultDetail } from "./RunReview";
 import { hasUsage, RunUsage } from "./RunUsage";
@@ -72,6 +73,11 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
   const proposing = status === "proposing";
   const awaiting = status === "awaiting_confirmation";
   const searching = running || finished;
+  // The sidebar shows each run's status: tell it at once when this one changes, also when the scope gate ends it.
+  const phase = current?.proposal?.outside_scope ? "outside scope" : status;
+  useEffect(() => {
+    if (phase) window.dispatchEvent(new Event(RUN_STATUS_CHANGED));
+  }, [phase]);
   // The stream shows the main agent's steps while it proposes (#32) and ends when the proposal is ready; its
   // steps stay, folded above the proposal, while the founder confirms (a reload then replays them once). A
   // new stream opens for the price search's claims.
@@ -142,8 +148,10 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
 
   return (
     <div className="flex flex-1 flex-col gap-8">
+      {/* The finished page is long: a bar of its four sections stays in view (2026-12-16). */}
+      {finished ? <SectionBar /> : null}
       {runId ? (
-        <div className="grid gap-1">
+        <div id="what-you-asked" className="grid scroll-mt-36 gap-1">
           <h1 className="text-xl font-semibold tracking-tight text-ink-strong">What You Asked For</h1>
           {current ? (
             <p className="max-w-[70ch] text-[0.8125rem] text-muted-foreground">
@@ -172,6 +180,7 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
           startedAt={current.started_at}
           readyAt={current.proposal.proposed_at}
           competitors={current.proposal.competitors.length}
+          outsideScope={current.proposal.outside_scope}
         />
       ) : null}
       {awaiting && current?.proposal ? (

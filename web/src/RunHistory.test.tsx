@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { useEffect, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RunSummary } from "./api";
-import { RunHistory, type RunHistoryApi } from "./RunHistory";
+import { RUN_STATUS_CHANGED, RunHistory, type RunHistoryApi } from "./RunHistory";
 
 const RUNS: RunSummary[] = [
   {
@@ -67,6 +67,16 @@ describe("RunHistory", () => {
     await screen.findByRole("navigation", { name: "Your runs" });
 
     rerender(<RunHistory currentId="r3" onOpen={() => {}} api={api} />);
+
+    await vi.waitFor(() => expect(api.listRuns).toHaveBeenCalledTimes(2));
+  });
+
+  it("loads the list again at once when the open run's page says its status changed", async () => {
+    const api = fakeApi();
+    render(<RunHistory currentId="r3" onOpen={() => {}} api={api} />);
+    await screen.findByRole("navigation", { name: "Your runs" });
+
+    window.dispatchEvent(new Event(RUN_STATUS_CHANGED));
 
     await vi.waitFor(() => expect(api.listRuns).toHaveBeenCalledTimes(2));
   });
