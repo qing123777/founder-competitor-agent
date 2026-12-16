@@ -20,6 +20,17 @@ function figure(c: Claim): string {
   return money(c.currency ?? null, c.amount);
 }
 
+/** A per-month figure on a page's yearly view ("$18 per month, billed yearly"). Without "per month",
+ * "$18 billed yearly" would read as $18 a year. */
+export function monthlyFigureBilledYearly(c: Pick<Claim, "billing" | "unit" | "value_text">): boolean {
+  if (c.billing !== "annual") return false;
+  const words = `${c.unit ?? ""} ${c.value_text}`.replace(
+    /\b(?:billed|paid|charged)\s+(?:yearly|annually)\b/gi,
+    "",
+  );
+  return /month|\/\s*mo\b|\bmo\./i.test(words) && !/year|\/\s*yr\b|annual/i.test(words);
+}
+
 /** Longer than any figure ("Contact sales", "Custom pricing"): a sentence, shown as a note. */
 const NOTE_LENGTH = 24;
 
@@ -220,7 +231,8 @@ function Cite({ n, onCite }: { n: number; onCite: OnCite }) {
 function PriceLine({ c, also = [], onCite }: { c: Claim; also?: number[]; onCite: OnCite }) {
   const unit = unitOf(c.unit);
   const free = hasAmount(c) && Number(c.amount) === 0;
-  const detail = [unit ? `per ${unit}` : null, c.billing && !free ? BILLING[c.billing] : null]
+  const per = [unit, monthlyFigureBilledYearly(c) ? "month" : null].filter(Boolean).join(" per ");
+  const detail = [per ? `per ${per}` : null, c.billing && !free ? BILLING[c.billing] : null]
     .filter(Boolean)
     .join(", ");
   return (

@@ -208,6 +208,35 @@ def test_a_quote_that_does_not_support_its_claim_gives_unknown_with_the_reason(
     }
 
 
+def test_a_per_month_price_on_a_yearly_view_is_stored_as_billed_yearly(
+    settings: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    """The page opens on its yearly view, so "$18 per month" is billed yearly ($216/year), even though the
+    model says monthly (Chatfuel pilot, 2026-12-16)."""
+    pages.add(
+        PRICING_URL,
+        "<html><body><h1>Pricing</h1><div class='plan'><h2>Pro</h2><p>$18 per month</p>"
+        "<p>Billed yearly, $216/year</p></div></body></html>",
+    )
+    fake_llm.script = main_and_evaluator(
+        record_claim_then_stop(
+            company="Fernly",
+            plan="Pro",
+            kind="price",
+            value_text="$18 per month",
+            unit="month",
+            billing="monthly",
+            quote="$18 per month",
+        )
+    )
+    with TestClient(create_app(settings)) as client:
+        run = _run(client)
+
+    [claim] = run["claims"]
+    assert claim["billing"] == "annual"
+    assert claim["label"] == "verified"
+
+
 def test_a_quote_with_a_different_price_never_verifies_the_claim_even_if_the_nli_model_agrees(
     settings: Settings, fake_llm: FakeLLM, fake_nli: FakeNLI, pages: Pages
 ) -> None:

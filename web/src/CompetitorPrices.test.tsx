@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Claim } from "./api";
-import { CompetitorPrices, companies } from "./CompetitorPrices";
+import { CompetitorPrices, companies, monthlyFigureBilledYearly } from "./CompetitorPrices";
 import { unitOf } from "./units";
 
 let n = 0;
@@ -73,7 +73,39 @@ describe("companies", () => {
   });
 });
 
+describe("monthlyFigureBilledYearly", () => {
+  const price = (value_text: string, unit: string | null, billing: Claim["billing"]) => ({
+    value_text,
+    unit,
+    billing,
+  });
+  it("is a per-month figure on a yearly view", () => {
+    expect(monthlyFigureBilledYearly(price("US$18 per month", "month", "annual"))).toBe(true);
+    expect(monthlyFigureBilledYearly(price("$33 /mo.", null, "annual"))).toBe(true);
+    expect(monthlyFigureBilledYearly(price("$19/mo billed annually", "seat", "annual"))).toBe(true);
+  });
+  it("is not a yearly total or a monthly price", () => {
+    expect(monthlyFigureBilledYearly(price("$216/year", "year", "annual"))).toBe(false);
+    expect(monthlyFigureBilledYearly(price("$950 billed yearly", null, "annual"))).toBe(false);
+    expect(monthlyFigureBilledYearly(price("US$20 per month", "month", "monthly"))).toBe(false);
+  });
+});
+
 describe("CompetitorPrices", () => {
+  it("says per month on a monthly figure billed yearly, so it never reads as a yearly price", () => {
+    const claims = [
+      fact({
+        value_text: "US$18 per month",
+        amount: "18",
+        currency: "US$",
+        unit: "month",
+        billing: "annual",
+      }),
+    ];
+    render(<CompetitorPrices claims={claims} loadSavedPage={async () => ""} />);
+    expect(screen.getByText("per month, billed yearly")).toBeTruthy();
+  });
+
   afterEach(cleanup);
 
   it("says Free with no billing, and shows a sentence saved as a price as a quiet note", () => {
