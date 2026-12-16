@@ -57,8 +57,9 @@ def test_a_description_that_is_not_an_ai_agent_product_ends_before_any_search(
     proposal = run["proposal"]
     assert proposal["outside_scope"] is True
     assert proposal["competitors"] == [] and proposal["alternatives"] == []
-    assert proposal["note"] == outside_scope_note(description)
+    assert proposal["note"] == outside_scope_note(description, "not software")
     assert f'"{description}"' in proposal["note"]
+    assert "Why: not software." in proposal["note"], "the founder sees the model's reason"
     assert "no search was run" in proposal["note"]
     assert run["status"] == "awaiting_confirmation"
     # The gate's model request counts to the run like any other (#43).
@@ -82,7 +83,7 @@ def test_a_description_with_no_words_is_outside_scope_without_asking_the_model(
 
     assert fake_llm.gate_requests == [] and fake_llm.requests == []
     assert run["proposal"]["outside_scope"] is True
-    assert run["proposal"]["note"] == outside_scope_note("  !!! 123 ?? ")
+    assert run["proposal"]["note"] == outside_scope_note("  !!! 123 ?? ", "no words in the description")
 
 
 @pytest.mark.parametrize(
@@ -158,3 +159,13 @@ def test_the_note_echoes_a_short_part_of_the_description() -> None:
     assert "…" in note and len(note) < 400
     blank = outside_scope_note("   ")
     assert blank.startswith("Scout compares pricing for AI agent products. Your description")
+
+
+def test_the_reason_is_shown_as_one_short_line() -> None:
+    """The reason is the model's text: one line, capped, so a long or odd reply cannot fill the page."""
+    note = outside_scope_note("pancake recipe", "  A recipe,\nnot software.  ")
+    assert "Why: A recipe, not software. If an AI" in note
+    long = outside_scope_note("pancake recipe", "word " * 100)
+    assert len(long.split("Why: ")[1].split(". If an AI")[0]) <= 121
+    assert "Why:" not in outside_scope_note("pancake recipe", "")
+    assert "Why:" not in outside_scope_note("pancake recipe")

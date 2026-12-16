@@ -46,12 +46,7 @@ export function App() {
     window.location.hash = RUN_PREFIX + id;
   };
   return (
-    <Shell
-      nav={[
-        // "New run" is the current page only on the start page, not while a past run is open.
-        { href: "#/", label: "New run", current: page === "run" && runId === null },
-      ]}
-    >
+    <Shell>
       {page === "preview" ? (
         <PageWidth>
           <DesignPreview hash={hash} />
