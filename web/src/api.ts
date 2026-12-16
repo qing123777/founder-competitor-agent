@@ -77,6 +77,9 @@ export interface ProposedCompetitor {
   tags: Tag[];
   /** The tags it shares with the founder's product: why it was picked. */
   overlap: Tag[];
+  /** Proposal-time link preflight; old runs may not have either field. */
+  access_state?: AccessState;
+  access_reason?: string | null;
 }
 
 export interface Proposal {
@@ -85,6 +88,8 @@ export interface Proposal {
   competitors: ProposedCompetitor[];
   /** More already-ranked candidates. Revealing these performs no new search. */
   alternatives?: ProposedCompetitor[];
+  /** Candidates retained for transparency but excluded from the confirmable list because their links failed. */
+  blocked_candidates?: ProposedCompetitor[];
   /** State of the optional, one-time web-and-model search for another candidate pool. */
   search_expansion_status?: "idle" | "running" | "done" | "error";
   search_expansion_error?: string | null;

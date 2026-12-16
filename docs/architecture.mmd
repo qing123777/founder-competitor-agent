@@ -42,7 +42,8 @@ flowchart TB
             direction TB
             main_p["Main agent<br/>search_web → propose_competitors"]
             rank["proposal.py<br/>rank by shared tags · 3 shown, rest stored"]
-            main_p --> rank
+            access["Link preflight<br/>parallel checks · one bounded expansion<br/>blocked candidates kept with reason + link"]
+            main_p --> rank --> access
         end
 
         subgraph S2["2 · Search and check · up to 3 competitors at once"]
@@ -74,7 +75,7 @@ flowchart TB
 
         api --> runsvc
         runsvc -->|start| main_p
-        rank -->|"founder confirms"| main_c
+        access -->|"founder confirms"| main_c
         labels --> ckpt
     end
 
@@ -118,6 +119,6 @@ flowchart TB
     classDef store fill:#ffffff,stroke:#334155,stroke-width:1.6px,color:#0f172a
     class FE,BE,EXT,EVAL group
     class S1,S2,S3,X step
-    class f_describe,f_progress,f_review,api,runsvc,main_p,rank,main_c,reader,evals,xcheck,labels,ckpt,unit,follow,guard,prog,usagem,fetch,llm,search,scrape,nli,fx,golden,adapter,scorer node
+    class f_describe,f_progress,f_review,api,runsvc,main_p,rank,access,main_c,reader,evals,xcheck,labels,ckpt,unit,follow,guard,prog,usagem,fetch,llm,search,scrape,nli,fx,golden,adapter,scorer node
     class founder,f_confirm human
     class db store

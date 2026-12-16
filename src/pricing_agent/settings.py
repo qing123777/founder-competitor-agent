@@ -56,6 +56,9 @@ class Settings:
     # Confirmed competitors are independent searches. Run this many at once; the per-provider request pace
     # and the run's shared limits still apply. There are at most three confirmed competitors per run.
     max_competitor_workers: int = 3
+    # Before confirmation, check candidate links in parallel and run one bounded discovery expansion when
+    # fewer than three answer. Off by default for directly constructed test settings; on in production.
+    preflight_candidates: bool = False
     # How fast model requests go and how many evaluator agents run at once (llm_pace.py). From the
     # environment: LLM_REQUESTS_PER_MINUTE and MAX_EVALUATORS.
     llm_pace: LLMPace = LLMPace()
@@ -101,5 +104,6 @@ class Settings:
             if (limit := os.environ.get("RUNS_PER_VISITOR_PER_DAY"))
             else None,
             max_competitor_workers=max(1, int(os.environ.get("MAX_COMPETITOR_WORKERS") or 3)),
+            preflight_candidates=os.environ.get("PREFLIGHT_CANDIDATES") != "off",
             llm_pace=pace,
         )

@@ -1,7 +1,7 @@
 // The competitor confirmation step (#11): an overlap map (how close each competitor is) beside a table of the
 // tags each one shares with the founder's product. Replace opens under its own row; "More candidates" shows
-// the stored candidates first and searches the web again only when none are left. Pricing pages and claims
-// are not researched until the founder confirms the list.
+// the stored candidates first and searches the web again only when none are left. Candidate links get a
+// lightweight accessibility check; prices and claims are not extracted until the founder confirms the list.
 import { Check, LoaderCircle, Plus, Repeat2, Search, X } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -437,6 +437,7 @@ export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: Comp
   const [searchError, setSearchError] = useState<string | null>(null);
   const [searchFinished, setSearchFinished] = useState((proposal.search_expansion_count ?? 0) > 0);
   const [searchAdded, setSearchAdded] = useState(proposal.search_expansion_added ?? 0);
+  const [blockedCandidates, setBlockedCandidates] = useState(proposal.blocked_candidates ?? []);
 
   const full = items.length >= MAX_COMPETITORS;
   const youHave = (k: TagKind) => proposal.product_tags.find((t) => t.kind === k)?.value;
@@ -498,6 +499,16 @@ export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: Comp
         }
       }
       setAlternatives(merged);
+      const blocked = [...blockedCandidates];
+      const blockedKeys = new Set(blocked.map(candidateKey));
+      for (const candidate of updated.blocked_candidates ?? []) {
+        const key = candidateKey(candidate);
+        if (!blockedKeys.has(key)) {
+          blockedKeys.add(key);
+          blocked.push(candidate);
+        }
+      }
+      setBlockedCandidates(blocked);
       setVisibleAlternatives(merged.length);
       setSearchAdded(merged.length - alternatives.length);
       setSearchFinished(true);
@@ -544,8 +555,9 @@ export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: Comp
         <div className="grid max-w-[64ch] gap-1">
           <h2 className="text-xl font-semibold tracking-tight text-ink-strong">Who is closest to you</h2>
           <p className="text-[0.8125rem] text-muted-foreground">
-            We searched the web and ranked these by how much they have in common with your product. The tags
-            are our best guess, so give them a quick check. Nothing gets priced until you confirm.
+            We searched the web, checked that these links answer, and ranked the candidates by how much they
+            have in common with your product. The tags are our best guess, so give them a quick check. Nothing
+            gets priced until you confirm.
           </p>
           {proposal.product_tags.length ? (
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[0.8125rem]">
@@ -756,6 +768,38 @@ export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: Comp
               {full ? null : <OwnForm replacing={null} onAdd={addOwn(null)} />}
             </section>
           )}
+
+          {blockedCandidates.length ? (
+            <section aria-labelledby="blocked-candidates" className="grid gap-2 rounded-lg border p-4">
+              <div className="grid gap-0.5">
+                <h3 id="blocked-candidates" className="text-sm font-semibold text-ink-strong">
+                  Links we could not check
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Sorry—we kept these candidates here for transparency, but did not put them in your
+                  confirmable list.
+                </p>
+              </div>
+              <ul className="grid gap-2">
+                {blockedCandidates.map((candidate) => (
+                  <li key={candidateKey(candidate)} className="grid gap-0.5 text-xs">
+                    <a
+                      href={candidate.pricing_url || candidate.website}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="w-fit font-medium text-brand-ink underline underline-offset-4"
+                    >
+                      {candidate.name}
+                    </a>
+                    <span className="text-muted-foreground">
+                      Sorry, we could not check this link:{" "}
+                      {candidate.access_reason || "the page did not answer"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
         </div>
       </div>
     </section>

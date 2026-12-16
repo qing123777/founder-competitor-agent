@@ -13,7 +13,10 @@ for; this page adds the run's path through them, the tests, and the Hermes code 
    run; each of its tool calls streams as a step with no claim: Hermes' tool callbacks →
    `progress.ToolSteps`, captions from `progress.tool_caption`, #32; `web/src/ProposalSteps.tsx` shows them,
    folded above the proposal from its `proposed_at`). Stored alternatives are revealed entirely in the
-   browser without a request. The separate search-expansion action calls `RunService.expand_competitors`:
+   browser without a request. In production, `_preflight_candidates` opens candidate links concurrently
+   without extracting claims; when fewer than three answer, one bounded `_expand_competitors_counted` pass
+   finds up to ten more. Readable candidates are confirmable; failed candidates remain visible with their
+   stored access reason and original link. The separate search-expansion action calls `RunService.expand_competitors`:
    one new web-and-model discovery pass adds up to ten candidates after deduplication by domain and name.
    It can run once, and does not read pricing pages or check claims. The founder confirms:
    `RunService.confirm` → `_execute`.

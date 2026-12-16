@@ -95,6 +95,56 @@ def test_a_description_yields_three_initial_proposals_and_keeps_more_ranked_cand
     assert question["options"] == ["Deskly", "Tidio", "Fernly"]
 
 
+def test_proposal_expands_until_three_links_answer_and_keeps_blocked_candidates_with_reasons(
+    searching: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    pages.add_refusal(DESKLY["pricing_url"], "The site's robots.txt asks agents not to read this page")
+    pages.add_refusal(TIDIO["pricing_url"], "Blocked by a bot check")
+    for candidate in (FERNLY, HELPWAVE, CHATTY):
+        pages.add(candidate["pricing_url"], "<p>Public pricing page</p>")
+
+    initial = _proposal_model([DESKLY, TIDIO, FERNLY])
+    expansion = tool_turns(
+        [("search_web", {"query": "more AI support agent competitors"})],
+        [
+            (
+                "propose_competitors",
+                {
+                    "product_tags": SUPPORT_SMB_CONVERSATION,
+                    "competitors": [HELPWAVE, CHATTY],
+                },
+            )
+        ],
+    )
+
+    def script(body: dict) -> dict:
+        if "Find 8 to 10 additional competitors" in str(body.get("messages", [])):
+            return expansion(body)
+        return initial(body)
+
+    fake_llm.script = script
+    checked = replace(searching, preflight_candidates=True)
+    with TestClient(create_app(checked)) as client:
+        run = propose(client)
+
+    proposal = run["proposal"]
+    assert [candidate["name"] for candidate in proposal["competitors"]] == [
+        "Fernly",
+        "Helpwave",
+        "Chatty",
+    ]
+    assert [
+        (candidate["name"], candidate["access_reason"]) for candidate in proposal["blocked_candidates"]
+    ] == [
+        ("Deskly", "The site's robots.txt asks agents not to read this page"),
+        ("Tidio", "Blocked by a bot check"),
+    ]
+    assert proposal["search_expansion_count"] == 1
+    assert proposal["search_expansion_added"] == 2
+    assert run["direction_questions"][0]["options"] == ["Fernly", "Helpwave", "Chatty"]
+    assert run["claims"] == [], "the preflight opens links but does not extract or evaluate prices"
+
+
 def test_search_expansion_finds_up_to_ten_new_candidates_and_cannot_repeat(
     searching: Settings, fake_llm: FakeLLM, fake_web: FakeWeb
 ) -> None:

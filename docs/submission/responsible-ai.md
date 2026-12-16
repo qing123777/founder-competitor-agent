@@ -50,7 +50,9 @@ Before submission, the team must recheck Scrapfly's free plan and the terms of s
 
 - **Scope:** prompts are built for founders of AI-agent products, not arbitrary businesses.
 - **Competitor tags:** what each candidate does, its customer type and pricing unit are the model's unchecked
-  reading of search results; the founder confirms the list before any price search.
+  reading of search results. Before confirmation, code only checks whether candidate links answer and may run
+  one bounded discovery expansion; it keeps failures visible with their reason and link. The founder confirms
+  the list before any price facts are extracted or evaluated.
 - **Coverage bias:** companies with English, public, text-readable pricing pages are easier to evaluate than
   regional, private, image-heavy, or sales-led businesses.
 - **Source bias:** a company page is authoritative for its own list price, but not independent proof of
