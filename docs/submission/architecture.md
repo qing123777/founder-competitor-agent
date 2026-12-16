@@ -7,7 +7,8 @@ they show:
 
 - the founder-controlled competitor-confirmation checkpoint;
 - the React/FastAPI boundary;
-- proposal, evidence collection, evaluator, cross-check, review, and follow-up stages;
+- proposal, link preflight and bounded expansion, evidence collection, evaluator, cross-check, review, and
+  follow-up stages;
 - free external services and fallbacks;
 - Postgres state and usage tracking; and
 - the separate offline evaluation path.
@@ -30,8 +31,9 @@ the repository for technical reviewers.
 ## Plain-language walkthrough
 
 1. The founder describes an AI-agent product.
-2. The main agent proposes competitors found by web search.
-3. The founder confirms the market at the human checkpoint.
+2. The main agent proposes competitors found by web search. Code checks candidate links in parallel, runs at
+   most one extra discovery pass toward three readable candidates, and keeps failed links with their reasons.
+3. The founder confirms the market at the human checkpoint; no price facts have been extracted yet.
 4. The main agent reads public pages and records claims from saved copies.
 5. Parallel evaluator agents check whether the quoted evidence supports each claim; deterministic code handles
    dates, conflicts, labels, and unit-price arithmetic.

@@ -44,6 +44,12 @@ def _tool_steps(events: list[dict]) -> list[tuple[str, str]]:
     return [(e["step"], e["caption"]) for e in events if e["claim_id"] is None]
 
 
+def test_an_unreadable_competitor_gets_a_brief_apology_and_reason() -> None:
+    assert progress.unavailable_caption("The site's robots.txt asks agents not to read this page") == (
+        "Sorry, we couldn't check this product: The site's robots.txt asks agents not to read this page."
+    )
+
+
 def test_the_main_agent_opens_and_reads_the_page_and_each_tool_call_is_a_step(
     settings: Settings, fake_llm: FakeLLM, pages: Pages
 ) -> None:
@@ -91,7 +97,10 @@ def test_a_page_that_cannot_be_read_ends_its_opening_step_as_failed(
     assert _tool_steps(events) == [
         ("tool_start", "Opening fernly.example/pricing"),
         ("tool_failed", "Opening fernly.example/pricing"),
-        ("competitor_done", "Done"),
+        (
+            "competitor_done",
+            "Sorry, we couldn't check this product: Page could not be read: no saved copy of it.",
+        ),
     ]
 
 
@@ -121,7 +130,11 @@ def test_each_competitors_steps_and_claims_say_which_competitor_they_belong_to(
     assert [(e["competitor"], e["step"], e["caption"]) for e in search if e["competitor"] == "Helpwave"] == [
         ("Helpwave", "tool_start", "Opening helpwave.example/pricing"),
         ("Helpwave", "tool_failed", "Opening helpwave.example/pricing"),
-        ("Helpwave", "competitor_done", "Done"),
+        (
+            "Helpwave",
+            "competitor_done",
+            "Sorry, we couldn't check this product: Page could not be read: no saved copy of it.",
+        ),
     ]
     assert {e["competitor"] for e in search} == {"Fernly", "Helpwave"}
     # Tool calls are numbered across the whole run, so a search step never shares the proposal's numbers.

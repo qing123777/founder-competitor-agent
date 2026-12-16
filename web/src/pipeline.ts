@@ -30,7 +30,7 @@ export interface CompetitorStep {
   started: boolean;
   /** The agents work on it right now: begun and not ended. Several can be at once (parallel workers). */
   current: boolean;
-  /** How its search ended when that was not "Done", such as "Not checked: tool call limit reached". */
+  /** How its search ended when that was not "Done", such as an access failure or a run limit. */
   note: string | null;
 }
 
@@ -152,7 +152,7 @@ export function pipeline({
     let note: string | null = null;
     // Done only once its search has really ended: between its pages it may look idle.
     if (end !== undefined) {
-      phase = end.startsWith("Not checked") ? "skipped" : "done";
+      phase = end === "Done" ? "done" : "skipped";
       note = phase === "skipped" ? end : null;
     } else if (done) {
       phase = "skipped"; // the run ended before this competitor's search did

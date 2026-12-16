@@ -152,6 +152,7 @@ def create_app(settings: Settings) -> FastAPI:
         llm_fallbacks=settings.llm_fallbacks,
         limits=settings.run_limits,
         max_competitor_workers=settings.max_competitor_workers,
+        preflight_candidates=settings.preflight_candidates,
         archive=archive,
         search=search_chain(settings.tavily_api_key, settings.tavily_url, keyless=settings.keyless_search),
     )

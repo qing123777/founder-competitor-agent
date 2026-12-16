@@ -61,6 +61,7 @@ Every variable the app reads at start (`src/pricing_agent/settings.py`, `provide
 | `LLM_REQUESTS_PER_MINUTE` | No | Model requests per minute per provider. Default 20 |
 | `MAX_EVALUATORS` | No | Evaluator agents running at once. Default 3 |
 | `MAX_COMPETITOR_WORKERS` | No | Confirmed competitors searched at once. Default 3 |
+| `PREFLIGHT_CANDIDATES` | No | `off` disables proposal-time candidate link checks and the one bounded automatic expansion. Default on |
 | `HERMES_HOME` | No | Hermes' working folder. Default `.hermes-home` |
 | `WEB_DIST` | No | The built frontend. Default `web/dist` |
 

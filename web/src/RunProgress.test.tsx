@@ -90,6 +90,16 @@ describe("RunProgress", () => {
     expect(screen.getByRole("status").textContent).toBe("Now: Reading tidio.com/pricing");
   });
 
+  it("keeps a blocked competitor visible with an apology and the access reason", () => {
+    const reason = "Sorry, we couldn't check this product: the site's robots.txt blocked access.";
+    const blocked = { ...step(0, "competitor_done", reason), tool_call: null };
+    render(<RunProgress events={[]} steps={[blocked]} claims={[]} competitors={competitors} />);
+
+    const cards = within(screen.getByRole("list", { name: "Competitors" })).getAllByRole("listitem");
+    expect(cards[0].textContent).toContain("Tidio");
+    expect(cards[0].textContent).toContain(reason);
+  });
+
   it("stops the live timer while the server is out of reach, and counts on once it is back (#48)", () => {
     const view = (paused: boolean) => (
       <RunProgress events={[]} steps={opening()} claims={[]} competitors={competitors} paused={paused} />

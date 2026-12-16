@@ -13,7 +13,10 @@ for; this page adds the run's path through them, the tests, and the Hermes code 
    run; each of its tool calls streams as a step with no claim: Hermes' tool callbacks →
    `progress.ToolSteps`, captions from `progress.tool_caption`, #32; `web/src/ProposalSteps.tsx` shows them,
    folded above the proposal from its `proposed_at`). Stored alternatives are revealed entirely in the
-   browser without a request. The separate search-expansion action calls `RunService.expand_competitors`:
+   browser without a request. In production, `_preflight_candidates` opens candidate links concurrently
+   without extracting claims; when fewer than three answer, one bounded `_expand_competitors_counted` pass
+   finds up to ten more. Readable candidates are confirmable; failed candidates remain visible with their
+   stored access reason and original link. The separate search-expansion action calls `RunService.expand_competitors`:
    one new web-and-model discovery pass adds up to ten candidates after deduplication by domain and name.
    It can run once, and does not read pricing pages or check claims. The founder confirms:
    `RunService.confirm` → `_execute`.
@@ -25,6 +28,8 @@ for; this page adds the run's path through them, the tests, and the Hermes code 
    exists (#41): `_execute`'s `progress.ToolSteps` numbers tool calls across the run, and its
    `for_competitor(name)` gets that competitor's tool calls; its `step()` wraps what code does itself
    (opening the pricing page, reading it), and `competitor_done` says how the competitor's search ended.
+   When no live or archived page can be read, the competitor stays in the result with an unknown-price claim,
+   and its step card briefly apologizes and gives the stored access reason instead of saying `Done`.
    Every step and claim event carries its `competitor` (the confirmed name, or the page's host: claims store
    it as `claims.competitor`). `_search_and_check_one` holds the run's core as nested functions:
    `read` (fetch and save a page: `fetching.py`, `pages.py`), `record` (store a claim; `billing.py` marks a

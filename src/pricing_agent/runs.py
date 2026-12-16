@@ -188,6 +188,7 @@ class RunService:
         hermes_home: str,
         limits: RunLimits,
         max_competitor_workers: int = 3,
+        preflight_candidates: bool = False,
         llm_fallbacks: tuple[LLMConfig, ...] = (),
         archive: Archive | None = None,
         search: SearchChain | None = None,
@@ -195,6 +196,7 @@ class RunService:
         self.db = db
         self.limits = limits
         self.max_competitor_workers = max(1, max_competitor_workers)
+        self.preflight_candidates = preflight_candidates
         self.fetcher = fetcher
         self.llm = llm
         self.nli = nli
@@ -306,14 +308,81 @@ class RunService:
         except Exception:  # the founder can still add competitors by hand
             log.exception("run %s: the competitor proposal failed", run_id)
         product_tags, ranked, ai_agent = proposed[0] if proposed else ([], [], True)
+        expansion_count = 0
+        expansion_added = 0
+        if self.preflight_candidates and ai_agent:
+            ranked = self._preflight_candidates(run_id, ranked)
+            readable = [candidate for candidate in ranked if candidate.access_state == "readable"]
+            # One bounded extra discovery pass: it can add at most ten candidates, and the shared run
+            # budget still caps its model/search work. This happens before the founder confirms anything.
+            if len(readable) < MAX_COMPETITORS and product_tags and budget.limit_reached() is None:
+                try:
+                    added = self._expand_competitors_counted(
+                        run_id=run_id,
+                        description=description,
+                        product_tags=product_tags,
+                        existing=[candidate.as_dict() for candidate in ranked],
+                        budget=budget,
+                    )
+                    checked = self._preflight_candidates(run_id, added)
+                    ranked = [*ranked, *checked]
+                    expansion_count = 1
+                    expansion_added = sum(c.access_state == "readable" for c in checked)
+                except Exception:
+                    log.exception("run %s: automatic competitor expansion failed", run_id)
         if not proposed:
             note = NO_PROPOSAL  # the agent never proposed: no reading of the product to judge by
         elif not ai_agent:
             note = OUTSIDE_SCOPE
         elif not ranked:  # also when the product has no "does" tag
             note = NONE_LIKE_IT
+        elif self.preflight_candidates:
+            readable_count = sum(candidate.access_state == "readable" for candidate in ranked)
+            if readable_count < MAX_COMPETITORS:
+                note = (
+                    f"We could open only {readable_count} candidate page"
+                    f"{'s' if readable_count != 1 else ''} after one extra search. "
+                    "You can still add or replace competitors before continuing."
+                )
         competitors = [c.as_dict() for c in ranked]
-        self._finish_proposal(run_id, product_tags, competitors, note, budget, not ai_agent)
+        self._finish_proposal(
+            run_id,
+            product_tags,
+            competitors,
+            note,
+            budget,
+            not ai_agent,
+            expansion_count,
+            expansion_added,
+        )
+
+    def _preflight_candidates(self, run_id: str, candidates: list[Candidate]) -> list[Candidate]:
+        """Check candidate links without extracting prices. Results keep their ranking; inaccessible ones
+        remain in the proposal with the exact stored reason and their original link."""
+        if not candidates:
+            return []
+
+        def check(candidate: Candidate) -> Candidate:
+            usage.count_service(usage.PAGES)
+            try:
+                page = self.fetcher.fetch(canonical_page_url(candidate.pricing_url))
+            except FetchError as exc:
+                record_switches(self.db, run_id, exc.switches)
+                candidate.access_state = exc.access_state
+                candidate.access_reason = exc.reason
+            else:
+                record_switches(self.db, run_id, page.switches)
+                candidate.access_state = "readable"
+                candidate.access_reason = None
+            return candidate
+
+        workers = min(self.max_competitor_workers, len(candidates))
+        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="candidate-preflight") as pool:
+            futures = []
+            for candidate in candidates:
+                context = copy_context()
+                futures.append(pool.submit(context.run, check, candidate))
+            return [future.result() for future in futures]
 
     def _finish_proposal(
         self,
@@ -323,9 +392,20 @@ class RunService:
         note: str | None,
         budget: RunBudget,
         outside_scope: bool,
+        expansion_count: int = 0,
+        expansion_added: int = 0,
     ) -> None:
         try:
-            self._store_proposal(run_id, product_tags, competitors, note, budget, outside_scope)
+            self._store_proposal(
+                run_id,
+                product_tags,
+                competitors,
+                note,
+                budget,
+                outside_scope,
+                expansion_count,
+                expansion_added,
+            )
         except Exception as exc:  # the run must always end, with the reason recorded
             log.exception("run %s: could not store the proposal", run_id)
             with self.db.connect() as conn:
@@ -342,17 +422,23 @@ class RunService:
         note: str | None,
         budget: RunBudget,
         outside_scope: bool = False,
+        expansion_count: int = 0,
+        expansion_added: int = 0,
     ) -> None:
         with self.db.connect() as conn:
             conn.execute(
-                "INSERT INTO proposals (run_id, product_tags, competitors, note, outside_scope) "
-                "VALUES (%s, %s, %s, %s, %s)",
+                "INSERT INTO proposals (run_id, product_tags, competitors, note, outside_scope, "
+                "search_expansion_status, search_expansion_count, search_expansion_added) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
                 (
                     run_id,
                     Jsonb([{"kind": k, "value": v} for k, v in product_tags]),
                     Jsonb(competitors),
                     note,
                     outside_scope,
+                    "done" if expansion_count else "idle",
+                    expansion_count,
+                    expansion_added,
                 ),
             )
             # Confirming the list is the run's first direction question.
@@ -362,7 +448,11 @@ class RunService:
                     run_id,
                     "competitors",
                     COMPETITOR_QUESTION,
-                    Jsonb([c["name"] for c in competitors[:MAX_COMPETITORS]]),
+                    Jsonb(
+                        [c["name"] for c in competitors if c.get("access_state") in (None, "readable")][
+                            :MAX_COMPETITORS
+                        ]
+                    ),
                 ),
             )
             conn.execute(
@@ -412,6 +502,8 @@ class RunService:
                     existing=list(row["competitors"] or []),
                     budget=budget,
                 )
+                if self.preflight_candidates:
+                    added = self._preflight_candidates(run_id, added)
             with self.db.connect() as conn:
                 current = conn.execute(
                     "SELECT competitors FROM proposals WHERE run_id = %s FOR UPDATE", (run_id,)
@@ -419,11 +511,12 @@ class RunService:
                 if current is None:
                     raise NotFound
                 combined = list(current["competitors"] or []) + [candidate.as_dict() for candidate in added]
+                readable_added = sum(candidate.access_state in (None, "readable") for candidate in added)
                 conn.execute(
                     "UPDATE proposals SET competitors = %s, search_expansion_status = 'done', "
                     "search_expansion_count = search_expansion_count + 1, search_expansion_added = %s "
                     "WHERE run_id = %s",
-                    (Jsonb(combined), len(added), run_id),
+                    (Jsonb(combined), readable_added, run_id),
                 )
                 conn.execute(
                     "UPDATE runs SET run_seconds = %s, tool_calls = %s, limit_reached = %s WHERE id = %s",
@@ -857,7 +950,7 @@ class RunService:
         if first is None or first.text is None:
             with self.db.connect() as conn:
                 self._unknown_price(conn, run_id, official.id, name, official.reason or NO_LLM, name)
-            return progress.DONE_CAPTION
+            return progress.unavailable_caption(official.reason or NO_LLM)
         if competitor.name:
             intro = f"Competitor: {competitor.name}. {intro}"
         if product:
@@ -1337,6 +1430,16 @@ class RunService:
                 (run_id,),
             ).fetchall()
         proposal_candidates = list(proposal["competitors"] or []) if proposal else []
+        available_candidates = [
+            candidate
+            for candidate in proposal_candidates
+            if candidate.get("access_state") in (None, "readable")
+        ]
+        blocked_candidates = [
+            candidate
+            for candidate in proposal_candidates
+            if candidate.get("access_state") not in (None, "readable")
+        ]
         return {
             "id": str(run["id"]),
             "status": run["status"],
@@ -1359,8 +1462,9 @@ class RunService:
             "proposal": (
                 {
                     **proposal,
-                    "competitors": proposal_candidates[:MAX_COMPETITORS],
-                    "alternatives": proposal_candidates[MAX_COMPETITORS:],
+                    "competitors": available_candidates[:MAX_COMPETITORS],
+                    "alternatives": available_candidates[MAX_COMPETITORS:],
+                    "blocked_candidates": blocked_candidates,
                     "proposed_at": proposal["proposed_at"].isoformat(),
                     # Runs from before the column carry only the agent's note.
                     "outside_scope": proposal["outside_scope"] or proposal["note"] == OUTSIDE_SCOPE,

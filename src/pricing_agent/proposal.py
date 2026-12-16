@@ -103,9 +103,12 @@ class Candidate:
     what_it_does: str = ""
     tags: list[tuple[str, str]] = field(default_factory=list)
     overlap: list[tuple[str, str]] = field(default_factory=list)
+    # Set by the lightweight proposal preflight. None belongs to old runs and tests that skip the preflight.
+    access_state: str | None = None
+    access_reason: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
-        return {
+        result = {
             "name": self.name,
             "origin": self.origin,
             "website": self.website,
@@ -114,6 +117,10 @@ class Candidate:
             "tags": [{"kind": k, "value": v} for k, v in self.tags],
             "overlap": [{"kind": k, "value": v} for k, v in self.overlap],
         }
+        if self.access_state is not None:
+            result["access_state"] = self.access_state
+            result["access_reason"] = self.access_reason
+        return result
 
 
 def does_match(product_tags: Sequence[tuple[str, str]], candidate: Candidate) -> bool:

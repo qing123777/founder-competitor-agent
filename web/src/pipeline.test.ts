@@ -171,6 +171,21 @@ describe("pipeline", () => {
     });
     expect(p.competitors[0]).toMatchObject({ phase: "waiting", started: false });
 
+    const blocked = {
+      ...step(
+        "Tidio",
+        0,
+        "competitor_done",
+        "Sorry, we couldn't check this product: the site blocked access.",
+      ),
+      tool_call: null,
+    };
+    p = run([blocked]);
+    expect(p.competitors[0]).toMatchObject({
+      phase: "skipped",
+      note: "Sorry, we couldn't check this product: the site blocked access.",
+    });
+
     // The run ended (an error) before Tidio's search did.
     p = run([step("Tidio", 1, "tool_start", "Opening tidio.com/pricing")], [], [], true);
     expect(p.competitors.map((c) => [c.phase, c.note])).toEqual([

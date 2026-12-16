@@ -70,6 +70,27 @@ describe("CompetitorProposal", () => {
     ]);
   });
 
+  it("keeps blocked candidates visible with an apology, reason, and original link", () => {
+    const blocked = {
+      ...proposal.competitors[0],
+      name: "Blockedly",
+      pricing_url: "https://blockedly.example/pricing",
+      access_state: "blocked" as const,
+      access_reason: "The site's robots.txt asks agents not to read this page",
+    };
+    const { region } = setup({ ...proposal, blocked_candidates: [blocked] });
+
+    const section = within(region).getByRole("heading", { name: "Links we could not check" }).parentElement
+      ?.parentElement as HTMLElement;
+    const link = within(section).getByRole("link", { name: "Blockedly" });
+    expect(link.getAttribute("href")).toBe("https://blockedly.example/pricing");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(within(section).getByText(/Sorry, we could not check this link/).textContent).toContain(
+      "robots.txt asks agents not to read this page",
+    );
+    expect(within(region).getByRole("list", { name: "Competitors" }).textContent).not.toContain("Blockedly");
+  });
+
   it("shows a candidate from an old run with another origin without an origin line", () => {
     const old = {
       ...proposal.competitors[0],
