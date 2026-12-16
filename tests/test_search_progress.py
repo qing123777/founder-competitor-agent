@@ -46,8 +46,7 @@ def _tool_steps(events: list[dict]) -> list[tuple[str, str]]:
 
 def test_an_unreadable_competitor_gets_a_brief_apology_and_reason() -> None:
     assert progress.unavailable_caption("The site's robots.txt asks agents not to read this page") == (
-        "Sorry, we couldn't check this product: "
-        "The site's robots.txt asks agents not to read this page."
+        "Sorry, we couldn't check this product: The site's robots.txt asks agents not to read this page."
     )
 
 
