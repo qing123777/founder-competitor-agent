@@ -28,6 +28,7 @@ def _case(case_id: str = "fernly-pro") -> GoldenCase:
         target_company="Fernly",
         target_plan="Pro",
         target_kind="price",
+        target_billing="monthly",
     )
 
 
@@ -87,6 +88,7 @@ def _api(*, rate_limited: bool = False) -> Iterator[tuple[HttpRunAPI, dict[str, 
                             "company": "Fernly",
                             "plan": "Pro",
                             "kind": "price",
+                            "billing": "monthly",
                             "inclusion": None,
                             "value_text": "$49/month",
                             "label": "verified",
@@ -123,6 +125,23 @@ def test_deployed_adapter_polls_public_run_and_maps_claim_and_review() -> None:
         "Fernly|Pro|seat|low": 49,
         "Fernly|Pro|seat|high": 49,
     }
+
+
+def test_deployed_adapter_can_select_the_correct_billing_period() -> None:
+    case = _case()
+    monthly = {
+        "company": "Fernly",
+        "plan": "Pro",
+        "kind": "price",
+        "billing": "monthly",
+        "inclusion": None,
+    }
+    annual = {**monthly, "billing": "annual"}
+
+    from pricing_agent.evaluation_http import _matches
+
+    assert _matches(case, monthly)
+    assert not _matches(case, annual)
 
 
 def test_deployed_adapter_refuses_oversized_batch_before_using_demo_quota() -> None:

@@ -8,9 +8,14 @@ Status: schema and scorer implemented; the team-confirmed golden cases and issue
 filled in. This harness does not call a model, search service or live page. It scores a prediction file made by
 an earlier run, so the same files always produce the same result and do not consume free-tier quota.
 
+The proposed first real cases and their conservative defaults are in
+[`docs/submission/golden-set-review.md`](submission/golden-set-review.md). Their machine-readable draft is
+`evaluation/drafts/local_gold_review.jsonl`; it cannot be scored until a team member approves the real rows.
+
 ## One command
 
-The checked-in smoke baseline covers all five required trap types and runs without keys or network access:
+The checked-in smoke baseline covers all five required trap types plus a `company-claimed` marketing control,
+and runs without keys or network access:
 
 ```sh
 uv run python scripts/evaluate.py evaluation/fixtures/golden.jsonl evaluation/fixtures/recorded_predictions.jsonl
@@ -57,8 +62,9 @@ with the team's frozen page fixtures and live search fallbacks disabled.
 Each case run by this adapter also needs:
 
 - `product_description` and `pricing_url`, sent to `POST /api/runs`;
-- `target_kind`, plus enough of `target_company`, `target_plan`, `target_inclusion` and `target_source_url` to
-  identify exactly one returned claim.
+- `target_kind`, plus enough of `target_company`, `target_plan`, `target_billing`, `target_inclusion` and
+  `target_source_url` to identify exactly one returned claim. Use `target_billing` whenever monthly and annual
+  views could otherwise select the same plan and amount incorrectly.
 
 Source IDs produced by the adapter are source URLs. A reported price ID is the claim's exact `value_text`.
 Unit-price IDs use `company|plan|unit|low` and `company|plan|unit|high`. These are the identifiers the confirmed
@@ -81,8 +87,8 @@ golden answer must use for citation, fabricated-price and unit-price scoring.
 
 ## `golden.jsonl`
 
-One JSON object per line. The five synthetic examples in `evaluation/fixtures/golden.jsonl` are a schema and
-scorer smoke suite, not the team-confirmed real golden set:
+One JSON object per line. The synthetic examples in `evaluation/fixtures/golden.jsonl` are a schema and scorer
+smoke suite, not the team-confirmed real golden set:
 
 ```json
 {"id":"real-lindy-pro","expected_label":"verified","page_kind":"real_saved_page","confirmed_by":"team-member-github-name","relevant_source_ids":["lindy-pricing"],"supporting_source_ids":["lindy-pricing"],"allowed_price_ids":["USD:49:month"],"expected_unit_prices":{"pro-task":"0.049"}}

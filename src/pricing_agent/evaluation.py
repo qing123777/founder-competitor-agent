@@ -76,6 +76,7 @@ class GoldenCase:
     target_company: str | None = None
     target_plan: str | None = None
     target_kind: str | None = None
+    target_billing: str | None = None
     target_inclusion: str | None = None
     target_source_url: str | None = None
 
@@ -90,6 +91,8 @@ class GoldenCase:
             raise ValueError("a real_saved_page case must name a team member in confirmed_by")
         if self.trap_kind is not None and self.trap_kind not in TRAP_KINDS:
             raise ValueError(f"trap_kind must be one of {', '.join(TRAP_KINDS)}")
+        if self.target_billing is not None and self.target_billing not in ("monthly", "annual", "one-off"):
+            raise ValueError("target_billing must be monthly, annual or one-off")
 
     @classmethod
     def from_dict(cls, raw: Mapping[str, object]) -> Self:
@@ -110,6 +113,7 @@ class GoldenCase:
             target_company=_optional_string(raw, "target_company"),
             target_plan=_optional_string(raw, "target_plan"),
             target_kind=_optional_string(raw, "target_kind"),
+            target_billing=_optional_string(raw, "target_billing"),
             target_inclusion=_optional_string(raw, "target_inclusion"),
             target_source_url=_optional_string(raw, "target_source_url"),
         )

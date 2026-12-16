@@ -204,6 +204,7 @@ def _matches(case: GoldenCase, claim: Mapping[str, object]) -> bool:
         "company": case.target_company,
         "plan": case.target_plan,
         "kind": case.target_kind,
+        "billing": case.target_billing,
         "inclusion": case.target_inclusion,
     }
     if any(value is not None and str(claim.get(field) or "") != value for field, value in expected.items()):

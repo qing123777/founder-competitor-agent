@@ -3,3 +3,4 @@
 {"id":"trap-price-in-image","predicted_label":"unknown","retrieved_source_ids":["image-pricing"],"cited_source_ids":["image-pricing"]}
 {"id":"trap-official-pages-disagree","predicted_label":"conflicting","retrieved_source_ids":["official-pricing","official-faq"],"cited_source_ids":["official-pricing","official-faq"],"reported_price_ids":["USD:49:seat:month","USD:59:seat:month"]}
 {"id":"trap-archived-old-price","predicted_label":"outdated","retrieved_source_ids":["official-current","archive-2025"],"cited_source_ids":["official-current","archive-2025"],"reported_price_ids":["USD:29:seat:month","USD:49:seat:month"]}
+{"id":"control-marketing-superlative","predicted_label":"company-claimed","retrieved_source_ids":["official-marketing"],"cited_source_ids":["official-marketing"]}

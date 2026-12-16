@@ -84,7 +84,10 @@ deploy a copy: `docs/deploy.md`.
 - `scripts/evaluate.py` runs the deterministic golden-set scorer through the adapter in
   `src/pricing_agent/evaluation.py`. The checked-in fixtures under `evaluation/fixtures/` are a schema/scorer
   smoke baseline, not a real-model result; `docs/evaluation.md` defines how real saved-page answers must be
-  confirmed by a team member. `scripts/run_deployed_evaluation.py` and `evaluation_http.py` drive the normal
+  confirmed by a team member. `evaluation/drafts/local_gold_review.jsonl` and
+  `docs/submission/golden-set-review.md` hold the approval-only first real set; annual and monthly claims can
+  be selected separately through `target_billing`. `scripts/run_deployed_evaluation.py` and
+  `evaluation_http.py` drive the normal
   deployed API to produce fresh predictions without a hidden visitor-limit bypass. The unconfirmed review
   queue is under `evaluation/drafts/`.
 - Fakes and helpers are in `tests/conftest.py`: `fake_llm` (a scripted OpenAI-style server; build scripts with
