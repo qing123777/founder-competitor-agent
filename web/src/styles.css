@@ -195,6 +195,36 @@
     transform: translateY(3px);
   }
 }
+/* founder-view: the run moves to its next stage. The new step pops; the banner slides in from below. */
+@keyframes stage-pop {
+  0% {
+    transform: scale(0.6);
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--brand) 45%, transparent);
+  }
+  60% {
+    transform: scale(1.15);
+    box-shadow: 0 0 0 8px color-mix(in oklab, var(--brand) 0%, transparent);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.animate-stage-pop {
+  animation: stage-pop 650ms var(--ease-out) both;
+}
+@keyframes stage-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.animate-stage-in {
+  animation: stage-in 450ms var(--ease-out) 250ms both;
+}
 .animate-swap-in {
   animation: swap-in 240ms var(--ease-out) both;
 }

@@ -11,6 +11,7 @@ export interface PageSection {
  * lands below the header and this bar. */
 export const RESULT_SECTIONS: PageSection[] = [
   { id: "what-you-asked", label: "What You Asked For" },
+  { id: "at-a-glance", label: "At a glance" },
   { id: "competitor-prices", label: "What your competitors charge" },
   { id: "evidence-matrix", label: "Evidence matrix" },
   { id: "follow-up", label: "Follow-up questions" },

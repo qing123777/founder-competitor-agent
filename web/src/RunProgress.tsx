@@ -6,7 +6,7 @@
 // cell opens the fact's source. When the run ends while the page is open, a short "wrapping up" bar fills,
 // the stage slides away and a "Your results are ready" banner slides in; the evidence matrix below is the
 // place to read the results.
-import { ArrowDown, ArrowLeft, ArrowRight, CircleCheck, Table2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ChevronRight, CircleCheck, Table2 } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { LabelTag } from "@/components/LabelTag";
 import { Button } from "@/components/ui/button";
@@ -431,6 +431,8 @@ export function RunProgress({
   useGlide(root, `${p.slips.map((s) => `${s.claimId}:${s.place}`).join()}|${p.rows.join()}`);
 
   const [openId, setOpenId] = useState<string | null>(null);
+  // founder-view: how the agents work is shown, and the founder can fold it away.
+  const [inside, setInside] = useState(true);
   const opener = useRef<HTMLElement | null>(null);
   const open = claims.find((c) => c.id === openId);
   const onOpen = (claimId: string) => {
@@ -486,107 +488,238 @@ export function RunProgress({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg border border-border bg-card px-4 py-3 text-[0.8125rem]">
-            <div className="flex min-w-[15rem] flex-1 items-center gap-2.5">
-              <AgentAvatar agent="main" busy={p.main.busy} className="size-7" />
-              <span className="min-w-0">
-                <span className="font-semibold text-ink-strong">Main agent</span>{" "}
-                <Swap text={p.main.text} className="text-foreground" shimmer={p.main.busy} />
-              </span>
-            </div>
-            <div className="flex min-w-[15rem] flex-1 items-center gap-2.5">
-              <AgentAvatar agent="evaluator" busy={p.evaluator.busy} hop={hop} className="size-7" />
-              <span className="min-w-0">
-                <span className="font-semibold text-ink-strong">Evaluator agent</span>{" "}
-                <Swap text={p.evaluator.text} className="text-foreground" shimmer={p.evaluator.busy} />
-              </span>
-            </div>
-            <Elapsed since={p.startedAt} paused={paused} />
-          </div>
+          <FounderSummary p={p} onOpen={onOpen} />
 
-          {p.competitors.length ? <StepCards competitors={p.competitors} /> : null}
-
-          <div
-            ref={root}
-            className="grid grid-cols-1 gap-2 xl:grid-cols-[minmax(0,13.5rem)_5.5rem_minmax(0,15rem)_5.5rem_minmax(0,1fr)] xl:gap-0"
+          <button
+            type="button"
+            aria-expanded={inside}
+            onClick={() => setInside((o) => !o)}
+            className="flex cursor-pointer items-center gap-2 justify-self-start rounded-md text-[0.8125rem] font-medium text-ink-strong hover:text-brand-ink"
           >
-            <Station
-              title={
-                <>
-                  <AgentAvatar agent="main" busy={p.main.busy} />
-                  1. Finds facts
-                </>
-              }
-            >
-              <Stack
-                slips={at("tray")}
-                max={TRAY_MAX}
-                newest
-                more={(n) => `+${n} more found`}
-                empty={
-                  <Swap
-                    text={p.slips.length ? "Looking for the next fact" : "No facts yet"}
-                    className="text-xs text-muted-foreground"
-                  />
-                }
-                onOpen={onOpen}
-              />
-            </Station>
-            <Arrows
-              items={[
-                { text: `handed ${p.counts.handed}` },
-                { back: true, text: `sent back ${p.counts.sentBack}` },
-              ]}
+            <ChevronRight
+              aria-hidden="true"
+              className={cn("size-4 transition-transform duration-200", inside && "rotate-90")}
             />
-            <Station
-              title={
-                <>
-                  <AgentAvatar agent="evaluator" busy={p.evaluator.busy} hop={hop} />
-                  2. Checks each one
-                </>
-              }
-            >
-              <div className="grid min-h-28 place-items-center rounded-lg border-[1.5px] border-dashed border-line-strong p-2">
-                <Stack
-                  slips={desk}
-                  max={DESK_MAX}
-                  more={(n) => `+${n} more being checked`}
-                  empty={
-                    <Swap
-                      text={at("queue").length ? "Waiting for an evaluator agent" : "Nothing to check yet"}
-                      className="text-xs text-muted-foreground"
-                    />
+            How it works: one agent finds facts, a second checks each one
+          </button>
+          {inside ? (
+            <>
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg border border-border bg-card px-4 py-3 text-[0.8125rem]">
+                <div className="flex min-w-[15rem] flex-1 items-center gap-2.5">
+                  <AgentAvatar agent="main" busy={p.main.busy} className="size-7" />
+                  <span className="min-w-0">
+                    <span className="font-semibold text-ink-strong">Main agent</span>{" "}
+                    <Swap text={p.main.text} className="text-foreground" shimmer={p.main.busy} />
+                  </span>
+                </div>
+                <div className="flex min-w-[15rem] flex-1 items-center gap-2.5">
+                  <AgentAvatar agent="evaluator" busy={p.evaluator.busy} hop={hop} className="size-7" />
+                  <span className="min-w-0">
+                    <span className="font-semibold text-ink-strong">Evaluator agent</span>{" "}
+                    <Swap text={p.evaluator.text} className="text-foreground" shimmer={p.evaluator.busy} />
+                  </span>
+                </div>
+                <Elapsed since={p.startedAt} paused={paused} />
+              </div>
+
+              {p.competitors.length ? <StepCards competitors={p.competitors} /> : null}
+
+              <div
+                ref={root}
+                className="grid grid-cols-1 gap-2 xl:grid-cols-[minmax(0,13.5rem)_5.5rem_minmax(0,15rem)_5.5rem_minmax(0,1fr)] xl:gap-0"
+              >
+                <Station
+                  title={
+                    <>
+                      <AgentAvatar agent="main" busy={p.main.busy} />
+                      1. Finds facts
+                    </>
                   }
-                  onOpen={onOpen}
+                >
+                  <Stack
+                    slips={at("tray")}
+                    max={TRAY_MAX}
+                    newest
+                    more={(n) => `+${n} more found`}
+                    empty={
+                      <Swap
+                        text={p.slips.length ? "Looking for the next fact" : "No facts yet"}
+                        className="text-xs text-muted-foreground"
+                      />
+                    }
+                    onOpen={onOpen}
+                  />
+                </Station>
+                <Arrows
+                  items={[
+                    { text: `handed ${p.counts.handed}` },
+                    { back: true, text: `sent back ${p.counts.sentBack}` },
+                  ]}
                 />
+                <Station
+                  title={
+                    <>
+                      <AgentAvatar agent="evaluator" busy={p.evaluator.busy} hop={hop} />
+                      2. Checks each one
+                    </>
+                  }
+                >
+                  <div className="grid min-h-28 place-items-center rounded-lg border-[1.5px] border-dashed border-line-strong p-2">
+                    <Stack
+                      slips={desk}
+                      max={DESK_MAX}
+                      more={(n) => `+${n} more being checked`}
+                      empty={
+                        <Swap
+                          text={
+                            at("queue").length ? "Waiting for an evaluator agent" : "Nothing to check yet"
+                          }
+                          className="text-xs text-muted-foreground"
+                        />
+                      }
+                      onOpen={onOpen}
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <p className="text-xs text-muted-foreground">Waiting in line</p>
+                    <Stack
+                      slips={at("queue")}
+                      max={QUEUE_MAX}
+                      more={(n) => `+${n} more waiting`}
+                      onOpen={onOpen}
+                    />
+                  </div>
+                </Station>
+                <Arrows items={[{ text: `landed ${p.counts.landed}` }]} />
+                <Station
+                  title={
+                    <>
+                      <Table2 aria-hidden="true" className="size-5" strokeWidth={1.8} />
+                      3. Your evidence table
+                    </>
+                  }
+                >
+                  <MiniTable p={p} competitors={names} onOpen={onOpen} />
+                </Station>
               </div>
-              <div className="grid gap-2">
-                <p className="text-xs text-muted-foreground">Waiting in line</p>
-                <Stack
-                  slips={at("queue")}
-                  max={QUEUE_MAX}
-                  more={(n) => `+${n} more waiting`}
-                  onOpen={onOpen}
-                />
-              </div>
-            </Station>
-            <Arrows items={[{ text: `landed ${p.counts.landed}` }]} />
-            <Station
-              title={
-                <>
-                  <Table2 aria-hidden="true" className="size-5" strokeWidth={1.8} />
-                  3. Your evidence table
-                </>
-              }
-            >
-              <MiniTable p={p} competitors={names} onOpen={onOpen} />
-            </Station>
-          </div>
+            </>
+          ) : null}
         </>
       )}
       <output className="sr-only">{said}</output>
       {open ? <CitationPanel claim={open} loadSavedPage={load} onClose={close} /> : null}
     </section>
+  );
+}
+
+const STATUS: Record<Slip["place"], string> = {
+  tray: "Found",
+  queue: "Waiting to be checked",
+  desk: "Being checked",
+  cell: "Checked",
+};
+
+/** How far the search is, in a founder's terms: competitors done, a share for one under way. */
+function share(competitors: CompetitorStep[]): number {
+  if (!competitors.length) return 0;
+  const each = competitors.map((c) =>
+    c.phase === "done" || c.phase === "skipped"
+      ? 1
+      : c.started
+        ? 0.15 + 0.7 * (c.found ? c.checked / c.found : 0)
+        : 0,
+  );
+  return each.reduce((a, b) => a + b, 0) / competitors.length;
+}
+
+/**
+ * founder-view (owner's request 2026-12-16): what a founder wants while the run goes on, first: how far it is,
+ * and the prices found so far as a table that fills in, each with where its check stands.
+ */
+function FounderSummary({ p, onOpen }: { p: Pipeline; onOpen: (claimId: string) => void }) {
+  const done = p.competitors.filter((c) => c.phase === "done" || c.phase === "skipped").length;
+  const prices = p.slips.filter((s) => s.claim?.kind === "price");
+  const pct = Math.round(share(p.competitors) * 100);
+  return (
+    <div className="grid gap-4">
+      <div className="grid gap-2 rounded-lg border border-border bg-card px-4 py-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 text-[0.8125rem]">
+          <span className="font-semibold text-ink-strong">
+            {done} of {p.competitors.length} competitors done · {p.counts.checked}{" "}
+            {p.counts.checked === 1 ? "fact" : "facts"} checked
+          </span>
+          <span className="text-xs text-muted-foreground">You can leave this page; the run goes on.</span>
+        </div>
+        <div
+          role="progressbar"
+          aria-label="Competitors done"
+          aria-valuenow={pct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          className="h-2 overflow-hidden rounded-full bg-muted"
+        >
+          <div
+            className="h-full rounded-full bg-brand transition-[width] duration-700"
+            style={{ width: `${Math.max(pct, 3)}%` }}
+          />
+        </div>
+      </div>
+      <div className="grid gap-2">
+        <h3 className="text-[0.9375rem] font-semibold text-ink-strong">Prices found so far</h3>
+        {prices.length ? (
+          <div className="overflow-x-auto rounded-lg border border-border bg-card">
+            <table
+              aria-label="Prices found so far"
+              className="w-full min-w-[32rem] border-collapse text-left text-[0.8125rem]"
+            >
+              <thead>
+                <tr className="bg-muted text-xs text-muted-foreground">
+                  <th className="px-3 py-2 font-medium">Competitor</th>
+                  <th className="px-3 py-2 font-medium">Plan</th>
+                  <th className="px-3 py-2 font-medium">Price</th>
+                  <th className="px-3 py-2 font-medium">Check</th>
+                </tr>
+              </thead>
+              <tbody>
+                {prices.map((s) => (
+                  <tr key={s.claimId} className="border-t border-border animate-drop-in">
+                    <td className="px-3 py-2">{s.competitor}</td>
+                    <td className="px-3 py-2 text-muted-foreground">{s.claim?.plan || "–"}</td>
+                    <td className="px-3 py-2">
+                      <button
+                        type="button"
+                        onClick={() => onOpen(s.claimId)}
+                        className="cursor-pointer text-left font-semibold text-ink-strong underline decoration-line-strong underline-offset-2 hover:text-brand-ink"
+                      >
+                        {s.claim?.value_text}
+                      </button>
+                    </td>
+                    <td className="px-3 py-2">
+                      {s.place === "cell" && s.claim?.label ? (
+                        <LabelTag label={s.claim.label} dismissed={s.claim.founder_dismissed} />
+                      ) : (
+                        <span
+                          className={cn(
+                            "text-xs",
+                            s.place === "desk" ? "text-brand-ink" : "text-muted-foreground",
+                          )}
+                        >
+                          {STATUS[s.place]}
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            The first prices appear here as soon as they are found.
+          </p>
+        )}
+      </div>
+    </div>
   );
 }
 

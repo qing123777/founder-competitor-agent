@@ -614,9 +614,9 @@ export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: Comp
         </div>
       </div>
 
-      <div className="grid items-start gap-8 lg:grid-cols-[420px_1fr] xl:gap-12">
-        {items.length ? <OverlapMap items={items} selected={selected} onSelect={setSelected} /> : <div />}
-        <div className="grid gap-4">
+      {/* founder-view: the list a founder confirms comes first; the map, beside it, shows how close each is. */}
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px] xl:gap-10">
+        <div className="grid gap-4 lg:order-1">
           {items.length ? (
             <div className="overflow-hidden rounded-lg border border-border bg-card">
               <div
@@ -802,6 +802,9 @@ export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: Comp
               </ul>
             </section>
           ) : null}
+        </div>
+        <div className="lg:sticky lg:top-24 lg:order-2">
+          {items.length ? <OverlapMap items={items} selected={selected} onSelect={setSelected} /> : null}
         </div>
       </div>
     </section>

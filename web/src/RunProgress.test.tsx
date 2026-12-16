@@ -90,6 +90,27 @@ describe("RunProgress", () => {
     expect(screen.getByRole("status").textContent).toBe("Now: Reading tidio.com/pricing");
   });
 
+  it("shows a founder how far the run is and each price found so far with where its check stands", () => {
+    const events = [ev("c1", "found"), ev("c1", "handed"), ev("c1", "checking"), ev("c2", "found")];
+    const claims = [claim("c1", "$29 / month"), claim("c2", "$49 / month")];
+    render(<RunProgress events={events} steps={opening()} claims={claims} competitors={competitors} />);
+
+    expect(screen.getByText(/0 of 2 competitors done/)).toBeTruthy();
+    expect(screen.getByRole("progressbar", { name: "Competitors done" })).toBeTruthy();
+    const table = screen.getByRole("table", { name: "Prices found so far" });
+    const rows = within(table)
+      .getAllByRole("row")
+      .slice(1)
+      .map((r) => r.textContent);
+    expect(rows).toEqual(["TidioStarter$29 / monthBeing checked", "TidioStarter$49 / monthFound"]);
+
+    // How the agents work is shown, and folds away on request.
+    const how = screen.getByRole("button", { name: /How it works/ });
+    expect(how.getAttribute("aria-expanded")).toBe("true");
+    act(() => how.click());
+    expect(screen.queryByRole("heading", { name: /1\. Finds facts/ })).toBeNull();
+  });
+
   it("keeps a blocked competitor visible with an apology and the access reason", () => {
     const reason = "Sorry, we couldn't check this product: the site's robots.txt blocked access.";
     const blocked = { ...step(0, "competitor_done", reason), tool_call: null };
@@ -240,7 +261,7 @@ describe("RunProgress", () => {
     const view = screen.getByRole("region", { name: "Live progress" });
     // The stage stays while the last facts land; a screen reader already hears that the run finished.
     expect(within(view).getByText("Wrapping up your results…")).toBeTruthy();
-    expect(within(view).getByRole("table")).toBeTruthy();
+    expect(within(view).getAllByRole("table").length).toBeGreaterThan(0);
     expect(within(view).getByText("Run finished.")).toBeTruthy();
     act(() => vi.advanceTimersByTime(WRAP_MS));
     expect(within(view).getByText("Wrapping up your results…")).toBeTruthy();

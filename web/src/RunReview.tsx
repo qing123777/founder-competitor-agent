@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { AnswerText } from "./AnswerText";
+import { AtAGlance } from "./AtAGlance";
 import {
   answerCard,
   askFollowUp,
@@ -184,6 +185,16 @@ export function RunReview({
     // the human checkpoint; this page has no second sign-off step. The evidence keeps its place while the
     // review loads, so a citation panel opened meanwhile stays open.
     <div className="grid grid-cols-1 gap-10">
+      {/* founder-view: the summary a founder reads first, from the facts and unit prices below. */}
+      {review && claims.length > 0 ? (
+        <AtAGlance
+          claims={claims}
+          competitors={competitors}
+          groups={shared.groups}
+          ranges={shared.ranges}
+          loadSavedPage={savedPage}
+        />
+      ) : null}
       {claims.length > 0 ? (
         <CompetitorPrices
           claims={claims}

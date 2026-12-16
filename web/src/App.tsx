@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Composer } from "@/components/Composer";
 import { SectionBar } from "@/components/SectionBar";
 import { PageWidth, Shell } from "@/components/Shell";
+import { type Stage, StageTrack } from "@/components/StageTrack";
 import { StartIntro } from "@/components/StartIntro";
 import { DesignPreview } from "@/design-preview/DesignPreview";
 import {
@@ -73,6 +74,26 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
   const proposing = status === "proposing";
   const awaiting = status === "awaiting_confirmation";
   const searching = running || finished;
+  // founder-view: the run's stage for the step bar. An out-of-scope or stopped run has no stages to show.
+  const runStage: Stage | null =
+    !current || status === "failed" || current.proposal?.outside_scope
+      ? null
+      : proposing || awaiting
+        ? 1
+        : running
+          ? 2
+          : 3;
+  // When the run moves on while the page is open, go to the top, where the step bar shows the new stage.
+  const seenStage = useRef(runStage);
+  useEffect(() => {
+    if (runStage === null || seenStage.current === null || runStage === seenStage.current) {
+      seenStage.current = runStage;
+      return;
+    }
+    seenStage.current = runStage;
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo?.({ top: 0, behavior: still ? "auto" : "smooth" });
+  }, [runStage]);
   // The sidebar shows each run's status: tell it at once when this one changes, also when the scope gate ends it.
   const phase = current?.proposal?.outside_scope ? "outside scope" : status;
   useEffect(() => {
@@ -148,6 +169,7 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
 
   return (
     <div className="flex flex-1 flex-col gap-8">
+      {runStage ? <StageTrack stage={runStage} /> : null}
       {/* The finished page is long: a bar of its four sections stays in view (2026-12-16). */}
       {finished ? <SectionBar jump={{ "evidence-matrix": seeEvidence }} /> : null}
       {runId ? (

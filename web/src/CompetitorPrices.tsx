@@ -14,7 +14,7 @@ const BILLING: Record<string, string> = {
 };
 
 /** A price as the page lists it, short: "€19", "Free", or the page's words when there is no figure. */
-function figure(c: Claim): string {
+export function figure(c: Claim): string {
   if (c.amount === null || c.amount === undefined) return c.value_text;
   if (Number(c.amount) === 0) return "Free";
   return money(c.currency ?? null, c.amount);
@@ -55,7 +55,7 @@ const hasAmount = (c: Claim) => c.amount !== null && c.amount !== undefined;
 const isNote = (c: Claim) => !hasAmount(c) && c.value_text.length > NOTE_LENGTH;
 const amountOf = (c: Claim) => (hasAmount(c) ? Number(c.amount) : Number.POSITIVE_INFINITY);
 
-interface Plan {
+export interface Plan {
   name: string;
   prices: Claim[];
   included: Claim[];
@@ -63,7 +63,7 @@ interface Plan {
   same: Record<string, number[]>;
 }
 
-interface Company {
+export interface Company {
   name: string;
   url: string | null;
   charges: string | null;
