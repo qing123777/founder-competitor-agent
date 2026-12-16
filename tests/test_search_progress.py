@@ -99,7 +99,7 @@ def test_a_page_that_cannot_be_read_ends_its_opening_step_as_failed(
         ("tool_failed", "Opening fernly.example/pricing"),
         (
             "competitor_done",
-            "Sorry, we couldn't check this product: No page fetcher was configured.",
+            "Sorry, we couldn't check this product: Page could not be read: no saved copy of it.",
         ),
     ]
 
@@ -133,7 +133,7 @@ def test_each_competitors_steps_and_claims_say_which_competitor_they_belong_to(
         (
             "Helpwave",
             "competitor_done",
-            "Sorry, we couldn't check this product: No page fetcher was configured.",
+            "Sorry, we couldn't check this product: Page could not be read: no saved copy of it.",
         ),
     ]
     assert {e["competitor"] for e in search} == {"Fernly", "Helpwave"}
