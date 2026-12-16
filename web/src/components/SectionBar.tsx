@@ -21,29 +21,59 @@ export const RESULT_SECTIONS: PageSection[] = [
  * (picked by the owner on 2026-12-16, prototype option A "section bar"). A button per section scrolls to it:
  * the address's hash holds the run, so the bar cannot use links to `#id`.
  */
-export function SectionBar({ sections = RESULT_SECTIONS }: { sections?: PageSection[] }) {
+export function SectionBar({
+  sections = RESULT_SECTIONS,
+  jump = {},
+}: {
+  sections?: PageSection[];
+  /** A section's own way there, in place of a scroll: the evidence matrix is hidden in "Prices only", so
+   * going there first shows every fact (as "See your results" does). */
+  jump?: Partial<Record<string, () => void>>;
+}) {
   const [current, setCurrent] = useState(sections[0]?.id);
 
+  // The current section is the last one whose top has passed a line a third down the screen; at the page's
+  // end, the last one on the page, which may never reach that line.
   useEffect(() => {
-    if (typeof IntersectionObserver === "undefined") return;
-    // A section is current while it crosses a band near the top of the screen.
-    const watcher = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) if (e.isIntersecting) setCurrent(e.target.id);
-      },
-      { rootMargin: "-25% 0px -65% 0px" },
-    );
-    for (const s of sections) {
-      const el = document.getElementById(s.id);
-      if (el) watcher.observe(el);
-    }
-    return () => watcher.disconnect();
+    let frame = 0;
+    const pick = () => {
+      frame = 0;
+      const shown = sections.filter((s) => document.getElementById(s.id));
+      if (!shown.length) return;
+      const doc = document.documentElement;
+      if (window.innerHeight + window.scrollY >= doc.scrollHeight - 2) {
+        setCurrent(shown[shown.length - 1].id);
+        return;
+      }
+      const line = window.innerHeight / 3;
+      let at = shown[0].id;
+      for (const s of shown) {
+        if (
+          (document.getElementById(s.id)?.getBoundingClientRect().top ?? Number.POSITIVE_INFINITY) <= line
+        ) {
+          at = s.id;
+        }
+      }
+      setCurrent(at);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(pick);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      cancelAnimationFrame(frame);
+    };
   }, [sections]);
 
   const go = (id: string) => {
+    setCurrent(id);
+    const own = jump[id];
+    if (own) return own();
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     document.getElementById(id)?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
-    setCurrent(id);
   };
 
   return (

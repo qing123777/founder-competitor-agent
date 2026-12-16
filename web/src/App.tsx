@@ -149,7 +149,7 @@ function RunPage({ runId, openRun }: { runId: string | null; openRun: (id: strin
   return (
     <div className="flex flex-1 flex-col gap-8">
       {/* The finished page is long: a bar of its four sections stays in view (2026-12-16). */}
-      {finished ? <SectionBar /> : null}
+      {finished ? <SectionBar jump={{ "evidence-matrix": seeEvidence }} /> : null}
       {runId ? (
         <div id="what-you-asked" className="grid scroll-mt-36 gap-1">
           <h1 className="text-xl font-semibold tracking-tight text-ink-strong">What You Asked For</h1>

@@ -29,4 +29,32 @@ describe("SectionBar", () => {
     );
     target.remove();
   });
+
+  it("goes to a section its own way when one is given, as the matrix must first show every fact", () => {
+    const seeEvidence = vi.fn();
+    render(<SectionBar jump={{ "evidence-matrix": seeEvidence }} />);
+    fireEvent.click(screen.getByRole("button", { name: "3. Evidence matrix" }));
+    expect(seeEvidence).toHaveBeenCalledOnce();
+  });
+
+  it("marks the last section on the page once the page is scrolled to its end", async () => {
+    const ids = ["what-you-asked", "competitor-prices", "follow-up"];
+    const els = ids.map((id, i) => {
+      const el = document.createElement("section");
+      el.id = id;
+      el.getBoundingClientRect = () => ({ top: 2000 + i * 500 }) as DOMRect;
+      document.body.append(el);
+      return el;
+    });
+    Object.defineProperty(document.documentElement, "scrollHeight", { configurable: true, value: 1000 });
+    Object.defineProperty(window, "scrollY", { configurable: true, value: 1000 - window.innerHeight });
+    render(<SectionBar />);
+    fireEvent.scroll(window);
+    await vi.waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "4. Follow-up questions" }).getAttribute("aria-current"),
+      ).toBe("true"),
+    );
+    for (const el of els) el.remove();
+  });
 });
