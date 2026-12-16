@@ -27,7 +27,8 @@ for; this page adds the run's path through them, the tests, and the Hermes code 
    (opening the pricing page, reading it), and `competitor_done` says how the competitor's search ended.
    Every step and claim event carries its `competitor` (the confirmed name, or the page's host: claims store
    it as `claims.competitor`). `_search_and_check_one` holds the run's core as nested functions:
-   `read` (fetch and save a page: `fetching.py`, `pages.py`), `record` (store a claim), `hand` / `check`
+   `read` (fetch and save a page: `fetching.py`, `pages.py`), `record` (store a claim; `billing.py` marks a
+   per-month figure from a page's yearly view as billed yearly), `hand` / `check`
    (evaluator agent: `evaluator.py` support check), `run_agents` (calls `agent.find_and_check_claims`),
    `cross_check` (`crosscheck.py`). Then `_settle`, `_evidence` and the labels (`labels.py`).
    A page the main agent opens with `read_page` goes to a page reader (`agent._read_with_a_reader`): a short

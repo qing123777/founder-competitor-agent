@@ -74,7 +74,12 @@ RECORD_CLAIM_SCHEMA: dict[str, Any] = {
                 "type": "string",
                 "description": "What the price is charged per: seat, minute, credit...",
             },
-            "billing": {"type": "string", "enum": ["monthly", "annual", "one-off"]},
+            "billing": {
+                "type": "string",
+                "enum": ["monthly", "annual", "one-off"],
+                "description": 'How the price is paid. A per-month figure next to "billed yearly" or '
+                '"billed annually" is annual: it is the yearly view of a Monthly / Yearly switch.',
+            },
             "inclusion": {
                 "type": "string",
                 "enum": list(INCLUSIONS),

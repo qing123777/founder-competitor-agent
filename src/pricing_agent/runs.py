@@ -25,6 +25,7 @@ from pricing_agent.agent import (
     find_and_check_claims,
     find_competitors,
 )
+from pricing_agent.billing import billing_on_page
 from pricing_agent.citations import canonical_page_url
 from pricing_agent.crosscheck import (
     AGAINST,
@@ -896,11 +897,14 @@ class RunService:
                 raise UnknownSource(NOT_READ)
             # The quote is the page's own sentences, never text the model retyped. Set on the caller's dict,
             # which the evaluator agent's task shows.
+            numbers = fields.pop("sentences", None)
             try:
-                fields["quote"] = quote_from(source.text, fields.pop("sentences", None))
+                fields["quote"] = quote_from(source.text, numbers)
             except NoSuchSentences as exc:
                 raise ClaimRefused(str(exc)) from None
             fields = _as_shown(fields)
+            # A per-month figure on a page's yearly view is billed yearly, whatever the model said.
+            fields["billing"] = billing_on_page(fields, source.text, numbers)
             if competitor.name:  # the founder confirmed this name, so every claim lands in its column
                 fields["company"] = competitor.name
             fields["competitor"] = name  # its step card and column on the live page (#41)
