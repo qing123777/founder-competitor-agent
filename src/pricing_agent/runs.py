@@ -857,7 +857,7 @@ class RunService:
         if first is None or first.text is None:
             with self.db.connect() as conn:
                 self._unknown_price(conn, run_id, official.id, name, official.reason or NO_LLM, name)
-            return progress.DONE_CAPTION
+            return progress.unavailable_caption(official.reason or NO_LLM)
         if competitor.name:
             intro = f"Competitor: {competitor.name}. {intro}"
         if product:

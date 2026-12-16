@@ -25,6 +25,8 @@ for; this page adds the run's path through them, the tests, and the Hermes code 
    exists (#41): `_execute`'s `progress.ToolSteps` numbers tool calls across the run, and its
    `for_competitor(name)` gets that competitor's tool calls; its `step()` wraps what code does itself
    (opening the pricing page, reading it), and `competitor_done` says how the competitor's search ended.
+   When no live or archived page can be read, the competitor stays in the result with an unknown-price claim,
+   and its step card briefly apologizes and gives the stored access reason instead of saying `Done`.
    Every step and claim event carries its `competitor` (the confirmed name, or the page's host: claims store
    it as `claims.competitor`). `_search_and_check_one` holds the run's core as nested functions:
    `read` (fetch and save a page: `fetching.py`, `pages.py`), `record` (store a claim; `billing.py` marks a

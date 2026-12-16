@@ -186,6 +186,12 @@ def reading_caption(url: str) -> str:
     return f"Reading {_plain(url)}".rstrip()
 
 
+def unavailable_caption(reason: str) -> str:
+    """A confirmed competitor remains visible when none of its pages can be read."""
+    reason = reason.strip().rstrip(".")
+    return f"Sorry, we couldn't check this product: {reason}."
+
+
 def _failed(result: Any) -> bool:
     """Whether a tool's result is an error: our tools answer `{"error": ...}`, as JSON text or a dict."""
     if isinstance(result, str):
