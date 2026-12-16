@@ -252,7 +252,9 @@ class RunService:
             verdict = None
         if verdict is not None and not verdict.in_scope:
             log.info("run %s: outside scope before any search: %s", run_id, verdict.reason)
-            self._finish_proposal(run_id, [], [], scope_gate.outside_scope_note(description), budget, True)
+            self._finish_proposal(
+                run_id, [], [], scope_gate.outside_scope_note(description, verdict.reason), budget, True
+            )
             return
         # The product's tags, the ranked candidates, and whether the product is an AI agent.
         proposed: list[tuple[list[tuple[str, str]], list[Candidate], bool]] = []

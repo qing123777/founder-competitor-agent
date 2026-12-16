@@ -26,13 +26,16 @@ MARKER = "Scope gate for Scout"
 SYSTEM_PROMPT = (
     f"{MARKER}. Scout compares the prices of AI agent products: software in which an AI model does work on "
     "its own for its users (answers customers, books meetings, writes code, manages investments, ...). "
-    "Read the founder's product description and decide whether it describes such a product. A product that "
-    "is not software, software with no AI doing the work, a question, a recipe, or text with no meaning is "
-    "not in scope. When it plausibly is an AI agent product, it is in scope. Reply with one JSON object "
+    "Read the founder's message and decide whether it is about such a product. Founders often write a "
+    'request, such as "I\'m building an AI agent for X, help me find competitors": judge the product it '
+    "names, not the wording, so that is in scope. Not in scope: a product that is not software, software "
+    "with no AI doing the work, a question with no product in it, a recipe, or text with no meaning. When it "
+    "plausibly is an AI agent product, it is in scope. Reply with one JSON object "
     'only, no other text: {"in_scope": true or false, "reason": "at most 12 words"}'
 )
 TIMEOUT_SECONDS = 30.0
 ECHO_CHARS = 60
+REASON_CHARS = 120  # the prompt asks for at most 12 words; a longer reply is cut
 _WORD = re.compile(r"[^\W\d_]{2,}")  # two letters in a row, in any alphabet
 _OBJECT = re.compile(r"\{[^{}]*\}")
 
@@ -43,15 +46,20 @@ class Verdict:
     reason: str
 
 
-def outside_scope_note(description: str) -> str:
-    """What the founder reads when the gate stops the run: their own words back, short."""
+def outside_scope_note(description: str, reason: str = "") -> str:
+    """What the founder reads when the gate stops the run: their own words back, short, and the model's reason
+    on one capped line, so they can see why and fix the description."""
     words = " ".join(description.split())
     if len(words) > ECHO_CHARS:
         words = words[:ECHO_CHARS].rstrip() + "…"
     subject = f'"{words}"' if _WORD.search(words) else "Your description"
+    why = " ".join(reason.split()).rstrip(".")
+    if len(why) > REASON_CHARS:
+        why = why[:REASON_CHARS].rstrip() + "…"
     return (
         f"Scout compares pricing for AI agent products. {subject} doesn't look like one, so no search was "
-        "run. If an AI does the work in your product, say so in your description and start a new run."
+        f"run.{f' Why: {why}.' if why else ''} If an AI does the work in your product, say so in your "
+        "description and start a new run."
     )
 
 

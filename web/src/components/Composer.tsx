@@ -25,11 +25,11 @@ export function Composer({ description, onDescription, onSubmit, submitLabel, di
       <textarea
         id="description"
         required
-        rows={3}
+        rows={2}
         value={description}
         onChange={(e) => onDescription(e.target.value)}
         placeholder="An AI support agent for SaaS companies with 20-200 staff"
-        className="min-h-20 w-full resize-none bg-transparent px-1 text-[0.9375rem] leading-relaxed outline-none placeholder:text-muted-foreground focus-visible:outline-none"
+        className="min-h-14 max-h-48 w-full resize-none [field-sizing:content] bg-transparent px-1 text-[0.9375rem] leading-relaxed outline-none placeholder:text-muted-foreground focus-visible:outline-none"
       />
       {children}
       <div className="flex items-center justify-end gap-3 border-t border-border pt-2">
