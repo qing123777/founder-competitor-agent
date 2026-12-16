@@ -76,13 +76,13 @@ owner's browser; anyone else re-runs the case the same way. Times are how long t
 - Description: `A sales and support chat agent for agencies, sold as a monthly plan with AI usage credits`
 - Pricing page: <https://chatfuel.com/pricing>
 - Look for: the plan fee and the AI credits kept apart; credits are not money.
-- Claude's check: suggests **pass with one doubt**. Run: <https://pricing-app-4moo.onrender.com/#/runs/f19fc394-5108-4cb7-ba25-36c6d3986f5d>, 8:05.
+- Claude's check: suggests **fail**. Run: <https://pricing-app-4moo.onrender.com/#/runs/f19fc394-5108-4cb7-ba25-36c6d3986f5d>, 8:05.
   - Fixed since last time: $18 and $216/year are no longer flagged as "conflicting".
-  - Correct: Business S $18, $216/year, $20 AI credits a month; Agency S $90, $1,080/year, $100 AI credits.
+  - Matches the yearly view: Business S $18, $216/year, $20 AI credits a month; Agency S $90, $1,080/year, $100 AI credits.
     Credits are listed as included, not as a price.
-  - Doubt: the page has a Monthly / Yearly toggle, and $18 is the per-month figure on the yearly view
-    ($216 ÷ 12 = $18). Scout labels $18 "billed monthly". Flip the toggle: if the monthly price differs, mark
-    **fail**.
+  - Wrong: the page has a Monthly / Yearly toggle and opens on Yearly. Scout took the Yearly view's $18 and $90
+    and labelled them "billed monthly". On Monthly the page shows **$20** and **$100** (Claude checked
+    2026-12-16).
 - Verdict: [ ] pass  [ ] fail  [ ] cannot verify. Reviewer / date: `[ ]`. Notes: `[ ]`
 
 ### Tidio: price per conversation
@@ -90,21 +90,20 @@ owner's browser; anyone else re-runs the case the same way. Times are how long t
 - Description: `An AI customer-support agent for small SaaS companies, billed by the conversations it resolves`
 - Pricing page: <https://www.tidio.com/pricing/>
 - Look for: the plan fee divided by the conversations it includes, with AI and human conversations kept apart.
-- Claude's check: suggests **pass with one doubt**. Run: <https://pricing-app-4moo.onrender.com/#/runs/ea063c0b-4404-486b-b1ca-e21d15f2e6cf>, 7:22.
+- Claude's check: suggests **fail**. Run: <https://pricing-app-4moo.onrender.com/#/runs/ea063c0b-4404-486b-b1ca-e21d15f2e6cf>, 7:22.
   - Fixed since last time: Scout no longer uses the plan fee as a price per conversation.
-  - Correct: Starter $33 a month, $390 a year, 50 AI + human conversations; Growth from $63 a month, $750 a
+  - Matches the annual view: Starter $33 a month, $390 a year, 50 AI + human conversations; Growth from $63 a month, $750 a
     year, 100 conversations. The page says AI and human conversations share one limit, and Scout keeps them
     together.
   - Not shown: a price per conversation ($33 ÷ 50 = $0.66). Scout compares the plans per month only. That is
     not wrong, but it does not answer "price per conversation".
-  - Doubt: same toggle as Chatfuel. $390 ÷ 12 = $32.50, so $33 is probably the yearly view, and the page
-    says yearly is "2 months free". Scout labels $33 "billed monthly". Flip the toggle: if the monthly price
-    differs, mark **fail**.
+  - Wrong: same toggle problem as Chatfuel. Scout labelled the Annually view's $33 and $63 "billed monthly".
+    On Monthly the page shows **$39** and **$75** (Claude checked 2026-12-16).
 - Verdict: [ ] pass  [ ] fail  [ ] cannot verify. Reviewer / date: `[ ]`. Notes: `[ ]`
 
 ### Result
 
-Pass `[ ]` · Fail `[ ]` · Cannot verify `[ ]` (of 3). A failure seen more than once: `[ ]`
+Pass `[ ]` · Fail `[ ]` · Cannot verify `[ ]` (of 3). A failure seen more than once: `[ ]` (Claude's guess: a yearly-view price taken as the monthly price)
 
 A case can join the golden set (our checked answer key) only after a person confirms every claim in it. The full list of cases, the
 deferred ones included, is in [`evaluation/drafts/review_packet.md`](../../evaluation/drafts/review_packet.md).
