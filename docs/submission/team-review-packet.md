@@ -28,7 +28,7 @@ Decided by the owner (@qing123777) on 2026-12-15.
 
 | # | Task | Who | Done |
 |---|---|---|---|
-| 1 | Confirm the 3 pricing cases | `[name]` | [ ] |
+| 1 | Confirm the 3 pricing cases | `@Kane-JediPhilosopher` | [x] |
 | 2 | Time one manual check against Scout | `[name]` | [ ] |
 | 3 | Approve the submission text | `[name]` | [ ] |
 | 4 | Record and upload the demo video | `[name]` | [ ] |
@@ -69,7 +69,8 @@ owner's browser; anyone else re-runs the case the same way. Times are how long t
     price, so "no price" is right, but the plan name is missing.
   - Check: the page does not say whether the $0.10 rate is charged on top of $359. Scout does not claim
     either way.
-- Verdict: [ ] pass  [ ] fail  [ ] cannot verify. Reviewer / date: `[ ]`. Notes: `[ ]`
+- Verdict: [x] pass  [ ] fail  [ ] cannot verify. Reviewer / date: `@Kane-JediPhilosopher / 2026-12-16`.
+  Notes: `Pricing evidence passed. The target was absent from the initial proposal and was added manually; High volume was shown without its plan name.`
 
 ### Chatfuel: monthly plan with AI credits
 
@@ -83,7 +84,8 @@ owner's browser; anyone else re-runs the case the same way. Times are how long t
   - Wrong: the page has a Monthly / Yearly toggle and opens on Yearly. Scout took the Yearly view's $18 and $90
     and labelled them "billed monthly". On Monthly the page shows **$20** and **$100** (Claude checked
     2026-12-16).
-- Verdict: [ ] pass  [ ] fail  [ ] cannot verify. Reviewer / date: `[ ]`. Notes: `[ ]`
+- Verdict: [ ] pass  [x] fail  [ ] cannot verify. Reviewer / date: `@Kane-JediPhilosopher / 2026-12-16`.
+  Notes: `The annual-view monthly equivalents were incorrectly labelled as monthly billing. The target was absent from the initial proposal and was added manually.`
 
 ### Tidio: price per conversation
 
@@ -99,11 +101,14 @@ owner's browser; anyone else re-runs the case the same way. Times are how long t
     not wrong, but it does not answer "price per conversation".
   - Wrong: same toggle problem as Chatfuel. Scout labelled the Annually view's $33 and $63 "billed monthly".
     On Monthly the page shows **$39** and **$75** (Claude checked 2026-12-16).
-- Verdict: [ ] pass  [ ] fail  [ ] cannot verify. Reviewer / date: `[ ]`. Notes: `[ ]`
+- Verdict: [ ] pass  [x] fail  [ ] cannot verify. Reviewer / date: `@Kane-JediPhilosopher / 2026-12-16`.
+  Notes: `The annual-view monthly equivalents were incorrectly labelled as monthly billing, and the requested per-conversation calculation was missing. The target was absent from the initial proposal and was added manually.`
 
 ### Result
 
-Pass `[ ]` · Fail `[ ]` · Cannot verify `[ ]` (of 3). A failure seen more than once: `[ ]` (Claude's guess: a yearly-view price taken as the monthly price)
+Pass `1` · Fail `2` · Cannot verify `0` (of 3). Repeated failure: `an annual-view monthly equivalent was labelled as monthly billing`.
+
+Competitor proposal recall for the named targets: `0/3`. All three targets were added manually at the human checkpoint before research.
 
 A case can join the golden set (our checked answer key) only after a person confirms every claim in it. The full list of cases, the
 deferred ones included, is in [`evaluation/drafts/review_packet.md`](../../evaluation/drafts/review_packet.md).
@@ -144,9 +149,10 @@ Tick each box when the text matches the live app. Write the smallest correction 
   (then it shows as "your call", never as verified), and alone decides their own price.
 - Scout never says what the founder should charge.
 
-- [ ] The text matches the live app. It does not offer "Not a real conflict" yet; add it, also to the
-  review-card row (2:15) of [`demo-script.md`](demo-script.md).
-- Reviewer / date / edits: `[ ]`
+- [x] The text matches the live app. Machine check on 2026-12-16: the live code does offer "Not a real
+  conflict: both values are right" and labels the result "your call" rather than verified. Update the
+  review-card row (2:15) of [`demo-script.md`](demo-script.md) to show this third choice explicitly.
+- Reviewer / date / edits: `@Kane-JediPhilosopher / 2026-12-16 / Approved with the demo-script wording correction.`
 
 **Responsible AI** ([`responsible-ai.md`](responsible-ai.md)). Check that it says:
 
@@ -156,28 +162,44 @@ Tick each box when the text matches the live app. Write the smallest correction 
   no run limit per visitor, so the text must not describe one.
 - Before any web search, one short model call checks that the description is an AI agent product, and stops the
   run if it is not.
-- Scrapfly is used only when a site shows a bot check, never for logins or pages `robots.txt` forbids. Its free
-  plan gives 1,000 credits on signup; do not claim they renew monthly unless the account shows it.
+- Scrapfly is used only when a site shows a bot check, never for logins or pages `robots.txt` forbids. Its
+  public pricing page, checked 2026-12-16, says the free plan gives 1,000 credits every month with no card.
 - Keys live only in `.env` files or the hosting settings.
 - Limits: AI agent products only; English public pages; pages can be stale, blocked or image-only; the checks
   by the evaluator agent and the NLI model (a small model that checks a quote supports a claim) can be wrong; some dates and conflicts stay open; free models can be
   down; a user may skip the citations.
 - It is not financial, legal or investment advice, and must not be used to coordinate prices.
 
-- [ ] The models and providers in use are open-weight or free.
-- [ ] Scrapfly's terms and the demo sites' terms have been re-read.
-- [ ] Results and limits are in, without making the 3-case pilot sound bigger than it is.
-- Reviewer / date / edits: `[ ]`
+- [x] The models and providers in use are open-weight or free.
+- [x] Scrapfly's terms and the demo sites' terms have been re-read. Machine check on 2026-12-16: Scrapfly puts
+  responsibility for lawful and permitted use on the user. Callin, Chatfuel and Tidio each prohibit automated
+  crawling or scraping in their current terms. Do not use those vendors for a final automated demo without
+  permission; choose a demo vendor whose terms permit the access instead. This is a release risk, not a legal
+  conclusion.
+- [x] Results and limits are in, without making the 3-case pilot sound bigger than it is.
+- Reviewer / date / edits: `@Kane-JediPhilosopher / 2026-12-16 / Approved after reviewing Scrapfly's monthly free allowance and target-site responsibility.`
 
 **Devpost page** ([`project-page.md`](project-page.md)). Before publishing, every `[TEAM INPUT]` is gone and it
 has: the name, the time-saved result, the pilot result, the AVeriTeC status, the public repo link and the video
 link. No accuracy, speed or time claim we did not measure. Reviewer / date: `[ ]`
+
+Machine check on 2026-12-16: not ready to approve. Safe known values are product name **Scout**, pricing pilot
+**1 pass / 2 fail / 0 cannot verify**, named-target proposal recall **0/3**, and AVeriTeC **not finished**. The
+time-saved result, public repository URL and video URL still require team action.
+
+Reviewer decision: `@Kane-JediPhilosopher / 2026-12-16 / Approved the safe known values; final page remains
+pending the time-saved result, public repository URL and video URL.`
 
 ## 4. Demo video
 
 At most 3 minutes. Order: describe the product → competitor proposal → **confirm competitors** (remove or swap
 one first) → live progress → prices and evidence → open one citation → a review card → a follow-up question →
 closing slide. Shot list: [`demo-script.md`](demo-script.md).
+
+Machine check on 2026-12-16: the three-minute structure is usable, but the review-card shot must explicitly
+show the "Not a real conflict" choice. Recording, captions, privacy check, upload and signed-out link check are
+human artifact tasks. Avoid Callin, Chatfuel and Tidio as automated live-demo sources unless permission is
+obtained.
 
 - [ ] "Scout" shows on screen.
 - [ ] Both Render services were woken first; the voice-over says free services normally sleep.
@@ -194,6 +216,11 @@ closing slide. Shot list: [`demo-script.md`](demo-script.md).
 - Reviewer / date / link: `[ ]`
 
 ## 5. Release and submit
+
+Machine check on 2026-12-16: CI for current `main` commit `a3ff807` passed in the latest recorded check, and the
+product name is **Scout** in the frontend. The deployed revision cannot be proven from the repository because
+the app exposes no revision identifier. The repository is still private; no root `LICENSE` or tracked secret-
+scan result was found. The remaining public, signed-out, video and Devpost checks therefore stay open.
 
 - [ ] The automatic checks (CI) on `main` pass, and the live demo shows that version.
 - [ ] A non-AI description (e.g. a bakery) shows "Outside what I cover" with no search.
