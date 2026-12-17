@@ -136,6 +136,7 @@ export function ProposalSteps({
   startedAt,
   readyAt = null,
   competitors = 0,
+  outsideScope = false,
   paused = false,
 }: {
   steps: AgentStepEvent[];
@@ -144,6 +145,9 @@ export function ProposalSteps({
   readyAt?: string | null;
   /** How many competitors were proposed, for the folded line. */
   competitors?: number;
+  /** The scope gate stopped the run before any search: the folded line must not read as a search that found
+   * nothing. */
+  outsideScope?: boolean;
   /** The server is out of reach (#48): the timers stop rather than count on for a run that may be gone. */
   paused?: boolean;
 }) {
@@ -168,8 +172,8 @@ export function ProposalSteps({
             className={cn("size-4 shrink-0 transition-transform duration-200", open && "rotate-90")}
           />
           <span className="flex-1">
-            {competitors > 0 ? "Found competitors" : "No competitors found"} · {all.length}{" "}
-            {all.length === 1 ? "step" : "steps"}
+            {outsideScope ? "No search run" : competitors > 0 ? "Found competitors" : "No competitors found"}{" "}
+            · {all.length} {all.length === 1 ? "step" : "steps"}
           </span>
           <span className="font-mono text-xs font-normal tabular-nums text-muted-foreground">{elapsed}</span>
         </button>

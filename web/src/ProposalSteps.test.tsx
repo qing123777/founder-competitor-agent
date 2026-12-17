@@ -120,6 +120,19 @@ describe("ProposalSteps", () => {
     expect(screen.getByRole("status").textContent).toBe(`Now: ${THINK}`);
   });
 
+  it("says no search ran when the scope gate stopped the run, not that none was found", () => {
+    render(
+      <ProposalSteps
+        steps={steps().slice(0, 1)}
+        startedAt={STARTED}
+        readyAt="2026-12-04T10:00:07Z"
+        outsideScope
+      />,
+    );
+    expect(screen.getByRole("button", { name: /No search run/ })).toBeTruthy();
+    expect(screen.queryByText(/No competitors found/)).toBeNull();
+  });
+
   it("once the proposal is ready, folds the steps into one closed line that opens on click", () => {
     const done = [...steps(), step(2, "tool_done", WEB, "2026-12-04T10:01:12Z")];
     render(<ProposalSteps steps={done} startedAt={STARTED} readyAt="2026-12-04T10:01:40Z" competitors={3} />);

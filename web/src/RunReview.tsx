@@ -1,9 +1,11 @@
 import { ArrowRight, ShieldCheck, UserRound } from "lucide-react";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { SectionNumber } from "@/components/SectionBar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { AnswerText } from "./AnswerText";
+import { AtAGlance } from "./AtAGlance";
 import {
   answerCard,
   askFollowUp,
@@ -184,6 +186,16 @@ export function RunReview({
     // the human checkpoint; this page has no second sign-off step. The evidence keeps its place while the
     // review loads, so a citation panel opened meanwhile stays open.
     <div className="grid grid-cols-1 gap-10">
+      {/* founder-view: the summary a founder reads first, from the facts and unit prices below. */}
+      {review && claims.length > 0 ? (
+        <AtAGlance
+          claims={claims}
+          competitors={competitors}
+          groups={shared.groups}
+          ranges={shared.ranges}
+          loadSavedPage={savedPage}
+        />
+      ) : null}
       {claims.length > 0 ? (
         <CompetitorPrices
           claims={claims}
@@ -319,9 +331,12 @@ function FollowUps({
   };
 
   return (
-    <section aria-label="Follow-up questions" className="grid gap-4">
+    <section id="follow-up" aria-label="Follow-up questions" className="grid scroll-mt-36 gap-4">
       <div className="grid gap-1">
-        <h2 className="text-base font-semibold text-ink-strong">Follow-up questions</h2>
+        <h2 className="flex items-center gap-2.5 text-xl font-semibold tracking-tight text-ink-strong">
+          <SectionNumber id="follow-up" />
+          Follow-up questions
+        </h2>
         <p className="text-xs text-muted-foreground">
           Answers come from the evidence above. Asking to add a competitor starts a new run.
         </p>
@@ -379,7 +394,8 @@ function FollowUps({
         {said}
       </output>
       <form className="grid gap-1.5" onSubmit={submit}>
-        <label htmlFor="followup" className="text-xs font-medium text-muted-foreground">
+        {/* Not shown: the heading and the box's example question say it. Screen readers still read it. */}
+        <label htmlFor="followup" className="sr-only">
           Ask about the evidence
         </label>
         <div className="flex gap-2">

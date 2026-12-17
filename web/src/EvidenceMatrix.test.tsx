@@ -251,11 +251,70 @@ describe("EvidenceMatrix", () => {
     expect(within(usage).getByText("2,000 conversations / month")).toBeTruthy();
     expect(within(usage).getByText("Up to 3 seats")).toBeTruthy();
     const free = screen.getByRole("row", { name: /Free quota/ });
-    expect(within(free).getByText("Free:")).toBeTruthy();
+    expect(within(free).getByText("Free")).toBeTruthy(); // the plan's name, above its values
     expect(within(free).getByRole("button", { name: "Citation 4" })).toBeTruthy();
     const features = screen.getByRole("row", { name: /Key features/ });
     expect(within(features).getByText("Custom branding")).toBeTruthy();
     expect(within(features).getByText("verified")).toBeTruthy();
+  });
+
+  it("groups a competitor's prices by plan, cheapest first, monthly above yearly, each saying how it is billed", () => {
+    render(
+      <EvidenceMatrix
+        runId="r1"
+        claims={[
+          claim({
+            id: "a",
+            citation: 1,
+            plan: "Organization",
+            value_text: "$29",
+            amount: "29",
+            billing: "annual",
+          }),
+          claim({
+            id: "b",
+            citation: 2,
+            plan: "Startup",
+            value_text: "$19",
+            amount: "19",
+            billing: "annual",
+          }),
+          claim({
+            id: "c",
+            citation: 3,
+            plan: "Organization",
+            value_text: "$39",
+            amount: "39",
+            billing: "monthly",
+          }),
+          claim({
+            id: "d",
+            citation: 4,
+            plan: "Startup",
+            value_text: "$29",
+            amount: "29",
+            billing: "monthly",
+          }),
+        ]}
+      />,
+    );
+    const price = screen.getByRole("row", { name: /Plan price/ });
+    expect(
+      within(price)
+        .getAllByText(/^(Startup|Organization|\$\d+|monthly|yearly)$/)
+        .map((e) => e.textContent),
+    ).toEqual([
+      "Startup",
+      "$29",
+      "monthly",
+      "$19",
+      "yearly",
+      "Organization",
+      "$39",
+      "monthly",
+      "$29",
+      "yearly",
+    ]);
   });
 
   describe("the needs-attention filter", () => {
