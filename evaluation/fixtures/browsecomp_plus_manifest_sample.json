@@ -1,0 +1,10 @@
+{
+  "benchmark": "BrowseComp-Plus",
+  "scope": "synthetic test fixture only; not an official benchmark run",
+  "selection": {
+    "seed": "fixture",
+    "case_count": 2,
+    "query_ids": ["synthetic-001", "synthetic-003"]
+  },
+  "gold_fields_in_manifest": false
+}

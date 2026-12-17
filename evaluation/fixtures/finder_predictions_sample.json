@@ -1,0 +1,17 @@
+[
+  {
+    "_id": "fin-1",
+    "answer": "Revenue increased by $20 million.",
+    "retrieved_contexts": ["Revenue was $120 million in 2023 and $100 million in 2022."]
+  },
+  {
+    "_id": "risk-1",
+    "answer": "A material cyber incident could interrupt operations.",
+    "retrieved_contexts": ["A material cyber incident could interrupt operations."]
+  },
+  {
+    "_id": "risk-2",
+    "answer": "Alternate suppliers reduce the risk.",
+    "retrieved_contexts": ["An unrelated paragraph.", "The company maintains approved alternate suppliers."]
+  }
+]

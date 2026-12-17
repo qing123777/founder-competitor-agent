@@ -1,0 +1,20 @@
+[
+  {
+    "query_id": "synthetic-001",
+    "answer": "project alder",
+    "retrieved_docids": ["e-1", "g-1", "n-1"],
+    "cited_docids": ["e-1", "g-1"]
+  },
+  {
+    "query_id": "synthetic-002",
+    "answer": "Taylor Smith",
+    "retrieved_docids": ["n-2", "e-3", "g-2"],
+    "cited_docids": ["n-2", "e-3"]
+  },
+  {
+    "query_id": "synthetic-003",
+    "answer": "Silver Finch",
+    "retrieved_docids": ["g-3", "e-4"],
+    "cited_docids": []
+  }
+]

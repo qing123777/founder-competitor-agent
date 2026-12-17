@@ -137,19 +137,22 @@ def test_checked_in_trap_suite_runs_offline_through_the_recorded_adapter(capsys)
     gold = load_cases(gold_path, GoldenCase.from_dict)
     predictions = load_cases(predictions_path, Prediction.from_dict)
 
-    assert {case.trap_kind for case in gold} == {
+    assert {case.trap_kind for case in gold if case.trap_kind is not None} == {
         "unsupported_quote",
         "made_up_quote",
         "price_in_image",
         "official_pages_disagree",
         "archived_old_price",
     }
-    assert run_cases(gold, RecordedPredictionAdapter(predictions))["case_count"] == 5
+    assert {case.id for case in gold if case.expected_label == "company-claimed"} == {
+        "control-marketing-superlative"
+    }
+    assert run_cases(gold, RecordedPredictionAdapter(predictions))["case_count"] == 6
 
     from scripts.evaluate import main
 
     main([str(gold_path), str(predictions_path)])
     output = capsys.readouterr().out
-    assert "Cases: 5" in output
+    assert "Cases: 6" in output
     assert "verified" in output
     assert "Evaluator traps: 2/2 caught" in output

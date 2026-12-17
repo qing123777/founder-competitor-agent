@@ -32,8 +32,10 @@ uv run python scripts/prepare_averitec.py --check
 ```
 
 The manifest contains 25 deterministic cases per native verdict. Selection hashes the fixed seed and claim ID,
-so it is reproducible and independent of input ordering. Gold labels in the manifest are for sampling/audit
-only; `AVeriTeCSystemAdapter` still exposes only claim ID/text to the verifier.
+so it is reproducible and independent of input ordering. It stores only claim IDs; aggregate stratum counts
+document the balanced selection without putting gold labels in the operational manifest. It also pins the
+frozen knowledge-store revision and archive SHA-256, which the machine-readable result envelope carries as
+`corpus_revision` and `corpus_sha256`.
 
 The frozen development knowledge store is an 11.5 GB archive, so it is not fetched implicitly. Download the
 pinned revision when a four-way verifier is ready:
@@ -53,12 +55,18 @@ and their perfect score is not a baseline.
 ## Transparent local diagnostics
 
 ```sh
-uv run python scripts/evaluate_averitec.py /path/to/dev.json /path/to/predictions.json
+uv run python scripts/evaluate_averitec.py /path/to/dev.json /path/to/predictions.json \
+  --manifest evaluation/averitec/dev-100-manifest.json \
+  --json --model MODEL_ID --model-revision MODEL_REVISION
 ```
 
 This validates a complete native JSON-array prediction file and reports native verdict accuracy, per-verdict
 precision/recall/F1, Macro-F1 and exact source-URL Recall@K. Exact URL recall is intentionally simple and
 auditable, but it gives no credit when equivalent evidence comes from a different URL.
+The JSON form uses the shared attributable result envelope and applies the IDs-only manifest in its exact order.
+Because the official prediction format contains no claim IDs, prediction rows are bound positionally. With a
+manifest, supply either the full-split native file in the original reference order or a subset file containing
+exactly the manifest cases in manifest order; other lengths are refused.
 
 The command deliberately does **not** report the official AVeriTeC score. That metric uses semantic matching
 between predicted and reference question-answer evidence. Run the native file through the official scorer:

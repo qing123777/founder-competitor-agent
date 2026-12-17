@@ -1,0 +1,29 @@
+[
+  {
+    "_id": "fin-1",
+    "text": "Delta in sample revenue from 2022-23.",
+    "reasoning": true,
+    "category": "Financials",
+    "references": ["Revenue was $120 million in 2023 and $100 million in 2022."],
+    "answer": "Revenue increased by $20 million.",
+    "type": "Subtract"
+  },
+  {
+    "_id": "risk-1",
+    "text": "Main cyber risk in the filing?",
+    "reasoning": false,
+    "category": "Risk",
+    "references": ["A material cyber incident could interrupt operations."],
+    "answer": "A material cyber incident could interrupt operations.",
+    "type": "Qualitative"
+  },
+  {
+    "_id": "risk-2",
+    "text": "What mitigates supplier concentration?",
+    "reasoning": false,
+    "category": "Risk",
+    "references": ["The company maintains approved alternate suppliers."],
+    "answer": "Approved alternate suppliers mitigate concentration.",
+    "type": "Qualitative"
+  }
+]

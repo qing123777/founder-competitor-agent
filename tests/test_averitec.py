@@ -13,10 +13,12 @@ from pricing_agent.averitec import (
     AVeriTeCSystemAdapter,
     EvidenceDocument,
     VerifierDecision,
+    align_native_predictions,
     load_predictions,
     load_references,
     run_system_adapter,
     score_diagnostics,
+    select_manifest,
     stratified_subset,
     write_official_predictions,
 )
@@ -79,6 +81,91 @@ def test_cli_reports_that_the_official_score_is_separate(capsys: pytest.CaptureF
     output = capsys.readouterr().out
     assert "Verdict Macro-F1: 100.0%" in output
     assert "Official AVeriTeC score: not computed" in output
+
+
+def test_manifest_selection_is_exact_ordered_and_json_report_is_attributable(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    references_path, predictions_path = fixtures()
+    cases = load_references(references_path)
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                "source_revision": "fixture-source",
+                "source_sha256": "fixture-sha",
+                "fixed_corpus": {"revision": "fixture-corpus", "sha256": "fixture-corpus-sha"},
+                "selection": {"seed": "fixture-seed"},
+                "cases": [{"claim_id": cases[1].id}, {"claim_id": cases[0].id}],
+                "gold_fields_in_manifest": False,
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert [case.id for case in select_manifest(cases, manifest)] == [cases[1].id, cases[0].id]
+
+    native_predictions = tmp_path / "full-native-predictions.json"
+    write_official_predictions(native_predictions, load_predictions(predictions_path))
+
+    from scripts.evaluate_averitec import main
+
+    main(
+        [
+            str(references_path),
+            str(native_predictions),
+            "--manifest",
+            str(manifest),
+            "--json",
+            "--model",
+            "fixture-model",
+            "--model-revision",
+            "fixture-revision",
+        ]
+    )
+    report = json.loads(capsys.readouterr().out)
+    assert report["schema_version"] == 1
+    assert report["case_count"] == 2
+    assert report["provenance"]["subset_seed"] == "fixture-seed"
+    assert report["provenance"]["corpus_revision"] == "fixture-corpus"
+    assert report["provenance"]["corpus_sha256"] == "fixture-corpus-sha"
+    assert report["run_config"]["model"] == "fixture-model"
+
+
+def test_manifest_scores_a_native_subset_file_in_manifest_order(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    references_path, predictions_path = fixtures()
+    references = load_references(references_path)
+    predictions = load_predictions(predictions_path)
+    by_id = {prediction.id: prediction for prediction in predictions}
+    selected = [references[3], references[0]]
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                "selection": {"seed": "fixture-seed"},
+                "cases": [{"claim_id": case.id} for case in selected],
+                "gold_fields_in_manifest": False,
+            }
+        ),
+        encoding="utf-8",
+    )
+    native_predictions = tmp_path / "subset-native-predictions.json"
+    write_official_predictions(native_predictions, [by_id[case.id] for case in selected])
+
+    from scripts.evaluate_averitec import main
+
+    main([str(references_path), str(native_predictions), "--manifest", str(manifest)])
+
+    output = capsys.readouterr().out
+    assert "Cases: 2" in output
+    assert "Verdict Macro-F1: 50.0%" in output
+
+
+def test_native_prediction_alignment_rejects_a_wrong_length() -> None:
+    references_path, predictions_path = fixtures()
+    with pytest.raises(ValueError, match="native prediction count 3 does not match reference count 4"):
+        align_native_predictions(load_references(references_path), load_predictions(predictions_path)[:-1])
 
 
 class MemoryStore:
@@ -215,20 +302,30 @@ def test_prepare_script_validates_pinned_sample_and_reproduces_manifest(tmp_path
 
     payload = json.loads(manifest.read_text(encoding="utf-8"))
     assert payload["selection"]["case_count"] == 4
-    assert {case["label"] for case in payload["cases"]} == {
+    assert set(payload["selection"]["strata"]) == {
         "Supported",
         "Refuted",
         "Not Enough Evidence",
         "Conflicting Evidence/Cherrypicking",
     }
+    assert payload["gold_fields_in_manifest"] is False
+    assert payload["fixed_corpus"] == {
+        "revision": prepare_averitec.CORPUS_REVISION,
+        "sha256": prepare_averitec.CORPUS_SHA256,
+    }
+    assert all(set(case) == {"claim_id"} for case in payload["cases"])
 
 
 def test_prepare_script_matches_checked_in_source_provenance() -> None:
     from scripts import prepare_averitec
 
     source_path = Path(__file__).parents[1] / "evaluation" / "averitec" / "sources.json"
-    development = json.loads(source_path.read_text(encoding="utf-8"))["development_split"]
+    sources = json.loads(source_path.read_text(encoding="utf-8"))
+    development = sources["development_split"]
+    corpus = sources["frozen_development_knowledge_store"]
 
     assert prepare_averitec.SOURCE_REVISION == development["revision"]
     assert prepare_averitec.DEV_SHA256 == development["sha256"]
     assert prepare_averitec.DEV_CASES == development["case_count"]
+    assert prepare_averitec.CORPUS_REVISION == corpus["revision"]
+    assert prepare_averitec.CORPUS_SHA256 == corpus["lfs_sha256"]

@@ -12,6 +12,10 @@ publishing.
 - AVeriTeC under CC BY-NC 4.0 for an external claim-verification benchmark. Its leakage-resistant adapter and
   deterministic development subset are implemented, but no system result exists until a genuine four-way
   verifier is implemented and run with the pinned frozen corpus (`docs/averitec.md`).
+- FinDER under CC BY-NC 4.0 for financial retrieval and grounded-answer diagnostics; BrowseComp-Plus under
+  MIT for fixed-corpus search and citation diagnostics; and Fin-Fact under MIT for evidence-conditioned
+  verification and abstention diagnostics. Their adapters and deterministic subsets are implemented, but
+  checked-in fixtures are harness tests and no system score exists yet (`docs/evaluation.md`).
 
 The application is not designed to collect personal or sensitive information. A founder's product description
 and run results are stored in Postgres for run history. The public demo uses a browser cookie so each visitor
@@ -88,7 +92,8 @@ founder should charge. The intended use is a small, reviewable market-evidence t
 ## Evidence still required before submission
 
 - confirmed product-specific golden-set results;
-- AVeriTeC configuration and result;
+- exact completion status for every external benchmark named on the project page, plus genuine saved-prediction
+  evidence before publishing any score;
 - a secrets scan of repository and video;
 - the demo data-retention decision; and
 - a final check that every deployed provider is on an allowed free/open-weight plan.
@@ -100,3 +105,6 @@ Preparation evidence already available, but not a substitute for those checks:
 - the deployed performance report records three successful, different pricing-page workloads plus two earlier
   unsuccessful attempts (`docs/performance.md`). The `n=3` median is operational evidence, not an accuracy,
   time-saved or controlled concurrency result.
+
+AVeriTeC, FinDER, BrowseComp-Plus and Fin-Fact remain separate component diagnostics. Their different tasks and
+metrics must not be averaged into one product score.

@@ -133,6 +133,9 @@ The two agent avatars on the run page are our own inline SVG, drawn in code.
 | [DeepNLP/AI-Agent-Marketplace-Index](https://huggingface.co/datasets/DeepNLP/AI-Agent-Marketplace-Index) (revision `1841a45c`) | MIT | Used during the submission period for the company directory's candidates. The directory was removed on 2026-12-14 (ADR 0007); the shipped app no longer uses it |
 | [DeepNLP/ai-agent-directory](https://huggingface.co/datasets/DeepNLP/ai-agent-directory) (revision `7d4b772b`) | MIT | Checked during the submission period; no rows used |
 | [AVeriTeC](https://fever.ai/dataset/averitec.html), public development split and frozen knowledge store pinned in `evaluation/averitec/sources.json` | CC BY-NC 4.0 | Established offline benchmark for web-evidence retrieval and four-way claim verification; adapter and deterministic subset are implemented, but no system score exists yet |
+| [FinDER](https://huggingface.co/datasets/Linq-AI-Research/FinDER), pinned in `evaluation/finder/sources.json` | CC BY-NC 4.0 | Offline component diagnostic for financial retrieval and grounded numeric answers; no system score exists yet |
+| [BrowseComp-Plus](https://github.com/texttron/BrowseComp-Plus), queries and fixed corpus pinned in `evaluation/browsecomp-plus/sources.json` | MIT | Offline component diagnostic for fixed-corpus search, ranking and citations; no system score exists yet |
+| [Fin-Fact](https://github.com/IIT-DM/Fin-Fact), pinned in `evaluation/finfact/sources.json` | MIT | Offline text-verification and safe-abstention diagnostic; no system score exists yet |
 
 No price comes from a dataset.
 

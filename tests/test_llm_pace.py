@@ -10,7 +10,10 @@ from dataclasses import replace
 import pytest
 from fastapi.testclient import TestClient
 
+from pricing_agent import agent as agent_module
+from pricing_agent import llm_pace
 from pricing_agent.app import create_app
+from pricing_agent.limits import RunBudget, RunLimits
 from pricing_agent.llm_pace import LLMPace
 from pricing_agent.settings import Settings
 from tests.conftest import (
@@ -129,6 +132,116 @@ def test_no_more_evaluator_agents_run_at_once_than_the_cap(
 
     assert {c["label"] for c in run["claims"]} == {"verified"}, run["claims"]
     assert most[0] <= 2
+
+
+def _agent_run() -> agent_module._Run:  # pyright: ignore[reportPrivateUsage]
+    return agent_module._Run(  # pyright: ignore[reportPrivateUsage]
+        agent=object(),
+        record=lambda _: 1,
+        check=lambda _: {},
+        read=lambda _: {},
+        budget=RunBudget(RunLimits(max_seconds=5, max_tool_calls=10)),
+        hand=lambda _: None,
+        ask=lambda _: {},
+    )
+
+
+def _clear_pending(*claim_ids: int) -> None:
+    with agent_module._lock:  # pyright: ignore[reportPrivateUsage]
+        for claim_id in claim_ids:
+            agent_module._pending.pop(claim_id, None)  # pyright: ignore[reportPrivateUsage]
+
+
+def test_waiting_for_an_evaluator_slot_releases_the_agent_construction_lock(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A full evaluator pool backpressures the claim, not unrelated Hermes agent construction."""
+    from tools import async_delegation, delegate_tool
+
+    capacity_full = threading.Event()
+    capacity_full.set()
+    capacity_checked = threading.Event()
+    delegated = threading.Event()
+
+    def active_count() -> int:
+        capacity_checked.set()
+        return int(capacity_full.is_set())
+
+    def delegate_task(**_: object) -> str:
+        delegated.set()
+        return '{"status": "dispatched"}'
+
+    monkeypatch.setattr(async_delegation, "active_count", active_count)
+    monkeypatch.setattr(delegate_tool, "delegate_task", delegate_task)
+    previous = llm_pace.current()
+    llm_pace.configure(replace(previous, max_evaluators=1))
+    worker = threading.Thread(
+        target=agent_module._spawn_evaluator,  # pyright: ignore[reportPrivateUsage]
+        args=(_agent_run(), 91, {"plan": "Pro"}),
+    )
+    worker.start()
+    try:
+        assert capacity_checked.wait(1)
+        assert not delegated.is_set(), "the evaluator cap must still prevent dispatch"
+
+        construction_finished = threading.Event()
+
+        def construct_unrelated_agent() -> None:
+            with agent_module._spawn_lock:  # pyright: ignore[reportPrivateUsage]
+                construction_finished.set()
+
+        builder = threading.Thread(target=construct_unrelated_agent)
+        builder.start()
+        assert construction_finished.wait(1), "capacity waiting must not hold the Hermes build lock"
+        builder.join(1)
+
+        capacity_full.clear()
+        worker.join(1)
+        assert not worker.is_alive()
+        assert delegated.is_set()
+    finally:
+        capacity_full.clear()
+        worker.join(1)
+        llm_pace.configure(previous)
+        _clear_pending(91)
+
+
+def test_evaluator_dispatch_keeps_hermes_agent_builds_serialized(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from tools import async_delegation, delegate_tool
+
+    inside, most_inside = 0, 0
+    guard = threading.Lock()
+
+    def delegate_task(**_: object) -> str:
+        nonlocal inside, most_inside
+        with guard:
+            inside += 1
+            most_inside = max(most_inside, inside)
+        time.sleep(0.05)
+        with guard:
+            inside -= 1
+        return '{"status": "dispatched"}'
+
+    monkeypatch.setattr(async_delegation, "active_count", lambda: 0)
+    monkeypatch.setattr(delegate_tool, "delegate_task", delegate_task)
+    workers = [
+        threading.Thread(
+            target=agent_module._spawn_evaluator,  # pyright: ignore[reportPrivateUsage]
+            args=(_agent_run(), claim_id, {"plan": "Pro"}),
+        )
+        for claim_id in (92, 93)
+    ]
+    try:
+        for worker in workers:
+            worker.start()
+        for worker in workers:
+            worker.join(1)
+        assert all(not worker.is_alive() for worker in workers)
+        assert most_inside == 1
+    finally:
+        _clear_pending(92, 93)
 
 
 def test_no_model_request_asks_for_a_reasoning_effort(

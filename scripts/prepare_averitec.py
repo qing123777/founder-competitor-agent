@@ -16,6 +16,8 @@ SOURCE_REVISION = "7c62d1ec8df3fb560d6efe2b85fa191135636f81"
 DEV_URL = f"https://raw.githubusercontent.com/MichSchli/AVeriTeC/{SOURCE_REVISION}/data/dev.json"
 DEV_SHA256 = "499793726b4a5406780928a3d9dedc48d6dd53de778f22437d129cacdb08e300"
 DEV_CASES = 500
+CORPUS_REVISION = "2ca9dee23a2a6fa64c5bd918e0cd28ed0aa09031"
+CORPUS_SHA256 = "021e258cd6fb5fe6d627a4667d663e95c184c966939c15124df9206142fc2212"
 SUBSET_PER_VERDICT = 25
 
 
@@ -58,14 +60,20 @@ def build_manifest(references: Path) -> dict[str, object]:
         "split": "dev",
         "source_revision": SOURCE_REVISION,
         "source_sha256": DEV_SHA256,
+        "fixed_corpus": {
+            "revision": CORPUS_REVISION,
+            "sha256": CORPUS_SHA256,
+        },
         "selection": {
             "strategy": (
                 f"{SUBSET_PER_VERDICT} cases per native verdict, ordered by SHA-256(seed + NUL + claim_id)"
             ),
             "seed": SUBSET_SEED,
             "case_count": len(selected),
+            "strata": {verdict: SUBSET_PER_VERDICT for verdict in sorted({case.label for case in selected})},
         },
-        "cases": [{"claim_id": case.id, "label": case.label} for case in selected],
+        "cases": [{"claim_id": case.id} for case in selected],
+        "gold_fields_in_manifest": False,
     }
 
 

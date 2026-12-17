@@ -44,8 +44,9 @@ with both pages' detailed 17:00 deadline, so use 17:00.
 - [ ] English project page: replace every `[TEAM INPUT]` in `docs/submission/project-page.md` and publish it
 
 Evidence already prepared: the pricing review URL audit is in `evaluation/drafts/url_audit.json`; deployed
-performance evidence and its failures are in `docs/performance.md`; and AVeriTeC preparation and remaining
-verifier work are in `docs/averitec.md`. These do not complete the human-confirmed result items above.
+performance evidence and its failures are in `docs/performance.md`; and the four external benchmark harnesses,
+provenance and remaining genuine-run work are linked from `docs/evaluation.md`. These do not complete the
+human-confirmed result items above.
 
 ## From 2026-11-16
 

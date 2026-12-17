@@ -105,8 +105,8 @@ flowchart TB
     subgraph EVAL["Offline evaluation (#15)"]
         direction TB
         golden["Golden JSONL<br/>team-confirmed pages + planted traps"]
-        adapter["Prediction adapters<br/>recorded baseline or deployed HTTP"]
-        scorer["evaluation.py<br/>per-label scores · Recall@K"]
+        adapter["Gold-isolated adapters<br/>pricing · AVeriTeC · FinDER<br/>BrowseComp-Plus · Fin-Fact"]
+        scorer["Offline scorers<br/>labels · retrieval · citations<br/>numeric grounding · abstention"]
         golden --> adapter --> scorer
     end
 

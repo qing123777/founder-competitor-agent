@@ -8,7 +8,7 @@ An agent that shows founders of AI agent products what their competitors charge,
 ## Live demo
 
 - App: <https://pricing-app-4moo.onrender.com>
-- Each visitor gets 3 runs per 24 hours.
+- The judging demo currently has no per-visitor run limit; shared free-provider quotas can still be exhausted.
 - It runs on Render's free tier, which sleeps when idle. The first load takes about a minute.
 - <https://pricing-nli.onrender.com> is the NLI helper service the app calls. It has no page for people.
 
@@ -64,6 +64,9 @@ Every environment variable is listed in `docs/ai-disclosure.md`.
 - One test file: `uv run pytest tests/test_run.py`.
 - Offline evaluation smoke baseline: `uv run python scripts/evaluate.py evaluation/fixtures/golden.jsonl evaluation/fixtures/recorded_predictions.jsonl`. It checks the schema and scorer; it is not a real-model score. See `docs/evaluation.md`.
 - Deployed evaluation runner: `scripts/run_deployed_evaluation.py` drives the normal web API and writes predictions without bypassing visitor limits. The 25 unconfirmed real-case drafts and teammate review workflow are under `evaluation/drafts/`.
+- External component harnesses cover AVeriTeC, FinDER, BrowseComp-Plus and Fin-Fact. Their checked-in fixtures
+  test the harnesses only; use the pinned manifests and save real system predictions before reporting a score.
+  See `docs/evaluation.md` and the benchmark-specific guides.
 - Testing approach: `docs/testing-plan.md`.
 
 ## Claude Code settings

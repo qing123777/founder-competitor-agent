@@ -1,0 +1,39 @@
+[
+  {
+    "query_id": "synthetic-001",
+    "query": "Which fictional project launched the blue widget?",
+    "answer": "Project Alder",
+    "evidence_docs": [
+      {"docid": "e-1", "text": "Synthetic clue one.", "url": "https://example.test/e-1"},
+      {"docid": "e-2", "text": "Synthetic clue two.", "url": "https://example.test/e-2"}
+    ],
+    "gold_docs": [
+      {"docid": "g-1", "text": "The answer is Project Alder.", "url": "https://example.test/g-1"}
+    ],
+    "negative_docs": []
+  },
+  {
+    "query_id": "synthetic-002",
+    "query": "Who led the invented Northwind study?",
+    "answer": "Morgan Lee",
+    "evidence_docs": [
+      {"docid": "e-3", "text": "Synthetic study context.", "url": "https://example.test/e-3"}
+    ],
+    "gold_docs": [
+      {"docid": "g-2", "text": "Morgan Lee led it.", "url": "https://example.test/g-2"}
+    ],
+    "negative_docs": []
+  },
+  {
+    "query_id": "synthetic-003",
+    "query": "What was the fictional vehicle called?",
+    "answer": "The Silver Finch",
+    "evidence_docs": [
+      {"docid": "e-4", "text": "Synthetic vehicle history.", "url": "https://example.test/e-4"}
+    ],
+    "gold_docs": [
+      {"docid": "g-3", "text": "It was called Silver Finch.", "url": "https://example.test/g-3"}
+    ],
+    "negative_docs": []
+  }
+]
