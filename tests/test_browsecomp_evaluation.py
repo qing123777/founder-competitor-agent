@@ -161,9 +161,7 @@ def test_system_adapter_rejects_duplicate_ranked_retrievals() -> None:
     corpus = MemoryCorpus(
         [CorpusDocument("irrelevant", "Fixed text"), CorpusDocument("relevant", "Fixed text")]
     )
-    duplicate = RecordingAgent(
-        BrowseCompDecision("Answer", ("irrelevant", "irrelevant", "relevant"), ())
-    )
+    duplicate = RecordingAgent(BrowseCompDecision("Answer", ("irrelevant", "irrelevant", "relevant"), ()))
 
     with pytest.raises(ValueError, match="retrieved_docids must not contain duplicate document ids"):
         BrowseCompSystemAdapter(corpus, duplicate).run([one_case()])

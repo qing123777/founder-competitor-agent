@@ -43,8 +43,7 @@ def build_manifest(dataset: Path, *, sample_size: int = DEFAULT_SUBSET_SIZE) -> 
             "seed": SUBSET_SEED,
             "case_count": len(selected),
             "strata": {
-                f"{category} / {reasoning}": count
-                for (category, reasoning), count in sorted(strata.items())
+                f"{category} / {reasoning}": count for (category, reasoning), count in sorted(strata.items())
             },
         },
         "cases": [{"_id": case.id} for case in selected],
