@@ -84,7 +84,61 @@ describe("the run page", () => {
     const followUps = await screen.findByRole("region", { name: "Follow-up questions" });
     const usage = screen.getByText("Usage");
     expect(comesFirst(followUps, usage)).toBe(true);
-    expect(comesFirst(screen.getByRole("region", { name: "Live progress" }), followUps)).toBe(true);
+    // The results page holds no check view and no results banner: those are page 2's (owner, 2026-12-17).
+    expect(screen.queryByRole("region", { name: "Live progress" })).toBeNull();
+    expect(screen.queryByText("Your results are ready")).toBeNull();
+  });
+
+  it("gives a finished run a page per stage, opened from the step bar and the pager", async () => {
+    state.run = run({
+      proposal: {
+        product_tags: [],
+        note: null,
+        proposed_at: "2026-12-14T10:00:05Z",
+        competitors: [
+          {
+            name: "Tidio",
+            origin: "web search",
+            website: "https://www.tidio.com/",
+            pricing_url: "https://www.tidio.com/pricing/",
+            what_it_does: "AI support chat",
+            tags: [],
+            overlap: [],
+          },
+        ],
+        alternatives: [],
+      },
+    });
+    state.events = [{ ...step, id: 2, claim_id: "c1", step: "found", caption: "Found a price" }];
+    render(<App />);
+    // Results by default, with their own sections and the way on to nothing, back to the check.
+    const bar = screen.getByRole("navigation", { name: "On this page" });
+    expect(
+      within(bar)
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label") ?? b.textContent),
+    ).toHaveLength(4);
+    expect(screen.getByText(/^For:/).textContent).toContain("1 competitors");
+    const pages = screen.getByRole("navigation", { name: "Pages" });
+    expect(within(pages).getAllByRole("button")).toHaveLength(1);
+
+    fireEvent.click(within(pages).getByRole("button", { name: /Check prices/ }));
+    expect(window.location.hash).toBe("#/runs/r1/2");
+    await screen.findByRole("region", { name: "How the check worked" });
+    expect(screen.getByRole("button", { name: "Replay the check" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "What was checked" })).toBeTruthy();
+
+    fireEvent.click(
+      within(screen.getByRole("navigation", { name: "Run stages" })).getByRole("button", {
+        name: "Choose competitors",
+      }),
+    );
+    expect(window.location.hash).toBe("#/runs/r1/1");
+    const proposal = await screen.findByRole("region", { name: "Competitor proposal" });
+    // Read-only: the run has priced these.
+    expect(within(proposal).queryByRole("button", { name: "Confirm competitors" })).toBeNull();
+    expect(within(proposal).queryByRole("button", { name: /Replace|Remove|More candidates/ })).toBeNull();
+    expect(within(proposal).getByText(/You confirmed these 1 at .*start a new run/)).toBeTruthy();
   });
 
   it("keeps the usage card under the stage while the run goes on, with the question above the stage", () => {

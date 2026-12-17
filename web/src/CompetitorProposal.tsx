@@ -2,8 +2,9 @@
 // tags each one shares with the founder's product. Replace opens under its own row; "More candidates" shows
 // the stored candidates first and searches the web again only when none are left. Candidate links get a
 // lightweight accessibility check; prices and claims are not extracted until the founder confirms the list.
-import { Check, LoaderCircle, Plus, Repeat2, Search, X } from "lucide-react";
+import { Check, LoaderCircle, Lock, Plus, Repeat2, Search, X } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import { SectionNumber } from "@/components/SectionBar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -412,16 +413,41 @@ export interface CompetitorProposalProps {
   onConfirm: (competitors: CompetitorChoice[]) => Promise<void> | void;
   /** A failure is shown under the "More candidates" button, which stays for a retry. */
   onSearchExpand: () => Promise<Proposal>;
+  /** Set once the run is confirmed: the list the founder confirmed, shown read-only with its map (page 1 of a
+   * finished run). The controls that change the list go, as the run has priced these. */
+  confirmed?: CompetitorChoice[];
+  /** When the founder confirmed them (ISO time), if known. */
+  confirmedAt?: string | null;
+}
+
+/** The confirmed competitors as list items: each with its proposed candidate when there is one. */
+function confirmedItems(proposal: Proposal, confirmed: CompetitorChoice[]): Item[] {
+  const pool = [...proposal.competitors, ...(proposal.alternatives ?? [])];
+  return confirmed.map((c, key) => {
+    const proposed = pool.find(
+      (p) => p.pricing_url === c.pricing_url || p.name.toLowerCase() === c.name.toLowerCase(),
+    );
+    return { key, name: c.name, pricing_url: c.pricing_url, proposed };
+  });
 }
 
 const candidateKey = (candidate: ProposedCompetitor) =>
   candidate.website.toLowerCase() || candidate.pricing_url.toLowerCase() || candidate.name.toLowerCase();
 
-export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: CompetitorProposalProps) {
+export function CompetitorProposal({
+  proposal,
+  onConfirm,
+  onSearchExpand,
+  confirmed,
+  confirmedAt,
+}: CompetitorProposalProps) {
+  const readOnly = confirmed !== undefined;
   const [items, setItems] = useState<Item[]>(() =>
-    proposal.competitors
-      .slice(0, MAX_COMPETITORS)
-      .map((c, key) => ({ key, name: c.name, pricing_url: c.pricing_url, proposed: c })),
+    confirmed
+      ? confirmedItems(proposal, confirmed)
+      : proposal.competitors
+          .slice(0, MAX_COMPETITORS)
+          .map((c, key) => ({ key, name: c.name, pricing_url: c.pricing_url, proposed: c })),
   );
   const [alternatives, setAlternatives] = useState<ProposedCompetitor[]>(() => [
     ...proposal.competitors.slice(MAX_COMPETITORS),
@@ -531,7 +557,11 @@ export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: Comp
     onMore: more,
   };
 
-  const cols = "md:grid-cols-[minmax(11rem,1.3fr)_repeat(3,minmax(0,1fr))_auto]";
+  // A fixed last column (the Replace and Remove buttons), so the header, whose last cell is empty, lines up
+  // with the rows: with `auto` it took no width in the header and the other columns came out wider.
+  const cols = readOnly
+    ? "md:grid-cols-[minmax(11rem,1.3fr)_repeat(3,minmax(0,1fr))]"
+    : "md:grid-cols-[minmax(11rem,1.3fr)_repeat(3,minmax(0,1fr))_4.5rem]";
 
   if (proposal.outside_scope) {
     // Not an AI agent product: the agent covers only those, so it says so and offers no hunt (owner, 2026-12-08).
@@ -553,12 +583,27 @@ export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: Comp
     <section aria-label="Competitor proposal" className="grid gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="grid max-w-[64ch] gap-1">
-          <h2 className="text-xl font-semibold tracking-tight text-ink-strong">Who is closest to you</h2>
+          <h2 className="flex items-center gap-2.5 text-xl font-semibold tracking-tight text-ink-strong">
+            {readOnly ? <SectionNumber n={2} /> : null}
+            Who is closest to you
+          </h2>
           <p className="text-[0.8125rem] text-muted-foreground">
             We searched the web, checked that these links answer, and ranked the candidates by how much they
-            have in common with your product. The tags are our best guess, so give them a quick check. Nothing
-            gets priced until you confirm.
+            have in common with your product.
+            {readOnly
+              ? null
+              : " The tags are our best guess, so give them a quick check. Nothing gets priced until you confirm."}
           </p>
+          {readOnly ? (
+            <p className="mt-1 flex items-center gap-1.5 text-[0.8125rem] text-muted-foreground">
+              <Lock aria-hidden="true" className="size-3.5" />
+              You confirmed these {items.length}
+              {confirmedAt
+                ? ` at ${new Date(confirmedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`
+                : ""}
+              . To compare others, start a new run.
+            </p>
+          ) : null}
           {proposal.product_tags.length ? (
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[0.8125rem]">
               <span className="font-medium text-ink-strong">Your product:</span>
@@ -585,36 +630,44 @@ export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: Comp
           ) : null}
           {proposal.note ? <p className="text-[0.8125rem] text-foreground">{proposal.note}</p> : null}
         </div>
-        <div className="grid justify-items-start gap-2 sm:justify-items-end">
-          <Button
-            type="button"
-            size="lg"
-            disabled={!items.length || items.length > MAX_COMPETITORS || sending}
-            onClick={confirm}
-            aria-describedby={confirmError ? "confirm-error" : undefined}
-          >
-            {sending ? (
-              <LoaderCircle aria-hidden="true" className="animate-spin" />
-            ) : (
-              <Check aria-hidden="true" />
-            )}
-            Confirm competitors
-          </Button>
-          {confirmError ? (
-            <p
-              id="confirm-error"
-              role="alert"
-              className="max-w-[34ch] text-xs text-destructive sm:text-right"
+        {readOnly ? null : (
+          <div className="grid justify-items-start gap-2 sm:justify-items-end">
+            <Button
+              type="button"
+              size="lg"
+              disabled={!items.length || items.length > MAX_COMPETITORS || sending}
+              onClick={confirm}
+              aria-describedby={confirmError ? "confirm-error" : undefined}
             >
-              {confirmError}
-            </p>
-          ) : null}
-        </div>
+              {sending ? (
+                <LoaderCircle aria-hidden="true" className="animate-spin" />
+              ) : (
+                <Check aria-hidden="true" />
+              )}
+              Confirm competitors
+            </Button>
+            {confirmError ? (
+              <p
+                id="confirm-error"
+                role="alert"
+                className="max-w-[34ch] text-xs text-destructive sm:text-right"
+              >
+                {confirmError}
+              </p>
+            ) : null}
+          </div>
+        )}
       </div>
 
-      <div className="grid items-start gap-8 lg:grid-cols-[420px_1fr] xl:gap-12">
-        {items.length ? <OverlapMap items={items} selected={selected} onSelect={setSelected} /> : <div />}
-        <div className="grid gap-4">
+      {/* founder-view: the list a founder confirms comes first; the map, beside it, shows how close each is. */}
+      {/* Read-only (page 1 of a finished run), the map leads, on the left and larger (owner, 2026-12-17). */}
+      <div
+        className={cn(
+          "grid items-start gap-8 xl:gap-10",
+          readOnly ? "lg:grid-cols-[340px_minmax(0,1fr)]" : "lg:grid-cols-[minmax(0,1fr)_300px]",
+        )}
+      >
+        <div className={cn("grid gap-4", readOnly ? "lg:order-2" : "lg:order-1")}>
           {items.length ? (
             <div className="overflow-hidden rounded-lg border border-border bg-card">
               <div
@@ -630,7 +683,7 @@ export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: Comp
                     {KIND_HEADINGS[k]}
                   </span>
                 ))}
-                <span />
+                {readOnly ? null : <span />}
               </div>
               <ul aria-label="Competitors" className="divide-y divide-border">
                 {items.map((item) => {
@@ -692,33 +745,35 @@ export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: Comp
                           {item.pricing_url}
                         </a>
                       )}
-                      <div className="col-start-2 row-start-1 flex items-start gap-1 md:col-start-auto md:row-start-auto">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Replace ${item.name}`}
-                          aria-expanded={open}
-                          title={`Replace ${item.name}`}
-                          onClick={() => setReplacing(open ? null : item.key)}
-                        >
-                          <Repeat2 aria-hidden="true" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Remove ${item.name}`}
-                          title={`Remove ${item.name}`}
-                          onClick={() => {
-                            setItems(items.filter((i) => i.key !== item.key));
-                            if (open) setReplacing(null);
-                            if (sel) setSelected(null);
-                          }}
-                        >
-                          <X aria-hidden="true" />
-                        </Button>
-                      </div>
+                      {readOnly ? null : (
+                        <div className="col-start-2 row-start-1 flex items-start gap-1 md:col-start-auto md:row-start-auto">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`Replace ${item.name}`}
+                            aria-expanded={open}
+                            title={`Replace ${item.name}`}
+                            onClick={() => setReplacing(open ? null : item.key)}
+                          >
+                            <Repeat2 aria-hidden="true" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`Remove ${item.name}`}
+                            title={`Remove ${item.name}`}
+                            onClick={() => {
+                              setItems(items.filter((i) => i.key !== item.key));
+                              if (open) setReplacing(null);
+                              if (sel) setSelected(null);
+                            }}
+                          >
+                            <X aria-hidden="true" />
+                          </Button>
+                        </div>
+                      )}
                       {open ? (
                         // Under its own row: the candidates to use instead, or the founder's own.
                         <fieldset className="col-span-full grid min-w-0 gap-3 border-t border-border pt-3">
@@ -743,7 +798,7 @@ export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: Comp
           ) : null}
 
           {/* Its own box, also when the list is full; while a Replace panel is open, that panel holds them. */}
-          {replacing !== null ? null : (
+          {replacing !== null || readOnly ? null : (
             <section
               aria-labelledby="more-candidates"
               className="grid gap-3 rounded-lg border border-border p-4"
@@ -800,6 +855,9 @@ export function CompetitorProposal({ proposal, onConfirm, onSearchExpand }: Comp
               </ul>
             </section>
           ) : null}
+        </div>
+        <div className={cn("lg:sticky", readOnly ? "lg:top-40 lg:order-1" : "lg:top-24 lg:order-2")}>
+          {items.length ? <OverlapMap items={items} selected={selected} onSelect={setSelected} /> : null}
         </div>
       </div>
     </section>

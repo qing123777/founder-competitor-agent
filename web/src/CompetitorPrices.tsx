@@ -1,6 +1,7 @@
 import { ExternalLink } from "lucide-react";
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import { LabelTag } from "@/components/LabelTag";
+import { SectionNumber } from "@/components/SectionBar";
 import { cn } from "@/lib/utils";
 import type { Claim } from "./api";
 import { CitationPanel } from "./CitationPanel";
@@ -14,21 +15,37 @@ const BILLING: Record<string, string> = {
 };
 
 /** A price as the page lists it, short: "€19", "Free", or the page's words when there is no figure. */
-function figure(c: Claim): string {
+export function figure(c: Claim): string {
   if (c.amount === null || c.amount === undefined) return c.value_text;
   if (Number(c.amount) === 0) return "Free";
   return money(c.currency ?? null, c.amount);
 }
 
+type Billed = Pick<Claim, "billing" | "unit" | "value_text"> & Partial<Pick<Claim, "amount" | "currency">>;
+
 /** A per-month figure on a page's yearly view ("$18 per month, billed yearly"). Without "per month",
- * "$18 billed yearly" would read as $18 a year. */
-export function monthlyFigureBilledYearly(c: Pick<Claim, "billing" | "unit" | "value_text">): boolean {
+ * "$18 billed yearly" would read as $18 a year. Its own words decide; when they name no period, its plan's
+ * other prices (`plan`) can: a yearly figure no higher than the plan's monthly price, in the same currency and
+ * unit, is per month, as a whole year cannot cost less than one month. */
+export function monthlyFigureBilledYearly(c: Billed, plan: Billed[] = []): boolean {
   if (c.billing !== "annual") return false;
   const words = `${c.unit ?? ""} ${c.value_text}`.replace(
     /\b(?:billed|paid|charged)\s+(?:yearly|annually)\b/gi,
     "",
   );
-  return /month|\/\s*mo\b|\bmo\./i.test(words) && !/year|\/\s*yr\b|annual/i.test(words);
+  if (/year|\/\s*yr\b|annual/i.test(words)) return false;
+  if (/month|\/\s*mo\b|\bmo\./i.test(words)) return true;
+  const amount = Number(c.amount ?? Number.NaN);
+  return (
+    amount > 0 &&
+    plan.some(
+      (m) =>
+        m.billing === "monthly" &&
+        (m.currency ?? null) === (c.currency ?? null) &&
+        unitOf(m.unit) === unitOf(c.unit) &&
+        amount <= Number(m.amount ?? Number.NaN),
+    )
+  );
 }
 
 /** Longer than any figure ("Contact sales", "Custom pricing"): a sentence, shown as a note. */
@@ -39,7 +56,7 @@ const hasAmount = (c: Claim) => c.amount !== null && c.amount !== undefined;
 const isNote = (c: Claim) => !hasAmount(c) && c.value_text.length > NOTE_LENGTH;
 const amountOf = (c: Claim) => (hasAmount(c) ? Number(c.amount) : Number.POSITIVE_INFINITY);
 
-interface Plan {
+export interface Plan {
   name: string;
   prices: Claim[];
   included: Claim[];
@@ -47,7 +64,7 @@ interface Plan {
   same: Record<string, number[]>;
 }
 
-interface Company {
+export interface Company {
   name: string;
   url: string | null;
   charges: string | null;
@@ -156,10 +173,17 @@ export function CompetitorPrices({
   const openClaim = open === null ? undefined : claims.find((c) => c.citation === open);
 
   return (
-    <section aria-label="What your competitors charge" className="grid grid-cols-1 gap-5">
+    <section
+      id="competitor-prices"
+      aria-label="What your competitors charge"
+      className="grid scroll-mt-36 grid-cols-1 gap-5"
+    >
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="grid gap-1">
-          <h2 className="text-base font-semibold text-ink-strong">What your competitors charge</h2>
+          <h2 className="flex items-center gap-2.5 text-xl font-semibold tracking-tight text-ink-strong">
+            <SectionNumber id="competitor-prices" />
+            What your competitors charge
+          </h2>
           <p className="max-w-[70ch] text-xs text-muted-foreground">
             As each company's own pages list it. {verified} of {prices.length} prices verified; a price that
             is not shows its label. Click a number to see the source.
@@ -228,10 +252,21 @@ function Cite({ n, onCite }: { n: number; onCite: OnCite }) {
   );
 }
 
-function PriceLine({ c, also = [], onCite }: { c: Claim; also?: number[]; onCite: OnCite }) {
+function PriceLine({
+  c,
+  plan = [],
+  also = [],
+  onCite,
+}: {
+  c: Claim;
+  /** The plan's prices, which can tell a yearly figure's period. */
+  plan?: Claim[];
+  also?: number[];
+  onCite: OnCite;
+}) {
   const unit = unitOf(c.unit);
   const free = hasAmount(c) && Number(c.amount) === 0;
-  const per = [unit, monthlyFigureBilledYearly(c) ? "month" : null].filter(Boolean).join(" per ");
+  const per = [unit, monthlyFigureBilledYearly(c, plan) ? "month" : null].filter(Boolean).join(" per ");
   const detail = [per ? `per ${per}` : null, c.billing && !free ? BILLING[c.billing] : null]
     .filter(Boolean)
     .join(", ");
@@ -263,7 +298,9 @@ function PlanRow({ p, onCite }: { p: Plan; onCite: OnCite }) {
         <span className="text-sm font-medium text-ink-strong">{p.name || "Plan not named"}</span>
         <span className="grid justify-items-end gap-1 text-sm">
           {figures.length ? (
-            figures.map((c) => <PriceLine key={c.id} c={c} also={p.same[c.id]} onCite={onCite} />)
+            figures.map((c) => (
+              <PriceLine key={c.id} c={c} plan={figures} also={p.same[c.id]} onCite={onCite} />
+            ))
           ) : (
             <span className="text-[0.8125rem] text-muted-foreground">No price recorded</span>
           )}

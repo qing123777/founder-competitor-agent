@@ -38,6 +38,10 @@ function writeCollapsed(collapsed: boolean) {
   }
 }
 
+/** The open run's page fires this when its run changes status, so the list shows it at once rather than at its
+ * next check, which can be up to `POLL_MS` later (or never, once no run goes on). */
+export const RUN_STATUS_CHANGED = "scout:run-status-changed";
+
 /** How often the list is checked again while one of its runs goes on by itself, so its status does not go stale. */
 const POLL_MS = 5_000;
 const WORDS = 6;
@@ -151,6 +155,11 @@ export function RunHistory({
     setCollapsed(next);
     writeCollapsed(next);
   };
+  useEffect(() => {
+    const reload = () => setAttempt((a) => a + 1);
+    window.addEventListener(RUN_STATUS_CHANGED, reload);
+    return () => window.removeEventListener(RUN_STATUS_CHANGED, reload);
+  }, []);
   const trigger = useRef<HTMLButtonElement>(null);
   const drawer = useRef<HTMLDivElement>(null);
 
@@ -219,10 +228,11 @@ export function RunHistory({
     // At wide widths the sidebar sits flush with the window's left edge, below the header; the page beside it
     // keeps its own centred width. The founder can fold it to a narrow rail (remembered in this browser).
     <div className="flex flex-1">
+      {/* Under the header: 4rem plus its 1px border. A 1px overlap made the start page scroll. */}
       <aside
         aria-label="Run history"
         className={cn(
-          "sticky top-16 hidden h-[calc(100dvh-4rem)] shrink-0 border-r border-border lg:block",
+          "sticky top-[calc(4rem+1px)] hidden h-[calc(100dvh-4rem-1px)] shrink-0 border-r border-border lg:block",
           collapsed ? "w-14" : "w-72",
         )}
       >

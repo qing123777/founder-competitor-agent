@@ -89,6 +89,17 @@ describe("monthlyFigureBilledYearly", () => {
     expect(monthlyFigureBilledYearly(price("$950 billed yearly", null, "annual"))).toBe(false);
     expect(monthlyFigureBilledYearly(price("US$20 per month", "month", "monthly"))).toBe(false);
   });
+  it("is per month when its plan bills monthly at no less: a whole year cannot cost less than one month", () => {
+    const yearly = { ...price("$19", "seat", "annual"), amount: "19", currency: "USD" };
+    const monthly = { ...price("$29", "seat", "monthly"), amount: "29", currency: "USD" };
+    expect(monthlyFigureBilledYearly(yearly, [monthly])).toBe(true);
+    expect(monthlyFigureBilledYearly(yearly)).toBe(false);
+    // A yearly figure above the monthly one may be a yearly total.
+    expect(monthlyFigureBilledYearly({ ...yearly, amount: "290" }, [monthly])).toBe(false);
+    // Another currency or unit says nothing about it.
+    expect(monthlyFigureBilledYearly(yearly, [{ ...monthly, currency: "EUR" }])).toBe(false);
+    expect(monthlyFigureBilledYearly(yearly, [{ ...monthly, unit: "workspace" }])).toBe(false);
+  });
 });
 
 describe("CompetitorPrices", () => {
