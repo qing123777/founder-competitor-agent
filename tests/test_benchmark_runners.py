@@ -52,6 +52,42 @@ def test_finfact_runner_exposes_only_claim_and_evidence() -> None:
     assert "https://source.test" not in model.seen[0][1]
 
 
+def _revenue_case() -> FinFactInput:
+    return FinFactInput(
+        "case-2",
+        "Revenue doubled in 2020.",
+        (EvidenceSnippet("The company's revenue doubled in 2020, its annual report says.", ()),),
+    )
+
+
+def test_finfact_runner_keeps_a_label_whose_quote_is_in_the_evidence() -> None:
+    model = FixedModel({"quote": "The company's revenue doubled in 2020", "label": "true"})
+
+    assert LLMFinFactVerifier(model).verify(_revenue_case()).label == "true"
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        {"label": "true"},
+        {"quote": "", "label": "false"},
+        {"quote": "Revenue tripled in 2020 according to analysts", "label": "true"},
+        {"quote": "revenue doubled", "label": "true"},
+    ],
+    ids=["no quote", "empty quote", "quote not in evidence", "quote too short"],
+)
+def test_finfact_runner_turns_an_unsupported_true_or_false_into_nei(reply: Mapping[str, object]) -> None:
+    assert LLMFinFactVerifier(FixedModel(reply)).verify(_revenue_case()).label == "NEI"
+
+
+def test_quote_match_ignores_case_and_punctuation() -> None:
+    from pricing_agent.finfact_runner import quote_in_evidence
+
+    assert quote_in_evidence(
+        "THE COMPANY'S REVENUE -- doubled in 2020!", "- The company's revenue doubled in 2020."
+    )
+
+
 def test_finfact_cli_refuses_a_manifest_above_its_call_budget(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
