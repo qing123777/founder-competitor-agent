@@ -1,8 +1,8 @@
 flowchart LR
     describe[Describe<br/>AI-agent product] --> propose[Propose ranked competitors]
-    propose --> access[Check candidate links in parallel<br/>expand once toward 3 readable<br/>keep blocked links + reasons]
+    propose --> access[Apply reviewed terms policy<br/>check links in parallel · expand toward 3 readable<br/>keep blocked links + reasons]
     access --> confirm{{HUMAN CHECKPOINT<br/>confirm up to 3}}
-    confirm --> collect[Read public<br/>pricing pages]
+    confirm --> collect[Read permitted public<br/>pricing pages]
     collect --> evaluate[Parallel evidence<br/>evaluation]
     evaluate --> settle[Labels, conflicts<br/>and unit prices]
     settle --> review[Review citations<br/>and conflicts]

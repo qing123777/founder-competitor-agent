@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field, model_validator
 from sse_starlette import EventSourceResponse
 
 from pricing_agent import llm_pace, progress
+from pricing_agent.access_policy import PolicyFetcher
 from pricing_agent.checkpoint import CheckpointService, NoSuchAnswer, RunNotFinished
 from pricing_agent.checkpoint import NotFound as RunNotFound
 from pricing_agent.citations import saved_page_text
@@ -123,7 +124,7 @@ def _print_our_log() -> None:
 def create_app(settings: Settings) -> FastAPI:
     _print_our_log()
     db = Database(settings.database_url)
-    fetcher: Fetcher = (
+    raw_fetcher: Fetcher = (
         SavedPageFetcher(settings.fetch_fixture_dir)
         if settings.fetch_fixture_dir
         else LiveFetcher(
@@ -132,6 +133,7 @@ def create_app(settings: Settings) -> FastAPI:
             else None
         )
     )
+    fetcher: Fetcher = PolicyFetcher(raw_fetcher)
     # Archived copies, used only when the competitor's own page cannot be read.
     archive: Archive = (
         SavedArchive(settings.fetch_fixture_dir)

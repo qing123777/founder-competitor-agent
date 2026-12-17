@@ -145,6 +145,35 @@ def test_proposal_expands_until_three_links_answer_and_keeps_blocked_candidates_
     assert run["claims"] == [], "the preflight opens links but does not extract or evaluate prices"
 
 
+def test_proposal_preflight_keeps_a_terms_blocked_candidate_visible_without_opening_it(
+    searching: Settings, fake_llm: FakeLLM, pages: Pages
+) -> None:
+    restricted = {**TIDIO, "pricing_url": "https://www.tidio.com/pricing/"}
+    for candidate in (FERNLY, HELPWAVE, CHATTY):
+        pages.add(candidate["pricing_url"], "<p>Public pricing page</p>")
+    fake_llm.script = _proposal_model([restricted, FERNLY, HELPWAVE, CHATTY])
+    checked = replace(searching, preflight_candidates=True)
+
+    with TestClient(create_app(checked)) as client:
+        run = propose(client)
+
+    proposal = run["proposal"]
+    assert [candidate["name"] for candidate in proposal["competitors"]] == [
+        "Fernly",
+        "Helpwave",
+        "Chatty",
+    ]
+    assert [
+        (item["name"], item["pricing_url"], item["access_reason"]) for item in proposal["blocked_candidates"]
+    ] == [
+        (
+            "Tidio",
+            "https://www.tidio.com/pricing/",
+            "The site's terms prohibit automated scraping or crawling",
+        )
+    ]
+
+
 def test_search_expansion_finds_up_to_ten_new_candidates_and_cannot_repeat(
     searching: Settings, fake_llm: FakeLLM, fake_web: FakeWeb
 ) -> None:

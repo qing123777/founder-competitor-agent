@@ -7,6 +7,7 @@ from dataclasses import replace
 
 from fastapi.testclient import TestClient
 
+from pricing_agent.access_policy import TERMS_BLOCKED
 from pricing_agent.app import create_app
 from pricing_agent.providers import LLMConfig
 from pricing_agent.settings import Settings
@@ -224,6 +225,26 @@ def test_a_page_the_sites_robots_txt_disallows_is_not_fetched(
     assert (claim["source"]["access_state"], claim["label"]) == ("blocked", "unknown")
     assert fake_web.calls_to("/pricing") == []
     assert fake_web.calls_to("/wayback/available") == []  # the site asked agents to stay away
+
+
+def test_reviewed_terms_block_before_http_scrapfly_archive_or_model(
+    settings: Settings, fake_llm: FakeLLM, fake_web: FakeWeb
+) -> None:
+    fake_web.add(
+        "/wayback/available", json.dumps({"archived_snapshots": {}}), content_type="application/json"
+    )
+    live = _live(settings, fake_web, wayback_url=fake_web.base_url + "/wayback/available")
+    with TestClient(create_app(live)) as client:
+        run = _run(client, "https://www.tidio.com/pricing/")
+
+    [claim] = run["claims"]
+    assert (claim["source"]["access_state"], claim["label"], claim["reason"]) == (
+        "blocked",
+        "unknown",
+        TERMS_BLOCKED,
+    )
+    assert fake_web.requests == []
+    assert fake_llm.requests == []
 
 
 def _wayback_has(web: FakeWeb, url: str, stamp: str, html: str) -> None:

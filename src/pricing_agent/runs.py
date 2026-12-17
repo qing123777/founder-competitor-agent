@@ -18,6 +18,7 @@ from typing import Any
 from psycopg.types.json import Jsonb
 
 from pricing_agent import progress, scope_gate, usage
+from pricing_agent.access_policy import TERMS_BLOCKED
 from pricing_agent.agent import (
     ClaimRefused,
     Question,
@@ -893,7 +894,7 @@ class RunService:
         official = self._fetch_page(run_id, url, "official")
         if official.text is not None:
             return official, official, f"Saved page from {url}"
-        copy = None if official.reason == ROBOTS else self.archive.latest(url)
+        copy = None if official.reason in {ROBOTS, TERMS_BLOCKED} else self.archive.latest(url)
         if copy is None:
             return official, None, ""
         usage.count_service(usage.WAYBACK)
