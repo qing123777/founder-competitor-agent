@@ -42,7 +42,7 @@ flowchart TB
             direction TB
             main_p["Main agent<br/>search_web → propose_competitors"]
             rank["proposal.py<br/>rank by shared tags · 3 shown, rest stored"]
-            access["Link preflight<br/>parallel checks · one bounded expansion<br/>blocked candidates kept with reason + link"]
+            access["Link preflight<br/>terms-policy gate · parallel checks · one bounded expansion<br/>blocked candidates kept with reason + link"]
             main_p --> rank --> access
         end
 
@@ -70,7 +70,7 @@ flowchart TB
             guard["limits.py + llm_pace.py<br/>tool calls · deadline · pace"]
             prog["progress.py<br/>live events"]
             usagem["usage.py<br/>usage per run"]
-            fetch["fetching.py + pages.py<br/>fetch · clean · quote"]
+            fetch["access_policy.py + fetching.py + pages.py<br/>terms gate · fetch · clean · quote"]
         end
 
         api --> runsvc
@@ -85,7 +85,7 @@ flowchart TB
         direction TB
         llm["LLM chain<br/>NVIDIA Nemotron → Groq → OpenRouter :free"]
         search["Web search<br/>Tavily → keyless search"]
-        scrape["Pages<br/>direct fetch → Scrapfly → Wayback Machine"]
+        scrape["Pages after policy approval<br/>direct fetch → Scrapfly → Wayback Machine"]
         nli["NLI service<br/>nli-deberta-v3-small"]
         fx["Frankfurter<br/>exchange rates"]
     end

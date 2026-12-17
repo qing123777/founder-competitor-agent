@@ -32,6 +32,8 @@ page is public. The system therefore:
 - uses Scrapfly only after a bot-check response, not as the default fetcher;
 - never logs in or bypasses an authentication wall;
 - never uses it when `robots.txt` disallows access;
+- checks an explicit, human-reviewed site-terms registry before any fetch, scraping-provider retry or archive
+  fallback, and keeps a restricted product visible only as a blocked manual-review link;
 - makes at most the run's bounded number of page requests;
 - records Scrapfly usage with the run; and
 - leaves the claim unknown when access still fails or the free quota is exhausted.
