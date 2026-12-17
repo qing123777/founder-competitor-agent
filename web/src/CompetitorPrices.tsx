@@ -1,6 +1,7 @@
 import { ExternalLink } from "lucide-react";
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import { LabelTag } from "@/components/LabelTag";
+import { SectionNumber } from "@/components/SectionBar";
 import { cn } from "@/lib/utils";
 import type { Claim } from "./api";
 import { CitationPanel } from "./CitationPanel";
@@ -179,7 +180,8 @@ export function CompetitorPrices({
     >
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="grid gap-1">
-          <h2 className="text-xl font-semibold tracking-tight text-ink-strong">
+          <h2 className="flex items-center gap-2.5 text-xl font-semibold tracking-tight text-ink-strong">
+            <SectionNumber id="competitor-prices" />
             What your competitors charge
           </h2>
           <p className="max-w-[70ch] text-xs text-muted-foreground">

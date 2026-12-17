@@ -1,6 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { CiteButton, LabelLegend, LabelTag, YOUR_CALL } from "@/components/LabelTag";
+import { SectionNumber } from "@/components/SectionBar";
 import { cn } from "@/lib/utils";
 import { type Claim, getSavedPage } from "./api";
 import { CitationPanel } from "./CitationPanel";
@@ -445,7 +446,10 @@ export function EvidenceSection(props: Props) {
       aria-label="Evidence matrix"
       className="grid scroll-mt-36 grid-cols-1 gap-3"
     >
-      <h2 className="text-xl font-semibold tracking-tight text-ink-strong">Evidence matrix</h2>
+      <h2 className="flex items-center gap-2.5 text-xl font-semibold tracking-tight text-ink-strong">
+        <SectionNumber id="evidence-matrix" />
+        Evidence matrix
+      </h2>
       <EvidenceMatrix {...props} />
     </section>
   );

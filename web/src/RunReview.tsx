@@ -1,5 +1,6 @@
 import { ArrowRight, ShieldCheck, UserRound } from "lucide-react";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { SectionNumber } from "@/components/SectionBar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -332,7 +333,10 @@ function FollowUps({
   return (
     <section id="follow-up" aria-label="Follow-up questions" className="grid scroll-mt-36 gap-4">
       <div className="grid gap-1">
-        <h2 className="text-xl font-semibold tracking-tight text-ink-strong">Follow-up questions</h2>
+        <h2 className="flex items-center gap-2.5 text-xl font-semibold tracking-tight text-ink-strong">
+          <SectionNumber id="follow-up" />
+          Follow-up questions
+        </h2>
         <p className="text-xs text-muted-foreground">
           Answers come from the evidence above. Asking to add a competitor starts a new run.
         </p>

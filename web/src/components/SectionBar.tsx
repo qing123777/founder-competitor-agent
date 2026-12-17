@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
 export interface PageSection {
@@ -7,15 +7,44 @@ export interface PageSection {
   label: string;
 }
 
-/** The finished run page's sections, in order. Each element carries the id and `scroll-mt-36`, so a jump
- * lands below the header and this bar. */
+/** The results page's sections, in order. Each element carries the id and `scroll-mt-36`, so a jump lands
+ * below the header and this bar. */
 export const RESULT_SECTIONS: PageSection[] = [
-  { id: "what-you-asked", label: "What You Asked For" },
   { id: "at-a-glance", label: "At a glance" },
   { id: "competitor-prices", label: "What your competitors charge" },
   { id: "evidence-matrix", label: "Evidence matrix" },
   { id: "follow-up", label: "Follow-up questions" },
 ];
+
+/** A finished run's page 1: what the founder asked for, and the competitors they confirmed. */
+export const CHOICE_SECTIONS: PageSection[] = [
+  { id: "what-you-asked", label: "What You Asked For" },
+  { id: "who-is-closest", label: "Who is closest to you" },
+];
+
+/** A finished run's page 2: how the check went, and every fact it checked. */
+export const CHECK_SECTIONS: PageSection[] = [
+  { id: "check-how", label: "How the check worked" },
+  { id: "check-facts", label: "What was checked" },
+];
+
+/** The current page's sections, so a section's heading can show the number its button in the bar shows. */
+export const SectionNumbers = createContext<PageSection[]>([]);
+
+/** A section's number, as a badge before its heading; nothing when the section is not on a numbered page. */
+export function SectionNumber({ id, n }: { id?: string; n?: number }) {
+  const sections = useContext(SectionNumbers);
+  const at = n ?? sections.findIndex((s) => s.id === id) + 1;
+  if (!at) return null;
+  return (
+    <span
+      aria-hidden="true"
+      className="grid size-7 shrink-0 place-items-center rounded-full bg-brand font-mono text-[0.8125rem] font-semibold text-brand-foreground"
+    >
+      {at}
+    </span>
+  );
+}
 
 /**
  * A bar of the page's sections that stays under the header while the page scrolls, marking the section in view
@@ -32,6 +61,22 @@ export function SectionBar({
   jump?: Partial<Record<string, () => void>>;
 }) {
   const [current, setCurrent] = useState(sections[0]?.id);
+  // A clicked button stays lit until the reader scrolls by hand: near the page's end, the smooth scroll to a
+  // short section would otherwise light the last one (owner, 2026-12-17).
+  const picked = useRef(false);
+  useEffect(() => {
+    const release = () => {
+      picked.current = false;
+    };
+    window.addEventListener("wheel", release, { passive: true });
+    window.addEventListener("touchmove", release, { passive: true });
+    window.addEventListener("keydown", release);
+    return () => {
+      window.removeEventListener("wheel", release);
+      window.removeEventListener("touchmove", release);
+      window.removeEventListener("keydown", release);
+    };
+  }, []);
 
   // The current section is the last one whose top has passed a line a third down the screen; at the page's
   // end, the last one on the page, which may never reach that line.
@@ -39,6 +84,7 @@ export function SectionBar({
     let frame = 0;
     const pick = () => {
       frame = 0;
+      if (picked.current) return;
       const shown = sections.filter((s) => document.getElementById(s.id));
       if (!shown.length) return;
       const doc = document.documentElement;
@@ -70,6 +116,7 @@ export function SectionBar({
   }, [sections]);
 
   const go = (id: string) => {
+    picked.current = true;
     setCurrent(id);
     const own = jump[id];
     if (own) return own();
@@ -90,13 +137,25 @@ export function SectionBar({
               onClick={() => go(s.id)}
               aria-current={current === s.id ? "true" : undefined}
               className={cn(
-                "min-h-9 cursor-pointer rounded-full border px-3 text-[0.8125rem] transition-colors",
+                "flex min-h-9 cursor-pointer items-center gap-2 rounded-full border pr-3 pl-1.5 text-[0.8125rem] transition-colors",
                 current === s.id
                   ? "border-brand bg-brand text-brand-foreground"
                   : "border-border bg-card text-muted-foreground hover:text-ink-strong",
               )}
             >
-              {i + 1}. {s.label}
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "grid size-6 place-items-center rounded-full border font-mono text-[11px] font-semibold",
+                  current === s.id
+                    ? "border-brand-foreground bg-brand-foreground text-brand"
+                    : "border-brand/30 bg-brand-soft text-brand-ink",
+                )}
+              >
+                {i + 1}
+              </span>
+              <span className="sr-only">{i + 1}. </span>
+              {s.label}
             </button>
           </li>
         ))}

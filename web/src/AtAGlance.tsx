@@ -1,5 +1,6 @@
 import { Copy } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
+import { SectionNumber } from "@/components/SectionBar";
 import type { Claim, MarketRange, UnitPrice, UnitPriceGroup } from "./api";
 import { CitationPanel } from "./CitationPanel";
 import { type Company, companies, figure, type Plan } from "./CompetitorPrices";
@@ -132,7 +133,10 @@ export function AtAGlance({
       className="grid scroll-mt-36 grid-cols-1 gap-4 animate-drop-in"
     >
       <div className="grid gap-1">
-        <h2 className="text-xl font-semibold tracking-tight text-ink-strong">At a glance</h2>
+        <h2 className="flex items-center gap-2.5 text-xl font-semibold tracking-tight text-ink-strong">
+          <SectionNumber id="at-a-glance" />
+          At a glance
+        </h2>
         <p className="max-w-[70ch] text-xs text-muted-foreground">
           From the checked facts below. Scout shows the market; it does not suggest your price.
         </p>

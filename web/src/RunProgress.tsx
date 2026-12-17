@@ -9,6 +9,7 @@
 import { ArrowDown, ArrowLeft, ArrowRight, ChevronRight, CircleCheck, Table2 } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { LabelTag } from "@/components/LabelTag";
+import { SectionNumber } from "@/components/SectionBar";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { AgentAvatar } from "./AgentAvatar";
@@ -44,7 +45,7 @@ const SAID_STEP: Record<ProgressEvent["step"] | "start", string> = {
 };
 
 /** Seconds as m:ss. */
-const clock = (seconds: number) => {
+export const clock = (seconds: number) => {
   const s = Math.max(0, Math.floor(seconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
@@ -391,6 +392,7 @@ export function RunProgress({
   runId = "",
   loadSavedPage,
   onSeeEvidence,
+  record,
 }: {
   events: ProgressEvent[];
   /** The main agent's steps with no claim; those that name a competitor are the search's (#41). */
@@ -410,8 +412,13 @@ export function RunProgress({
   /** "See your results" on the results banner: the page shows every fact, then scrolls to the matrix. Without
    * it, the button only scrolls to a matrix already on the page. */
   onSeeEvidence?: () => void;
+  /** Page 2 of a finished run: the check as a record, its clock fixed at this time, with no results banner,
+   * and the agents' view always open (owner, 2026-12-17). */
+  record?: { clock: string; actions?: ReactNode };
 }) {
-  const { phase, enter } = useFinishPhase(done);
+  const finish = useFinishPhase(done);
+  const { enter } = finish;
+  const phase = record ? "live" : finish.phase;
   const stage = useRef<HTMLElement>(null);
   useEffect(() => {
     if (phase !== "folding" || typeof stage.current?.animate !== "function") return;
@@ -472,37 +479,60 @@ export function RunProgress({
   };
 
   return (
-    <section ref={stage} aria-label="Live progress" className="grid gap-4">
+    <section
+      ref={stage}
+      id={record ? "check-how" : undefined}
+      aria-label={record ? "How the check worked" : "Live progress"}
+      className="grid scroll-mt-36 gap-4"
+    >
       {phase === "done" ? (
         <FinishedBanner took={clock(took)} checked={p.counts.checked} onSee={seeEvidence} enter={enter} />
       ) : (
         <>
           {phase === "live" ? null : <WrapUp />}
-          <div className="grid gap-0.5">
-            <h2 className="text-xl font-semibold tracking-tight text-ink-strong">
-              Checking your competitors' prices
-            </h2>
-            <p className="max-w-[70ch] text-[0.8125rem] text-muted-foreground">
-              Every fact is checked against the page it came from, then lands in your evidence table. Click a
-              fact to see its source.
-            </p>
-          </div>
+          {record ? (
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div className="grid gap-1">
+                <h2 className="flex items-center gap-2.5 text-xl font-semibold tracking-tight text-ink-strong">
+                  <SectionNumber id="check-how" />
+                  How the check worked
+                </h2>
+                <p className="max-w-[70ch] text-[0.8125rem] text-muted-foreground">
+                  One agent read each pricing page and found facts. A second agent checked every fact against
+                  the saved page before it reached your table. Click a fact to see its source.
+                </p>
+              </div>
+              {record.actions}
+            </div>
+          ) : (
+            <div className="grid gap-0.5">
+              <h2 className="text-xl font-semibold tracking-tight text-ink-strong">
+                Checking your competitors' prices
+              </h2>
+              <p className="max-w-[70ch] text-[0.8125rem] text-muted-foreground">
+                Every fact is checked against the page it came from, then lands in your evidence table. Click
+                a fact to see its source.
+              </p>
+            </div>
+          )}
 
-          <FounderSummary p={p} onOpen={onOpen} />
+          {record ? null : <FounderSummary p={p} onOpen={onOpen} />}
 
-          <button
-            type="button"
-            aria-expanded={inside}
-            onClick={() => setInside((o) => !o)}
-            className="flex cursor-pointer items-center gap-2 justify-self-start rounded-md text-[0.8125rem] font-medium text-ink-strong hover:text-brand-ink"
-          >
-            <ChevronRight
-              aria-hidden="true"
-              className={cn("size-4 transition-transform duration-200", inside && "rotate-90")}
-            />
-            How it works: one agent finds facts, a second checks each one
-          </button>
-          {inside ? (
+          {record ? null : (
+            <button
+              type="button"
+              aria-expanded={inside}
+              onClick={() => setInside((o) => !o)}
+              className="flex cursor-pointer items-center gap-2 justify-self-start rounded-md text-[0.8125rem] font-medium text-ink-strong hover:text-brand-ink"
+            >
+              <ChevronRight
+                aria-hidden="true"
+                className={cn("size-4 transition-transform duration-200", inside && "rotate-90")}
+              />
+              How it works: one agent finds facts, a second checks each one
+            </button>
+          )}
+          {inside || record ? (
             <>
               <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg border border-border bg-card px-4 py-3 text-[0.8125rem]">
                 <div className="flex min-w-[15rem] flex-1 items-center gap-2.5">
@@ -519,7 +549,17 @@ export function RunProgress({
                     <Swap text={p.evaluator.text} className="text-foreground" shimmer={p.evaluator.busy} />
                   </span>
                 </div>
-                <Elapsed since={p.startedAt} paused={paused} />
+                {record ? (
+                  <span
+                    role="timer"
+                    aria-label="Time taken"
+                    className="ml-auto font-mono text-[0.8125rem] tabular-nums text-ink-strong"
+                  >
+                    {record.clock}
+                  </span>
+                ) : (
+                  <Elapsed since={p.startedAt} paused={paused} />
+                )}
               </div>
 
               {p.competitors.length ? <StepCards competitors={p.competitors} /> : null}

@@ -1,15 +1,15 @@
 import { Check } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type HTMLAttributes, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
 export const STAGES = ["Choose competitors", "Check prices", "Your results"] as const;
 export type Stage = 1 | 2 | 3;
 
-/** What each stage's banner says as the run moves into it. */
-const ARRIVED: Record<Stage, string> = {
+/** What each stage's banner says as the run moves into it. The results need none: the page itself shows them
+ * (owner, 2026-12-17). */
+const ARRIVED: Partial<Record<Stage, string>> = {
   1: "Step 1 of 3 · Confirm who to compare against. Nothing gets priced until you do.",
   2: "Step 2 of 3 · Scout is reading each competitor's pricing page and checking every fact.",
-  3: "Step 3 of 3 · Your results are ready. Every price links to its source.",
 };
 
 /**
@@ -18,7 +18,16 @@ const ARRIVED: Record<Stage, string> = {
  * that step pops, and a banner says what happens now, so the change of stage is felt, not just seen.
  * Opening a run already at a stage shows it still: the move plays only when the stage changes on the page.
  */
-export function StageTrack({ stage }: { stage: Stage }) {
+export function StageTrack({
+  stage,
+  page,
+  onPage,
+}: {
+  stage: Stage;
+  /** A finished run: the page shown. Each step then opens its own page (owner, 2026-12-17). */
+  page?: Stage;
+  onPage?: (page: Stage) => void;
+}) {
   const first = useRef(stage);
   const [moved, setMoved] = useState(false);
   useEffect(() => {
@@ -31,8 +40,9 @@ export function StageTrack({ stage }: { stage: Stage }) {
         <ol className="flex items-center gap-2 text-[0.8125rem]">
           {STAGES.map((name, i) => {
             const n = (i + 1) as Stage;
-            const done = n < stage;
-            const now = n === stage;
+            const pages = onPage !== undefined;
+            const done = n < stage || pages;
+            const now = pages ? n === page : n === stage;
             return (
               <li key={name} className={cn("flex items-center gap-2", i > 0 && "min-w-0 flex-1")}>
                 {i > 0 ? (
@@ -46,10 +56,14 @@ export function StageTrack({ stage }: { stage: Stage }) {
                     />
                   </span>
                 ) : null}
-                <span
-                  aria-current={now ? "step" : undefined}
+                <Step
+                  onClick={pages ? () => onPage(n) : undefined}
+                  aria-current={now ? (pages ? "page" : "step") : undefined}
                   className={cn(
                     "flex shrink-0 items-center gap-1.5",
+                    pages &&
+                      "-my-1 cursor-pointer rounded-full py-1 pr-3 pl-1 transition-colors hover:bg-muted",
+                    pages && now && "bg-brand-soft text-brand-ink ring-1 ring-brand/30 hover:bg-brand-soft",
                     now
                       ? "font-semibold text-ink-strong"
                       : done
@@ -73,13 +87,13 @@ export function StageTrack({ stage }: { stage: Stage }) {
                     {done ? <Check aria-hidden="true" className="size-3.5" strokeWidth={3} /> : n}
                   </span>
                   <span className={cn(!now && "hidden sm:inline")}>{name}</span>
-                </span>
+                </Step>
               </li>
             );
           })}
         </ol>
       </nav>
-      {moved ? (
+      {moved && ARRIVED[stage] ? (
         <output
           key={stage}
           className="block animate-stage-in rounded-lg border border-brand/30 bg-brand-soft px-4 py-2.5 text-[0.8125rem] text-ink-strong"
@@ -89,4 +103,12 @@ export function StageTrack({ stage }: { stage: Stage }) {
       ) : null}
     </div>
   );
+}
+
+/** A step: a button once the run is finished and each step has a page, else plain text. */
+function Step({
+  onClick,
+  ...rest
+}: { onClick?: () => void } & HTMLAttributes<HTMLElement> & { "aria-current"?: "page" | "step" }) {
+  return onClick ? <button type="button" onClick={onClick} {...rest} /> : <span {...rest} />;
 }

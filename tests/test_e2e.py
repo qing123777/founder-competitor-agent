@@ -172,11 +172,13 @@ def test_founder_starts_a_run_and_sees_a_checked_and_verified_price_in_the_evide
     expect(source).to_be_hidden()
 
     release.set()
-    # When the run ends, the stage wraps up and gives way to the results banner. "Prices only" keeps the
-    # summary short; "Prices + all facts" opens the complete matrix where every checked fact can be read.
-    banner = progress.get_by_text(re.compile(r"^\d+ facts? checked in \d+:\d\d$"))
-    expect(banner).to_be_visible(timeout=30_000)
-    expect(progress.get_by_role("table")).to_have_count(0)
+    # When the run ends, the page moves on to the results, the run's last stage; the check becomes page 2.
+    # "Prices only" keeps the summary short; "Prices + all facts" opens the complete matrix where every
+    # checked fact can be read.
+    summary = page.get_by_text(re.compile(r"^For: .+ facts? checked in \d+:\d\d$"))
+    expect(summary).to_be_visible(timeout=30_000)
+    expect(progress).to_have_count(0)
+    expect(page.get_by_role("navigation", name="Run stages").get_by_role("button")).to_have_count(3)
 
     # Each competitor's plans and prices come first, as its pages list them.
     prices = page.get_by_role("region", name="What your competitors charge")
