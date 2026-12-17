@@ -33,7 +33,9 @@ def _case(case_id: str = "fernly-pro") -> GoldenCase:
 
 
 @contextmanager
-def _api(*, rate_limited: bool = False) -> Iterator[tuple[HttpRunAPI, dict[str, int]]]:
+def _api(
+    *, rate_limited: bool = False, duplicate_claim: bool = False
+) -> Iterator[tuple[HttpRunAPI, dict[str, int]]]:
     state = {"posts": 0, "gets": 0}
 
     class Handler(BaseHTTPRequestHandler):
@@ -51,11 +53,11 @@ def _api(*, rate_limited: bool = False) -> Iterator[tuple[HttpRunAPI, dict[str, 
         def do_POST(self) -> None:  # noqa: N802
             assert self.path == "/api/runs"
             state["posts"] += 1
+            length = int(self.headers.get("Content-Length", "0"))
+            body = json.loads(self.rfile.read(length))
             if rate_limited:
                 self._reply(429, {"detail": "3 runs per 24 hours"})
                 return
-            length = int(self.headers.get("Content-Length", "0"))
-            body = json.loads(self.rfile.read(length))
             assert body["competitor_url"] == "https://fernly.example/pricing"
             self._reply(201, {"id": "run-1"})
 
@@ -98,7 +100,23 @@ def _api(*, rate_limited: bool = False) -> Iterator[tuple[HttpRunAPI, dict[str, 
                                 "nli_score": 0.96,
                             },
                             "source": {"url": "https://fernly.example/pricing"},
-                        }
+                        },
+                        *(
+                            [
+                                {
+                                    "company": "Fernly",
+                                    "plan": "Pro",
+                                    "kind": "price",
+                                    "billing": "monthly",
+                                    "inclusion": None,
+                                    "value_text": "$588/year",
+                                    "label": "verified",
+                                    "source": {"url": "https://fernly.example/pricing"},
+                                }
+                            ]
+                            if duplicate_claim
+                            else []
+                        ),
                     ],
                 },
             )
@@ -166,3 +184,26 @@ def test_known_public_demo_cannot_be_configured_above_its_limit() -> None:
 
     with pytest.raises(ValueError, match="cannot be configured above three"):
         HttpPredictionAdapter(api, max_runs=4)
+
+
+def test_deployed_adapter_saves_raw_completed_run_before_translation_error(tmp_path) -> None:
+    with _api(duplicate_claim=True) as (api, _state):
+        adapter = HttpPredictionAdapter(api, poll_seconds=0, artifact_dir=tmp_path)
+        with pytest.raises(EvaluationRunError, match="target matched 2 claims"):
+            adapter.run([_case()])
+
+    artifact = tmp_path / "001-fernly-pro.json"
+    saved = json.loads(artifact.read_text(encoding="utf-8"))
+    assert saved["case_id"] == "fernly-pro"
+    assert saved["run_id"] == "run-1"
+    assert len(saved["run"]["claims"]) == 2
+    assert saved["review"]["unit_prices"][0]["unit"] == "seat"
+
+
+def test_deployed_adapter_refuses_existing_artifacts_before_starting(tmp_path) -> None:
+    (tmp_path / "001-fernly-pro.json").write_text("{}", encoding="utf-8")
+    with _api() as (api, state):
+        with pytest.raises(EvaluationRunError, match="artifacts already exist"):
+            HttpPredictionAdapter(api, poll_seconds=0, artifact_dir=tmp_path).run([_case()])
+
+    assert state["posts"] == 0

@@ -59,7 +59,7 @@ Run the reduced manifest through the configured free-provider chain, with a hard
 
 ```sh
 uv run python scripts/run_finfact_evaluation.py \
-  evaluation/external/finfact.json evaluation/external/finfact-deadline-22-manifest.json \
+  evaluation/external/finfact.json evaluation/finfact/deadline-22-manifest.json \
   evaluation/results/finfact-round1-predictions.json --max-calls 15
 ```
 

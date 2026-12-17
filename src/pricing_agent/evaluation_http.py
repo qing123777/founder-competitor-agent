@@ -8,11 +8,13 @@ so an oversized evaluation cannot consume some quota and then fail halfway throu
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from http.cookiejar import CookieJar
+from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlsplit
@@ -78,6 +80,7 @@ class HttpPredictionAdapter:
     max_runs: int = PUBLIC_DEMO_RUN_LIMIT
     poll_seconds: float = 1.0
     case_timeout_seconds: float = 900
+    artifact_dir: Path | None = None
 
     def __post_init__(self) -> None:
         if self.max_runs < 1:
@@ -94,9 +97,19 @@ class HttpPredictionAdapter:
                 "Use at most three cases on the public demo. A 20-30 case baseline needs a dedicated "
                 "evaluation deployment with its own limit configuration."
             )
-        return [self._run_case(case) for case in cases]
+        artifact_paths = [self._artifact_path(index, case) for index, case in enumerate(cases, start=1)]
+        existing = [path for path in artifact_paths if path is not None and path.exists()]
+        if existing:
+            raise EvaluationRunError(
+                "Refusing to start because completed-run artifacts already exist: "
+                + ", ".join(str(path) for path in existing)
+            )
+        return [
+            self._run_case(case, artifact_path)
+            for case, artifact_path in zip(cases, artifact_paths, strict=True)
+        ]
 
-    def _run_case(self, case: GoldenCase) -> Prediction:
+    def _run_case(self, case: GoldenCase, artifact_path: Path | None = None) -> Prediction:
         description, pricing_url = _run_inputs(case)
         started = self.api.request(
             "POST",
@@ -125,7 +138,24 @@ class HttpPredictionAdapter:
                 )
             time.sleep(self.poll_seconds)
         review = self.api.request("GET", f"/api/runs/{run_id}/review")
+        if artifact_path is not None:
+            artifact_path.parent.mkdir(parents=True, exist_ok=True)
+            artifact_path.write_text(
+                json.dumps(
+                    {"case_id": case.id, "run_id": run_id, "run": run, "review": review},
+                    indent=2,
+                    sort_keys=True,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
         return prediction_from_run(case, run, review)
+
+    def _artifact_path(self, index: int, case: GoldenCase) -> Path | None:
+        if self.artifact_dir is None:
+            return None
+        slug = re.sub(r"[^A-Za-z0-9._-]+", "-", case.id).strip(".-") or "case"
+        return self.artifact_dir / f"{index:03d}-{slug}.json"
 
 
 def prediction_from_run(
