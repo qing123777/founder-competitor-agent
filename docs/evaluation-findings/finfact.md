@@ -6,8 +6,46 @@ The adapter measures an evidence-conditioned text verifier against Fin-Fact's na
 `NEI` labels. It also verifies that the system abstains when the pinned dataset offers only an image or no
 usable evidence. It cannot establish retrieval quality, pricing accuracy, or multimodal understanding.
 
-The checked-in fixture is invented contract test data. No production model baseline has been run, so its
-perfect test score is not evidence of model quality.
+The checked-in fixture is invented contract test data, so its perfect test score is not evidence of model
+quality. The live results are below.
+
+## Results: held-out before and after (2026-12-17)
+
+We tried one fix for the model's biggest mistake: answering true or false when the evidence does not settle
+the claim. The fix asks the model to copy the one evidence sentence that settles the claim, and the code keeps
+a true or false answer only if that sentence really is in the evidence. Otherwise the answer becomes NEI
+("not enough information").
+
+| | Before | After |
+|---|---|---|
+| Right answers (45 text cases) | 22 (49%) | 21 (47%) |
+| F1: true / false / NEI | 0.57 / 0.48 / 0.42 | 0.35 / 0.48 / 0.52 |
+| Says "can't tell" when there is no usable evidence (7 cases) | 7/7 | 7/7 |
+| **Overclaims: NEI case answered true or false (of 15)** | **8** | **3** |
+| True and false mixed up | 4 | 2 |
+| Too cautious: true or false case answered NEI (of 30) | 11 | 19 |
+| When it says "false", it is right | 50% | 83% |
+| Model calls / time | 45 / 9.6 min | 48 / 14.7 min |
+
+Model: `nvidia/nemotron-3.5-super-vl-120b-a12b` on NVIDIA's free API, reply limit 4,096 tokens, in both runs.
+In the after run, 3 cases had no JSON reply from it and were answered by the backup, `openai/gpt-oss-120b` on
+Groq.
+
+**What it means.** The fix did what it was for: unsupported true/false answers fell from 8 to 3, and when the
+model now says "false" it is usually right. It paid for that by saying NEI more often on cases that do have an
+answer, so overall accuracy stayed about the same and true recall dropped. For Scout this is the safer trade:
+a price marked "unknown" sends the founder to the source, while a wrong "verified" misleads them.
+
+**How we kept it fair.**
+
+| Step | Cases |
+|---|---|
+| Design the fix | 22-case development set (`deadline-22-manifest.json`): only its failures were read |
+| Score before and after | 52-case held-out set (`heldout-52-manifest.json`): 45 text cases not in the development set, plus the same 7 no-evidence cases; not read while designing the fix |
+
+**Limits.** 45 text cases is a small sample: a difference of 2 or 3 answers can be chance. One model, one run
+each, no repeat runs. These are local diagnostics on evidence the dataset supplies, not an official Fin-Fact
+score and not a pricing-accuracy result.
 
 ## Observed benchmark constraints
 
