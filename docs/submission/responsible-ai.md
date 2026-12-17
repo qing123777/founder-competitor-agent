@@ -50,11 +50,11 @@ are labelled "company-claimed".
 
 | Test | Result | Note |
 |---|---|---|
-| Fin-Fact, 22 cases (run 2026-12-17) | 7 of 15 claims labelled right; 7 of 7 correctly declined when there was no usable evidence; 4 times it said true or false when the answer was "not enough information" | A small check of the fact-checking step only, not an official Fin-Fact score |
-| Fin-Fact, 52 new cases | In progress | Will be the "before" for the fix to those 4 over-confident answers |
+| Fin-Fact, 52 cases (run 2026-12-17): 45 claims with evidence + 7 with none | 22 of 45 claims labelled right (49%); 7 of 7 correctly declined when there was no usable evidence; 8 of 15 "not enough information" cases answered true or false; 4 true/false swapped; 11 cautious "not enough information" answers on true or false claims | A small check of the fact-checking step only, not an official Fin-Fact score. The "before" for our fix to the over-confident answers |
 | Six synthetic traps (made-up quote, unsupported quote, image-only price, conflicting pages, old price, marketing claim) | All six scored as expected | Recorded answers that check the scoring rules, not a live model run |
 
-These are small diagnostics. We don't combine them into one score.
+These are small diagnostics. We don't combine them into one score. An earlier 22-case Fin-Fact run used a
+shorter reply limit and is not directly comparable.
 
 ## Boundaries
 
