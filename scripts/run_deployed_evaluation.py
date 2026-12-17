@@ -24,17 +24,37 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
     parser.add_argument("--poll-seconds", type=float, default=1.0)
     parser.add_argument("--case-timeout-seconds", type=float, default=900)
+    parser.add_argument(
+        "--case-id",
+        action="append",
+        default=[],
+        help="run only this case ID; repeat for multiple cases",
+    )
+    parser.add_argument(
+        "--artifacts-dir",
+        type=Path,
+        help="raw completed run/review directory (default: OUTPUT.artifacts)",
+    )
     args = parser.parse_args(argv)
     if args.output.exists():
         parser.error(f"refusing to overwrite {args.output}")
 
+    cases = load_cases(args.gold, GoldenCase.from_dict)
+    if args.case_id:
+        requested = list(dict.fromkeys(args.case_id))
+        by_id = {case.id: case for case in cases}
+        if missing := [case_id for case_id in requested if case_id not in by_id]:
+            parser.error("unknown --case-id: " + ", ".join(missing))
+        cases = [by_id[case_id] for case_id in requested]
+    artifact_dir = args.artifacts_dir or Path(str(args.output) + ".artifacts")
     adapter = HttpPredictionAdapter(
         HttpRunAPI(args.base_url),
         max_runs=args.max_runs,
         poll_seconds=args.poll_seconds,
         case_timeout_seconds=args.case_timeout_seconds,
+        artifact_dir=artifact_dir,
     )
-    predictions = adapter.run(load_cases(args.gold, GoldenCase.from_dict))
+    predictions = adapter.run(cases)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(
         "".join(json.dumps(prediction_dict(prediction), sort_keys=True) + "\n" for prediction in predictions),

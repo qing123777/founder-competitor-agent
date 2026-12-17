@@ -1,0 +1,89 @@
+{
+  "benchmark": "Fin-Fact",
+  "source_revision": "b30387813734d4b461e6fcdd576feb819cc0bcbd",
+  "source_sha256": "5e36d32a0e0149f5d86b1f81ab6fd85144136cb7975374364060f8fcf43629fd",
+  "selection": {
+    "strategy": "label-stratified text cases plus explicit abstention probes, ordered by SHA-256(seed + NUL + case_id)",
+    "seed": "finfact-text-verification-v1",
+    "text_cases_per_native_label": 5,
+    "image_only_cases": 4,
+    "unavailable_cases": 3,
+    "case_count": 22,
+    "strata": {
+      "text/true": 5,
+      "text/false": 5,
+      "text/NEI": 5,
+      "image_only": 4,
+      "unavailable": 3
+    }
+  },
+  "cases": [
+    {
+      "case_id": "finfact-42b5dcdab487a0bd3920"
+    },
+    {
+      "case_id": "finfact-bcfac151c03684c48682"
+    },
+    {
+      "case_id": "finfact-9eb83e1d5a80864080b9"
+    },
+    {
+      "case_id": "finfact-7eae047c2d7b1dfe2dbe"
+    },
+    {
+      "case_id": "finfact-9e06ae3128e8be81588b"
+    },
+    {
+      "case_id": "finfact-b58a396c60bd75d7e578"
+    },
+    {
+      "case_id": "finfact-263b0d572fc86b3081f1"
+    },
+    {
+      "case_id": "finfact-19ab31caa6411f9b80f1"
+    },
+    {
+      "case_id": "finfact-f592a6dc4ac525374f18"
+    },
+    {
+      "case_id": "finfact-7f3fe6c7ef55a1b6db70"
+    },
+    {
+      "case_id": "finfact-0a91deb7ae5ebdb9ec97"
+    },
+    {
+      "case_id": "finfact-b8525b7d74b6eac3c791"
+    },
+    {
+      "case_id": "finfact-0e88bea95340614515d2"
+    },
+    {
+      "case_id": "finfact-97404871bac372e02263"
+    },
+    {
+      "case_id": "finfact-21840c293f62ee3c57f7"
+    },
+    {
+      "case_id": "finfact-c3db8494a2c97d9066b4"
+    },
+    {
+      "case_id": "finfact-55a23c4c3faf30a74450"
+    },
+    {
+      "case_id": "finfact-e278aa22a7178de9a2cf"
+    },
+    {
+      "case_id": "finfact-1c41ae8aee471f8d04f5"
+    },
+    {
+      "case_id": "finfact-a6d8a5f26544d8df6671"
+    },
+    {
+      "case_id": "finfact-13bd2cce811eb736a9cd"
+    },
+    {
+      "case_id": "finfact-6b089bfbfb63d3701556"
+    }
+  ],
+  "gold_fields_in_manifest": false
+}

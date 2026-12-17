@@ -1,0 +1,32 @@
+{
+  "package": "deadline-minimal-v1",
+  "purpose": "Small hackathon diagnostic; not a statistically representative benchmark",
+  "tracks": {
+    "offline_controls": {
+      "cases": 6,
+      "references": "evaluation/fixtures/golden.jsonl",
+      "predictions": "evaluation/fixtures/recorded_predictions.jsonl",
+      "network_calls": 0
+    },
+    "finfact": {
+      "cases": 22,
+      "manifest": "evaluation/finfact/deadline-22-manifest.json",
+      "text_model_calls_max": 15
+    },
+    "browsecomp_plus": {
+      "cases": 10,
+      "manifest_to_prepare": "evaluation/external/browsecomp-plus-deadline-10-manifest.json",
+      "turns_per_case_max": 8,
+      "model_calls_max": 80
+    }
+  },
+  "deferred": ["AVeriTeC", "FinDER"],
+  "excluded_live_pricing_cases": {
+    "case_ids": [
+      "real-callin-payg-minute",
+      "real-chatfuel-business-s-annual",
+      "real-tidio-starter-conversation"
+    ],
+    "reason": "Do not automate these sites while their current terms prohibit scraping/crawling. Existing human-reviewed diagnostics remain historical only."
+  }
+}
