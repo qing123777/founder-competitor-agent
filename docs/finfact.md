@@ -55,6 +55,17 @@ uv run python scripts/prepare_finfact.py \
 
 Keep the third-party JSON and generated run artifacts outside Git.
 
+Run the reduced manifest through the configured free-provider chain, with a hard 15-request ceiling:
+
+```sh
+uv run python scripts/run_finfact_evaluation.py \
+  evaluation/external/finfact.json evaluation/external/finfact-deadline-22-manifest.json \
+  evaluation/results/finfact-round1-predictions.json --max-calls 15
+```
+
+The runner supplies only the claim and text evidence to the model. Image-only and no-evidence cases abstain
+without a call. It refuses to overwrite predictions or their metadata sidecar.
+
 ## Score a recorded run
 
 Predictions are a JSON array of `{ "case_id": "...", "label": "true|false|NEI|abstain" }` objects. Score

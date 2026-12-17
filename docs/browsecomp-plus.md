@@ -52,6 +52,25 @@ Predictions are a JSON array (JSONL is also accepted):
 Every cited document must have been retrieved. The loader and adapter reject duplicate retrieval or citation
 IDs instead of silently changing rank-sensitive metrics, and the adapter rejects IDs outside the supplied fixed
 corpus.
+
+The reduced live runner uses a local SQLite FTS5 index and enforces both the per-case and total call ceilings:
+
+```sh
+uv run python scripts/prepare_browsecomp_corpus.py \
+  --source evaluation/external/browsecomp-plus-corpus.jsonl \
+  --output evaluation/external/browsecomp-plus-corpus.sqlite \
+  --revision b27b02bc3e45511b8b82a13e6f90ce761df726f6
+
+uv run python scripts/run_browsecomp_evaluation.py \
+  evaluation/external/browsecomp-plus-decrypted.jsonl \
+  evaluation/external/browsecomp-plus-deadline-10-manifest.json \
+  evaluation/external/browsecomp-plus-corpus.sqlite \
+  evaluation/results/browsecomp-plus-round1-predictions.json \
+  --max-turns 8 --max-calls 80
+```
+
+The upstream queries are intentionally obfuscated. Decrypt them only with the upstream procedure, keep all
+plaintext in the ignored `evaluation/external/` directory, and never commit cases or corpus text.
 Evaluate a recorded run without network or model calls:
 
 ```bash

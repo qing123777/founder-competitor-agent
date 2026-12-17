@@ -13,6 +13,11 @@ evaluation is intentionally small so the team can move to optimization quickly.
 - Fin-Fact and BrowseComp-Plus have adapters and scorers, but their concrete model runners still need to be
   wired. Build only these two reduced runners; do not wire the deferred benchmarks before the deadline.
 
+Round 1 started on 2026-12-17. The pre-change diagnostic and offline controls were scored in
+`docs/evaluation-findings/round1-prechange.md`. The reduced runners are now wired and the pinned Fin-Fact
+22-case manifest is prepared locally. Live calls are waiting on a model key or approved evaluation deployment;
+BrowseComp-Plus additionally needs its fixed corpus prepared locally.
+
 ## Minimal baseline
 
 Run only:

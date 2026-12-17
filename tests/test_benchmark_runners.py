@@ -1,0 +1,138 @@
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping
+from pathlib import Path
+
+import pytest
+
+from pricing_agent.benchmark_llm import parse_json_object
+from pricing_agent.browsecomp_evaluation import BrowseCompInput
+from pricing_agent.browsecomp_runner import LLMBrowseCompAgent, SQLiteFTSCorpus
+from pricing_agent.finfact_evaluation import EvidenceSnippet, FinFactInput
+from pricing_agent.finfact_runner import LLMFinFactVerifier
+
+
+class FixedModel:
+    def __init__(self, reply: Mapping[str, object]) -> None:
+        self.reply = reply
+        self.seen: list[tuple[str, str]] = []
+
+    def ask(self, system: str, user: str) -> Mapping[str, object]:
+        self.seen.append((system, user))
+        return self.reply
+
+
+class SequenceModel:
+    def __init__(self, replies: list[Mapping[str, object]]) -> None:
+        self.replies = iter(replies)
+
+    def ask(self, system: str, user: str) -> Mapping[str, object]:
+        return next(self.replies)
+
+
+def test_json_parser_uses_the_last_complete_object() -> None:
+    assert parse_json_object('draft {"label":"false"}\n```json\n{"label":"true"}\n```') == {"label": "true"}
+
+
+def test_finfact_runner_exposes_only_claim_and_evidence() -> None:
+    model = FixedModel({"label": "nei"})
+    verifier = LLMFinFactVerifier(model)
+    decision = verifier.verify(
+        FinFactInput(
+            "case-1",
+            "Revenue doubled.",
+            (EvidenceSnippet("Revenue was unchanged.", ("https://source.test",)),),
+        )
+    )
+
+    assert decision.label == "NEI"
+    assert "Revenue doubled." in model.seen[0][1]
+    assert "Revenue was unchanged." in model.seen[0][1]
+    assert "https://source.test" not in model.seen[0][1]
+
+
+def test_finfact_cli_refuses_a_manifest_above_its_call_budget(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from scripts import run_finfact_evaluation
+
+    references = [
+        {
+            "claim": "Revenue rose.",
+            "label": "true",
+            "url": "https://one.test",
+            "evidence": [{"sentence": "Revenue rose.", "hrefs": []}],
+            "image_data": [],
+        }
+    ]
+    reference_path = tmp_path / "references.json"
+    reference_path.write_text(json.dumps(references), encoding="utf-8")
+    case = run_finfact_evaluation.load_references(reference_path)[0]
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"cases": [{"case_id": case.id}]}), encoding="utf-8")
+    monkeypatch.setattr(run_finfact_evaluation, "llm_chain_from_env", lambda _: pytest.fail("called"))
+
+    with pytest.raises(SystemExit):
+        run_finfact_evaluation.main(
+            [str(reference_path), str(manifest), str(tmp_path / "out.json"), "--max-calls", "0"]
+        )
+
+
+def test_browsecomp_runner_searches_the_fixed_index_then_cites_a_retrieved_document(
+    tmp_path: Path,
+) -> None:
+    from scripts.prepare_browsecomp_corpus import build
+
+    source = tmp_path / "corpus.jsonl"
+    source.write_text(
+        "\n".join(
+            [
+                json.dumps({"docid": "d1", "text": "Paris is in France.", "url": None}),
+                json.dumps({"docid": "d2", "text": "Tokyo is in Japan.", "url": None}),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    database = tmp_path / "corpus.sqlite"
+    assert build(source, database, "fixture-v1") == 2
+    corpus = SQLiteFTSCorpus(database)
+    try:
+        model = SequenceModel(
+            [
+                {"action": "search", "query": "Paris France"},
+                {"action": "answer", "answer": "France", "citations": ["d1"]},
+            ]
+        )
+        decision = LLMBrowseCompAgent(model, max_turns=2).answer(
+            BrowseCompInput("q1", "Which country contains Paris?"), corpus
+        )
+    finally:
+        corpus.close()
+
+    assert decision.answer == "France"
+    assert decision.retrieved_docids[0] == "d1"
+    assert decision.cited_docids == ("d1",)
+
+
+def test_browsecomp_final_turn_cannot_start_another_search(tmp_path: Path) -> None:
+    from scripts.prepare_browsecomp_corpus import build
+
+    source = tmp_path / "corpus.jsonl"
+    source.write_text(
+        json.dumps({"docid": "d1", "text": "Some evidence", "url": None}) + "\n",
+        encoding="utf-8",
+    )
+    database = tmp_path / "corpus.sqlite"
+    build(source, database, "fixture-v1")
+    corpus = SQLiteFTSCorpus(database)
+    try:
+        decision = LLMBrowseCompAgent(
+            SequenceModel([{"action": "search", "query": "more"}]), max_turns=1
+        ).answer(BrowseCompInput("q1", "Question"), corpus)
+    finally:
+        corpus.close()
+
+    assert decision.answer.startswith("Unable to determine")
+    assert decision.retrieved_docids == ()
