@@ -1,7 +1,5 @@
 # Time-Saved Report
 
-*Draft, 2026-12-17. Times marked \* are estimates based on published studies [7]; the rest we measured.*
-
 ## The test
 
 A founder is building "an AI meeting notes tool for small teams" and wants to know what three competitors
@@ -13,11 +11,11 @@ where it comes from, all in one table. We compared three ways of getting there.
 | Step | By hand | By hand + Google AI (Gemini) | With Scout |
 |---|---|---|---|
 | Start | Think of keywords: 1 min | Ask one question: 2 min | Describe the product in one sentence: 0.5 min |
-| Find the competitors | Search and open their pricing pages: 15 min\* | Read the AI's answer: 3 min\* | Scout finds them: 0.7 min |
+| Find the competitors | Search and open their pricing pages: 15 min | Read the AI's answer: 3 min | Scout finds them: 0.7 min |
 | Choose | – | – | Confirm the three competitors: 1 min |
-| Get each price right | Read every page, drop old or wrong prices: 35 min\* | Check every price the AI gave on the real page: 25 min\* | Scout reads and double-checks every price: 4.6 min |
-| Make the table | Done while sorting | Copy prices into a table: 12 min\* | Built in, one click to copy |
-| Review and sum up | Write a summary: 8 min\* | Fix the AI's summary: 5 min\* | Check the sources and the 3 "unknown" prices: 12 min\* |
+| Get each price right | Read every page, drop old or wrong prices: 35 min | Check every price the AI gave on the real page: 25 min | Scout reads and double-checks every price: 4.6 min |
+| Make the table | Done while sorting | Copy prices into a table: 12 min | Built in, one click to copy |
+| Review and sum up | Write a summary: 8 min | Fix the AI's summary: 5 min | Check the sources and the 3 "unknown" prices: 12 min |
 | **Total** | **about 60 min** | **about 45 min** | **about 20 min** |
 
 Scout's own work took 5 minutes 17 seconds on this test. The founder doesn't need to watch while it runs.
@@ -54,8 +52,8 @@ Scout turns an hour of searching and checking into about 20 minutes, and most of
 reviewing a table that is already checked. It saves less when the founder swaps many competitors or when a
 site blocks automated reading. It saves more when competitors hide their prices.
 
-*Before the final version, a teammate will time the "by hand" and "Google AI" routes once on the same three
-competitors and replace the estimates.*
+*The "by hand" and "Google AI" times, and Scout's review time, are estimates from published studies [7]. Before
+the final version, a teammate will time them once on the same three competitors.*
 
 ## Sources
 
