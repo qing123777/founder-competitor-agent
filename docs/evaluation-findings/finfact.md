@@ -9,43 +9,87 @@ usable evidence. It cannot establish retrieval quality, pricing accuracy, or mul
 The checked-in fixture is invented contract test data, so its perfect test score is not evidence of model
 quality. The live results are below.
 
-## Results: held-out before and after (2026-12-17)
+## Results (2026-12-17)
 
-We tried one fix for the model's biggest mistake: answering true or false when the evidence does not settle
-the claim. The fix asks the model to copy the one evidence sentence that settles the claim, and the code keeps
-a true or false answer only if that sentence really is in the evidence. Otherwise the answer becomes NEI
-("not enough information").
+Goal: at least 60% right answers on the held-out text cases, without more unsupported true/false answers.
 
-| | Before | After |
+### How we kept it fair
+
+| Set | Cases | Used for |
 |---|---|---|
-| Right answers (45 text cases) | 22 (49%) | 21 (47%) |
-| F1: true / false / NEI | 0.57 / 0.48 / 0.42 | 0.35 / 0.48 / 0.52 |
-| Says "can't tell" when there is no usable evidence (7 cases) | 7/7 | 7/7 |
-| **Overclaims: NEI case answered true or false (of 15)** | **8** | **3** |
-| True and false mixed up | 4 | 2 |
-| Too cautious: true or false case answered NEI (of 30) | 11 | 19 |
-| When it says "false", it is right | 50% | 83% |
-| Model calls / time | 45 / 9.6 min | 48 / 14.7 min |
+| Development (`deadline-22-manifest.json`) | 15 text + 7 no-evidence | Designing the first fix; only its failures were read |
+| Tune (`tune-30-manifest.json`) | 30 text, 10 per label | Comparing fix variants; shares no case with the other two sets |
+| Held-out (`heldout-52-manifest.json`) | 45 text + 7 no-evidence | Scored once per chosen fix; never read while choosing |
 
-Model: `nvidia/nemotron-3.5-super-vl-120b-a12b` on NVIDIA's free API, reply limit 4,096 tokens, in both runs.
-In the after run, 3 cases had no JSON reply from it and were answered by the backup, `openai/gpt-oss-120b` on
-Groq.
+Each pick rule was written down before that group's tune results were seen.
 
-**What it means.** The fix did what it was for: unsupported true/false answers fell from 8 to 3, and when the
-model now says "false" it is usually right. It paid for that by saying NEI more often on cases that do have an
-answer, so overall accuracy stayed about the same and true recall dropped. For Scout this is the safer trade:
-a price marked "unknown" sends the founder to the source, while a wrong "verified" misleads them.
+### Fixes, in two groups
 
-**How we kept it fair.**
+The fixes are split into two groups that do not depend on each other.
 
-| Step | Cases |
+- **Group A, how the model is asked:** prompt and reply checks only, one model call per case.
+- **Group B, how answers are produced:** wraps the Group A verifier without changing its prompt.
+
+| Variant | What it changes |
 |---|---|
-| Design the fix | 22-case development set (`deadline-22-manifest.json`): only its failures were read |
-| Score before and after | 52-case held-out set (`heldout-52-manifest.json`): 45 text cases not in the development set, plus the same 7 no-evidence cases; not read while designing the fix |
+| V0 strict (after1) | Copy the one sentence that settles the claim; keep true/false only if it is word-for-word in the evidence |
+| V1 relaxed | Up to 3 quotes; a quote counts if 80% of its words are in one evidence sentence |
+| V2 fact-check | V1, plus Fin-Fact's meaning of the labels: the evidence is a fact-check article, debunking means false, "mixture" or "unproven" means NEI |
+| V4 fact-check + examples | V2, plus 3 short invented worked examples |
+| V3 Groq first | V4, with `openai/gpt-oss-120b` on Groq tried before NVIDIA |
+| V5 majority of 3 | V4, asked 3 times at temperature 0.7; keeps a label only if 2 of 3 agree, otherwise NEI |
+| V6 NLI second opinion | Not run (see Limits) |
 
-**Limits.** 45 text cases is a small sample: a difference of 2 or 3 answers can be chance. One model, one run
-each, no repeat runs. These are local diagnostics on evidence the dataset supplies, not an official Fin-Fact
-score and not a pricing-accuracy result.
+### Tune set results (30 text cases: 10 true, 10 false, 10 NEI)
+
+| Variant | Right | F1 true / false / NEI | Overclaims (of 10) | True/false mixed up | Too cautious (of 20) | Calls |
+|---|---|---|---|---|---|---|
+| V0 strict | 11 (37%) | 0.40 / 0.33 / 0.37 | 5 | 2 | 12 | 32 |
+| V1 relaxed | 12 (40%) | 0.44 / 0.35 / 0.40 | 5 | 3 | 10 | 30 |
+| V2 fact-check | 14 (47%) | 0.29 / 0.55 / 0.50 | 4 | 4 | 8 | 30 |
+| **V4 fact-check + examples** | **16 (53%)** | 0.47 / 0.57 / 0.55 | 4 | 4 | 6 | 31 |
+| V3 Groq first | 16 (53%) | 0.63 / 0.64 / 0.25 | 8 | 2 | 4 | 30 |
+| V5 majority of 3 | 13 (43%) | 0.37 / 0.45 / 0.45 | 5 | 5 | 7 | about 95 |
+
+Overclaim: an NEI case answered true or false. Too cautious: a true or false case answered NEI.
+
+**Group A rule:** the best tune accuracy among V1, V2 and V4, with at most V0's overclaims + 2 (so 7 or fewer).
+Ties go to fewer overclaims. If nothing beats V0, keep V0. **Chosen: V4** (16 of 30, 4 overclaims).
+
+**Group B rule:** the best tune accuracy among V4 alone, V3 and V5, with at most V4's overclaims + 2 (so 6 or
+fewer). Ties go to fewer calls. **Chosen: V4 alone.** V3 matched V4's 16 but had 8 overclaims. V5 got 13. So
+Group B adds nothing, and there is no separate Group B run on the held-out set: it would be the Group A run.
+
+### Held-out results (45 text cases + 7 no-evidence cases)
+
+| | Before | After1 (strict quote) | Group A (V4) = Group B |
+|---|---|---|---|
+| Right answers (of 45) | 22 (49%) | 21 (47%) | 23 (51%) |
+| F1: true / false / NEI | 0.57 / 0.48 / 0.42 | 0.35 / 0.48 / 0.52 | 0.62 / 0.48 / 0.40 |
+| "Can't tell" with no usable evidence (of 7) | 7 | 7 | 7 |
+| **Overclaims (of 15)** | **8** | **3** | **10** |
+| True and false mixed up | 4 | 2 | 7 |
+| Too cautious (of 30) | 11 | 19 | 5 |
+| Model calls | 45 | 48 | 48 |
+
+Model: `nvidia/nemotron-3.5-super-vl-120b-a12b` on NVIDIA's free API, reply limit 4,096 tokens. When it gave no
+usable reply, the backup `openai/gpt-oss-120b` on Groq answered.
+
+**What it means.** We did not reach 60%. The best fix reached 51% (23 of 45), up from 49%, which is within
+chance on 45 cases. It looked better on the tune set (53%) than on the held-out set, as small samples often do.
+The fact-check wording made the model commit to answers again: too-cautious answers fell from 19 to 5. But
+overclaims rose from 3 to 10 and true/false mix-ups from 2 to 7. For Scout, a wrong "verified" is worse than an
+honest "unknown", so the strict-quote version (after1) stays the safer choice for the product. Group A is the
+better choice only when accuracy matters more than overclaiming.
+
+### Limits
+
+- Small samples: 30 tune and 45 held-out text cases. A difference of 2 or 3 answers can be chance.
+- One run per variant. Tune and held-out results moved differently, which is what small samples do.
+- One model family for most answers. These are local diagnostics on evidence the dataset supplies, not an
+  official Fin-Fact score and not a pricing-accuracy result.
+- V6 (NLI second opinion) was not run. Our NLI model is a small sentence-pair model on a free server that
+  sleeps when idle. It judges one sentence against another, which fits fact-check articles poorly.
 
 ## Observed benchmark constraints
 
