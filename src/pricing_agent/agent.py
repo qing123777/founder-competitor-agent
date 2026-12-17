@@ -374,18 +374,21 @@ def _spawn_evaluator(run: _Run, claim_id: int, claim: dict[str, Any]) -> str | N
     with _lock:
         _pending[claim_id] = run
     run.hand(claim_id)  # before the spawn, so it comes before the evaluator agent's check
-    with _spawn_lock:
-        # At most `max_evaluators` evaluator agents at once, across every run: they share the model
-        # provider's per-minute limit. The main agent waits here for a free place.
-        while active_count() >= llm_pace.current().max_evaluators:
-            if reason := run.budget.limit_reached():
-                with _lock:
-                    _pending.pop(claim_id, None)
-                return reason  # the claim ends unknown with this reason
-            time.sleep(0.05)
-        result = delegate_task(
-            tasks=[evaluator_task(claim_id, claim)], background=True, parent_agent=run.agent
-        )
+    # At most `max_evaluators` evaluator agents at once, across every run: they share the model provider's
+    # per-minute limit. Keep the capacity check and dispatch together, but release the Hermes construction
+    # lock while waiting so a page reader or another agent that can make progress is not blocked behind it.
+    while True:
+        with _spawn_lock:
+            if active_count() < llm_pace.current().max_evaluators:
+                result = delegate_task(
+                    tasks=[evaluator_task(claim_id, claim)], background=True, parent_agent=run.agent
+                )
+                break
+        if reason := run.budget.limit_reached():
+            with _lock:
+                _pending.pop(claim_id, None)
+            return reason  # the claim ends unknown with this reason
+        time.sleep(0.05)
     usage.count_tool("delegate_task")  # code spawning the evaluator agent, not a model's tool call
     try:
         status = json.loads(result).get("status")
