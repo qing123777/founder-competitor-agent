@@ -48,6 +48,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         type=Path,
         default=Path("evaluation/finfact/text-69-manifest.json"),
     )
+    parser.add_argument("--per-label", type=int, default=20, help="text cases selected per native label")
+    parser.add_argument("--image-only", type=int, default=4, help="image-only abstention probes")
+    parser.add_argument("--unavailable", type=int, default=5, help="no-evidence abstention probes")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args(argv)
 
@@ -57,6 +60,9 @@ def main(argv: Sequence[str] | None = None) -> None:
                 validate_dataset(args.dataset),
                 source_sha256=SOURCE_SHA256,
                 source_revision=SOURCE_REVISION,
+                per_label=args.per_label,
+                image_only=args.image_only,
+                unavailable=args.unavailable,
             ),
             indent=2,
         )

@@ -183,6 +183,35 @@ def test_prepare_script_requires_explicit_pinned_input_and_reproduces_manifest(t
     assert json.loads(manifest.read_text(encoding="utf-8"))["selection"]["case_count"] == 5
 
 
+def test_prepare_script_accepts_a_smaller_deadline_subset(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from scripts import prepare_finfact
+
+    monkeypatch.setattr(prepare_finfact, "SOURCE_CASES", 5)
+    monkeypatch.setattr(prepare_finfact, "SOURCE_SHA256", prepare_finfact.file_sha256(fixture_path()))
+    manifest = tmp_path / "minimal.json"
+
+    prepare_finfact.main(
+        [
+            "--dataset",
+            str(fixture_path()),
+            "--manifest",
+            str(manifest),
+            "--per-label",
+            "1",
+            "--image-only",
+            "1",
+            "--unavailable",
+            "1",
+        ]
+    )
+
+    selection = json.loads(manifest.read_text(encoding="utf-8"))["selection"]
+    assert selection["case_count"] == 5
+    assert selection["text_cases_per_native_label"] == 1
+
+
 def test_source_metadata_matches_prepare_constants() -> None:
     from scripts import prepare_finfact
 

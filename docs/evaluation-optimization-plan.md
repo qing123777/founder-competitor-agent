@@ -1,75 +1,78 @@
-# Evaluation and optimization plan
+# Minimal evaluation and optimization plan
 
-Target: leave the repository submission-ready by 2026-12-17 without presenting fixtures, synthetic cases, or
-recorded reconstructions as live-system benchmark results.
+Use the smallest evaluation that still covers the product's three main risks: incorrect pricing evidence,
+weak search/citations, and unsafe verification. This is a deadline diagnostic, not a statistically representative
+accuracy study.
 
-## Evidence tracks
+## Run now
 
-| Track | Purpose | Reporting rule |
-|---|---|---|
-| Nine-case local gold set | End-to-end pricing behavior and the five required traps | Small pilot only; synthetic fixture controls stay separate |
-| AVeriTeC | Evidence retrieval and claim verification | Name the fixed split and case count |
-| FinDER | Financial retrieval and numeric grounding | Use an independently frozen corpus; do not expose gold evidence to the adapter |
-| BrowseComp-Plus | Iterative fixed-corpus search and citations | Report only cases actually processed by the system |
-| Fin-Fact | Verification and abstention | Report text cases separately from image-only and no-evidence abstention cases |
+| Track | Cases | Calls | What it decides |
+|---|---:|---:|---|
+| Pricing pilot | 3 current real cases, plus 6 offline fixture controls | about 120–160 model calls for the 3 live runs | End-to-end prices, billing, unit prices, citations and failure traps |
+| Fin-Fact minimal | 22: 5 text cases per label, all 4 image-only cases, 3 no-evidence cases | 15 verifier calls | Verification labels and safe abstention |
+| BrowseComp-Plus minimal | 10 deterministic fixed-corpus cases | runner must cap at 8 model turns per case, at most 80 calls | Retrieval order, answer support and citations |
 
-An evaluation adapter, fixture, or scorer passing its tests proves only that the harness works. A benchmark
-score is publishable only after saved predictions from the configured system are scored.
+Baseline budget: **35 inference cases, 6 offline fixture controls and at most about 255 model calls**. Corpus
+preparation and downloads are not included. Save raw predictions, revision, model, configuration, failures,
+latency and call counts before scoring.
 
-## Parallel execution queue
+The Fin-Fact and BrowseComp-Plus adapters and scorers are ready, but their concrete model runners are not. Wire
+only these two reduced runners before the baseline. Enforce the BrowseComp-Plus eight-turn cap in its runner;
+do not treat the planning ceiling as enforced until that code and its test exist.
 
-### Phase 1: freeze the baselines and harnesses
+The three existing pricing answers remain the pre-change diagnostic. After PR #83 is deployed, run the same
+three real cases once for the current-system baseline; do not rerun the six fixtures through the public demo.
 
-- Finish the four external benchmark adapters, deterministic manifests, provenance records, tests, and usage
-  documentation.
-- Keep all benchmark downloads explicit and revision-pinned. Do not download data during tests.
-- Validate the approved local gold set and preserve the reconstructed pilot as non-publishable diagnostic
-  evidence.
-- Merge the adapter work only after focused tests, Ruff, Pyright, and the existing evaluation tests pass.
+Prepare the reduced external manifests with:
 
-### Phase 2: optimization round 1 — correctness
+```sh
+uv run python scripts/prepare_finfact.py --dataset /path/to/finfact.json \
+  --manifest evaluation/finfact/deadline-22-manifest.json \
+  --per-label 5 --image-only 4 --unavailable 3
 
-Use development cases only. Prioritize the weaknesses already visible in the local diagnostic:
+uv run python scripts/prepare_browsecomp_plus.py \
+  --source /path/to/browsecomp_plus_decrypted.jsonl \
+  --manifest evaluation/browsecomp-plus/deadline-10-manifest.json --count 10
+```
+
+## Defer
+
+- **AVeriTeC:** retain its tested 100-case harness, but defer the live run because its frozen corpus is about
+  11.5 GB and its four-way verifier still needs wiring.
+- **FinDER:** retain its tested harness, but defer the 570-case run and RAGAS judging because the independent
+  10-K corpus and judge workload are the largest setup and call costs.
+
+Do not publish fixture scores or imply that deferred benchmarks ran.
+
+## Optimize after the baseline
+
+### Round 1: correctness
+
+Use the pricing and Fin-Fact failures to fix only:
 
 1. verified-price recall;
-2. monthly versus annual billing selection;
-3. exact low/high unit-price extraction;
-4. preserving zero fabricated prices and citation support.
+2. monthly versus annual billing;
+3. exact unit-price extraction; and
+4. `verified` versus `unknown` or abstention.
 
-Record the pre-change predictions, make the smallest general fix, rerun the same development cases, and add a
-regression test. Do not tune prompts or parsers against held-out labels.
+Add a regression test for each fix, then rerun only the affected cases.
 
-### Phase 3: optimization round 2 — retrieval and abstention
+### Round 2: retrieval and speed
 
-Use the development portions of AVeriTeC, BrowseComp-Plus, FinDER, and Fin-Fact to prioritize:
+Use the BrowseComp-Plus and pricing traces to fix only:
 
 1. evidence discovery and ranking;
-2. blocked-page and missing-evidence behavior;
-3. supported citations;
-4. the boundary between `verified` and `unknown`;
-5. bounded parallelism, request latency, and provider throttling.
+2. supported citations and blocked-page behavior;
+3. avoidable serialization or provider waiting; and
+4. latency that can be improved without weakening evidence checks.
 
-Change concurrency only with measurements and existing provider limits. Preserve deterministic result ordering and
-per-task error reporting.
+Measure before and after. Preserve bounded concurrency, deterministic ordering and individual error reporting.
 
-### Phase 4: final calibration
+## Final gate
 
-- Freeze model, prompts, retrieval settings, concurrency, and scoring rules.
-- Run each untouched holdout once and save raw predictions, configuration, revision, date, failures, latency, and
-  throughput.
-- Report exact sample counts and bootstrap 95% confidence intervals where the sample is large enough.
-- If quota prevents a planned run, report the completed subset rather than extrapolating.
-- Update the evaluation summary, architecture/code map, review packet, and submission wording from the saved
-  artifacts only.
+Freeze the configuration and rerun the complete 35-case inference set once. Report exact case counts and
+per-track metrics; do not calculate a combined score or confidence interval from this small sample. Stop after
+two optimization rounds unless the final run finds a fabricated price, citation-integrity failure or regression.
 
-## Stop conditions
-
-Stop after two optimization rounds unless a final check finds a regression, fabricated price, citation integrity
-failure, or broken benchmark harness. The nine-case pilot is too small to justify repeated tuning, and synthetic
-variations must never increase its reported sample size.
-
-## Human-only finish line
-
-The team owns only the actions that require judgment or external accounts: approve the final result wording,
-time the manual comparison, record the demo video, approve/merge protected pull requests, and submit on Devpost.
-The former 20-row knowledge-base audit was retired with that feature and is not part of this plan.
+The team only needs to approve the final wording, time the manual comparison, record the demo, approve/merge
+protected pull requests and submit on Devpost.
