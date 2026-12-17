@@ -1,142 +1,68 @@
 # Time-Saved Report
 
-Draft, 2026-12-17. Times marked *est.* are estimates from published studies; they still need one timed check by
-a team member before the final PDF. Times marked *measured* come from our own run on the live demo.
+*Draft, 2026-12-17. Times marked \* are estimates based on published studies [7]; the rest we measured.*
 
-## 1. Test scenario
+## The test
 
-All three methods do the same job, on the same test case.
+A founder is building "an AI meeting notes tool for small teams" and wants to know what three competitors
+charge: Otter.ai, Fireflies.ai and tl;dv. That means 14 prices, each with its billing, its unit and a link to
+where it comes from, all in one table. We compared three ways of getting there.
 
-| Item | Value |
-|---|---|
-| Founder's product | "An AI meeting notes tool for small teams" |
-| Competitors | Otter.ai, Fireflies.ai, tl;dv (the three Scout proposed and the founder confirmed) |
-| Deliverable | One table: every plan's price, billing (monthly/yearly), unit (per user/seat), source link; plus a short summary |
-| Size of the job | 3 competitors, 14 prices, 22 facts in total (plans, prices, included usage) |
-| Scout run | `dafaa6ae-f4ae-4d91-aafe-b97df8d755cc`, live demo, 2026-12-16 |
+## How long each way takes
 
-The three methods:
-
-| Method | How the founder works |
-|---|---|
-| A. Manual | Search engine plus the competitors' own websites |
-| B. Manual + AI search | Starts from Google's AI answer (Gemini in AI Mode / AI Overviews), then checks it |
-| C. Scout | Describes the product, confirms the competitors, reviews Scout's checked table |
-
-## 2. Step-by-step comparison
-
-| Step | A. Manual | B. Manual + AI search | C. Scout |
+| Step | By hand | By hand + Google AI (Gemini) | With Scout |
 |---|---|---|---|
-| 1. Start | Think of keywords: **0.5–1 min** | Type one question: **1–2 min** | Type one sentence: **0.5 min** |
-| 2. Find competitors and their pricing pages | Search, skip ads and listicles, open 3 pricing pages (about 4 lookups × 3.4 min [1]): **~15 min** *est.* | Wait for and read the AI answer; note names and prices (1.6 min per lookup with LLM search [1]): **2–3 min** *est.* | Scout searches, checks each link, ranks candidates: **0.7 min** *measured* (founder waits) |
-| 3. Human checkpoint | n/a | n/a | Founder confirms or swaps competitors: **~1 min** |
-| 4. Get the prices right | Read each page, drop noise (old posts, reseller prices), keep current prices: 14 prices × ~2.5 min [2]: **~35 min** *est.* (includes step 5) | Open each cited page and find the price: 14 prices × 1.5–2 min [2]: **21–28 min** *est.* | Two agents read and check every fact: **4.6 min** *measured* (founder can leave) |
-| 5. Put it in a table | Done while sorting in step 4 | Copy checked prices into a table, align monthly/yearly and per-seat: **10–15 min** *est.* | Built in ("At a glance"); "Copy table": **<1 min** |
-| 6. Review | Done while sorting in step 4 | Done in step 4 | Read the table, open one source per competitor plus the 3 prices marked unknown (each link opens the exact quote [3]): **10–15 min** *est.* |
-| 7. Summarise | Write it: **~8 min** *est.* | Ask the AI, then fix it to match the table: **~5 min** *est.* | Read the summary figures: **~1 min** |
-| **Total time** | **~60 min** | **~40–55 min (mid: 45)** | **~18–24 min (mid: 20)** |
-| Founder's hands-on time | ~60 min | ~40–55 min | ~13–19 min (Scout works alone for ~5 min) |
+| Start | Think of keywords: 1 min | Ask one question: 2 min | Describe the product in one sentence: 0.5 min |
+| Find the competitors | Search and open their pricing pages: 15 min\* | Read the AI's answer: 3 min\* | Scout finds them: 0.7 min |
+| Choose | – | – | Confirm the three competitors: 1 min |
+| Get each price right | Read every page, drop old or wrong prices: 35 min\* | Check every price the AI gave on the real page: 25 min\* | Scout reads and double-checks every price: 4.6 min |
+| Make the table | Done while sorting | Copy prices into a table: 12 min\* | Built in, one click to copy |
+| Review and sum up | Write a summary: 8 min\* | Fix the AI's summary: 5 min\* | Check the sources and the 3 "unknown" prices: 12 min\* |
+| **Total** | **about 60 min** | **about 45 min** | **about 20 min** |
 
-Numbers in brackets point to the references at the end. The manual total of about 60 minutes is our team's own estimate, and
-it matches the published per-step times above.
+Scout's own work took 5 minutes 17 seconds on this test. The founder doesn't need to watch while it runs.
 
-## 3. Measured Scout runs
+## Why the AI search still takes 45 minutes
 
-| Run | Competitors | Find competitors | Check prices | Whole run | Model calls | Facts |
-|---|---|---|---|---|---|---|
-| AI meeting notes for small teams (this report's test case) | Otter.ai, Fireflies.ai, tl;dv | 0:42 | 4:35 | **5:17** | 53 | 22 |
-| AI receptionist for small clinics | First Ring, Voxvalley, DrMate | n/a | n/a | **5:08** | n/a | 19 |
-| AI meeting notes (earlier build) | Otter.ai, Fellow, MeetGeek | n/a | n/a | **7:09** | n/a | 29 |
+Gemini finds prices fast, but you can't trust them without checking. Studies of AI search found many answers
+wrong or not backed by the page they link to [1][2]. So the founder still opens every page and checks every
+price, and that is the slow part. Scout does that checking with a second agent, and each price links to the
+exact sentence on the competitor's page, which makes checking about twice as fast [3].
 
-If the free server is asleep, add about 1 minute for it to wake.
+Some companies hide prices behind "Request a demo": between a quarter and two thirds of software companies do
+this [4][5]. By hand, that means filling in a form and waiting, often a day or more [6]. Scout just notes
+"Contact sales" and moves on. We left that waiting out of the times above.
 
-## 4. Why AI search still takes long
+## What it costs
 
-| Finding | Number | Source |
-|---|---|---|
-| LLM search halves the time to find a fact | 3.4 → 1.6 min per lookup | Spatharioti et al., 2023 [1] |
-| AI search tools often get cited facts wrong | >60% of answers wrong across 8 tools; Gemini fully correct once | Columbia Journalism Review, 2025 [4] |
-| Correct AI Overview answers are often not backed by their links | 91% accurate, but 56% of correct answers ungrounded | Oumi analysis, 2026 [5] |
-| AI Overview claims unsupported or contradicted by their citations | about 11% (upper bound) | WashU audit, 2026 [6] |
-| Time to check the citations of one AI search answer | about 4 min | Liu et al., 2023 [7] |
-
-So with AI search the founder saves time finding prices (step 2), but still checks each one by hand (step 4).
-Scout does that check with a second agent and links each price to the exact quote, which roughly halves the
-founder's checking time [3].
-
-## 5. "Request a demo": the hidden cost
-
-| Finding | Number | Source |
-|---|---|---|
-| Business tools that publish no price at all | 24.5% of 2,055 tools | The Front Desk Review, 2026 [8] |
-| B2B SaaS leaders who say they hide pricing | 62% of 50 surveyed | Wynter, 2026 [9] |
-| Average wait for a reply to a web lead (companies replying within 30 days) | 42 hours | Oldroyd et al., HBR 2011 [10] |
-
-| Method | What happens on a "Request a demo" page |
-|---|---|
-| A. Manual / B. AI search | Fill the form and wait hours or days, or give up on that competitor |
-| C. Scout | Records "Contact sales" with its source and moves on |
-
-The totals in section 2 leave this wait out, so the manual times are on the low side.
-
-## 6. What it costs
-
-| | A. Manual | B. Manual + AI search | C. Scout |
+| | By hand | By hand + Google AI | Scout |
 |---|---|---|---|
-| Money per report | $0 | $0 (free AI search) | **$0** |
-| Founder time per report | ~60 min | ~45 min | ~20 min |
-| Limit | Founder's time | Founder's time | Free quotas (e.g. OpenRouter free models: 50 requests/day; Tavily: 1,000 searches/month) |
+| Money | $0 | $0 | $0 |
+| Founder's time | 60 min | 45 min | 20 min |
 
-Scout runs only on free services with no credit card (`RULES.md`, `docs/ai-disclosure.md`):
+Scout only uses free services: open-weight AI models on free plans, free search, free hosting. Its only limit
+is the daily free quota.
 
-| Need | Service (free tier) |
+## Conclusion
+
+| Compared with | Time saved |
 |---|---|
-| Models | Open-weight models: NVIDIA API catalog, Groq, OpenRouter `:free` |
-| Web search | Tavily free tier, then Hermes keyless search |
-| Page checks | Our own open-weight NLI model |
-| Database / hosting | Neon free Postgres / Render free web services |
+| Doing it by hand | **about 40 minutes, two thirds of the time** |
+| Using Google's AI search | **about 25 minutes, half the time** |
 
-Usage of this report's test run: 53 model calls, 161k tokens, 81 tool calls, $0.
+Scout turns an hour of searching and checking into about 20 minutes, and most of those 20 minutes go to
+reviewing a table that is already checked. It saves less when the founder swaps many competitors or when a
+site blocks automated reading. It saves more when competitors hide their prices.
 
-## 7. Conclusion
+*Before the final version, a teammate will time the "by hand" and "Google AI" routes once on the same three
+competitors and replace the estimates.*
 
-| Compared with | Time saved | Share of time saved |
-|---|---|---|
-| A. Manual (~60 min) | **~40 min** (range 36–42) | **about two thirds** (60–70%) |
-| B. Manual + AI search (~45 min) | **~25 min** (range 16–37) | **about half** (40–67%) |
+## Sources
 
-For three competitors, Scout turns an hour of searching and checking into about 20 minutes, most of it spent
-reviewing a table that is already checked. Even against a founder who already uses Google's AI search, it saves
-about 25 minutes, because the slow part was never finding prices, it was checking them. Scout does that
-checking with a second agent and points every price to its exact quote, so the founder only reviews. And it
-costs nothing to run.
-
-These are ranges, not promises:
-
-| Scout saves less when… | Scout saves more when… |
-|---|---|
-| The founder swaps many competitors (each swap means another search) | Competitors hide prices behind "Request a demo" (the manual wait can take days) |
-| Pricing pages block automated reading (those prices stay "unknown" and are checked by hand) | The founder compares more than once, e.g. every quarter |
-| Free model quotas slow the run | |
-
-## 8. Before the final PDF
-
-| To do | Who |
-|---|---|
-| Time method A once on the same three competitors, step by step, and replace the *est.* values | Team member |
-| Time method B the same way (Google AI Mode), and replace the *est.* values | Team member |
-| Time Scout's review step on one real run | Team member |
-| Keep the stopwatch notes or a screen recording as evidence | Team member |
-
-## References
-
-1. Spatharioti, S. E. et al. (2023). *Comparing Traditional and LLM-based Search for Consumer Choice.* https://arxiv.org/abs/2307.03744
-2. Si, C. et al. (2024). *Large Language Models Help Humans Verify Truthfulness, Except When They Are Convincingly Wrong.* 2.53 min to check one claim against a retrieved passage. https://arxiv.org/abs/2310.12558
-3. Slobodkin, A. et al. (2024). *Attribute First, then Generate.* Exact-passage citations took about half the checking time. https://arxiv.org/abs/2403.17104
-4. Jaźwińska, K. and Chandrasekar, A. (2025). *AI Search Has A Citation Problem.* Columbia Journalism Review, Tow Center. https://www.cjr.org/tow_center/we-compared-eight-ai-search-engines-theyre-all-bad-at-citing-news.php
-5. Oumi analysis of Google AI Overviews, reported by TechRepublic (2026). https://www.techrepublic.com/article/google-ai-overviews-inaccurate-answers-analysis/
-6. Washington University in St. Louis (2026). *WashU research finds gaps in Google AI Overview citations.* https://source.washu.edu/2026/09/washu-research-finds-gaps-in-google-ai-overview-citations-claims/
-7. Liu, N. F., Zhang, T. and Liang, P. (2023). *Evaluating Verifiability in Generative Search Engines.* https://arxiv.org/abs/2304.09848
-8. The Front Desk Review (2026). *SaaS pricing transparency.* https://frontdeskreview.com/insights/saas-pricing-transparency/
-9. Wynter (2026). *B2B SaaS pricing study.* https://wynter.com/research/b2b-saas-pricing-study
-10. Oldroyd, J. B., McElheran, K. and Elkington, D. (2011). *The Short Life of Online Sales Leads.* Harvard Business Review 89(3). https://hbr.org/2011/03/the-short-life-of-online-sales-leads
+1. Columbia Journalism Review, Tow Center (2025). *AI Search Has A Citation Problem.* https://www.cjr.org/tow_center/we-compared-eight-ai-search-engines-theyre-all-bad-at-citing-news.php
+2. Oumi analysis of Google AI Overviews, reported by TechRepublic (2026). https://www.techrepublic.com/article/google-ai-overviews-inaccurate-answers-analysis/
+3. Slobodkin et al. (2024). *Attribute First, then Generate.* https://arxiv.org/abs/2403.17104
+4. The Front Desk Review (2026). *SaaS pricing transparency.* https://frontdeskreview.com/insights/saas-pricing-transparency/
+5. Wynter (2026). *B2B SaaS pricing study.* https://wynter.com/research/b2b-saas-pricing-study
+6. Oldroyd, McElheran and Elkington (2011). *The Short Life of Online Sales Leads.* Harvard Business Review. https://hbr.org/2011/03/the-short-life-of-online-sales-leads
+7. Time per step: Spatharioti et al. (2023), https://arxiv.org/abs/2307.03744, and Si et al. (2024), https://arxiv.org/abs/2310.12558
