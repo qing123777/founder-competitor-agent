@@ -222,18 +222,23 @@ def stratified_subset(
     image_only: int = 4,
     unavailable: int = 5,
     seed: str = SUBSET_SEED,
+    skip_per_label: int = 0,
 ) -> list[FinFactCase]:
-    """Select deterministic text cases by label plus explicit abstention probes."""
-    if per_label < 1 or image_only < 0 or unavailable < 0:
-        raise ValueError("per_label must be positive; abstention sample sizes must be non-negative")
+    """Select deterministic text cases by label plus explicit abstention probes.
 
-    def choose(pool: Sequence[FinFactCase], count: int, description: str) -> list[FinFactCase]:
-        if len(pool) < count:
-            raise ValueError(f"need {count} {description} cases, but the dataset contains {len(pool)}")
+    ``skip_per_label`` passes over the first text cases of each label in the same seeded order: a smaller
+    manifest with that per-label count, used while developing a fix, stays out of the held-out set.
+    """
+    if per_label < 1 or image_only < 0 or unavailable < 0 or skip_per_label < 0:
+        raise ValueError("per_label must be positive; skip and abstention sample sizes must be non-negative")
+
+    def choose(pool: Sequence[FinFactCase], count: int, description: str, skip: int = 0) -> list[FinFactCase]:
+        if len(pool) < skip + count:
+            raise ValueError(f"need {skip + count} {description} cases, but the dataset contains {len(pool)}")
         return sorted(
             pool,
             key=lambda case: (hashlib.sha256(f"{seed}\0{case.id}".encode()).digest(), case.id),
-        )[:count]
+        )[skip : skip + count]
 
     selected: list[FinFactCase] = []
     for label in NATIVE_LABELS:
@@ -242,6 +247,7 @@ def stratified_subset(
                 [case for case in cases if case.evidence_mode == "text" and case.label == label],
                 per_label,
                 f"text/{label}",
+                skip_per_label,
             )
         )
     selected.extend(
@@ -262,6 +268,7 @@ def build_manifest(
     image_only: int = 4,
     unavailable: int = 5,
     seed: str = SUBSET_SEED,
+    skip_per_label: int = 0,
 ) -> dict[str, object]:
     selected = stratified_subset(
         cases,
@@ -269,29 +276,34 @@ def build_manifest(
         image_only=image_only,
         unavailable=unavailable,
         seed=seed,
+        skip_per_label=skip_per_label,
     )
+    selection: dict[str, object] = {
+        "strategy": (
+            "label-stratified text cases plus explicit abstention probes, ordered by "
+            "SHA-256(seed + NUL + case_id)"
+        ),
+        "seed": seed,
+        "text_cases_per_native_label": per_label,
+        "image_only_cases": image_only,
+        "unavailable_cases": unavailable,
+        "case_count": len(selected),
+        "strata": {
+            "text/true": per_label,
+            "text/false": per_label,
+            "text/NEI": per_label,
+            "image_only": image_only,
+            "unavailable": unavailable,
+        },
+    }
+    if skip_per_label:
+        # Recorded only when used, so manifests made before this option still reproduce byte for byte.
+        selection["skipped_text_cases_per_native_label"] = skip_per_label
     return {
         "benchmark": "Fin-Fact",
         "source_revision": source_revision,
         "source_sha256": source_sha256,
-        "selection": {
-            "strategy": (
-                "label-stratified text cases plus explicit abstention probes, ordered by "
-                "SHA-256(seed + NUL + case_id)"
-            ),
-            "seed": seed,
-            "text_cases_per_native_label": per_label,
-            "image_only_cases": image_only,
-            "unavailable_cases": unavailable,
-            "case_count": len(selected),
-            "strata": {
-                "text/true": per_label,
-                "text/false": per_label,
-                "text/NEI": per_label,
-                "image_only": image_only,
-                "unavailable": unavailable,
-            },
-        },
+        "selection": selection,
         "cases": [{"case_id": case.id} for case in selected],
         "gold_fields_in_manifest": False,
     }

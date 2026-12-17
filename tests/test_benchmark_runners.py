@@ -136,3 +136,43 @@ def test_browsecomp_final_turn_cannot_start_another_search(tmp_path: Path) -> No
 
     assert decision.answer.startswith("Unable to determine")
     assert decision.retrieved_docids == ()
+
+
+def test_finfact_cli_default_budget_leaves_room_for_fallback_attempts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from scripts import run_finfact_evaluation
+
+    references = [
+        {
+            "claim": f"Revenue rose {n}.",
+            "label": "true",
+            "url": f"https://{n}.test",
+            "evidence": [{"sentence": "Revenue rose.", "hrefs": []}],
+            "image_data": [],
+        }
+        for n in range(8)
+    ]
+    reference_path = tmp_path / "references.json"
+    reference_path.write_text(json.dumps(references), encoding="utf-8")
+    cases = run_finfact_evaluation.load_references(reference_path)
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"cases": [{"case_id": c.id} for c in cases]}), encoding="utf-8")
+    budgets: list[int] = []
+
+    class Model:
+        requests = 0
+        models_used: list[str] = []
+
+        def __init__(self, providers: object, max_requests: int) -> None:
+            budgets.append(max_requests)
+
+        def ask(self, system: str, user: str) -> dict[str, str]:
+            return {"label": "true"}
+
+    monkeypatch.setattr(run_finfact_evaluation, "llm_chain_from_env", lambda _: ["provider"])
+    monkeypatch.setattr(run_finfact_evaluation, "HostedJSONModel", Model)
+
+    run_finfact_evaluation.main([str(reference_path), str(manifest), str(tmp_path / "out.json")])
+
+    assert budgets == [8 + 3]

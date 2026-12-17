@@ -1,0 +1,180 @@
+{
+  "benchmark": "Fin-Fact",
+  "source_revision": "b30387813734d4b461e6fcdd576feb819cc0bcbd",
+  "source_sha256": "5e36d32a0e0149f5d86b1f81ab6fd85144136cb7975374364060f8fcf43629fd",
+  "selection": {
+    "strategy": "label-stratified text cases plus explicit abstention probes, ordered by SHA-256(seed + NUL + case_id)",
+    "seed": "finfact-text-verification-v1",
+    "text_cases_per_native_label": 15,
+    "image_only_cases": 4,
+    "unavailable_cases": 3,
+    "case_count": 52,
+    "strata": {
+      "text/true": 15,
+      "text/false": 15,
+      "text/NEI": 15,
+      "image_only": 4,
+      "unavailable": 3
+    },
+    "skipped_text_cases_per_native_label": 5
+  },
+  "cases": [
+    {
+      "case_id": "finfact-7799eeb21e0ee14c2b83"
+    },
+    {
+      "case_id": "finfact-ef3376a95e50cc1a8dfa"
+    },
+    {
+      "case_id": "finfact-1f4e71bcaa8cad837c50"
+    },
+    {
+      "case_id": "finfact-07af45201e55d6d79a3d"
+    },
+    {
+      "case_id": "finfact-f132f7709a3ca9a584d6"
+    },
+    {
+      "case_id": "finfact-0495cadc4ec284f765e2"
+    },
+    {
+      "case_id": "finfact-96f45588434ebb2bc1ad"
+    },
+    {
+      "case_id": "finfact-34c448a16a1b2d8119e8"
+    },
+    {
+      "case_id": "finfact-d1fecbb5e51d40e9a4bd"
+    },
+    {
+      "case_id": "finfact-321ed68905584fd19b1a"
+    },
+    {
+      "case_id": "finfact-831a2240f58426603fb2"
+    },
+    {
+      "case_id": "finfact-481ded4fa94888ace0d3"
+    },
+    {
+      "case_id": "finfact-245da8f54a72ab4a961a"
+    },
+    {
+      "case_id": "finfact-8702c438356641c90586"
+    },
+    {
+      "case_id": "finfact-6ca2c841b496aad90637"
+    },
+    {
+      "case_id": "finfact-eaefe9f712f897ca8150"
+    },
+    {
+      "case_id": "finfact-9763d0c7341904f09aba"
+    },
+    {
+      "case_id": "finfact-0f17e01487cdf06596df"
+    },
+    {
+      "case_id": "finfact-87a079cc2a467c3e7d2c"
+    },
+    {
+      "case_id": "finfact-200b15fbdb5f975bfcbd"
+    },
+    {
+      "case_id": "finfact-fb386d4d30ee00ca216a"
+    },
+    {
+      "case_id": "finfact-9d0a0737249f41492f4a"
+    },
+    {
+      "case_id": "finfact-6ac326b6e2746a9dae5b"
+    },
+    {
+      "case_id": "finfact-450c889b3e24f442e37e"
+    },
+    {
+      "case_id": "finfact-60bb24bac439f1629b14"
+    },
+    {
+      "case_id": "finfact-30c9dc67425ff0d21f5f"
+    },
+    {
+      "case_id": "finfact-322dc4f98c4e3f25584d"
+    },
+    {
+      "case_id": "finfact-839cd671ed1d7e78b17b"
+    },
+    {
+      "case_id": "finfact-694cded5304b378ce094"
+    },
+    {
+      "case_id": "finfact-b88c35f7efd752543d27"
+    },
+    {
+      "case_id": "finfact-05cc60998580cc70e584"
+    },
+    {
+      "case_id": "finfact-7a5f618b5fbb374b7c45"
+    },
+    {
+      "case_id": "finfact-fdbd1498c225a0f3830f"
+    },
+    {
+      "case_id": "finfact-18383259d99a6b0fb92b"
+    },
+    {
+      "case_id": "finfact-337afb3aa4752944b34e"
+    },
+    {
+      "case_id": "finfact-1d057ad5e37d7a3e2c4a"
+    },
+    {
+      "case_id": "finfact-233662d53c7939fa3fbe"
+    },
+    {
+      "case_id": "finfact-bcda917e0c83e02912c8"
+    },
+    {
+      "case_id": "finfact-855760efb840a522cf2e"
+    },
+    {
+      "case_id": "finfact-c8c4b744b4f7d2ff5f52"
+    },
+    {
+      "case_id": "finfact-023ca041cba412ef5256"
+    },
+    {
+      "case_id": "finfact-b9028743a49e88818f96"
+    },
+    {
+      "case_id": "finfact-6c60092f524cd86e4945"
+    },
+    {
+      "case_id": "finfact-f211a06d673c5cffd22c"
+    },
+    {
+      "case_id": "finfact-5f220b1ad7caf10c5408"
+    },
+    {
+      "case_id": "finfact-c3db8494a2c97d9066b4"
+    },
+    {
+      "case_id": "finfact-55a23c4c3faf30a74450"
+    },
+    {
+      "case_id": "finfact-e278aa22a7178de9a2cf"
+    },
+    {
+      "case_id": "finfact-1c41ae8aee471f8d04f5"
+    },
+    {
+      "case_id": "finfact-a6d8a5f26544d8df6671"
+    },
+    {
+      "case_id": "finfact-13bd2cce811eb736a9cd"
+    },
+    {
+      "case_id": "finfact-6b089bfbfb63d3701556"
+    }
+  ],
+  "gold_fields_in_manifest": false
+}

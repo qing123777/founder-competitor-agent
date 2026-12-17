@@ -24,11 +24,20 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("references", type=Path, help="pinned upstream finfact.json")
     parser.add_argument("manifest", type=Path, help="IDs-only reduced manifest")
     parser.add_argument("output", type=Path, help="new predictions JSON path")
-    parser.add_argument("--max-calls", type=int, default=15)
+    parser.add_argument(
+        "--max-calls",
+        type=int,
+        default=None,
+        help="HTTP request ceiling; default: one per text case plus room for fallback attempts",
+    )
     args = parser.parse_args(argv)
 
     cases = select_manifest(load_references(args.references), args.manifest)
     text_cases = sum(case.evidence_mode == "text" for case in cases)
+    if args.max_calls is None:
+        # Each fallback to the next provider is a request too: with exactly one request per case, a single
+        # unparseable reply exhausted the budget and stopped the whole run (2026-12-17).
+        args.max_calls = text_cases + max(3, -(-text_cases // 4))
     if text_cases > args.max_calls:
         parser.error(f"manifest needs {text_cases} model calls but --max-calls is {args.max_calls}")
     metadata = args.output.with_suffix(args.output.suffix + ".meta.json")
