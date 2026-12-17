@@ -1,40 +1,19 @@
 # Human Judgment
 
-Status: submission-ready draft; recheck against the final interface and video.
+Scout collects and checks the evidence. The founder makes every decision.
 
-## The division of responsibility
-
-| Stage | Agent responsibility | Human responsibility | Why the human keeps this decision |
+| Stage | What Scout does | What the founder decides | Why the founder decides |
 |---|---|---|---|
-| Product description | Interpret the stated product and propose relevant competitors | Describe the product and correct misunderstandings | Relevance depends on the founder's intended customer and job-to-be-done |
-| Competitor confirmation | Rank candidates, check their public links, and run one bounded extra discovery pass when fewer than three links answer; keep failed links visible with their reasons | Confirm, remove, replace, or reveal alternatives before the pricing investigation | The founder decides which market frame is meaningful. This is the workflow's required human checkpoint |
-| Evidence collection | Read public pages, save what was read, extract claims, and run evaluator checks | Inspect labels and open citations where a claim matters | Automation can miss context, images, changing pages, or inaccessible evidence |
-| Conflicting official sources | Keep both values visible and explain why neither automatically wins | Pick a source or leave the value in doubt | A preference is a human judgment, not machine verification. The claims remain labelled `conflicting` |
-| Unit prices | Calculate comparable per-unit figures only from recorded evidence | Decide whether the comparison is useful for the founder's own product | Equivalent arithmetic does not make two products strategically equivalent |
-| Launch pricing | Provide evidence-grounded answers about competitors | Choose the product's pricing unit and price | The agent is deliberately prohibited from recommending a price |
+| Describe the product | Reads the description and checks it is an AI-agent product | What the product is and who it is for | Only the founder knows their customer |
+| **Choose competitors (the checkpoint)** | Proposes up to three competitors with tags, checks their links, shows links it could not read and why | Keeps, swaps, removes or adds competitors, then confirms | Which companies count as competitors is a market judgment. Nothing is priced until the founder confirms |
+| Check prices | Reads public pricing pages, saves them, records facts, has a second agent check each one | Opens any citation to see the exact sentence | Automation can miss context, images or a changed page |
+| Conflicting prices | Shows both official values and explains why neither wins | Picks one, or leaves it in doubt | A choice is a human judgment. The fact stays labelled "conflicting" |
+| Unknown prices | Labels the fact "unknown" with the reason, instead of guessing | Checks it by hand if it matters | A guess shown as fact would mislead |
+| Unit prices | Compares prices only when they use the same unit | Whether the comparison fits their own product | Same unit does not mean same value |
+| Follow-up questions | Answers only from the recorded evidence, with citations | What to ask next | – |
+| **Launch price** | **Never suggests one.** Code blocks any answer that names a price for the founder's product | The price and pricing model | It is the founder's business decision |
 
-## The checkpoint shown in the demo
+## What the demo shows
 
-The demo must pause on the competitor-confirmation screen long enough to show that the founder can challenge
-the proposal. Before this checkpoint, the app may open candidate links only to check whether they answer; it
-does not extract prices or claims. Confirming the candidates authorizes the pricing investigation. The video
-should remove or replace at least one candidate, or reveal the stored alternatives, rather than clicking
-through without review.
-
-## What a founder can challenge later
-
-- Open any citation and compare the claim with the highlighted saved passage.
-- See why evidence is labelled verified, company-claimed, outdated, conflicting, or unknown.
-- Change a review-card answer when official sources disagree.
-- Leave a conflict unresolved; the UI then keeps a low/high unit-price range rather than forcing certainty.
-- Ask follow-up questions constrained to the recorded evidence.
-
-## What the agent never decides
-
-- what the founder should charge;
-- which pricing model is strategically best;
-- whether an unresolved source conflict should be ignored;
-- whether an inaccessible page can be treated as proof; or
-- whether a marketing superlative is independently true.
-
-This boundary is enforced both in the interface and by checking follow-up answers for price advice.
+The video stops at the competitor checkpoint, swaps or removes one competitor, and only then confirms. Later it
+opens a citation and shows a fact that is unknown or conflicting.

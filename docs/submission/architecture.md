@@ -1,42 +1,34 @@
-# Submission architecture diagrams
+# Architecture
 
-Use the compact [`docs/submission-architecture.mmd`](../submission-architecture.mmd) diagram on Devpost and in
-the video. Its committed SVG and PNG exports are sized for presentation. The detailed engineering diagram is
-generated from [`docs/architecture.mmd`](../architecture.mmd), the implementation source of truth. Together
-they show:
+![Scout architecture](../submission-architecture.png)
 
-- the founder-controlled competitor-confirmation checkpoint;
-- the React/FastAPI boundary;
-- proposal, reviewed terms-policy gate, link preflight and bounded expansion, evidence collection, evaluator,
-  cross-check, review, and follow-up stages;
-- free external services and fallbacks;
-- Postgres state and usage tracking; and
-- the separate offline pricing pilot and four component-benchmark paths.
+The diagram is `docs/submission-architecture.png` (also `.svg`; source `docs/submission-architecture.mmd`). The
+detailed engineering diagram is `docs/architecture.svg`.
 
-Re-render both after all feature branches land:
+## How a run flows
 
-```sh
-npx --yes @mermaid-js/mermaid-cli@11.4.2 -i docs/architecture.mmd -o docs/architecture.svg \
-  --backgroundColor white  # 11.4.2 has the ELK layout this diagram uses
-npx --yes @mermaid-js/mermaid-cli -i docs/submission-architecture.mmd \
-  -o docs/submission-architecture.svg --backgroundColor transparent
-npx --yes @mermaid-js/mermaid-cli -i docs/submission-architecture.mmd \
-  -o docs/submission-architecture.png --backgroundColor white --size 2400 --scale 2
-```
+| # | What happens | Who |
+|---|---|---|
+| 1 | The founder describes their product | Founder |
+| 2 | One short model call checks it is an AI-agent product; if not, the run stops before any search | Scope gate |
+| 3 | The main agent searches the web and proposes competitors. Sites whose terms ban scraping are blocked before any request; the other links are checked | Main agent |
+| 4 | **Human checkpoint:** the founder keeps, swaps or removes competitors and confirms. No prices have been read yet | Founder |
+| 5 | The main agent reads each confirmed pricing page, saves it and records facts | Main agent |
+| 6 | Evaluator agents check each fact against the saved page; the NLI model scores whether the quote supports it | Evaluator agents + NLI |
+| 7 | Plain code sets the labels, handles conflicts and dates, and works out unit prices | Code |
+| 8 | The founder reviews the results, settles conflicts and asks follow-up questions. Scout never suggests a price | Founder |
 
-Before uploading, inspect the compact PNG at the size used on the project page. Re-render whenever either
-Mermaid source changes and record the final commit SHA on the Devpost page. Keep the full diagram linked from
-the repository for technical reviewers.
+## Components
 
-## Plain-language walkthrough
+| Component | Role | Runs on |
+|---|---|---|
+| React web app | Founder's screens: description, checkpoint, live progress, results | Served by the app (Render free) |
+| FastAPI app | Runs, live progress, saved pages, usage | Render free web service |
+| Main agent (Hermes Agent) | Finds competitors, reads pricing pages, records facts | Open-weight LLMs on free tiers: NVIDIA API catalog, then Groq, then OpenRouter `:free` |
+| Evaluator agents (Hermes Agent) | Check every fact against the saved page | Same free LLM chain |
+| NLI model | Scores whether a quote supports a claim | `cross-encoder/nli-deberta-v3-small` (open-weight), our own service on Render free |
+| Web search | Finds competitor candidates | Tavily free tier, then Hermes keyless search |
+| Page fetching | Reads public pages | Plain HTTP (follows `robots.txt`); Scrapfly free tier only after a bot check; Wayback Machine for old copies |
+| Database | Runs, claims, saved pages, usage | Neon Postgres free tier |
 
-1. The founder describes an AI-agent product.
-2. The main agent proposes competitors found by web search. A reviewed domain policy blocks known terms-restricted
-   sites before any request or fallback; code checks the remaining links in parallel, runs at most one extra
-   discovery pass toward three readable candidates, and keeps failed links with their reasons and original URLs.
-3. The founder confirms the market at the human checkpoint; no price facts have been extracted yet.
-4. The main agent reads permitted public pages and records claims from saved copies.
-5. Parallel evaluator agents check whether the quoted evidence supports each claim; deterministic code handles
-   dates, conflicts, labels, and unit-price arithmetic.
-6. The founder reviews evidence and conflicts, then asks evidence-grounded follow-ups. The agent never recommends
-   a launch price.
+All providers and limits: `docs/submission/ai-disclosure.md`.
