@@ -176,3 +176,71 @@ def test_finfact_cli_default_budget_leaves_room_for_fallback_attempts(
     run_finfact_evaluation.main([str(reference_path), str(manifest), str(tmp_path / "out.json")])
 
     assert budgets == [8 + 3]
+
+
+def _finfact_inputs(tmp_path: Path, count: int) -> tuple[Path, Path, list[str]]:
+    from scripts import run_finfact_evaluation
+
+    references = [
+        {
+            "claim": f"Revenue rose {n}.",
+            "label": "true",
+            "url": f"https://{n}.test",
+            "evidence": [{"sentence": "Revenue rose.", "hrefs": []}],
+            "image_data": [],
+        }
+        for n in range(count)
+    ]
+    reference_path = tmp_path / "references.json"
+    reference_path.write_text(json.dumps(references), encoding="utf-8")
+    ids = [c.id for c in run_finfact_evaluation.load_references(reference_path)]
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"cases": [{"case_id": i} for i in ids]}), encoding="utf-8")
+    return reference_path, manifest, ids
+
+
+def test_finfact_cli_keeps_each_answer_and_resumes_after_a_stop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from scripts import run_finfact_evaluation
+
+    from pricing_agent.finfact_evaluation import load_predictions
+
+    reference_path, manifest, ids = _finfact_inputs(tmp_path, 5)
+    output = tmp_path / "out.json"
+    asked: list[str] = []
+    budgets: list[int] = []
+    stop_after: list[int] = [2]
+
+    class Model:
+        requests = 0
+        models_used: list[str] = []
+
+        def __init__(self, providers: object, max_requests: int) -> None:
+            budgets.append(max_requests)
+
+        def ask(self, system: str, user: str) -> dict[str, str]:
+            if stop_after and len(asked) == stop_after[0]:
+                raise RuntimeError("model request budget was exhausted")
+            asked.append(user)
+            return {"label": "false"}
+
+    monkeypatch.setattr(run_finfact_evaluation, "llm_chain_from_env", lambda _: ["provider"])
+    monkeypatch.setattr(run_finfact_evaluation, "HostedJSONModel", Model)
+
+    with pytest.raises(RuntimeError, match="exhausted"):
+        run_finfact_evaluation.main([str(reference_path), str(manifest), str(output)])
+    partial = output.with_suffix(".json.partial.jsonl")
+    assert len(partial.read_text(encoding="utf-8").splitlines()) == 2
+    assert not output.exists()
+
+    stop_after.clear()
+    asked.clear()
+    run_finfact_evaluation.main([str(reference_path), str(manifest), str(output)])
+
+    assert len(asked) == 3  # only the cases without a saved answer are asked again
+    assert budgets == [5 + 3, 3 + 3]  # the second budget covers only what is left
+    assert [p.case_id for p in load_predictions(output)] == ids
+    meta = json.loads(output.with_suffix(".json.meta.json").read_text(encoding="utf-8"))
+    assert meta["resumed_from_saved_progress"] == 2
+    assert meta["text_case_count"] == 5
