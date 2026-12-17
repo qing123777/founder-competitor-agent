@@ -10,7 +10,7 @@ from pricing_agent.benchmark_llm import parse_json_object
 from pricing_agent.browsecomp_evaluation import BrowseCompInput
 from pricing_agent.browsecomp_runner import LLMBrowseCompAgent, SQLiteFTSCorpus
 from pricing_agent.finfact_evaluation import EvidenceSnippet, FinFactInput
-from pricing_agent.finfact_runner import LLMFinFactVerifier
+from pricing_agent.finfact_runner import LLMFinFactVerifier, MajorityVerifier
 
 
 class FixedModel:
@@ -86,6 +86,42 @@ def test_quote_match_ignores_case_and_punctuation() -> None:
     assert quote_in_evidence(
         "THE COMPANY'S REVENUE -- doubled in 2020!", "- The company's revenue doubled in 2020."
     )
+
+
+@pytest.mark.parametrize("variant", ["relaxed", "factcheck", "factcheck-examples"])
+def test_loose_variants_keep_a_label_backed_by_any_retyped_quote(variant: str) -> None:
+    model = FixedModel(
+        {
+            "quotes": ["unrelated words here and there", "the companys revenue doubled in 2020 annual"],
+            "label": "true",
+        }
+    )
+
+    assert LLMFinFactVerifier(model, variant).verify(_revenue_case()).label == "true"
+    assert model.seen[0][0].startswith("You")
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        {"label": "false"},
+        {"quotes": [], "label": "true"},
+        {"quotes": "not a list", "label": "true"},
+        {"quotes": ["Revenue fell sharply across every region that year"], "label": "false"},
+    ],
+    ids=["no quotes", "empty list", "not a list", "quote not in evidence"],
+)
+def test_loose_variants_turn_an_unbacked_label_into_nei(reply: Mapping[str, object]) -> None:
+    assert LLMFinFactVerifier(FixedModel(reply), "relaxed").verify(_revenue_case()).label == "NEI"
+
+
+def test_loose_quote_match_needs_most_words_in_one_sentence() -> None:
+    from pricing_agent.finfact_runner import quote_matches
+
+    sentences = ["The company's revenue doubled in 2020, its annual report says.", "Costs fell."]
+    assert quote_matches("company's revenue doubled in 2020 report", sentences)
+    assert not quote_matches("revenue doubled while costs fell in 2020", sentences)
+    assert not quote_matches("revenue doubled", sentences)
 
 
 def test_finfact_cli_refuses_a_manifest_above_its_call_budget(
@@ -200,7 +236,7 @@ def test_finfact_cli_default_budget_leaves_room_for_fallback_attempts(
         requests = 0
         models_used: list[str] = []
 
-        def __init__(self, providers: object, max_requests: int) -> None:
+        def __init__(self, providers: object, max_requests: int, temperature: float = 0.0) -> None:
             budgets.append(max_requests)
 
         def ask(self, system: str, user: str) -> dict[str, str]:
@@ -252,7 +288,7 @@ def test_finfact_cli_keeps_each_answer_and_resumes_after_a_stop(
         requests = 0
         models_used: list[str] = []
 
-        def __init__(self, providers: object, max_requests: int) -> None:
+        def __init__(self, providers: object, max_requests: int, temperature: float = 0.0) -> None:
             budgets.append(max_requests)
 
         def ask(self, system: str, user: str) -> dict[str, str]:
@@ -280,3 +316,18 @@ def test_finfact_cli_keeps_each_answer_and_resumes_after_a_stop(
     meta = json.loads(output.with_suffix(".json.meta.json").read_text(encoding="utf-8"))
     assert meta["resumed_from_saved_progress"] == 2
     assert meta["text_case_count"] == 5
+
+
+@pytest.mark.parametrize(
+    ("labels", "expected"),
+    [
+        (["true", "true", "false"], "true"),
+        (["false", "nei", "false"], "false"),
+        (["true", "false", "nei"], "NEI"),
+    ],
+)
+def test_majority_keeps_the_label_most_samples_agree_on(labels: list[str], expected: str) -> None:
+    quote = "The company's revenue doubled in 2020"
+    model = SequenceModel([{"quote": quote, "label": label} for label in labels])
+
+    assert MajorityVerifier(LLMFinFactVerifier(model), 3).verify(_revenue_case()).label == expected

@@ -50,6 +50,7 @@ class HostedJSONModel:
     # nemotron-3.5-super used all of them on long Fin-Fact evidence and returned empty content with
     # finish_reason "length" (3 of 4 probed cases, 2026-12-17); its longest probe needed about 1,100.
     max_tokens: int = 4096
+    temperature: float = 0.0
     requests: int = 0
     models_used: list[str] = field(default_factory=list)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
@@ -84,7 +85,7 @@ class HostedJSONModel:
                                 {"role": "system", "content": system},
                                 {"role": "user", "content": user},
                             ],
-                            "temperature": 0,
+                            "temperature": self.temperature,
                             "max_tokens": self.max_tokens,
                         },
                     )
