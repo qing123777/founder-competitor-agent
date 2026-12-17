@@ -35,7 +35,8 @@ Important boundaries:
 
 - the MIT licence covers only code and documentation the team owns;
 - third-party packages retain their own licences;
-- AVeriTeC remains CC BY-NC 4.0 and is not relicensed by this repository;
+- AVeriTeC and FinDER remain CC BY-NC 4.0, BrowseComp-Plus and Fin-Fact remain MIT, and none is relicensed by
+  this repository;
 - public vendor pages and saved run evidence are source material, not team-owned content; and
 - API keys, deployment data and `.env` files must never be published.
 

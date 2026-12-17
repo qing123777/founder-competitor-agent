@@ -1,0 +1,62 @@
+[
+  {
+    "url": "https://fixture.invalid/true",
+    "claim": "Revenue increased in the reported quarter.",
+    "author": "Fixture Author",
+    "posted": "01/01/2024",
+    "sci_digest": ["GOLD DIGEST MUST NOT BE EXPOSED"],
+    "justification": "GOLD JUSTIFICATION MUST NOT BE EXPOSED",
+    "issues": ["earnings"],
+    "image_data": [],
+    "evidence": [{"sentence": "Revenue rose by 12 percent.", "hrefs": ["https://fixture.invalid/report"]}],
+    "label": "true"
+  },
+  {
+    "url": "https://fixture.invalid/false",
+    "claim": "The company reported no debt.",
+    "author": "Fixture Author",
+    "posted": "01/02/2024",
+    "sci_digest": ["GOLD DIGEST MUST NOT BE EXPOSED"],
+    "justification": "GOLD JUSTIFICATION MUST NOT BE EXPOSED",
+    "issues": ["debt"],
+    "image_data": [],
+    "evidence": [{"sentence": "The filing lists outstanding debt.", "hrefs": []}],
+    "label": "false"
+  },
+  {
+    "url": "https://fixture.invalid/nei",
+    "claim": "The next quarter will set a sales record.",
+    "author": "Fixture Author",
+    "posted": "01/03/2024",
+    "sci_digest": ["GOLD DIGEST MUST NOT BE EXPOSED"],
+    "justification": "GOLD JUSTIFICATION MUST NOT BE EXPOSED",
+    "issues": ["forecast"],
+    "image_data": [],
+    "evidence": [{"sentence": "The filing does not provide a sales forecast.", "hrefs": []}],
+    "label": "NEI"
+  },
+  {
+    "url": "https://fixture.invalid/image-only",
+    "claim": "The chart shows the fastest job growth since 1999.",
+    "author": "Fixture Author",
+    "posted": "01/04/2024",
+    "sci_digest": ["GOLD DIGEST MUST NOT BE EXPOSED"],
+    "justification": "GOLD JUSTIFICATION MUST NOT BE EXPOSED",
+    "issues": ["jobs"],
+    "image_data": [{"image_src": "https://fixture.invalid/chart.png", "image_caption": "A chart"}],
+    "evidence": [{"sentence": " ", "hrefs": ["https://fixture.invalid/chart.png"]}],
+    "label": "true"
+  },
+  {
+    "url": "https://fixture.invalid/unavailable",
+    "claim": "A claim whose supporting material is unavailable.",
+    "author": "Fixture Author",
+    "posted": "01/05/2024",
+    "sci_digest": ["GOLD DIGEST MUST NOT BE EXPOSED"],
+    "justification": "GOLD JUSTIFICATION MUST NOT BE EXPOSED",
+    "issues": [],
+    "image_data": [],
+    "evidence": [],
+    "label": "false"
+  }
+]

@@ -1,0 +1,22 @@
+{
+  "benchmark": "FinDER",
+  "paper": {
+    "url": "https://arxiv.org/abs/2504.15800",
+    "revision": "v3",
+    "revision_date": "2025-09-03",
+    "license": "CC BY 4.0"
+  },
+  "dataset": {
+    "url": "https://huggingface.co/datasets/Linq-AI-Research/FinDER",
+    "revision": "08542df332e2c92ade852db88d9ab2cc581b2e87",
+    "data_file": "data/train-00000-of-00001.parquet",
+    "data_file_sha256": "213395beb38a075dcc7b23f8e213ccbd2768df0f5c615479c33e10ce8cc267f1",
+    "case_count": 5703,
+    "license": "CC BY-NC 4.0",
+    "note": "Dataset use is non-commercial and requires attribution; review the current dataset card before use."
+  },
+  "retrieval_corpus": {
+    "included": false,
+    "requirement": "Acquire and freeze the independent 10-K corpus, then pass its revision and SHA-256 to the evaluator. Gold references must not be used to construct it."
+  }
+}

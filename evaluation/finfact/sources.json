@@ -1,0 +1,13 @@
+{
+  "benchmark": "Fin-Fact",
+  "license": "MIT",
+  "paper": "https://arxiv.org/abs/2309.08793",
+  "dataset": {
+    "repository": "https://github.com/IIT-DM/Fin-Fact",
+    "revision": "b30387813734d4b461e6fcdd576feb819cc0bcbd",
+    "path": "finfact.json",
+    "case_count": 3369,
+    "size_bytes": 29972446,
+    "sha256": "5e36d32a0e0149f5d86b1f81ab6fd85144136cb7975374364060f8fcf43629fd"
+  }
+}

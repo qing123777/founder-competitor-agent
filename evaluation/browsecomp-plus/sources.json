@@ -1,0 +1,28 @@
+{
+  "benchmark": "BrowseComp-Plus",
+  "checked_at": "2026-12-16",
+  "upstream_repository": {
+    "url": "https://github.com/texttron/BrowseComp-Plus",
+    "revision": "046949032b0328319cc9a02663a759ec601d9402"
+  },
+  "queries_and_judgments": {
+    "dataset": "Tevatron/browsecomp-plus",
+    "url": "https://huggingface.co/datasets/Tevatron/browsecomp-plus",
+    "revision": "144cff8e35b5eaef7e526346aa60774a9deb941f",
+    "split": "test",
+    "case_count": 830,
+    "download_size_bytes_at_revision": 2781428153,
+    "license": "mit"
+  },
+  "fixed_corpus": {
+    "dataset": "Tevatron/browsecomp-plus-corpus",
+    "url": "https://huggingface.co/datasets/Tevatron/browsecomp-plus-corpus",
+    "revision": "b27b02bc3e45511b8b82a13e6f90ce761df726f6",
+    "document_count": 100195,
+    "license": "mit"
+  },
+  "paper": {
+    "url": "https://arxiv.org/abs/2508.06600",
+    "identifier": "arXiv:2508.06600"
+  }
+}

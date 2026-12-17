@@ -92,6 +92,8 @@ will be scored until a teammate confirms the saved evidence. See
 - Time saved: `[TEAM INPUT: measured manual time, agent time including review, and calculated saving]`
 - Product-specific golden set: `[TEAM INPUT: confirmed case count and scored results]`
 - Established benchmark: `[TEAM INPUT: AVeriTeC split/configuration and results]`
+- Separate component diagnostics: `[TEAM INPUT: exact completed subsets/results for FinDER, BrowseComp-Plus and
+  Fin-Fact, or state that no system result exists]`
 
 Until those measurements are filled, this section makes no performance claim.
 
@@ -115,5 +117,6 @@ The free Render services sleep when idle, so the first visit can take about a mi
 
 ## What's next
 
-Confirm and score the real pricing golden set, implement and run the four-way AVeriTeC verifier, collect a
-controlled fixed-input performance comparison, and test the workflow with founders outside the team.
+Confirm and score the real pricing golden set, run the frozen external benchmark subsets without tuning on
+their held-out labels, collect a controlled fixed-input performance comparison, and test the workflow with
+founders outside the team.

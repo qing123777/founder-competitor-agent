@@ -267,6 +267,52 @@ def load_predictions(path: Path) -> list[AVeriTeCPrediction]:
     return [AVeriTeCPrediction.from_dict(raw, position) for position, raw in enumerate(_load_array(path))]
 
 
+def align_native_predictions(
+    references: Sequence[AVeriTeCCase], predictions: Sequence[AVeriTeCPrediction]
+) -> list[AVeriTeCPrediction]:
+    """Bind native predictions to reference IDs by their official positional contract.
+
+    The upstream prediction format deliberately contains no claim ID: row ``n`` answers reference row ``n``.
+    Internal IDs assigned while loading such a file are therefore only positions and must never be compared
+    with arbitrary manifest claim IDs.
+    """
+    if len(predictions) != len(references):
+        raise ValueError(
+            f"native prediction count {len(predictions)} does not match reference count {len(references)}"
+        )
+    return [
+        AVeriTeCPrediction(
+            id=reference.id,
+            label=prediction.label,
+            questions=prediction.questions,
+            justification=prediction.justification,
+            retrieved_source_urls=prediction.retrieved_source_urls,
+        )
+        for reference, prediction in zip(references, predictions, strict=True)
+    ]
+
+
+def select_manifest(cases: Sequence[AVeriTeCCase], manifest: Path) -> list[AVeriTeCCase]:
+    """Select cases in manifest order from an IDs-only operational manifest."""
+    try:
+        raw = json.loads(manifest.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{manifest}: invalid JSON: {exc}") from exc
+    entries = raw.get("cases") if isinstance(raw, dict) else None
+    if not isinstance(entries, list) or not entries or not all(isinstance(item, dict) for item in entries):
+        raise ValueError(f"{manifest}: cases must be a non-empty list of objects")
+    ids = [item.get("claim_id") for item in entries]
+    if not all(isinstance(item, str) and item.strip() for item in ids):
+        raise ValueError(f"{manifest}: every case must have a non-empty claim_id")
+    normalized = [str(item).strip() for item in ids]
+    if len(set(normalized)) != len(normalized):
+        raise ValueError(f"{manifest}: case ids must be unique")
+    by_id = {case.id: case for case in cases}
+    if missing := [item for item in normalized if item not in by_id]:
+        raise ValueError(f"{manifest}: unknown case ids: {', '.join(missing)}")
+    return [by_id[item] for item in normalized]
+
+
 def stratified_subset(
     cases: Sequence[AVeriTeCCase], *, per_verdict: int = 25, seed: str = SUBSET_SEED
 ) -> list[AVeriTeCCase]:

@@ -11,7 +11,7 @@ they show:
   follow-up stages;
 - free external services and fallbacks;
 - Postgres state and usage tracking; and
-- the separate offline evaluation path.
+- the separate offline pricing pilot and four component-benchmark paths.
 
 Re-render both after all feature branches land:
 

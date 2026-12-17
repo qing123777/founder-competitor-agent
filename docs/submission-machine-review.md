@@ -76,7 +76,8 @@ Still human/account-dependent:
 
 **Recommendation: do not publish yet.** The draft accurately avoids universal accuracy and speed claims, but
 still needs the final product name, measured time-saved result, completed pricing-pilot result, genuine
-AVeriTeC status/result, approved 20-row audit result, public repository URL, and video URL. The current
+AVeriTeC status/result, public repository URL, and video URL. The former 20-row knowledge-base audit was
+retired with that feature (ADR 0007). The current
 operational `n=3` timing paragraph is correctly described as a small operational sample rather than a
 controlled performance result.
 

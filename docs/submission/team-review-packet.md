@@ -23,6 +23,8 @@ Decided by the owner (@qing123777) on 2026-12-15.
 | Reviewers | One person checks each item, not two. We say so in the submission. |
 | Pricing pilot | 3 cases (below), called a "3-case pilot". The other cases are deferred: they need new runs, which cost free-tier quota and time. |
 | AVeriTeC (a public fact-checking test set) | Marked as not finished on the project page, unless a real result exists by the deadline. |
+| FinDER, BrowseComp-Plus and Fin-Fact | Separate component harnesses are ready; state that no system score exists unless genuine saved predictions are run. |
+| Old 20-row audit | Retired with the removed knowledge base and Company directory; no review is required. See ADR 0007. |
 
 ## Still to do
 
@@ -156,8 +158,9 @@ Tick each box when the text matches the live app. Write the smallest correction 
 
 **Responsible AI** ([`responsible-ai.md`](responsible-ai.md)). Check that it says:
 
-- Data used: public company pages, archived copies, web search results, team-made test pages, and AVeriTeC
-  (CC BY-NC 4.0).
+- Data used: public company pages, archived copies, web search results, team-made test pages, AVeriTeC and
+  FinDER (CC BY-NC 4.0), plus BrowseComp-Plus and Fin-Fact (MIT). The external datasets are separate component
+  diagnostics, and fixtures are not system scores.
 - Descriptions and results are stored in Postgres. A browser cookie shows each visitor their own runs. There is
   no run limit per visitor, so the text must not describe one.
 - Before any web search, one short model call checks that the description is an AI agent product, and stops the

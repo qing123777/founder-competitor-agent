@@ -1,8 +1,20 @@
 # Offline evaluation
 
-The established external benchmark is **AVeriTeC**, used at the retrieval/evaluator boundary with its native
-labels and official scorer. See `docs/averitec.md`. The pricing golden set below remains a separate end-to-end
-product benchmark.
+The pricing golden set below is the end-to-end product pilot. Four established datasets exercise narrower
+components at gold-isolated boundaries; none is a substitute for the pricing pilot or proof of overall product
+accuracy.
+
+| Track | Diagnostic boundary | Guide |
+|---|---|---|
+| AVeriTeC | Evidence retrieval and four-way claim verification | `docs/averitec.md` |
+| FinDER | Financial retrieval, grounded answers and numeric reasoning | `docs/finder.md` |
+| BrowseComp-Plus | Fixed-corpus iterative search, ranking and citation quality | `docs/browsecomp-plus.md` |
+| Fin-Fact | Evidence-conditioned financial verification and safe abstention | `docs/finfact.md` |
+
+Each adapter, scorer and checked-in synthetic fixture can be validated offline. Passing those checks proves the
+harness works; it is not a system benchmark result. Publish a score only from saved system predictions, with the
+dataset revision, manifest, system configuration, case count, failures and run date. See
+`docs/evaluation-optimization-plan.md` for the frozen execution and optimization protocol.
 
 Status: schema and scorer implemented; the first three real claims and six fixture controls are confirmed in
 `evaluation/confirmed.jsonl`. The reviewed pilot prediction file is reconstructed from the approved written
@@ -49,12 +61,12 @@ uv run python scripts/run_deployed_evaluation.py evaluation/confirmed.jsonl eval
   --base-url https://pricing-app-4moo.onrender.com
 ```
 
-The output path must not already exist. By default the command refuses more than 3 cases before sending any
-run, matching the public demo's per-visitor daily limit. An HTTP 429 stops with an explanation instead of
-retrying and consuming more quota. Do not split a 20-30 case baseline across visitors to evade that guardrail:
-use a separate Render evaluation deployment whose `RUNS_PER_VISITOR_PER_DAY` is intentionally configured for
-the experiment, or ask the owner to run the batch in an approved environment. Pass that deployment's explicit
-limit as `--max-runs`; the known public demo hostname can never be configured above 3.
+The output path must not already exist. The runner refuses more than 3 cases by default, and always caps the
+known public-demo hostname at 3, to protect its shared free-provider quota even though the judging deployment
+currently has no server-side per-visitor run limit. An HTTP 429 stops with an explanation instead of retrying.
+Do not split a larger baseline across visitors to evade that client-side guardrail: use a separate approved
+evaluation deployment or ask the owner to run the batch in an approved environment. Pass that deployment's
+explicit experiment allowance as `--max-runs`.
 
 This is a live black-box run, not the deterministic recorded smoke baseline. Pricing pages can change, and the
 public deployment uses its configured fetch/search providers. Record the run date and deployment revision with
