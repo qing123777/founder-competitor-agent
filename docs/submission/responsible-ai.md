@@ -50,11 +50,11 @@ are labelled "company-claimed".
 
 | Test | Result | Note |
 |---|---|---|
-| Fin-Fact, 52 cases (run 2026-12-17): 45 claims with evidence + 7 with none | 22 of 45 claims labelled right (49%); 7 of 7 correctly declined when there was no usable evidence; 8 of 15 "not enough information" cases answered true or false; 4 true/false swapped; 11 cautious "not enough information" answers on true or false claims | A small check of the fact-checking step only, not an official Fin-Fact score. The "before" for our fix to the over-confident answers |
+| Fin-Fact, 52 cases (2026-12-17): 45 claims with evidence + 7 with none. Fixes were tuned on separate practice cases, then each version run once on these | **Before:** 22 of 45 right (49%), 8 of 15 "not enough information" cases answered true or false. **With our fix** (a true/false answer must quote the sentence that settles it): 21 of 45 (47%), only 3 such overclaims. **Best tuned version:** 23 of 45 (51%), but 10 overclaims. All versions declined 7 of 7 cases with no usable evidence | A small check of the fact-checking step only, not an official Fin-Fact score. We keep the quote-check version: a wrong "true" misleads a founder more than an honest "not enough information". Details: `docs/evaluation-findings/finfact.md` |
 | Six synthetic traps (made-up quote, unsupported quote, image-only price, conflicting pages, old price, marketing claim) | All six scored as expected | Recorded answers that check the scoring rules, not a live model run |
 
-These are small diagnostics. We don't combine them into one score. An earlier 22-case Fin-Fact run used a
-shorter reply limit and is not directly comparable.
+These are small diagnostics. We don't combine them into one score. With one free model, accuracy stayed
+around 50%; we did not reach our 60% target.
 
 ## Boundaries
 
