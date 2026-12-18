@@ -36,7 +36,7 @@ measurements; it varies with how many prices each page lists.
 | Tool | Use |
 |---|---|
 | Claude Code (Anthropic) | Wrote most of the code, tests and documents with the team, who reviewed and decided |
-| Codex (OpenAI) | Parallel implementation, tests, repository review, benchmark research and document drafts, reviewed by the team |
+| Codex (OpenAI) — ChatGPT Plus (US$20/month; development only) | Parallel implementation, tests, repository review, benchmark research and document drafts, reviewed by the team |
 | Kokoro-82M (open-weight, Apache-2.0), run on our own computer with kokoro-onnx (MIT) | Demo video |
 
 Claude Code also recorded and edited the demo video. None of these tools are part of the running app.

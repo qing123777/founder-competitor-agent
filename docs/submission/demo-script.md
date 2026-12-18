@@ -1,7 +1,7 @@
 # Demo Video Script
 
-The video is 2 minutes 52 seconds long and shows one complete run on the live app, including the human checkpoint.
-English captions show the same words.
+The published video is 2 minutes 44 seconds long and shows one complete run on the live app, including the human checkpoint.
+English captions show the same words. The timings below are from the editing script before the final export.
 
 | Start | Finish by | Say this | On screen |
 |---|---|---|---|
