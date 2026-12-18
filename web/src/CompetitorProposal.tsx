@@ -659,15 +659,10 @@ export function CompetitorProposal({
         )}
       </div>
 
-      {/* founder-view: the list a founder confirms comes first; the map, beside it, shows how close each is. */}
-      {/* Read-only (page 1 of a finished run), the map leads, on the left and larger (owner, 2026-12-17). */}
-      <div
-        className={cn(
-          "grid items-start gap-8 xl:gap-10",
-          readOnly ? "lg:grid-cols-[340px_minmax(0,1fr)]" : "lg:grid-cols-[minmax(0,1fr)_300px]",
-        )}
-      >
-        <div className={cn("grid gap-4", readOnly ? "lg:order-2" : "lg:order-1")}>
+      {/* The map leads, on the left, while choosing and on a finished run (owner, 2026-12-18). On a phone the
+          list a founder confirms comes first. */}
+      <div className="grid items-start gap-8 lg:grid-cols-[340px_minmax(0,1fr)] xl:gap-10">
+        <div className="grid gap-4 lg:order-2">
           {items.length ? (
             <div className="overflow-hidden rounded-lg border border-border bg-card">
               <div
@@ -856,7 +851,7 @@ export function CompetitorProposal({
             </section>
           ) : null}
         </div>
-        <div className={cn("lg:sticky", readOnly ? "lg:top-40 lg:order-1" : "lg:top-24 lg:order-2")}>
+        <div className={cn("lg:sticky lg:order-1", readOnly ? "lg:top-40" : "lg:top-24")}>
           {items.length ? <OverlapMap items={items} selected={selected} onSelect={setSelected} /> : null}
         </div>
       </div>
