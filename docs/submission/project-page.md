@@ -42,7 +42,7 @@ It keeps unknown and conflicting facts visible instead of hiding them. Details: 
 | What | Where |
 |---|---|
 | Live app, no sign-up | The demo link on this Devpost page |
-| Repository | `[TEAM INPUT: public repository URL]` |
+| Repository | https://github.com/qing123777/founder-competitor-agent |
 | Demo video | `[TEAM INPUT: YouTube or Vimeo URL]` |
 
 The free server sleeps when nobody uses it, so the first visit can take about a minute. A run takes about

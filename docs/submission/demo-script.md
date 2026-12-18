@@ -1,31 +1,50 @@
-# Demo Video Script (3 minutes)
+# Demo Video Script
 
-One complete run on the live app, including the human checkpoint. Record a warmed-up server, but say that the
-free server normally sleeps.
+The video is 2 minutes 52 seconds long and shows one complete run on the live app, including the human checkpoint.
+English captions show the same words as the voice.
 
-| Time | On screen | Voiceover |
-|---|---|---|
-| 0:00–0:15 | Scout start page | "Founders spend about an hour working out what competitors charge. Scout does the searching and the checking. It never tells you what to charge." |
-| 0:15–0:30 | Type "An AI meeting notes tool for small teams", click **Find competitors** | "I describe my product in one sentence." |
-| 0:30–0:50 | Competitor list with tags and the overlap map | "Scout found competitors and checked that their links work. The tags are its best guess." |
-| 0:50–1:10 | **Human checkpoint:** remove or swap one competitor, then **Confirm competitors** | "Here I decide who my competitors are. Nothing is priced until I confirm." |
-| 1:10–1:35 | Live progress: main agent, evaluator agent, facts checked | "One agent reads each pricing page. A second checks every fact against the saved page." (Speed this part up and say so on screen.) |
-| 1:35–2:00 | Results: "What your competitors charge" | "Each plan, its price, how it's billed, and a link to the source." |
-| 2:00–2:20 | Open one citation | "Every number opens the exact sentence it came from." |
-| 2:20–2:35 | Evidence matrix, **Needs attention**: an unknown or conflicting fact | "When Scout can't prove a price, it says so instead of guessing." |
-| 2:35–2:50 | Ask a follow-up, e.g. "Which competitors charge per seat?" | "I can ask questions; answers only use the evidence." |
-| 2:50–3:00 | End card: live link, repository | "Free to try. Link below." |
+| Start | Finish by | Say this | On screen |
+|---|---|---|---|
+| 0:00.5 | 0:05.3 | This is Scout. It finds what your competitors charge, and checks every price. | Start page |
+| 0:05.8 | 0:08.6 | I describe my product, in one sentence. | Types the product |
+| 0:10.8 | 0:14.3 | Scout searches the web, and checks that each link works. | Search steps tick by (12x) |
+| 0:14.9 | 0:20.2 | Here are the three closest matches. The ticks show what each one shares with my product. | Blue box on the ticks |
+| 0:20.8 | 0:24.1 | On the map, closer to the centre means more in common. | Blue box on the map |
+| 0:24.4 | 0:28.6 | Now Scout stops and waits for me. This is the human-in-the-loop. | Blue box on Confirm competitors |
+| 0:28.8 | 0:33.2 | I can ask for more candidates, because I decide who my competitors are. | Clicks More candidates |
+| 0:34.0 | 0:37.4 | I know this market. So I take out Anutt AI, | Clicks replace on Anutt AI |
+| 0:37.9 | 0:40.8 | and put in Gorgias, with its pricing page. | Types Gorgias and its link |
+| 0:44.6 | 0:47.4 | Nothing gets priced, until I confirm. | Moves to Confirm competitors, then clicks |
+| 0:49.1 | 0:52.8 | Now two agents work, so nobody marks their own homework. | Agents at work (45x) |
+| 0:53.7 | 0:59.1 | The main agent is the researcher. It reads each pricing page, and collects the facts. | Replay, blue box on Finds facts |
+| 0:59.4 | 1:05.6 | The evaluator agent is the checker. It compares every fact with the saved page, and labels it. | Replay, blue box on Checks each one |
+| 1:05.8 | 1:10.0 | If another source disagrees, it sends the fact back for a second look. | Blue box on the sent back arrow |
+| 1:10.3 | 1:12.4 | Here is the market at a glance. | At a glance |
+| 1:12.8 | 1:16.5 | The lowest monthly plan is $40, from Gorgias. | Mouse on $40 |
+| 1:17.0 | 1:19.5 | And this line shows where each plan sits. | Mouse along the price line |
+| 1:21.0 | 1:25.0 | Every plan sits side by side, and I can copy the table. | Price table, then Copy table |
+| 1:25.4 | 1:27.9 | But don't just trust it. Click a number, | Clicks number 15 |
+| 1:28.5 | 1:31.3 | and Scout shows the exact words on the page. | Panel with the highlighted words |
+| 1:34.3 | 1:37.2 | The link opens the real pricing page. | Clicks the link, Gorgias page opens |
+| 1:40.7 | 1:43.0 | $40. It matches. | Mouse on $40 |
+| 1:46.3 | 1:50.1 | In this run, 19 of 23 prices are verified. | Blue box on 19 of 23 |
+| 1:50.7 | 1:54.9 | When Scout can't prove a price, it says unknown, instead of guessing. | Blue box on the unknown label |
+| 1:56.1 | 2:01.6 | And conflicting means two good sources disagree. Scout shows both, and I choose. | Blue box on the conflicting label |
+| 2:02.1 | 2:06.4 | Scout respects websites, too. It follows robots.txt. | Another run: Links we could not check |
+| 2:06.8 | 2:11.6 | And Tidio's terms ban scraping. So Scout didn't read it, and told me why. | Blue box on the Tidio reason |
+| 2:14.1 | 2:18.3 | I can ask follow-up questions, too. What price should I charge? | Types the question |
+| 2:21.9 | 2:24.8 | Scout won't say. That decision is mine. | Blue box on the answer |
+| 2:25.5 | 2:29.8 | But ask about the facts, and it answers. Does Hay.chat charge per seat? | Types the question, answer arrives (4x) |
+| 2:30.3 | 2:33.9 | No. And the answer comes with its source, so I can check it. | Answer, then clicks its number |
+| 2:35.6 | 2:38.3 | Scout took about four minutes to search and check. | Time chart |
+| 2:38.6 | 2:44.2 | Add the time to read it all, and we estimate 15 minutes, instead of an hour by hand. | Time chart |
+| 2:44.7 | 2:49.8 | It runs on free AI plans, with no sign-up. Try Scout today. | Scout start page |
 
-## Before recording
+## How it was made
 
-| Check | Done |
-|---|---|
-| No API keys, `.env`, database URLs or provider dashboards on screen | ☐ |
-| Bookmarks and notifications hidden | ☐ |
-| Checkpoint shown clearly, with one change before confirming | ☐ |
-| One citation opened; one unknown or conflicting fact shown | ☐ |
-| Any sped-up part labelled on screen | ☐ |
-| Video is 3:00 or shorter, readable at 1080p, uploaded to YouTube or Vimeo, link tested signed out | ☐ |
-
-*Screens follow the app on `main`. If the new page layout (branch `founder-view`) is merged, the results screens
-change and this script needs updating.*
+- Sped-up parts are labelled on screen. Scout's own work in this run took 4 minutes 16 seconds.
+- The choosing step was recorded again after a layout change (the map moved to the left), using the same run's data.
+- The Tidio example comes from another run, and says so on screen.
+- This run had no conflicting prices, so the "conflicting" label is explained, not shown on a result.
+- The 60 and 15 minute totals are estimates: see `docs/submission/time-saved-report.md`.
+- The voice is Kokoro-82M, an open-weight model: see `docs/submission/ai-disclosure.md`.
