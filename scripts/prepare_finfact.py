@@ -51,6 +51,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--per-label", type=int, default=20, help="text cases selected per native label")
     parser.add_argument("--image-only", type=int, default=4, help="image-only abstention probes")
     parser.add_argument("--unavailable", type=int, default=5, help="no-evidence abstention probes")
+    parser.add_argument(
+        "--skip-per-label",
+        type=int,
+        default=0,
+        help="pass over this many text cases per label first, e.g. those of a development manifest",
+    )
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args(argv)
 
@@ -63,6 +69,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                 per_label=args.per_label,
                 image_only=args.image_only,
                 unavailable=args.unavailable,
+                skip_per_label=args.skip_per_label,
             ),
             indent=2,
         )

@@ -1,0 +1,114 @@
+{
+  "benchmark": "Fin-Fact",
+  "source_revision": "b30387813734d4b461e6fcdd576feb819cc0bcbd",
+  "source_sha256": "5e36d32a0e0149f5d86b1f81ab6fd85144136cb7975374364060f8fcf43629fd",
+  "selection": {
+    "strategy": "label-stratified text cases plus explicit abstention probes, ordered by SHA-256(seed + NUL + case_id)",
+    "seed": "finfact-text-verification-v1",
+    "text_cases_per_native_label": 10,
+    "image_only_cases": 0,
+    "unavailable_cases": 0,
+    "case_count": 30,
+    "strata": {
+      "text/true": 10,
+      "text/false": 10,
+      "text/NEI": 10,
+      "image_only": 0,
+      "unavailable": 0
+    },
+    "skipped_text_cases_per_native_label": 20
+  },
+  "cases": [
+    {
+      "case_id": "finfact-211d51a398a48aa43cd8"
+    },
+    {
+      "case_id": "finfact-898fc4c363b75990cea9"
+    },
+    {
+      "case_id": "finfact-b98f801588bc5c3e03e8"
+    },
+    {
+      "case_id": "finfact-cae3f5cb3d62a9e8abde"
+    },
+    {
+      "case_id": "finfact-82103cd32747b52b4e8b"
+    },
+    {
+      "case_id": "finfact-84e9c94fac8fa41ad137"
+    },
+    {
+      "case_id": "finfact-bd9644ace5bb247a7d9b"
+    },
+    {
+      "case_id": "finfact-5ddb10ebb28db315b3f7"
+    },
+    {
+      "case_id": "finfact-6b2691840575ad176a76"
+    },
+    {
+      "case_id": "finfact-d2fff5d9d3748ab8dbe6"
+    },
+    {
+      "case_id": "finfact-2721131c7c8bf08315af"
+    },
+    {
+      "case_id": "finfact-02c2bd6c54f8096165a2"
+    },
+    {
+      "case_id": "finfact-8b4d69273e3d3220d7bf"
+    },
+    {
+      "case_id": "finfact-32da4e95c3a8b322b6ff"
+    },
+    {
+      "case_id": "finfact-c3631422364fd63a7694"
+    },
+    {
+      "case_id": "finfact-fd1bab434e15dcf14458"
+    },
+    {
+      "case_id": "finfact-9acc096d761ceb874868"
+    },
+    {
+      "case_id": "finfact-aadf801e0e5f8373b5ca"
+    },
+    {
+      "case_id": "finfact-ca20e201f6be7934bd13"
+    },
+    {
+      "case_id": "finfact-ba0ac881f207f6cb5fda"
+    },
+    {
+      "case_id": "finfact-3ca37b624e08ce421cc7"
+    },
+    {
+      "case_id": "finfact-920bab23702ec3235502"
+    },
+    {
+      "case_id": "finfact-17e387b5d98745c92bdf"
+    },
+    {
+      "case_id": "finfact-13ce3a095ebf71a39703"
+    },
+    {
+      "case_id": "finfact-f6ea0321df7f13a842d9"
+    },
+    {
+      "case_id": "finfact-787ea41b866ddd52ee8d"
+    },
+    {
+      "case_id": "finfact-eb1aa8b65e7c811d4d37"
+    },
+    {
+      "case_id": "finfact-1cd4fd36a7954fdd0f3b"
+    },
+    {
+      "case_id": "finfact-54e64163000159965809"
+    },
+    {
+      "case_id": "finfact-3a2e9bdd71f80e09b4e3"
+    }
+  ],
+  "gold_fields_in_manifest": false
+}

@@ -8,6 +8,7 @@ import pytest
 
 from pricing_agent.finfact_evaluation import (
     ABSTAIN,
+    FinFactCase,
     FinFactDecision,
     FinFactInput,
     FinFactPrediction,
@@ -239,3 +240,52 @@ def test_cli_states_that_no_official_or_multimodal_score_is_computed(
     assert "Native-label Macro-F1 (text only): 100.0%" in output
     assert "Image-only safe abstention: 1/1 (100.0%)" in output
     assert "Official or multimodal Fin-Fact score: not computed" in output
+
+
+def test_held_out_subset_skips_the_development_cases_of_each_label() -> None:
+    cases = [
+        FinFactCase.from_dict(
+            {
+                "claim": f"Claim {label} {n}.",
+                "label": label,
+                "url": f"https://{label}-{n}.test",
+                "evidence": [{"sentence": "Some evidence.", "hrefs": []}],
+                "image_data": [],
+            }
+        )
+        for label in ("true", "false", "NEI")
+        for n in range(4)
+    ]
+
+    development = stratified_subset(cases, per_label=1, image_only=0, unavailable=0, seed="fixed")
+    held_out = stratified_subset(
+        cases, per_label=2, image_only=0, unavailable=0, seed="fixed", skip_per_label=1
+    )
+    first_three = stratified_subset(cases, per_label=3, image_only=0, unavailable=0, seed="fixed")
+
+    assert not {c.id for c in development} & {c.id for c in held_out}
+    assert {c.id for c in development} | {c.id for c in held_out} == {c.id for c in first_three}
+    manifest = build_manifest(
+        cases,
+        source_sha256="sha",
+        source_revision="rev",
+        per_label=2,
+        image_only=0,
+        unavailable=0,
+        seed="fixed",
+        skip_per_label=1,
+    )
+    selection = cast(dict[str, object], manifest["selection"])
+    assert selection["skipped_text_cases_per_native_label"] == 1
+    assert "skipped_text_cases_per_native_label" not in cast(
+        dict[str, object],
+        build_manifest(
+            cases,
+            source_sha256="sha",
+            source_revision="rev",
+            per_label=1,
+            image_only=0,
+            unavailable=0,
+            seed="fixed",
+        )["selection"],
+    )
