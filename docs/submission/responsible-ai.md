@@ -53,9 +53,6 @@ are labelled "company-claimed".
 | Fin-Fact, 52 cases (2026-12-17): 45 claims with evidence + 7 with none. Fixes were tuned on separate practice cases, then each version run once on these | **Before:** 22 of 45 right (49%), 8 of 15 "not enough information" cases answered true or false. **With our fix** (a true/false answer must quote the sentence that settles it): 21 of 45 (47%), only 3 such overclaims. **Best tuned version:** 23 of 45 (51%), but 10 overclaims. All versions declined 7 of 7 cases with no usable evidence | A small check of the fact-checking step only, not an official Fin-Fact score. We keep the quote-check version: a wrong "true" misleads a founder more than an honest "not enough information". Details: `docs/evaluation.md` |
 | Six synthetic traps (made-up quote, unsupported quote, image-only price, conflicting pages, old price, marketing claim) | All six scored as expected | Recorded answers that check the scoring rules, not a live model run |
 
-
-around 50%; we did not reach our 60% target.
-
 ## Boundaries
 
 Scout is not financial, legal or investment advice. It must not be used to coordinate prices, scrape private
