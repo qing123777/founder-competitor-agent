@@ -1,7 +1,7 @@
 # Design
 
 Status: approved by the owner, 2026-11-23; final sign-off removed and competitor confirmation established as the checkpoint on 2026-12-10. Mode: Operate (an app the founder
-works in). Source of truth for values: `web/src/styles.css`. Screenshots: `docs/design/preview/`.
+works in). Source of truth for values: `web/src/styles.css`.
 
 ## Direction
 

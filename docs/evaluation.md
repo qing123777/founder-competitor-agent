@@ -4,17 +4,17 @@ The pricing golden set below is the end-to-end product pilot. Four established d
 components at gold-isolated boundaries; none is a substitute for the pricing pilot or proof of overall product
 accuracy.
 
-| Track | Diagnostic boundary | Guide |
+| Track | Diagnostic boundary | Live result |
 |---|---|---|
-| AVeriTeC | Evidence retrieval and four-way claim verification | `docs/averitec.md` |
-| FinDER | Financial retrieval, grounded answers and numeric reasoning | `docs/finder.md` |
-| BrowseComp-Plus | Fixed-corpus iterative search, ranking and citation quality | `docs/browsecomp-plus.md` |
-| Fin-Fact | Evidence-conditioned financial verification and safe abstention | `docs/finfact.md` |
+| AVeriTeC | Evidence retrieval and four-way claim verification | None: deferred |
+| FinDER | Financial retrieval, grounded answers and numeric reasoning | None: deferred |
+| BrowseComp-Plus | Fixed-corpus iterative search, ranking and citation quality | None recorded |
+| Fin-Fact | Evidence-conditioned financial verification and safe abstention | 2026-12-17, below |
 
 Each adapter, scorer and checked-in synthetic fixture can be validated offline. Passing those checks proves the
 harness works; it is not a system benchmark result. Publish a score only from saved system predictions, with the
-dataset revision, manifest, system configuration, case count, failures and run date. See
-`docs/evaluation-optimization-plan.md` for the frozen execution and optimization protocol.
+dataset revision, manifest, system configuration, case count, failures and run date. Sources, licences and
+commands are under "Component benchmarks" at the end.
 
 Status: schema and scorer implemented; the first three real claims and six fixture controls are confirmed in
 `evaluation/confirmed.jsonl`. The reviewed pilot prediction file is reconstructed from the approved written
@@ -22,9 +22,29 @@ review, so it is a diagnostic rather than a publishable raw-system baseline. Thi
 search service or live page. It scores a prediction file made by an earlier run, so the same files always
 produce the same result and do not consume free-tier quota.
 
-The approved first real cases and their conservative defaults are recorded in
-[`docs/submission/golden-set-review.md`](submission/golden-set-review.md). The original proposal remains in
-`evaluation/drafts/local_gold_review.jsonl`; the promoted answer key is `evaluation/confirmed.jsonl`.
+A team member approved the first three real answers on 2026-12-16 (`evaluation/confirmed.jsonl`; the original
+proposal remains in `evaluation/drafts/local_gold_review.jsonl`). Limits of this pilot:
+
+- Three real claims are a small pilot, not a broad accuracy result.
+- The reviewer passed the Callin.io run and failed the Chatfuel and Tidio runs: both labelled yearly-view prices
+  as billed monthly, and Tidio's price per conversation was missing. The answer key keeps these failures.
+- In all three runs the target company was missing from the first proposal and was added by hand.
+- These three sites' terms prohibit scraping, so they are no longer run automatically.
+
+### Live price check, 2026-12-18
+
+One run on the hosted demo, with three products whose terms allow automated reading. The repo owner
+(`qing123777`) confirmed the six expected prices on 2026-12-18.
+
+| Company | Expected price per month | Scout |
+|---|---|---|
+| Chatbase | Hobby $32, Business $400 (billed yearly) | Both found |
+| Botpress | Plus $150, Team $750 (billed yearly) | Both found |
+| Gorgias | Starter $40, Basic $90 | Both missed |
+
+Result: 4 of 6 found, no wrong prices and no made-up prices. Scout had dropped the part of Gorgias's page that
+holds its prices. After the fix (PR #90), a later run the same day found both and labelled them verified. The
+six-price check itself was not run again, and six prices are too few for an accuracy claim.
 
 ## One command
 
@@ -58,7 +78,7 @@ founder, reads the completed review, and writes a new predictions JSONL file:
 
 ```sh
 uv run python scripts/run_deployed_evaluation.py evaluation/confirmed.jsonl evaluation/results/run-1.jsonl \
-  --base-url https://pricing-app-4moo.onrender.com
+  --base-url https://your-deployment.example
 ```
 
 The output path must not already exist. The runner refuses more than 3 cases by default, and always caps the
@@ -139,3 +159,60 @@ does not cover; this makes a missing failure class visible instead of flattering
 is averaged only over cases that name relevant sources. Citation support counts each citation. Unit-price accuracy
 counts each expected unit-price entry. Fabricated-price count has a target of zero.
 
+## Component benchmarks
+
+The datasets are not in this repository and no script downloads them. Get each from its source, and keep it and
+its corpus in the git-ignored `evaluation/external/`. Pinned revisions and checksums are in each `sources.json`.
+
+| Dataset | Source and paper | Licence | Pinned in |
+|---|---|---|---|
+| Fin-Fact | [IIT-DM/Fin-Fact](https://github.com/IIT-DM/Fin-Fact), [paper](https://arxiv.org/abs/2309.08793) | MIT | `evaluation/finfact/` |
+| BrowseComp-Plus | [texttron/BrowseComp-Plus](https://github.com/texttron/BrowseComp-Plus), [paper](https://arxiv.org/abs/2508.06600) | MIT | `evaluation/browsecomp-plus/` |
+| AVeriTeC | [dataset](https://fever.ai/dataset/averitec.html), [code](https://github.com/MichSchli/AVeriTeC) | CC BY-NC 4.0 | `evaluation/averitec/` |
+| FinDER | [Linq-AI-Research/FinDER](https://huggingface.co/datasets/Linq-AI-Research/FinDER), [paper](https://arxiv.org/abs/2504.15800) (CC BY 4.0) | CC BY-NC 4.0 | `evaluation/finder/` |
+
+Rules for every track:
+
+- The system under test never sees gold labels, answers or evidence IDs.
+- Scores are local diagnostics, not official or leaderboard scores. Never combine the tracks into one score.
+- BrowseComp-Plus queries are obfuscated on purpose: never commit decrypted queries or corpus text.
+- AVeriTeC is deferred because its frozen corpus is about 11.5 GB and its four-way verifier is not wired in.
+  FinDER is deferred because it needs a separate 10-K corpus and an LLM judge.
+
+Each track has `scripts/prepare_*.py` and `scripts/evaluate_*.py`; Fin-Fact and BrowseComp-Plus also have a
+bounded runner, `scripts/run_*_evaluation.py`. All take `--help`. For example, Fin-Fact:
+
+```sh
+uv run python scripts/run_finfact_evaluation.py \
+  evaluation/external/finfact.json evaluation/finfact/deadline-22-manifest.json \
+  evaluation/results/finfact-predictions.json --max-calls 15
+uv run python scripts/evaluate_finfact.py \
+  evaluation/external/finfact.json evaluation/results/finfact-predictions.json \
+  --manifest evaluation/finfact/deadline-22-manifest.json --json
+```
+
+### Fin-Fact results (2026-12-17)
+
+Goal: at least 60% right on the held-out text cases, without more unsupported true/false answers. Not reached.
+
+| Set (`evaluation/finfact/`) | Cases | Used for |
+|---|---|---|
+| `deadline-22-manifest.json` | 15 text + 7 no-evidence | Designing the first fix |
+| `tune-30-manifest.json` | 30 text | Choosing between variants; the pick rules were written before seeing results |
+| `heldout-52-manifest.json` | 45 text + 7 no-evidence | Scored once per chosen version |
+
+| Held-out result | Before | Strict quote (kept) | Best tuned version |
+|---|---|---|---|
+| Right answers (of 45) | 22 (49%) | 21 (47%) | 23 (51%) |
+| F1: true / false / NEI | 0.57 / 0.48 / 0.42 | 0.35 / 0.48 / 0.52 | 0.62 / 0.48 / 0.40 |
+| Declined with no usable evidence (of 7) | 7 | 7 | 7 |
+| Overclaims: NEI answered true or false (of 15) | 8 | 3 | 10 |
+| True and false mixed up | 4 | 2 | 7 |
+| Too cautious: true or false answered NEI (of 30) | 11 | 19 | 5 |
+| Model calls | 45 | 48 | 48 |
+
+Model: `nvidia/nemotron-3.5-super-vl-120b-a12b` on NVIDIA's free API, with `openai/gpt-oss-120b` on Groq as the
+backup. We keep the strict-quote version, because for Scout a wrong "verified" is worse than an honest "unknown".
+
+Limits: small samples, so 2 or 3 answers can be chance; one run per version; text only, no image was read; the
+dataset supplies the evidence, so this does not test search or pricing accuracy.

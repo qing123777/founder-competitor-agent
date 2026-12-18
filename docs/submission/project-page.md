@@ -41,7 +41,7 @@ It keeps unknown and conflicting facts visible instead of hiding them. Details: 
 
 | What | Where |
 |---|---|
-| Live app, no sign-up | https://pricing-app-4moo.onrender.com |
+| Live app, no sign-up | The demo link on this Devpost page |
 | Repository | `[TEAM INPUT: public repository URL]` |
 | Demo video | `[TEAM INPUT: YouTube or Vimeo URL]` |
 
