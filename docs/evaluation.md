@@ -31,6 +31,21 @@ proposal remains in `evaluation/drafts/local_gold_review.jsonl`). Limits of this
 - In all three runs the target company was missing from the first proposal and was added by hand.
 - These three sites' terms prohibit scraping, so they are no longer run automatically.
 
+### Live price check, 2026-12-18
+
+One run on the hosted demo, with three products whose terms allow automated reading. The repo owner
+(`qing123777`) confirmed the six expected prices on 2026-12-18.
+
+| Company | Expected price per month | Scout |
+|---|---|---|
+| Chatbase | Hobby $32, Business $400 (billed yearly) | Both found |
+| Botpress | Plus $150, Team $750 (billed yearly) | Both found |
+| Gorgias | Starter $40, Basic $90 | Both missed |
+
+Result: 4 of 6 found, no wrong prices and no made-up prices. Scout had dropped the part of Gorgias's page that
+holds its prices. After the fix (PR #90), a later run the same day found both and labelled them verified. The
+six-price check itself was not run again, and six prices are too few for an accuracy claim.
+
 ## One command
 
 The checked-in smoke baseline covers all five required trap types plus a `company-claimed` marketing control,
