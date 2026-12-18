@@ -2,8 +2,8 @@
 
 ![Scout architecture](../submission-architecture.png)
 
-The diagram is `docs/submission-architecture.png` (also `.svg`; source `docs/submission-architecture.mmd`). The
-detailed engineering diagram is `docs/architecture.svg`.
+The diagram is `docs/submission-architecture.png` (also `.svg`; source `docs/submission-architecture.mmd`).
+The run's path through the code is in `docs/code-map.md`.
 
 ## How a run flows
 

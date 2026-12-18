@@ -5,13 +5,7 @@ its source. The founder confirms the competitors before anything is priced. Scou
 
 ## Try it free
 
-| What | Where |
-|---|---|
-| Live app, no sign-up, no key | https://pricing-app-4moo.onrender.com |
-| NLI helper service the app calls (no page for people) | https://pricing-nli.onrender.com |
-
-The free server sleeps when idle, so the first visit takes about a minute. A run takes about 5 minutes. There is
-no per-visitor run limit, but heavy use can use up the shared free model quota for a while.
+The link to the hosted demo is on the Devpost project page.
 
 To try it: describe an AI-agent product in one sentence (for example "An AI meeting notes tool for small teams"),
 click **Find competitors**, check the list, click **Confirm competitors**, then open any price to see its source.

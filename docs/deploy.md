@@ -5,10 +5,10 @@ How the public demo runs (ticket #16), and how to run your own copy. Everything 
 
 ## Status
 
-| Service | URL | For |
-|---|---|---|
-| `pricing-app` | https://pricing-app-4moo.onrender.com | People: the live demo. First deployed 2026-12-06 |
-| `pricing-nli` | https://pricing-nli.onrender.com | The app only: the NLI model. No page for people |
+| Service | For |
+|---|---|
+| `pricing-app` | People: the live demo (link on the Devpost project page). First deployed 2026-12-06 |
+| `pricing-nli` | The app only: the NLI model. No page for people |
 
 - Both deploy from `main`. Every push to `main` rebuilds and restarts them.
 - A restart takes the app down for about a minute and interrupts any live run.
