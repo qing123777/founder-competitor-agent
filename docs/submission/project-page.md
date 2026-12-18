@@ -1,122 +1,54 @@
-# Devpost project page — English draft
+# Scout
 
-Status: submission draft. Replace every `[TEAM INPUT]` before publishing. Do not copy the bracketed notes to
-Devpost.
+**See what your competitors charge, with every price checked and linked to its source.**
 
-## Project name
+## The problem
 
-`[TEAM INPUT: final product name]`
+A founder building an AI-agent product needs to know what similar products charge before setting a price. Doing
+that by hand means searching, opening every pricing page, throwing out old or wrong figures and lining up prices
+that are billed in different ways (per seat, per conversation, per minute, monthly or yearly). It takes about an
+hour for three competitors, and AI search does not remove the checking. See the Time-Saved Report.
 
-## One-line description
+## What Scout does
 
-An evidence-first agent that helps founders compare AI-agent competitors' pricing without recommending what
-the founder should charge.
+| Step | Scout | The founder |
+|---|---|---|
+| 1. Describe | Reads a one-sentence product description and checks it is an AI-agent product | Types the description |
+| 2. Find competitors | Searches the web, checks each link works, ranks up to three by how much they have in common | – |
+| 3. **Human checkpoint** | Waits. Nothing is priced yet | Keeps, swaps or removes competitors, then confirms |
+| 4. Check prices | One agent reads each pricing page and saves it; a second agent checks every fact against the saved page | Can leave the page; the run goes on |
+| 5. Results | Shows each competitor's plans and prices, an evidence table with a label on every fact, and unit prices for the same unit | Opens any source, settles conflicting prices, asks follow-up questions |
 
-## Inspiration
+Every fact carries a label: **verified**, **company-claimed**, **outdated**, **conflicting** or **unknown**. A
+citation opens the exact sentence on the saved page. When Scout can't prove a price, it says "unknown" instead of
+guessing.
 
-Founders setting launch pricing often open several competitor sites, translate unlike pricing units, and
-decide which figures are current. General research agents can speed up the search, but a citation is useful
-only when its page actually supports the claim. We built this project around a stricter promise: show the
-evidence, label uncertainty, and leave the pricing decision to the founder.
+**Scout never tells the founder what to charge.** The rule is enforced in code, not only in the prompt.
 
-## What it does
+## How it's built
 
-The founder describes an AI-agent product. The main agent proposes relevant competitors and pauses at a human
-checkpoint. The founder confirms up to three before the pricing investigation continues.
+React and FastAPI, with Postgres for runs, saved pages and usage. Hermes Agent runs the main and evaluator
+agents. A small open-weight model (DeBERTa NLI) checks that a quote supports a claim. Plain code applies the
+labels, settles conflicts and does the unit-price maths. Everything runs on free tiers and open-weight models:
+see the AI Disclosure.
 
-For each confirmed competitor, the system reads public pricing material, saves a copy, extracts claims, and
-hands them to evaluator agents. The finished result includes:
+## Responsible by design
 
-- an evidence matrix with `verified`, `company-claimed`, `outdated`, `conflicting`, or `unknown` labels;
-- citations that open the saved source at the exact supporting passage;
-- unit-price calculations that compare only equivalent pricing units;
-- editable review cards when official sources disagree; and
-- evidence-grounded follow-up questions that are checked so they do not recommend a price.
+Scout reads only public pages, follows `robots.txt`, never logs in, and skips sites whose terms ban scraping.
+It keeps unknown and conflicting facts visible instead of hiding them. Details: Responsible AI.
 
-The agent never chooses a launch price. Its job is to make the evidence faster to inspect.
-The default Basic view keeps the decision-relevant summary visible, while an Advanced view reveals the full
-claim, source, calculation, usage, and diagnostic detail when the founder wants it.
+## Try it free
 
-## How we built it
+| What | Where |
+|---|---|
+| Live app, no sign-up | https://pricing-app-4moo.onrender.com |
+| Repository | `[TEAM INPUT: public repository URL]` |
+| Demo video | `[TEAM INPUT: YouTube or Vimeo URL]` |
 
-The web application uses React and FastAPI with Postgres for runs, saved sources, claims, review decisions,
-progress events, and usage. Hermes Agent runs the main and evaluator workflows. Read-only search and page tools
-may run in parallel, while model calls are paced to respect free-tier limits. A separately hosted, open-weight
-DeBERTa NLI model checks whether a saved quote supports a claim. Deterministic code applies evidence labels,
-settles conflicts, and calculates unit prices.
-
-The runtime uses free or open-weight resources only. The full provider and library inventory is in
-[`docs/ai-disclosure.md`](../ai-disclosure.md).
-
-## Challenges
-
-- Pricing pages are irregular, dynamic, and sometimes protected by bot checks.
-- Official pages can disagree without dates that establish which is newer.
-- Parallel evaluator agents must stay inside strict free-tier request limits.
-- A useful result must expose uncertainty without overwhelming the founder.
-- Comparing seats, conversations, minutes, credits, and outcomes requires unit-specific calculations rather
-  than one misleading market average.
-
-## Accomplishments
-
-- The founder, not the agent, chooses which competitors enter the investigation.
-- Every displayed claim is tied to a saved source or an explicit reason it remains unknown.
-- Conflicting official evidence remains visible instead of being silently resolved.
-- The system records model/tool usage per run and exposes it in the interface.
-- A reproducible offline evaluation harness covers evidence labels, retrieval, citation support, fabricated
-  prices, evaluator traps, and unit prices.
-
-## What we learned
-
-Reliability is not one model prompt. It requires preserving source identity, saving what was actually read,
-checking support separately from extraction, applying deterministic conflict rules, and making the human's
-choice visible without relabelling it as verified.
-
-We also learned that more concurrency is not automatically faster on free tiers. The system limits parallel
-evaluators and paces requests rather than sending a burst that providers reject.
-
-## Results
-
-Three deployed operational smoke runs completed against official Tidio, Callin.io and Rasa pricing pages with
-no provider switch or run error. Median total time was 404.7 seconds, median time to first claim was 213.6
-seconds, and the median run returned 22 claims using 52 model calls, 77 tool calls and 21 NLI checks. The
-workloads differed and ranged from 51.7 to 441.9 seconds, so this is a small operational sample—not an accuracy,
-time-saved or controlled concurrency result. Raw reports and failed-attempt notes are documented in
-[`docs/performance.md`](../performance.md).
-
-The 25-case product-evaluation review queue has also had its routing URLs checked: 20 were directly reachable,
-3 redirected successfully, and 2 still need discovery. Reachability is not ground truth, so none of these cases
-will be scored until a teammate confirms the saved evidence. See
-[`evaluation/drafts/README.md`](../../evaluation/drafts/README.md).
-
-- Time saved: `[TEAM INPUT: measured manual time, agent time including review, and calculated saving]`
-- Product-specific golden set: `[TEAM INPUT: confirmed case count and scored results]`
-- Established benchmark: `[TEAM INPUT: AVeriTeC split/configuration and results]`
-- Separate component diagnostics: `[TEAM INPUT: exact completed subsets/results for FinDER, BrowseComp-Plus and
-  Fin-Fact, or state that no system result exists]`
-
-Until those measurements are filled, this section makes no performance claim.
-
-## Responsible AI and human judgment
-
-The agent uses public company material found by web search. It is designed to say
-unknown when evidence is missing, and it keeps archived or third-party figures visibly separate from verified
-current prices. The human confirms competitors, may resolve conflicts, and makes the final pricing decision.
-
-Known limitations include English-first prompts, competitor tags that are the model's unchecked reading of
-search results, inaccessible or image-heavy pages, stale archives, provider outages, and imperfect source-support
-classification. See [`docs/submission/responsible-ai.md`](responsible-ai.md) for the complete disclosure.
-
-## Try it
-
-- Demo: <https://pricing-app-4moo.onrender.com>
-- Repository: `[TEAM INPUT: public repository URL after visibility is changed]`
-- Video: `[TEAM INPUT: YouTube or Vimeo URL]`
-
-The free Render services sleep when idle, so the first visit can take about a minute to wake.
+The free server sleeps when nobody uses it, so the first visit can take about a minute. A run takes about
+5 minutes.
 
 ## What's next
 
-Confirm and score the real pricing golden set, run the frozen external benchmark subsets without tuning on
-their held-out labels, collect a controlled fixed-input performance comparison, and test the workflow with
-founders outside the team.
+Score a larger set of real pricing cases, fix the cases where the checker says "true" or "false" when it should
+say "not enough information", and test Scout with founders outside the team.

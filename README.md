@@ -1,34 +1,27 @@
-# Founder Competitor Agent
+# Scout
 
-An agent that shows founders of AI agent products what their competitors charge, with every fact sourced and labelled.
+Scout shows founders of AI-agent products what their competitors charge, with every price checked and linked to
+its source. The founder confirms the competitors before anything is priced. Scout never suggests a price.
 
-- Scope: AI agent products only. A product that is clearly not one gets a plain "outside what I cover" note and no competitor search.
-- It never suggests a price. The founder decides.
+## Try it free
 
-## Live demo
+| What | Where |
+|---|---|
+| Live app, no sign-up, no key | https://pricing-app-4moo.onrender.com |
+| NLI helper service the app calls (no page for people) | https://pricing-nli.onrender.com |
 
-- App: <https://pricing-app-4moo.onrender.com>
-- The judging demo currently has no per-visitor run limit; shared free-provider quotas can still be exhausted.
-- It runs on Render's free tier, which sleeps when idle. The first load takes about a minute.
-- <https://pricing-nli.onrender.com> is the NLI helper service the app calls. It has no page for people.
+The free server sleeps when idle, so the first visit takes about a minute. A run takes about 5 minutes. There is
+no per-visitor run limit, but heavy use can use up the shared free model quota for a while.
 
-How it is hosted and deployed: `docs/deploy.md`.
+To try it: describe an AI-agent product in one sentence (for example "An AI meeting notes tool for small teams"),
+click **Find competitors**, check the list, click **Confirm competitors**, then open any price to see its source.
 
-## Start here
+## Run it locally
 
-1. `docs/handoffs/team-2026-12-07.md`: what is done, what is open, and where everything is.
-2. `CLAUDE.md`: commands, conventions and workflow.
+You need [uv](https://docs.astral.sh/uv/) (installs Python 3.14), Node.js 24 with npm, and Postgres. Docker is
+only needed for the image-build step of the full check.
 
-## Setup on a new machine
-
-You need:
-
-- [uv](https://docs.astral.sh/uv/). It installs Python 3.14 for you.
-- Node.js 24 with npm.
-- Postgres. Its binaries are needed for tests. A running database is needed to run the app.
-- Docker, only for the image-build step of `scripts/check.py`. Without it, that step is skipped.
-
-Steps, from the repo root:
+Setup, once, from the repo root:
 
 ```sh
 uv run --no-project --python 3.14 python scripts/fetch_hermes.py
@@ -38,41 +31,51 @@ uv run playwright install chromium --only-shell
 git config core.hooksPath .githooks
 ```
 
-Then copy `.env.example` to `.env` and fill in your own free keys. `.env` is git-ignored. Never commit it.
+Then copy `.env.example` to `.env` and add your own free keys. `.env` is git-ignored: never commit it.
 
-## Run locally
+| Setting | What to set |
+|---|---|
+| Database | `DATABASE_URL`, e.g. `postgresql://postgres@localhost:5432/pricing` (create it with `createdb pricing`; tables are made at startup) |
+| At least one LLM | `LLM_BASE_URL` + `LLM_API_KEY` + `LLM_MODEL`, or `GROQ_API_KEY`, or `OPENROUTER_API_KEY` |
+| NLI model | `NLI_URL=http://127.0.0.1:8765` after starting it (below). Without it, no claim can be verified |
+| Everything else | Optional; all listed in `docs/ai-disclosure.md` |
 
-1. Create a Postgres database, for example `createdb pricing`.
-2. Set `DATABASE_URL` in `.env` to it, for example `postgresql://postgres@localhost:5432/pricing`. The app creates its tables at startup.
-3. Set at least one LLM: `LLM_BASE_URL` + `LLM_API_KEY` + `LLM_MODEL`, or `GROQ_API_KEY`, or `OPENROUTER_API_KEY`.
-4. Start the NLI model in a second terminal:
+Run:
 
-   ```sh
-   uv run --no-project --with-requirements nli-requirements.txt python -P src/pricing_agent/nli_server.py
-   ```
+```sh
+# terminal 1: the NLI model
+uv run --no-project --with-requirements nli-requirements.txt python -P src/pricing_agent/nli_server.py
+# terminal 2: the app
+uv run --env-file .env uvicorn --factory pricing_agent.main:build
+```
 
-   Then set `NLI_URL=http://127.0.0.1:8765`. Without `NLI_URL`, no claim can be verified.
-5. Start the app: `uv run --env-file .env uvicorn --factory pricing_agent.main:build`.
-6. For the frontend dev server, run `npm run dev` in `web/`.
-
-Every environment variable is listed in `docs/ai-disclosure.md`.
+For the frontend dev server, run `npm run dev` in `web/`.
 
 ## Tests
 
-- Tests start their own throwaway Postgres. Set `PG_BIN` to your Postgres bin folder (the one holding `pg_ctl` and `initdb`). It is not needed when `pg_ctl` is on your `PATH`.
-- All checks, as CI runs them (about 15 min): `uv run python scripts/check.py`.
-- One test file: `uv run pytest tests/test_run.py`.
-- Offline evaluation smoke baseline: `uv run python scripts/evaluate.py evaluation/fixtures/golden.jsonl evaluation/fixtures/recorded_predictions.jsonl`. It checks the schema and scorer; it is not a real-model score. See `docs/evaluation.md`.
-- Deployed evaluation runner: `scripts/run_deployed_evaluation.py` drives the normal web API and writes predictions without bypassing visitor limits. The 25 unconfirmed real-case drafts and teammate review workflow are under `evaluation/drafts/`.
-- External component harnesses cover AVeriTeC, FinDER, BrowseComp-Plus and Fin-Fact. Their checked-in fixtures
-  test the harnesses only; use the pinned manifests and save real system predictions before reporting a score.
-  See `docs/evaluation.md` and the benchmark-specific guides.
-- Testing approach: `docs/testing-plan.md`.
+| What | Command |
+|---|---|
+| Everything CI runs (about 15 min) | `uv run python scripts/check.py` |
+| One test file | `uv run pytest tests/test_run.py` |
+| Offline evaluation check | `uv run python scripts/evaluate.py evaluation/fixtures/golden.jsonl evaluation/fixtures/recorded_predictions.jsonl` |
 
-## Claude Code settings
+Tests start their own throwaway Postgres: set `PG_BIN` to the folder holding `pg_ctl` and `initdb` if it is not
+on your `PATH`. More: `docs/testing-plan.md`, `docs/evaluation.md`.
 
-`.claude/settings.json` sets the output style `ELI5`. That is the owner's choice. Change it locally if you prefer another style. `.claude/personal/` holds the owner's personal preferences. Teammates can ignore it.
+## Submission documents
 
-## Licence and credits
+| Document | File |
+|---|---|
+| Project page | `docs/submission/project-page.md` |
+| Architecture | `docs/submission/architecture.md` |
+| AI Disclosure | `docs/submission/ai-disclosure.md` |
+| Time-Saved Report | `docs/submission/time-saved-report.md` |
+| Human Judgment | `docs/submission/human-judgment.md` |
+| Responsible AI | `docs/submission/responsible-ai.md` |
+| Demo script | `docs/submission/demo-script.md` |
 
-Models, services, libraries and build tools, with their licences: `docs/ai-disclosure.md`.
+## For the team
+
+Commands, conventions and workflow: `CLAUDE.md`. Hosting and deploys: `docs/deploy.md`. `.claude/settings.json`
+sets the owner's output style; change it locally if you like. Licences of every model, service and library:
+`docs/ai-disclosure.md`.

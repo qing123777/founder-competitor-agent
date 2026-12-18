@@ -1,33 +1,31 @@
-# Three-minute demo script and shot list
+# Demo Video Script (3 minutes)
 
-Status: draft. Rehearse against the deployed revision and keep the final video at or below 3:00.
+One complete run on the live app, including the human checkpoint. Record a warmed-up server, but say that the
+free server normally sleeps.
 
-Prepare one completed run as a fallback in run history in case a free provider is slow. The complete-run
-requirement is best met with a continuous recording of a warmed deployment; if time must be compressed, show
-the visible timer changing and label the edit honestly.
+| Time | On screen | Voiceover |
+|---|---|---|
+| 0:00–0:15 | Scout start page | "Founders spend about an hour working out what competitors charge. Scout does the searching and the checking. It never tells you what to charge." |
+| 0:15–0:30 | Type "An AI meeting notes tool for small teams", click **Find competitors** | "I describe my product in one sentence." |
+| 0:30–0:50 | Competitor list with tags and the overlap map | "Scout found competitors and checked that their links work. The tags are its best guess." |
+| 0:50–1:10 | **Human checkpoint:** remove or swap one competitor, then **Confirm competitors** | "Here I decide who my competitors are. Nothing is priced until I confirm." |
+| 1:10–1:35 | Live progress: main agent, evaluator agent, facts checked | "One agent reads each pricing page. A second checks every fact against the saved page." (Speed this part up and say so on screen.) |
+| 1:35–2:00 | Results: "What your competitors charge" | "Each plan, its price, how it's billed, and a link to the source." |
+| 2:00–2:20 | Open one citation | "Every number opens the exact sentence it came from." |
+| 2:20–2:35 | Evidence matrix, **Needs attention**: an unknown or conflicting fact | "When Scout can't prove a price, it says so instead of guessing." |
+| 2:35–2:50 | Ask a follow-up, e.g. "Which competitors charge per seat?" | "I can ask questions; answers only use the evidence." |
+| 2:50–3:00 | End card: live link, repository | "Free to try. Link below." |
 
-| Time | Screen/action | Voice-over point |
-|---:|---|---|
-| 0:00–0:15 | Title, product description, start | “Founders lose time translating competitor pricing. This agent collects evidence; it never tells the founder what to charge.” |
-| 0:15–0:40 | Competitor proposal | Briefly show why each candidate matches and reveal “Show more candidates.” |
-| 0:40–1:00 | **Human checkpoint** | Remove or replace one candidate, then confirm up to three. Say: “The founder defines the market before the pricing investigation continues.” |
-| 1:00–1:25 | Live progress | Show main/evaluator agents, elapsed time, and claims moving through checks. Explain that read-only tools and evaluators are parallel but rate-limited for free tiers. |
-| 1:25–1:55 | Unit prices and evidence matrix | Show unlike units kept separate, then point to verified, unknown, and conflicting states. Do not imply unmeasured accuracy. |
-| 1:55–2:15 | Citation panel | Open one citation at the exact highlighted passage and show saved-page/source details. |
-| 2:15–2:35 | Review card | Choose one of two disagreeing official sources or leave it in doubt. Explain that the label stays conflicting because the choice is human, not machine verification. |
-| 2:35–2:50 | Follow-up | Ask how a competitor charges. Show the evidence-grounded answer and citations; mention the price-advice guard. |
-| 2:50–3:00 | Results card/end slate | Show `[TEAM INPUT: measured time saving]`, evaluation summary, public repo, and demo URL. |
+## Before recording
 
-## Recording checklist
+| Check | Done |
+|---|---|
+| No API keys, `.env`, database URLs or provider dashboards on screen | ☐ |
+| Bookmarks and notifications hidden | ☐ |
+| Checkpoint shown clearly, with one change before confirming | ☐ |
+| One citation opened; one unknown or conflicting fact shown | ☐ |
+| Any sped-up part labelled on screen | ☐ |
+| Video is 3:00 or shorter, readable at 1080p, uploaded to YouTube or Vimeo, link tested signed out | ☐ |
 
-- [ ] Use the final product name, not `[Name]`.
-- [ ] Warm both Render services, but say that free services normally sleep.
-- [ ] Use a run whose source pages are safe to show publicly.
-- [ ] Hide bookmarks, notifications, tokens, environment variables, database URLs, and provider dashboards.
-- [ ] Show the competitor-confirmation checkpoint clearly.
-- [ ] Open at least one exact-passage citation.
-- [ ] Show an honest unknown or conflict; do not present only perfect cases.
-- [ ] Use only measured results in the closing frame.
-- [ ] Add captions and verify text remains readable at 1080p.
-- [ ] Upload to YouTube or Vimeo and test the public/unlisted link while signed out.
-- [ ] Keep the exported video at or below 3:00.
+*Screens follow the app on `main`. If the new page layout (branch `founder-view`) is merged, the results screens
+change and this script needs updating.*
