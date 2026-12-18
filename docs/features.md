@@ -6,7 +6,7 @@ Candidate features unless marked as chosen. None is proven until tested.
 
 The founder sees claims in an evidence matrix and reviews conflicting claims on review cards. The competitor confirmation before the search is the workflow's human checkpoint; there is no second final sign-off step (changed 2026-12-10). See `docs/adr/0001-evidence-matrix-and-review-cards.md`.
 
-Each claim shows its label and an inline citation. The citation opens the exact quote on the source page, not just the page, because exact passages roughly halve checking time (see "Time saved estimates" in `docs/research-summary.md`).
+Each claim shows its label and an inline citation. The citation opens the exact quote on the source page, not just the page, because exact passages roughly halve checking time ([Slobodkin 2024](https://arxiv.org/abs/2403.17104)).
 
 A review card asks: "Which source do you trust, or do you leave it in doubt?" The answer changes the result (decided 2026-11-15). Picking one source makes the unit price use that value. Leaving it in doubt gives that competitor a low and a high unit price. The claim keeps its conflicting label, with a note of the founder's pick, because the founder chose it and the agent did not verify it. Only conflicting claims get a card, one card per fact the official pages disagree on, with one side per source. Answers remain editable and each starts as "leave in doubt", so the founder changes only the ones they are sure about. An outdated claim needs no judgment: the cell shows the newer value with its own label, and the older one stays as a note labelled outdated, with its source and date. The golden set scores both: the newer value is used, and the older one is labelled outdated.
 

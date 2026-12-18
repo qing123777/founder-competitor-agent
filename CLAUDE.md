@@ -23,7 +23,7 @@
 - Projects must be created during the submission period, 2026-11-16 09:00 to 2026-12-18 17:00 Paris. Use 17:00 even though the Devpost banner shows a later time. The organizer's 2026-11-04 update says development starts on 2026-11-16, so write product code only from then, and declare the docs and prototype made before it. Create the Devpost entry and invite teammates once the period opens.
 
 # Workflow
-Current state: Modules 1 and 2 are done. Open: #15 (golden set) and #49. Start from `docs/handoffs/team-2026-12-07.md`.
+Current state: Modules 1 and 2 are done. Open: #15 (golden set) and #49. Start from `README.md` and `docs/code-map.md`.
 
 Branches: work on `main` through pull requests. `.github/CODEOWNERS` requires the owner's approval before a merge. Old `ticket-*`, `prototype-*` and `main-kyve9g` branches are history: ignore them. Every push to `main` redeploys the hosted demo (`docs/deploy.md`).
 

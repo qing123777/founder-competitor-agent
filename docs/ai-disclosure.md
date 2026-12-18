@@ -1,6 +1,6 @@
 # AI Disclosure
 
-The running list for the Devpost AI Disclosure Statement (`docs/submission-checklist.md`). Add every runtime service, model and library here when code starts using it. Every runtime service must be free with no card (`RULES.md`). Free limits were read on 2026-11-22 and are unverified unless a source is given; recheck before the submission.
+The running list for the Devpost AI Disclosure Statement (`docs/submission/ai-disclosure.md`). Add every runtime service, model and library here when code starts using it. Every runtime service must be free with no card (`RULES.md`). Free limits were read on 2026-11-22 and are unverified unless a source is given; recheck before the submission.
 
 ## Runtime services
 
@@ -137,7 +137,8 @@ The two agent avatars on the run page are our own inline SVG, drawn in code.
 | [BrowseComp-Plus](https://github.com/texttron/BrowseComp-Plus), queries and fixed corpus pinned in `evaluation/browsecomp-plus/sources.json` | MIT | Offline component diagnostic for fixed-corpus search, ranking and citations; no system score exists yet |
 | [Fin-Fact](https://github.com/IIT-DM/Fin-Fact), pinned in `evaluation/finfact/sources.json` | MIT | Offline text-verification and safe-abstention diagnostic; no system score exists yet |
 
-No price comes from a dataset.
+No price comes from a dataset. Each dataset keeps its own licence; this repository does not relicense any of them, and
+AVeriTeC and FinDER are non-commercial.
 
 ## AI tools used to build the project
 
