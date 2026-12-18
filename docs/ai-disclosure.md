@@ -146,7 +146,7 @@ AVeriTeC and FinDER are non-commercial.
 |---|---|---|
 | Claude Code (Anthropic), in VS Code | Claude Pro | Wrote most of the code, tests and docs with the team, who reviewed and decided |
 | Codex (OpenAI), desktop coding agent | `[TEAM INPUT: account plan]` | Parallel implementation, tests, repository review, benchmark research and submission-document drafts; the team reviews and decides |
-| Kokoro-82M (Apache-2.0) through kokoro-onnx (MIT) | Open-weight, run on our own computer | The computer voice in the demo video: a mix of its voices `af_bella` (70%) and `af_heart` (30%) |
+| Kokoro-82M (Apache-2.0) through kokoro-onnx (MIT) | Open-weight, run on our own computer | Demo video |
 
 Claude Code also recorded the demo video with Playwright and edited it with FFmpeg and Pillow.
 
