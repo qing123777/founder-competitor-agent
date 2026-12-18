@@ -55,8 +55,7 @@ site blocks automated reading. It saves more when competitors hide their prices.
 
 *The "by hand" and "Google AI" times, and Scout's review time, are estimates from published studies [7]. Scout's 8
 minutes of review is the quick end of the range: about half a minute per price when each one links to its exact
-sentence. Before
-the final version, a teammate will time them once on the same three competitors.*
+sentence.*
 
 ## Sources
 

@@ -1,7 +1,7 @@
 # Demo Video Script
 
 The video is 2 minutes 52 seconds long and shows one complete run on the live app, including the human checkpoint.
-English captions show the same words as the voice.
+English captions show the same words.
 
 | Start | Finish by | Say this | On screen |
 |---|---|---|---|
@@ -47,4 +47,3 @@ English captions show the same words as the voice.
 - The Tidio example comes from another run, and says so on screen.
 - This run had no conflicting prices, so the "conflicting" label is explained, not shown on a result.
 - The 60 and 15 minute totals are estimates: see `docs/submission/time-saved-report.md`.
-- The voice is Kokoro-82M, an open-weight model: see `docs/submission/ai-disclosure.md`.
