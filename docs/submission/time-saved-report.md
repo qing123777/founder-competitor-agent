@@ -15,10 +15,11 @@ where it comes from, all in one table. We compared three ways of getting there.
 | Choose | – | – | Confirm the three competitors: 1 min |
 | Get each price right | Read every page, drop old or wrong prices: 35 min | Check every price the AI gave on the real page: 25 min | Scout reads and double-checks every price: 4.6 min |
 | Make the table | Done while sorting | Copy prices into a table: 12 min | Built in, one click to copy |
-| Review and sum up | Write a summary: 8 min | Fix the AI's summary: 5 min | Check the sources and the 3 "unknown" prices: 12 min |
-| **Total** | **about 60 min** | **about 45 min** | **about 20 min** |
+| Review and sum up | Write a summary: 8 min | Fix the AI's summary: 5 min | Check the sources and the 3 "unknown" prices: 8 min |
+| **Total** | **about 60 min** | **about 45 min** | **about 15 min** |
 
-Scout's own work took 5 minutes 17 seconds on this test. The founder doesn't need to watch while it runs.
+Scout's own work took 5 minutes 17 seconds on this test, and 4 minutes 16 seconds on the run in our demo video
+(three AI customer support products, 35 facts checked). The founder doesn't need to watch while it runs.
 
 ## Why the AI search still takes 45 minutes
 
@@ -36,7 +37,7 @@ this [4][5]. By hand, that means filling in a form and waiting, often a day or m
 | | By hand | By hand + Google AI | Scout |
 |---|---|---|---|
 | Money | $0 | $0 | $0 |
-| Founder's time | 60 min | 45 min | 20 min |
+| Founder's time | 60 min | 45 min | 15 min |
 
 Scout only uses free services: open-weight AI models on free plans, free search, free hosting. Its only limit
 is the daily free quota.
@@ -45,14 +46,16 @@ is the daily free quota.
 
 | Compared with | Time saved |
 |---|---|
-| Doing it by hand | **about 40 minutes, two thirds of the time** |
-| Using Google's AI search | **about 25 minutes, half the time** |
+| Doing it by hand | **about 45 minutes, three quarters of the time** |
+| Using Google's AI search | **about 30 minutes, two thirds of the time** |
 
-Scout turns an hour of searching and checking into about 20 minutes, and most of those 20 minutes go to
+Scout turns an hour of searching and checking into about 15 minutes, and most of those 15 minutes go to
 reviewing a table that is already checked. It saves less when the founder swaps many competitors or when a
 site blocks automated reading. It saves more when competitors hide their prices.
 
-*The "by hand" and "Google AI" times, and Scout's review time, are estimates from published studies [7]. Before
+*The "by hand" and "Google AI" times, and Scout's review time, are estimates from published studies [7]. Scout's 8
+minutes of review is the quick end of the range: about half a minute per price when each one links to its exact
+sentence. Before
 the final version, a teammate will time them once on the same three competitors.*
 
 ## Sources

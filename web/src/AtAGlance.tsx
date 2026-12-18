@@ -5,8 +5,10 @@ import type { Claim, MarketRange, UnitPrice, UnitPriceGroup } from "./api";
 import { CitationPanel } from "./CitationPanel";
 import { type Company, companies, figure, type Plan } from "./CompetitorPrices";
 import { money } from "./UnitPrices";
-import { sharedUnits } from "./units";
+import { sharedUnits, unitOf } from "./units";
 
+/** Where each label row sits in the price line's 6rem box; the line is in the middle (see `labelRows`). */
+const LABEL_TOP = ["1.25rem", "3.75rem", "0.25rem", "4.75rem"];
 const DOT_COLOURS = ["#1d4ed8", "#0f766e", "#b45309", "#7c3aed", "#be123c"];
 const BILLED: Record<string, string> = { monthly: "monthly", annual: "yearly", "one-off": "one-off" };
 
@@ -17,14 +19,75 @@ const ADD_ON = /\b(?:add[- ]?ons?|extras?|additional|overages?|top[- ]?ups?)\b/i
 export const isAddOn = (c: Claim) =>
   c.kind === "price" && (!c.plan.trim() || ADD_ON.test(`${c.plan} ${c.value_text} ${c.unit ?? ""}`));
 
-/** The unit prices of plans only: an add-on's unit price is not a plan's, so the shared range leaves it out. */
-function planUnits(groups: UnitPriceGroup[], addOns: Set<string>): UnitPriceGroup[] {
+/** The unit prices of plans only: the unit price of an add-on, or of a part of a
+ * plan's price, is not a plan's, so the shared range leaves it out. */
+function planUnits(groups: UnitPriceGroup[], notPlans: Set<string>): UnitPriceGroup[] {
   return groups.map((g) => ({
     ...g,
     prices: g.prices.filter(
-      (p) => p.plan.trim() && !ADD_ON.test(p.plan) && !p.claim_ids.some((id) => addOns.has(id)),
+      (p) => p.plan.trim() && !ADD_ON.test(p.plan) && !p.claim_ids.some((id) => notPlans.has(id)),
     ),
   }));
+}
+
+/** What a quote names beside its figure ("Helpdesk $10/mo" names the helpdesk); "" for a bare "$40/mo". */
+const partName = (c: Claim) =>
+  (c.quote ?? "")
+    .toLowerCase()
+    .replace(c.plan.toLowerCase(), "")
+    .replace(/\b(?:per|month|monthly|mo|year|yearly|yr|annually|billed|usd|eur|gbp)\b/g, "")
+    .replace(/[^\p{L}]/gu, "");
+
+/** Prices that are parts of a plan's whole price: Gorgias lists Starter at $40, then "Helpdesk $10/mo" and
+ * "AI Agent $30/mo" inside it (run of 2026-12-18, which led with "$10"). Two prices of one plan are parts when
+ * they add up to a third and each quote names a different thing, so volume tiers ("1,000 contacts $10") stay. */
+function partsOf(claims: Claim[]): Claim[] {
+  const cents = (c: Claim) => Math.round(Number(c.amount) * 100);
+  const paid = claims.filter((c) => c.kind === "price" && priced(c) && Number(c.amount) > 0);
+  const key = (c: Claim) => [c.company, c.plan, c.currency, c.billing, unitOf(c.unit)].join("|");
+  return paid.filter((a) => {
+    const others = paid.filter((c) => c !== a && key(c) === key(a));
+    return others.some(
+      (b) =>
+        partName(a) &&
+        partName(b) &&
+        partName(a) !== partName(b) &&
+        others.some((whole) => whole !== b && cents(whole) === cents(a) + cents(b)),
+    );
+  });
+}
+
+/** Plans ordered by what the plan itself costs: a price per resolution or seat beside it ("$290 a month,
+ * $0.97 per resolution") neither leads the cell nor makes the plan look cheapest,
+ * and a verified price comes before one that is not. */
+function byPlanPrice(company: Company): Company {
+  const flat = (c: Claim) => priced(c) && Number(c.amount) > 0 && unitOf(c.unit) === null;
+  const sure = (c: Claim) => flat(c) && c.label === "verified";
+  const cost = (p: Plan) => {
+    const own = p.prices.filter(p.prices.some(sure) ? sure : p.prices.some(flat) ? flat : priced);
+    return own.length ? Math.min(...own.map((c) => Number(c.amount))) : Number.MAX_VALUE;
+  };
+  const plans = company.plans.map((p) => ({
+    ...p,
+    prices: [
+      ...p.prices.filter(sure),
+      ...p.prices.filter((c) => flat(c) && !sure(c)),
+      ...p.prices.filter((c) => !flat(c)),
+    ],
+  }));
+  return { ...company, plans: plans.sort((a, b) => cost(a) - cost(b)) };
+}
+
+/** Which row each label of the price line goes in (0 and 2 above it, 1 and 3 below), left to right: the first
+ * row where it does not touch the label before it. `at` and `width` are percentages of the line. */
+export function labelRows(at: number[], width: number[]): number[] {
+  const end = [0, 0, 0, 0].map(() => Number.NEGATIVE_INFINITY);
+  return at.map((x, i) => {
+    const free = end.findIndex((e) => e <= x - width[i] / 2);
+    const row = free === -1 ? end.indexOf(Math.min(...end)) : free;
+    end[row] = x + width[i] / 2;
+    return row;
+  });
 }
 
 const priced = (c: Claim) => c.amount !== null && c.amount !== undefined;
@@ -108,10 +171,10 @@ export function AtAGlance({
   groups: UnitPriceGroup[];
   loadSavedPage: (sourceId: number) => Promise<string>;
 }) {
-  const plans = claims.filter((c) => !isAddOn(c));
-  const addOns = new Set(claims.filter(isAddOn).map((c) => c.id));
-  const list = companies(plans, competitors);
-  const shared = sharedUnits(planUnits(groups, addOns));
+  const notPlans = new Set([...claims.filter(isAddOn), ...partsOf(claims)].map((c) => c.id));
+  const plans = claims.filter((c) => !notPlans.has(c.id));
+  const list = companies(plans, competitors).map(byPlanPrice);
+  const shared = sharedUnits(planUnits(groups, notPlans));
   const { range, known, cheapest } = headline(shared.groups, shared.ranges);
   const listed = lowestListed(plans);
   const withFree = list.filter((c) => c.plans.some(isFree)).map((c) => c.name);
@@ -147,6 +210,13 @@ export function AtAGlance({
   const hi = Math.max(...known.map((p) => Number(p.low)));
   const span = hi - lo || 1;
   const at = (v: number) => 4 + ((v - lo) / span) * 92; // % along the line, with room for the end labels
+
+  const onLine = [...known].sort((a, b) => Number(a.low) - Number(b.low));
+  // About half a percent of the line per letter, at the width the results page gives it on a laptop.
+  const labels = labelRows(
+    onLine.map((p) => at(Number(p.low))),
+    onLine.map((p) => `${p.plan} · ${money(p.currency, p.low)}`.length * 0.6 + 1),
+  );
 
   return (
     <section
@@ -207,24 +277,23 @@ export function AtAGlance({
             role="img"
             aria-label={`Unit prices per ${range.unit} from lowest to highest`}
           >
-            <div className="absolute top-[2.75rem] right-0 left-0 h-1 -translate-y-1/2 rounded-full bg-muted" />
-            {[...known]
-              .sort((a, b) => Number(a.low) - Number(b.low))
-              .map((p, i) => (
+            <div className="absolute top-1/2 right-0 left-0 h-1 -translate-y-1/2 rounded-full bg-muted" />
+            {onLine.map((p, i) => (
+              <div key={`${p.company}-${p.plan}-${p.low}`}>
                 <div
-                  key={`${p.company}-${p.plan}`}
-                  className="absolute -translate-x-1/2 text-center"
-                  // Labels alternate above and below the line, so neighbours do not overlap.
-                  style={{ left: `${at(Number(p.low))}%`, top: i % 2 ? "2.25rem" : "1.25rem" }}
+                  className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2"
+                  style={{ left: `${at(Number(p.low))}%` }}
                 >
-                  {i % 2 ? <Dot colour={colour.get(p.company)} /> : null}
-                  <span className="block whitespace-nowrap text-[0.6875rem] leading-4 text-muted-foreground">
-                    {p.plan} ·{" "}
-                    <span className="font-semibold text-ink-strong">{money(p.currency, p.low)}</span>
-                  </span>
-                  {i % 2 ? null : <Dot colour={colour.get(p.company)} />}
+                  <Dot colour={colour.get(p.company)} />
                 </div>
-              ))}
+                <span
+                  className="absolute -translate-x-1/2 whitespace-nowrap text-[0.6875rem] leading-4 text-muted-foreground"
+                  style={{ left: `${at(Number(p.low))}%`, top: LABEL_TOP[labels[i]] }}
+                >
+                  {p.plan} · <span className="font-semibold text-ink-strong">{money(p.currency, p.low)}</span>
+                </span>
+              </div>
+            ))}
           </div>
           <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
             {list
