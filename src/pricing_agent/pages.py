@@ -35,6 +35,12 @@ _UNWRAP = ["a", "b", "strong", "em", "i", "u", "span", "small", "sup", "sub"]
 def html_to_markdown(html: str) -> str:
     """The page as Markdown: headings, lists and tables kept; scripts, styles, images and links dropped."""
     soup = BeautifulSoup(html, "html.parser")
+    # A declarative shadow root is shown by the browser: keep its text. Gorgias's plan prices are in one
+    # (evaluation 2026-12-18). Any other template is not shown, so it is dropped below.
+    for tag in soup.find_all("template", attrs={"shadowrootmode": True}):
+        tag.unwrap()
+    for tag in soup.find_all("template", attrs={"shadowroot": True}):  # the older name of the attribute
+        tag.unwrap()
     for tag in soup(_DROP):
         tag.decompose()
     markdown = markdownify(

@@ -140,6 +140,40 @@ describe("CompetitorPrices", () => {
     expect(within(unnamed).getByText("No price recorded")).toBeTruthy();
   });
 
+  it("never shows words with no price as a per-unit price, like Gorgias's never priced per agent", () => {
+    render(
+      <CompetitorPrices
+        claims={[
+          fact({
+            company: "Gorgias",
+            plan: "Starter",
+            amount: null,
+            currency: null,
+            value_text: "never priced per agent",
+            unit: "agent",
+            label: "unknown",
+          }),
+          fact({
+            company: "Gorgias",
+            plan: "Enterprise",
+            amount: null,
+            currency: null,
+            value_text: "Contact sales",
+            unit: "agent",
+            billing: null,
+            label: "unknown",
+          }),
+        ]}
+        loadSavedPage={async () => ""}
+      />,
+    );
+    expect(screen.queryByText("per agent")).toBeNull(); // no unit shown with words that are no figure
+    const starter = screen.getByText("Starter").closest("li") as HTMLElement;
+    expect(within(starter).getByText("No price recorded")).toBeTruthy();
+    expect(within(starter).getByText("never priced per agent").tagName).toBe("P");
+    expect(screen.getByText("Contact sales")).toBeTruthy();
+  });
+
   it("lists up to three things a plan includes, one per line", () => {
     render(
       <CompetitorPrices

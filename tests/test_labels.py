@@ -8,6 +8,7 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 
 from pricing_agent.app import create_app
+from pricing_agent.evaluator import NO_PRICE_VALUE
 from pricing_agent.runs import NOT_READ
 from pricing_agent.settings import Settings
 from tests.conftest import (
@@ -260,6 +261,32 @@ def test_a_contact_sales_plan_is_unknown_and_a_price_the_model_guessed_for_it_is
     [claim] = run["claims"]
     assert (claim["label"], claim["reason"]) == ("unknown", "Contact sales: the page shows no price")
     assert (claim["value_text"], claim["amount"]) == ("Contact sales", None)
+    assert fake_nli.requests == []
+
+
+def test_a_price_claim_whose_value_states_no_price_is_unknown_never_verified(
+    settings: Settings, fake_llm: FakeLLM, fake_nli: FakeNLI, pages: Pages
+) -> None:
+    # Gorgias-like page: a sentence about how prices work is no plan price, even quoted word for word.
+    pages.add(
+        PRICING_URL,
+        "<h1>Pricing</h1><p>Our plans are never priced per agent.</p><p>Starter: $10 per month</p>",
+    )
+    fake_llm.script = main_and_evaluator(
+        tool_steps(
+            _price(
+                "Starter", "never priced per agent", "Our plans are never priced per agent.", unit="agent"
+            ),
+            _price("Starter", "$10 per month", "Starter: $10 per month"),
+        )
+    )
+    with TestClient(create_app(settings)) as client:
+        run = _run(client)
+
+    claims = _by_value(run)
+    words = claims["never priced per agent"]
+    assert (words["label"], words["reason"], words["amount"]) == ("unknown", NO_PRICE_VALUE, None)
+    assert claims["$10 per month"]["label"] == "verified"
     assert fake_nli.requests == []
 
 

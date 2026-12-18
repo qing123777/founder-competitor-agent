@@ -192,7 +192,6 @@ export function RunReview({
           claims={claims}
           competitors={competitors}
           groups={shared.groups}
-          ranges={shared.ranges}
           loadSavedPage={savedPage}
         />
       ) : null}

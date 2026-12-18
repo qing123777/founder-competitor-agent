@@ -52,8 +52,12 @@ export function monthlyFigureBilledYearly(c: Billed, plan: Billed[] = []): boole
 const NOTE_LENGTH = 24;
 
 const hasAmount = (c: Claim) => c.amount !== null && c.amount !== undefined;
-/** A sentence the model saved as a price ("Prices shown in USD for the US…"): a note, not a figure. */
-const isNote = (c: Claim) => !hasAmount(c) && c.value_text.length > NOTE_LENGTH;
+/** Words that make a price with no figure still a price: "Free", "Contact sales", "Custom". */
+const PRICE_WORDS = /\b(?:free|custom|contact|sales|quote|trial|talk to|unknown)\b/i;
+/** A sentence the model saved as a price ("Prices shown in USD for the US…"), or words with no price such as
+ * "never priced per agent" (evaluation 2026-12-18): a note, not a figure. */
+const isNote = (c: Claim) =>
+  !hasAmount(c) && (c.value_text.length > NOTE_LENGTH || !PRICE_WORDS.test(c.value_text));
 const amountOf = (c: Claim) => (hasAmount(c) ? Number(c.amount) : Number.POSITIVE_INFINITY);
 
 export interface Plan {
@@ -264,7 +268,8 @@ function PriceLine({
   also?: number[];
   onCite: OnCite;
 }) {
-  const unit = unitOf(c.unit);
+  // A unit belongs to a figure: "Contact sales per agent" says nothing more.
+  const unit = hasAmount(c) ? unitOf(c.unit) : null;
   const free = hasAmount(c) && Number(c.amount) === 0;
   const per = [unit, monthlyFigureBilledYearly(c, plan) ? "month" : null].filter(Boolean).join(" per ");
   const detail = [per ? `per ${per}` : null, c.billing && !free ? BILLING[c.billing] : null]

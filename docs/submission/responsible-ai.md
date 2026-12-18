@@ -23,7 +23,7 @@
 |---|---|
 | Public pages only | Scout never logs in or gets past a login wall |
 | `robots.txt` | Followed; a page it disallows is not read |
-| Sites whose terms ban scraping | Blocked before any request, from a list the team reviews (callin.io, chatfuel.com, tidio.com, checked 2026-12-17). The competitor stays visible with its link and the reason |
+| Sites whose terms ban scraping | Blocked before any request, from a list the team reviews (callin.io, chatfuel.com, tidio.com, checked 2026-12-17; intercom.com, voiceflow.com, lindy.ai, sitegpt.ai, crisp.chat, checked 2026-12-18). The competitor stays visible with its link and the reason |
 | Bot checks | Only then does Scout retry once through Scrapfly's free tier. This can get past a bot check, so we disclose it here. If it still fails, the price stays "unknown" |
 | Volume | A run reads a small, capped number of pages |
 
