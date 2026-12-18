@@ -135,7 +135,7 @@ The two agent avatars on the run page are our own inline SVG, drawn in code.
 | [AVeriTeC](https://fever.ai/dataset/averitec.html), public development split and frozen knowledge store pinned in `evaluation/averitec/sources.json` | CC BY-NC 4.0 | Established offline benchmark for web-evidence retrieval and four-way claim verification; adapter and deterministic subset are implemented, but no system score exists yet |
 | [FinDER](https://huggingface.co/datasets/Linq-AI-Research/FinDER), pinned in `evaluation/finder/sources.json` | CC BY-NC 4.0 | Offline component diagnostic for financial retrieval and grounded numeric answers; no system score exists yet |
 | [BrowseComp-Plus](https://github.com/texttron/BrowseComp-Plus), queries and fixed corpus pinned in `evaluation/browsecomp-plus/sources.json` | MIT | Offline component diagnostic for fixed-corpus search, ranking and citations; no system score exists yet |
-| [Fin-Fact](https://github.com/IIT-DM/Fin-Fact), pinned in `evaluation/finfact/sources.json` | MIT | Offline text-verification and safe-abstention diagnostic; no system score exists yet |
+| [Fin-Fact](https://github.com/IIT-DM/Fin-Fact), pinned in `evaluation/finfact/sources.json` | MIT | Offline text-verification and safe-abstention diagnostic; small-sample results are in `docs/evaluation.md` |
 
 No price comes from a dataset. Each dataset keeps its own licence; this repository does not relicense any of them, and
 AVeriTeC and FinDER are non-commercial.
@@ -146,6 +146,9 @@ AVeriTeC and FinDER are non-commercial.
 |---|---|---|
 | Claude Code (Anthropic), in VS Code | Claude Pro | Wrote most of the code, tests and docs with the team, who reviewed and decided |
 | Codex (OpenAI), desktop coding agent | `[TEAM INPUT: account plan]` | Parallel implementation, tests, repository review, benchmark research and submission-document drafts; the team reviews and decides |
+| Kokoro-82M (Apache-2.0) through kokoro-onnx (MIT) | Open-weight, run on our own computer | The computer voice in the demo video: a mix of its voices `af_bella` (70%) and `af_heart` (30%) |
+
+Claude Code also recorded the demo video with Playwright and edited it with FFmpeg and Pillow.
 
 These tools are not part of the running agent.
 
