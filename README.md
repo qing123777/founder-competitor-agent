@@ -73,3 +73,8 @@ on your `PATH`. More: `docs/testing-plan.md`, `docs/evaluation.md`.
 Commands, conventions and workflow: `CLAUDE.md`. Hosting and deploys: `docs/deploy.md`. `.claude/settings.json`
 sets the owner's output style; change it locally if you like. Licences of every model, service and library:
 `docs/ai-disclosure.md`.
+
+## Licence
+
+Our own code and documents are under the MIT License (`LICENSE`). Third-party libraries, models, datasets and
+company web pages keep their own licences and owners.
