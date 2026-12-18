@@ -74,7 +74,6 @@ const view = () => {
       claims={claims}
       competitors={["Fellow", "Otter.ai"]}
       groups={shared.groups}
-      ranges={shared.ranges}
       loadSavedPage={async () => ""}
     />,
   );
@@ -127,7 +126,6 @@ describe("AtAGlance", () => {
         claims={claims}
         competitors={["Fellow", "Otter.ai"]}
         groups={[]}
-        ranges={[]}
         loadSavedPage={async () => ""}
       />,
     );
@@ -147,8 +145,103 @@ describe("AtAGlance", () => {
       fact({ company: "Otter.ai", plan: "Pro", value_text: "$16.99", amount: "16.99" }),
       fact({ company: "Otter.ai", plan: "Pro", value_text: "$8.33", amount: "8.33", billing: "annual" }),
     ];
-    render(<AtAGlance claims={many} groups={[]} ranges={[]} loadSavedPage={async () => ""} />);
+    render(<AtAGlance claims={many} groups={[]} loadSavedPage={async () => ""} />);
     const cell = within(screen.getByRole("table")).getByText("+1 more in the list below");
     expect(cell).toBeTruthy();
+  });
+
+  it("leaves add-on prices out of the figures and the table, like Chatbase's extra agents", () => {
+    // Chatbase-like: plans billed yearly, plus add-ons with no plan name or named as extras.
+    const chatbase = [
+      fact({ company: "Chatbase", plan: "Free", value_text: "Free", amount: "0", unit: null }),
+      fact({
+        company: "Chatbase",
+        plan: "Hobby",
+        value_text: "$32",
+        amount: "32",
+        unit: null,
+        billing: "annual",
+      }),
+      fact({
+        company: "Chatbase",
+        plan: "Business",
+        value_text: "$400",
+        amount: "400",
+        unit: null,
+        billing: "annual",
+      }),
+      fact({
+        company: "Chatbase",
+        id: "addon1",
+        plan: "",
+        value_text: "$25 per extra agent",
+        amount: "25",
+        unit: "agent",
+      }),
+      fact({
+        company: "Chatbase",
+        id: "addon2",
+        plan: "Extra message credits",
+        value_text: "$12",
+        amount: "12",
+        unit: "1000 credits",
+      }),
+      fact({
+        company: "Botpress",
+        plan: "Team",
+        value_text: "never priced per agent",
+        amount: null,
+        currency: null,
+        unit: "agent",
+        label: "unknown",
+      }),
+      fact({
+        company: "Botpress",
+        plan: "Plus",
+        value_text: "$150",
+        amount: "150",
+        unit: null,
+        billing: "annual",
+      }),
+      fact({
+        company: "Botpress",
+        plan: "Add-on: extra seat",
+        value_text: "$25",
+        amount: "25",
+        unit: "seat",
+      }),
+    ];
+    const addOnUnits: UnitPriceGroup[] = [
+      {
+        unit: "agent",
+        prices: [
+          { ...unit("Chatbase", "", "25"), claim_ids: ["addon1"] },
+          unit("Botpress", "Add-on: extra seat", "25"),
+        ],
+      },
+    ];
+    const shared = sharedUnits(addOnUnits);
+    render(
+      <AtAGlance
+        claims={chatbase}
+        competitors={["Chatbase", "Botpress"]}
+        groups={shared.groups}
+        loadSavedPage={async () => ""}
+      />,
+    );
+    const section = screen.getByRole("region", { name: "At a glance" });
+    expect(within(section).queryByText(/25 USD/)).toBeNull(); // no shared range made of add-ons
+    expect(within(section).getByText("From $32")).toBeTruthy();
+    expect(
+      within(section).getByText(/paid prices found across 2 competitors/).previousSibling?.textContent,
+    ).toBe("3");
+    const table = screen.getByRole("table");
+    expect(within(table).queryByText("never priced per agent")).toBeNull(); // words, not a custom price
+    expect(within(table).queryByText("$25")).toBeNull();
+    expect(within(table).queryByText("$12")).toBeNull();
+    const row = within(table)
+      .getByRole("rowheader", { name: "Cheapest paid plan" })
+      .closest("tr") as HTMLElement;
+    expect(within(row).getByText("$32")).toBeTruthy();
   });
 });

@@ -5,15 +5,36 @@ import type { Claim, MarketRange, UnitPrice, UnitPriceGroup } from "./api";
 import { CitationPanel } from "./CitationPanel";
 import { type Company, companies, figure, type Plan } from "./CompetitorPrices";
 import { money } from "./UnitPrices";
+import { sharedUnits } from "./units";
 
 const DOT_COLOURS = ["#1d4ed8", "#0f766e", "#b45309", "#7c3aed", "#be123c"];
 const BILLED: Record<string, string> = { monthly: "monthly", annual: "yearly", "one-off": "one-off" };
 
+/** An add-on or extra price ("$25 per extra agent", "Add-on: extra seat"), or a price saved with no plan
+ * name: not a plan's price, so it stays out of these figures and the table (evaluation 2026-12-18, where
+ * Chatbase's extra agents made "From $25"). The lists below still show it. */
+const ADD_ON = /\b(?:add[- ]?ons?|extras?|additional|overages?|top[- ]?ups?)\b/i;
+export const isAddOn = (c: Claim) =>
+  c.kind === "price" && (!c.plan.trim() || ADD_ON.test(`${c.plan} ${c.value_text} ${c.unit ?? ""}`));
+
+/** The unit prices of plans only: an add-on's unit price is not a plan's, so the shared range leaves it out. */
+function planUnits(groups: UnitPriceGroup[], addOns: Set<string>): UnitPriceGroup[] {
+  return groups.map((g) => ({
+    ...g,
+    prices: g.prices.filter(
+      (p) => p.plan.trim() && !ADD_ON.test(p.plan) && !p.claim_ids.some((id) => addOns.has(id)),
+    ),
+  }));
+}
+
 const priced = (c: Claim) => c.amount !== null && c.amount !== undefined;
 const isFree = (p: Plan) => p.prices.some((c) => priced(c) && Number(c.amount) === 0);
 const isPaid = (p: Plan) => p.prices.some((c) => priced(c) && Number(c.amount) > 0);
+/** Words for a price left to sales. Other words with no figure ("never priced per agent") are no price. */
+const CUSTOM = /\b(?:contact|custom|sales|quote|talk to)\b/i;
 /** A plan with a price that has no figure ("Contact sales", "Custom"). */
-const isCustom = (p: Plan) => !isFree(p) && !isPaid(p) && p.prices.length > 0;
+const isCustom = (p: Plan) =>
+  !isFree(p) && !isPaid(p) && p.prices.some((c) => !priced(c) && CUSTOM.test(c.value_text));
 
 /** The rows of "Plans side by side": the same place in each competitor's ladder, so like sits beside like. */
 const LADDER: { name: string; pick: (c: Company) => Plan | undefined }[] = [
@@ -79,19 +100,20 @@ export function AtAGlance({
   claims,
   competitors = [],
   groups,
-  ranges,
   loadSavedPage,
 }: {
   claims: Claim[];
   competitors?: string[];
-  /** The review's shared unit prices and their ranges (`sharedUnits`). */
+  /** The review's shared unit prices (`sharedUnits`). */
   groups: UnitPriceGroup[];
-  ranges: MarketRange[];
   loadSavedPage: (sourceId: number) => Promise<string>;
 }) {
-  const list = companies(claims, competitors);
-  const { range, known, cheapest } = headline(groups, ranges);
-  const listed = lowestListed(claims);
+  const plans = claims.filter((c) => !isAddOn(c));
+  const addOns = new Set(claims.filter(isAddOn).map((c) => c.id));
+  const list = companies(plans, competitors);
+  const shared = sharedUnits(planUnits(groups, addOns));
+  const { range, known, cheapest } = headline(shared.groups, shared.ranges);
+  const listed = lowestListed(plans);
   const withFree = list.filter((c) => c.plans.some(isFree)).map((c) => c.name);
   const rows = LADDER.map((r) => ({ name: r.name, cells: list.map(r.pick) })).filter((r) =>
     r.cells.some(Boolean),
@@ -303,7 +325,7 @@ export function AtAGlance({
           </div>
           <p className="text-xs text-muted-foreground">
             Each plan's place in its own price list, cheapest first. Units can differ between competitors; the
-            lists below say what each price is per.
+            lists below say what each price is per, and list add-ons.
           </p>
         </div>
       ) : null}

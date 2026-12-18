@@ -12,6 +12,11 @@ from pricing_agent.providers import FetchedPage, FetchError
         ("https://callin.io/pricing", "callin.io"),
         ("https://www.chatfuel.com/pricing", "chatfuel.com"),
         ("https://app.tidio.com/pricing", "tidio.com"),
+        ("https://www.intercom.com/pricing", "intercom.com"),
+        ("https://www.voiceflow.com/pricing", "voiceflow.com"),
+        ("https://www.lindy.ai/pricing", "lindy.ai"),
+        ("https://sitegpt.ai/pricing", "sitegpt.ai"),
+        ("https://crisp.chat/en/pricing/", "crisp.chat"),
     ],
 )
 def test_reviewed_terms_policy_matches_vendor_subdomains(url: str, domain: str) -> None:

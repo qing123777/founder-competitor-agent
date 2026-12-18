@@ -22,6 +22,20 @@ _FREE = re.compile(r"\bfree\b(?!\s+(?:\d+[- ]?days?\s+)?trial\b|\s+for\s+\d+\s+d
 
 QUOTE_MISSING = "Quote not found on the saved page"
 NOT_SUPPORTED = "Source does not support the claim"
+NO_PRICE_VALUE = "The value states no price"
+
+# A price claim with no amount is still a price when it says the plan is free, custom or a trial.
+_PRICE_WORDS = re.compile(r"\b(?:free|custom|trial)\b", re.IGNORECASE)
+
+
+def states_no_price(claim: dict[str, Any]) -> bool:
+    """True for a price claim whose value has no amount and no price word, such as Gorgias's "never priced
+    per agent": a sentence about how prices work, not a plan price (evaluation 2026-12-18)."""
+    value = str(claim.get("value_text", ""))
+    if claim.get("kind") != "price" or claim.get("amount") is not None or numbers_in(value):
+        return False
+    return not _PRICE_WORDS.search(value)
+
 
 # Chosen by the user on 2026-11-22, not measured yet: tune it on the golden set (#15).
 SUPPORT_THRESHOLD = 0.8
@@ -86,10 +100,12 @@ def support_check(claim: dict[str, Any], page_text: str, nli: NLI) -> tuple[Supp
     # scored such lines low even when they were the claim word for word. When code sees the value itself in
     # a quote that is on the page, with the same numbers, the quote supports it.
     if same_numbers and value_in_quote(str(claim.get("value_text", "")), quote):
-        return SupportCheck(quote_found=True, numbers_match=True, value_in_quote=True), None
+        check = SupportCheck(quote_found=True, numbers_match=True, value_in_quote=True)
+        # The quote says it, but words with no price are no plan price: they never end verified.
+        return check, NO_PRICE_VALUE if states_no_price(claim) else None
     usage.count_service(usage.NLI)
     score = nli.entailment(quote, claim_statement(claim))
     check = SupportCheck(quote_found=True, numbers_match=same_numbers, nli_score=round(score, 4))
     if not same_numbers or score < SUPPORT_THRESHOLD:
         return check, NOT_SUPPORTED
-    return check, None
+    return check, NO_PRICE_VALUE if states_no_price(claim) else None

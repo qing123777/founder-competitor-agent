@@ -30,6 +30,11 @@ TERMS_POLICIES = (
     TermsPolicy("callin.io", "https://callin.io/legal-pages/terms", date(2026, 12, 17)),
     TermsPolicy("chatfuel.com", "https://chatfuel.com/terms-of-use", date(2026, 12, 17)),
     TermsPolicy("tidio.com", "https://www.tidio.com/terms/", date(2026, 12, 17)),
+    TermsPolicy("intercom.com", "https://www.intercom.com/legal/acceptable-use-policy", date(2026, 12, 18)),
+    TermsPolicy("voiceflow.com", "https://www.voiceflow.com/legal/terms", date(2026, 12, 18)),
+    TermsPolicy("lindy.ai", "https://www.lindy.ai/terms-of-service", date(2026, 12, 18)),
+    TermsPolicy("sitegpt.ai", "https://sitegpt.ai/legal/terms", date(2026, 12, 18)),
+    TermsPolicy("crisp.chat", "https://crisp.chat/en/terms/", date(2026, 12, 18)),
 )
 
 
