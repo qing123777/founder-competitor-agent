@@ -1,26 +1,61 @@
-flowchart LR
-    describe[Describe<br/>AI-agent product] --> propose[Propose ranked competitors]
-    propose --> access[Apply reviewed terms policy<br/>check links in parallel · expand toward 3 readable<br/>keep blocked links + reasons]
-    access --> confirm{{HUMAN CHECKPOINT<br/>confirm up to 3}}
-    confirm --> collect[Read permitted public<br/>pricing pages]
-    collect --> evaluate[Parallel evidence<br/>evaluation]
-    evaluate --> settle[Labels, conflicts<br/>and unit prices]
-    settle --> review[Review citations<br/>and conflicts]
-    review --> decide([Founder decides price<br/>agent never recommends one])
+---
+title: How Scout works
+config:
+  theme: base
+  flowchart:
+    subGraphTitleMargin: {top: 8, bottom: 14}
+    nodeSpacing: 45
+    rankSpacing: 55
+---
+flowchart TB
+    founder([Founder])
 
-    services[Free/open-weight services<br/>LLMs · search · page access · NLI]
-    trust[(Postgres + saved pages<br/>claims · usage · review choices<br/>exact-passage citations)]
-    guard[Free-tier controls<br/>pacing · run limits · usage tracking]
-    validation[Offline evaluation<br/>pricing pilot + 4 established benchmarks<br/>retrieval · labels · citations · abstention]
+    subgraph FE["Frontend · what the founder sees (React)"]
+        direction LR
+        describe["1 · Describe<br/>the product"]
+        confirm{{"2 · Human checkpoint<br/>choose and confirm<br/>competitors"}}
+        results["3 · Results<br/>prices, labels,<br/>source links"]
+        describe --> confirm --> results
+    end
 
-    services -. powers .-> collect
-    trust -. preserves .-> evaluate
-    guard -. governs .-> propose
-    validation -. validates .-> evaluate
+    subgraph BE["Backend · runs the work (Python, FastAPI)"]
+        direction LR
+        main["Main agent<br/>the researcher:<br/>finds competitors,<br/>collects prices"]
+        evaluator["Evaluator agent<br/>the checker:<br/>compares each fact<br/>with the saved page"]
+        rules["Fixed rules<br/>label each fact,<br/>never suggest a price"]
+        main -- "facts" --> evaluator
+        evaluator -. "second look" .-> main
+        evaluator --> rules
+    end
 
-    classDef human fill:#e8f0ff,stroke:#1d4ed8,stroke-width:2px,color:#111827;
-    classDef control fill:#fff7ed,stroke:#c2410c,stroke-width:2px,color:#111827;
-    classDef support fill:#f8fafc,stroke:#475569,stroke-width:1.5px,color:#111827;
-    class confirm,review,decide human;
-    class guard control;
-    class services,trust,validation support;
+    subgraph AI["AI models · open-weight, free plans"]
+        direction LR
+        llm["Language models<br/>read and reason"]
+        nli["Fact-check model<br/>does the quote<br/>support the fact?"]
+    end
+
+    subgraph WEB["Public web"]
+        direction LR
+        search["Web search"]
+        pages["Competitor<br/>pricing pages"]
+    end
+
+    subgraph DATA["Storage · free plan (Postgres)"]
+        store[("Runs, saved pages<br/>and sources")]
+    end
+
+    founder <--> FE
+    FE <--> BE
+    BE <--> AI
+    BE --> WEB
+    BE <--> DATA
+
+    classDef human fill:#dbe7ff,stroke:#1551d1,stroke-width:3px,color:#0b1220
+    classDef box fill:#ffffff,stroke:#64748b,stroke-width:1.5px,color:#0b1220
+    class founder,confirm human
+    class describe,results,main,evaluator,rules,llm,nli,search,pages,store box
+    style FE fill:#f3f7ff,stroke:#1551d1,stroke-width:2px,stroke-dasharray:6 5,color:#0b1220
+    style BE fill:#f3fbf6,stroke:#15803d,stroke-width:2px,stroke-dasharray:6 5,color:#0b1220
+    style AI fill:#faf5ff,stroke:#7e22ce,stroke-width:2px,stroke-dasharray:6 5,color:#0b1220
+    style WEB fill:#fff8ef,stroke:#c2410c,stroke-width:2px,stroke-dasharray:6 5,color:#0b1220
+    style DATA fill:#f8fafc,stroke:#475569,stroke-width:2px,stroke-dasharray:6 5,color:#0b1220
